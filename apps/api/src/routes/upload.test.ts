@@ -9,6 +9,7 @@ import { setTimeout as esperar } from 'node:timers/promises'
 import sharp from 'sharp'
 import rotaDeEnvio from './upload'
 import { generateAccessToken } from '../lib/jwt'
+import { pngDeDimensoes } from '../__tests__/pngDeDimensoes'
 
 const h = vi.hoisted(() => ({ diario: [] as string[], temporariosNaHora: [] as number[] }))
 
@@ -75,6 +76,14 @@ describe('envio de arquivos pelo disco', () => {
     const antes = temporarios()
     const resposta = await enviar([{ nome: 'b.png', tipo: 'image/png', bytes: '<!doctype html><script>x</script>' }])
     expect(resposta.status).toBe(415)
+    expect(h.diario).toEqual([])
+    expect(temporarios()).toEqual(antes)
+  })
+
+  it('a imagem que declara dimensões enormes é recusada antes de ir ao bucket, e o temporário some', async () => {
+    const antes = temporarios()
+    const resposta = await enviar([{ nome: 'enorme.png', tipo: 'image/png', bytes: pngDeDimensoes(8000, 6000) }])
+    expect(resposta.status).toBe(413)
     expect(h.diario).toEqual([])
     expect(temporarios()).toEqual(antes)
   })

@@ -11,6 +11,7 @@ import { requireAuth } from '../middleware/auth'
 import { asyncHandler } from '../lib/asyncHandler'
 import { uploadLimiter } from '../middleware/rateLimiter'
 import { guardarSeNovo, storageMode } from '../lib/storage'
+import { imagemCabe, MENSAGEM_DE_IMAGEM_GRANDE } from '../lib/limiteDeImagem'
 import { env } from '../lib/env'
 
 const UPLOAD_DIR = path.resolve(process.cwd(), 'uploads')
@@ -194,10 +195,21 @@ async function guardarAnexo(f: Express.Multer.File) {
   }
 }
 
-async function processarEnvio(files: Express.Multer.File[]): Promise<{ status: number; corpo: unknown }> {
+type Resposta = { status: number; corpo: unknown }
+
+async function recusaDoArquivo(f: Express.Multer.File): Promise<Resposta | null> {
+  if (pareceHtml(await comecoDoArquivo(f.path))) return { status: 415, corpo: { error: 'Conteúdo não permitido' } }
+  if (f.mimetype.startsWith('image/') && !(await imagemCabe(f.path))) {
+    return { status: 413, corpo: { error: MENSAGEM_DE_IMAGEM_GRANDE } }
+  }
+  return null
+}
+
+async function processarEnvio(files: Express.Multer.File[]): Promise<Resposta> {
   if (files.length === 0) return { status: 400, corpo: { error: 'Nenhum arquivo enviado' } }
   for (const f of files) {
-    if (pareceHtml(await comecoDoArquivo(f.path))) return { status: 415, corpo: { error: 'Conteúdo não permitido' } }
+    const recusa = await recusaDoArquivo(f)
+    if (recusa) return recusa
   }
   const attachments = []
   for (const f of files) attachments.push(await guardarAnexo(f))

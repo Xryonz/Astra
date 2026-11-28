@@ -5,6 +5,7 @@ import crypto from 'crypto'
 import sharp from 'sharp'
 import { logger } from './logger'
 import { HttpError } from './errors'
+import { exigirQueCaiba } from './limiteDeImagem'
 
 const { R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, R2_PUBLIC_URL, S3_ENDPOINT, S3_REGION } =
   process.env
@@ -189,6 +190,7 @@ export async function persistDataUri<T extends string | null | undefined>(value:
 
   const mime = m[1] || 'image/png'
   const input = m[2] ? Buffer.from(m[3], 'base64') : Buffer.from(decodeURIComponent(m[3]))
+  if (mime.startsWith('image/')) await exigirQueCaiba(input)
 
   let body: Buffer = input
   let outMime = mime
@@ -229,6 +231,7 @@ export async function persistImagemDeExibicao(
   const m = DATA_URI_RE.exec(value)
   const mime = m?.[1] || 'image/png'
   const bruto = m && mime !== 'image/gif' ? bytesDoDataUri(value) : null
+  if (bruto) await exigirQueCaiba(bruto)
   const pequeno = bruto && (await reduzirParaExibicao(bruto, lado))
   if (!bruto || !pequeno) return { url: await persistDataUri(value), original: null }
 

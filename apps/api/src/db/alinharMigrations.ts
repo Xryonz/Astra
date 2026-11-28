@@ -49,7 +49,7 @@ export async function alinharMigrations(): Promise<void> {
       logger.warn(
         'Migrations',
         `banco ja tinha o esquema e ${atrasadas.length} migration(s) sem registro — ` +
-          'carimbadas como aplicadas sem executar. Daqui em diante o migrator manda.',
+          'carimbadas como aplicadas sem executar. Neste banco, mudança de esquema vai pelo guardDdl.',
       )
     }
   }

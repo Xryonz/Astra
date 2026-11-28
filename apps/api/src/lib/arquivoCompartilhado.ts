@@ -13,7 +13,7 @@ import {
 } from '../db/schema'
 import { removeAttachment } from './storage'
 
-async function aindaUsado(url: string, excetoMensagens: string[]): Promise<boolean> {
+export async function aindaUsado(url: string, excetoMensagens: string[]): Promise<boolean> {
   const padrao = `%${url}%`
   const naMensagem = or(like(messages.attachments, padrao), eq(messages.authorAvatarUrl, url))
   const doCanal = excetoMensagens.length > 0 ? and(naMensagem, notInArray(messages.id, excetoMensagens)) : naMensagem

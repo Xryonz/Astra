@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "ts-node-dev --exit-child --respawn --transpile-only src/dev.ts",
+    "limpar-fotos": "ts-node-dev --transpile-only src/limparFotosOrfas.ts",
     "build": "tsc",
     "start": "node dist/index.js",
     "db:generate": "drizzle-kit generate",

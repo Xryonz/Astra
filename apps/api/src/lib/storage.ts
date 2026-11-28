@@ -1,4 +1,10 @@
-import { S3Client, PutObjectCommand, DeleteObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3'
+import {
+  S3Client,
+  PutObjectCommand,
+  DeleteObjectCommand,
+  HeadObjectCommand,
+  ListObjectsV2Command,
+} from '@aws-sdk/client-s3'
 import path from 'path'
 import fs from 'fs'
 import crypto from 'crypto'
@@ -125,8 +131,33 @@ export async function putAttachment(key: string, body: Buffer, mime: string): Pr
   return `/uploads/${key}`
 }
 
-function urlNoBucket(key: string): string {
+export function urlNoBucket(key: string): string {
   return `${R2_PUBLIC_URL!.replace(/\/$/, '')}/${key}`
+}
+
+export type ArquivoNoBucket = { chave: string; tamanho: number; criadoEm: Date }
+
+function semBucket(): Error {
+  return new Error(`Sem bucket configurado. Falta no ambiente: ${storageFalta.join(', ')}`)
+}
+
+export async function* arquivosDoBucket(): AsyncGenerator<ArquivoNoBucket> {
+  if (!s3) throw semBucket()
+  let continuacao: string | undefined
+  do {
+    const pagina = await s3.send(new ListObjectsV2Command({ Bucket: R2_BUCKET, ContinuationToken: continuacao }))
+    for (const objeto of pagina.Contents ?? []) {
+      if (objeto.Key && objeto.LastModified) {
+        yield { chave: objeto.Key, tamanho: objeto.Size ?? 0, criadoEm: objeto.LastModified }
+      }
+    }
+    continuacao = pagina.IsTruncated ? pagina.NextContinuationToken : undefined
+  } while (continuacao)
+}
+
+export async function apagarDoBucket(chave: string): Promise<void> {
+  if (!s3) throw semBucket()
+  await s3.send(new DeleteObjectCommand({ Bucket: R2_BUCKET, Key: chave }))
 }
 
 export async function guardarSeNovo(key: string, body: Buffer, mime: string): Promise<string> {

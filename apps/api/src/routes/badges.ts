@@ -1,6 +1,7 @@
 import { Router, type Response } from 'express'
 import type { Request } from '../lib/requisicao'
 import { z } from 'zod'
+import { SimboloDeInsigniaSchema } from '@astra/types'
 import { and, desc, eq } from 'drizzle-orm'
 import { db } from '../db'
 import { badges, badgeGrants, users, servers } from '../db/schema'
@@ -14,7 +15,7 @@ export const userBadgesRouter = Router()
 
 const CreateBadgeSchema = z.object({
   name: z.string().min(1, 'Nome obrigatório').max(40),
-  icon: z.string().min(1, 'Emoji obrigatório').max(16),
+  simbolo: z.unknown().optional(),
   color: z
     .string()
     .regex(/^#[0-9a-fA-F]{6}$/, 'Use hex #RRGGBB')
@@ -24,10 +25,12 @@ const CreateBadgeSchema = z.object({
 })
 const GrantSchema = z.object({ userId: z.string().min(1) })
 
+const comSimbolo = <T extends { icon: string }>(b: T) => ({ ...b, icon: '', simbolo: b.icon })
+
 function deriveGlobalBadges(u: { isBot: boolean; createdAt: Date | null }) {
   const out: Array<{ id: string; name: string; icon: string; color: string; description: string }> = []
   if (u.isBot) {
-    out.push({ id: 'bot', name: 'Bot', icon: '🤖', color: '#6e6b95', description: 'Conta automatizada' })
+    out.push({ id: 'bot', name: 'Bot', icon: 'robo', color: '#6e6b95', description: 'Conta automatizada' })
   }
 
   const PIONEER_CUTOFF = new Date('2027-01-01')
@@ -35,7 +38,7 @@ function deriveGlobalBadges(u: { isBot: boolean; createdAt: Date | null }) {
     out.push({
       id: 'pioneer',
       name: 'Pioneiro',
-      icon: '✦',
+      icon: 'brilho',
       color: '#c9a96e',
       description: 'Esteve aqui desde o começo da Astra',
     })
@@ -76,7 +79,7 @@ userBadgesRouter.get(
       .where(eq(badgeGrants.userId, userId))
       .orderBy(desc(badgeGrants.grantedAt))
 
-    res.json({ data: { global: deriveGlobalBadges(u), server } })
+    res.json({ data: { global: deriveGlobalBadges(u).map(comSimbolo), server: server.map(comSimbolo) } })
   }),
 )
 
@@ -100,7 +103,7 @@ serverBadgesRouter.get(
       if (arr) arr.push(g.userId)
       else byBadge.set(g.badgeId, [g.userId])
     }
-    res.json({ data: rows.map((b) => ({ ...b, grantedUserIds: byBadge.get(b.id) ?? [] })) })
+    res.json({ data: rows.map((b) => ({ ...comSimbolo(b), grantedUserIds: byBadge.get(b.id) ?? [] })) })
   }),
 )
 
@@ -111,12 +114,14 @@ serverBadgesRouter.post(
   asyncHandler(async (req: Request, res: Response) => {
     const { serverId } = req.params
     if (!(await requireManage(req.userId!, serverId))) return res.status(403).json({ error: 'Sem permissão' })
-    const { name, icon, color, description } = req.body as z.infer<typeof CreateBadgeSchema>
+    const { name, simbolo, color, description } = req.body as z.infer<typeof CreateBadgeSchema>
+    const icon = SimboloDeInsigniaSchema.safeParse(simbolo)
+    if (!icon.success) return res.status(400).json({ error: 'Atualize o app para criar insígnias.' })
     const [b] = await db
       .insert(badges)
-      .values({ serverId, name, icon, color: color ?? null, description: description ?? null })
+      .values({ serverId, name, icon: icon.data, color: color ?? null, description: description ?? null })
       .returning()
-    res.status(201).json({ data: b })
+    res.status(201).json({ data: comSimbolo(b) })
   }),
 )
 

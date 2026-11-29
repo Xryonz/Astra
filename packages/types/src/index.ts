@@ -36,6 +36,14 @@ const DISPLAY_FONTS = ['serif', 'sans', 'mono', 'rounded', 'condensed', 'handwri
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/
 
+export const SIMBOLOS_DE_INSIGNIA = [
+  'estrela', 'lua', 'sol', 'orbita', 'foguete', 'luneta',
+  'coroa', 'trofeu', 'medalha', 'premio', 'joia', 'escudo', 'chama', 'raio',
+  'coracao', 'musica', 'controle', 'fone', 'paleta', 'livro', 'codigo', 'camera', 'folha', 'bandeira',
+] as const
+
+export const SimboloDeInsigniaSchema = z.enum(SIMBOLOS_DE_INSIGNIA)
+
 export const UpdateProfileSchema = z.object({
   displayName: z.string().min(1, 'Nome obrigatório').max(64).optional(),
   username: z

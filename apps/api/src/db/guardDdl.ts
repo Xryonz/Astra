@@ -1,3 +1,15 @@
+import { SIMBOLOS_DE_INSIGNIA } from '@astra/types'
+
+export const LIMPEZA_DAS_INSIGNIAS_DE_EMOJI = `
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM "AjusteDeDados" WHERE "nome" = 'insignias-de-emoji-apagadas') THEN
+    DELETE FROM "Badge" WHERE "icon" NOT IN (${SIMBOLOS_DE_INSIGNIA.map((s) => `'${s}'`).join(', ')});
+    INSERT INTO "AjusteDeDados" ("nome") VALUES ('insignias-de-emoji-apagadas')
+      ON CONFLICT DO NOTHING;
+  END IF;
+END $$;
+`
+
 export const GUARD_DDL = `
 CREATE TABLE IF NOT EXISTS "ServerRole" (
   "id" text PRIMARY KEY NOT NULL,
@@ -308,4 +320,4 @@ DO $$ BEGIN
       ON CONFLICT DO NOTHING;
   END IF;
 END $$;
-`
+${LIMPEZA_DAS_INSIGNIAS_DE_EMOJI}`

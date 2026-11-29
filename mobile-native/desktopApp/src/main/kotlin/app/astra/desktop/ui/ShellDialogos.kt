@@ -318,7 +318,7 @@ internal fun CampoDeDialogo(
                     .background(Obsidian.base)
                     .border(
                         1.dp,
-                        if (focado) Obsidian.accent.copy(alpha = BORDA_EM_FOCO) else Obsidian.borderDim,
+                        bordaDoCampo(focado),
                         FormaDoCampo,
                     )
                     .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -392,6 +392,5 @@ private const val ENTRADA_DO_DIALOGO_MS = 160
 private const val SAIDA_DO_DIALOGO_MS = 120
 internal const val TINTA_DO_PERIGO = 0.08f
 internal const val TINTA_DO_PERIGO_ACESO = 0.12f
-private const val BORDA_EM_FOCO = 0.6f
 private const val BORDA_DA_ESCOLHA_ATIVA = 0.55f
 private const val LINHAS_DO_CAMPO_LONGO = 4

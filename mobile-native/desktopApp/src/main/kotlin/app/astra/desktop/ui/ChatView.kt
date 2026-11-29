@@ -667,7 +667,7 @@ fun ChatView(
                         .background(Obsidian.raised, RoundedCornerShape(12.dp))
                         .border(
                             1.dp,
-                            if (composerFocused) Obsidian.accent.copy(alpha = 0.55f) else Obsidian.borderDim,
+                            bordaDoCampo(composerFocused),
                             RoundedCornerShape(12.dp),
                         )
                         .padding(horizontal = 6.dp, vertical = 4.dp),

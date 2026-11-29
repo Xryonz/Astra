@@ -444,7 +444,7 @@ private fun AddFriend(onSend: (SendFriendRequest, (Boolean, Int?) -> Unit) -> Un
                     .height(ALTURA_DO_ENVIO_DE_AMIGO)
                     .clip(FormaDeBotao)
                     .background(Obsidian.base)
-                    .border(1.dp, Obsidian.borderDim, FormaDeBotao)
+                    .bordaDoCampo(FormaDeBotao)
                     .padding(horizontal = 12.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {

@@ -246,7 +246,7 @@ internal fun ProfileSection(
             Modifier.weight(1f)
                 .clip(RoundedCornerShape(8.dp))
                 .background(Obsidian.raised)
-                .border(1.dp, Obsidian.borderDim, RoundedCornerShape(8.dp))
+                .bordaDoCampo(RoundedCornerShape(8.dp))
                 .padding(horizontal = 12.dp, vertical = 10.dp),
         ) {
             if (draft.customStatus.isEmpty()) {
@@ -581,7 +581,7 @@ private fun HexField(selected: String?, onPick: (String) -> Unit) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
             .background(Obsidian.raised)
-            .border(1.dp, Obsidian.borderDim, RoundedCornerShape(8.dp))
+            .bordaDoCampo(RoundedCornerShape(8.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -767,7 +767,7 @@ internal fun ProfileField(
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
             .background(Obsidian.raised)
-            .border(1.dp, Obsidian.borderDim, RoundedCornerShape(8.dp))
+            .bordaDoCampo(RoundedCornerShape(8.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         if (value.isEmpty()) {

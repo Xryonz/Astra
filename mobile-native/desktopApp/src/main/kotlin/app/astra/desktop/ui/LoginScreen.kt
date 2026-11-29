@@ -454,7 +454,7 @@ private fun EditorialField(
                         .fillMaxWidth()
                         .clip(shape)
                         .background(Obsidian.raised)
-                        .border(1.dp, if (focused) Obsidian.accent.copy(alpha = 0.7f) else Obsidian.borderMid, shape)
+                        .border(1.dp, bordaDoCampo(focused, Obsidian.borderMid), shape)
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

@@ -106,7 +106,7 @@ fun DiscoverView(onJoined: (String) -> Unit, joinedIds: Set<String> = emptySet()
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(10.dp))
                 .background(Obsidian.base)
-                .border(1.dp, Obsidian.borderDim, RoundedCornerShape(10.dp))
+                .bordaDoCampo(RoundedCornerShape(10.dp))
                 .padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

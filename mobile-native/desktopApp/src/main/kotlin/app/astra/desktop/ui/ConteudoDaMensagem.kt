@@ -522,7 +522,7 @@ private fun EditField(original: String, onSave: (String) -> Unit, onCancel: () -
             .fillMaxWidth()
             .clip(RoundedCornerShape(6.dp))
             .background(Obsidian.raised)
-            .border(1.dp, Obsidian.borderDim, RoundedCornerShape(6.dp))
+            .bordaDoCampo(RoundedCornerShape(6.dp))
             .padding(horizontal = 8.dp, vertical = 6.dp)
             .focusRequester(focus)
             .onPreviewKeyEvent { e ->

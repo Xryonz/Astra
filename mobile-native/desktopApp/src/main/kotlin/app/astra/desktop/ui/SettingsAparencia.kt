@@ -220,7 +220,7 @@ internal fun PetsSection(p: DesktopPrefs.Prefs, prefs: DesktopPrefs) {
         Modifier.widthIn(max = 260.dp).fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
             .background(Obsidian.raised)
-            .border(1.dp, Obsidian.borderDim, RoundedCornerShape(8.dp))
+            .bordaDoCampo(RoundedCornerShape(8.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         if (p.petNome.isEmpty()) {

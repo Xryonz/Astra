@@ -190,6 +190,7 @@ private fun CampoDeDesejo(
     aoEnviar: () -> Unit,
 ) {
     val podeEnviar = texto.trim().length >= DESEJO_MINIMO && !enviando
+    var focado by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 14.dp),
         verticalAlignment = Alignment.Bottom,
@@ -205,7 +206,7 @@ private fun CampoDeDesejo(
                     Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .background(Obsidian.base)
-                        .border(1.dp, Obsidian.borderDim, RoundedCornerShape(8.dp))
+                        .border(1.dp, bordaDoCampo(focado), RoundedCornerShape(8.dp))
                         .padding(horizontal = 10.dp, vertical = 9.dp),
                 ) {
                     if (texto.isEmpty()) {
@@ -220,7 +221,7 @@ private fun CampoDeDesejo(
             modifier = Modifier
                 .weight(1f)
                 .heightIn(max = 96.dp)
-                .onFocusChanged { aoMudarFoco(it.isFocused) },
+                .onFocusChanged { focado = it.isFocused; aoMudarFoco(it.isFocused) },
         )
         Spacer(Modifier.width(8.dp))
         BotaoDeDialogo(

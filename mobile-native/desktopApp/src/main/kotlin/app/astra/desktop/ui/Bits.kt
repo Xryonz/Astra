@@ -166,6 +166,15 @@ fun Modifier.anelDeFoco(
         }
 }
 
+fun bordaDoCampo(focado: Boolean, emRepouso: Color = Obsidian.borderDim): Color =
+    if (focado) Obsidian.accent else emRepouso
+
+@Composable
+fun Modifier.bordaDoCampo(forma: Shape, emRepouso: Color = Obsidian.borderDim): Modifier {
+    var focado by remember { mutableStateOf(false) }
+    return onFocusChanged { focado = it.hasFocus }.border(1.dp, bordaDoCampo(focado, emRepouso), forma)
+}
+
 @Composable
 fun CartaoInterno(
     modifier: Modifier = Modifier,

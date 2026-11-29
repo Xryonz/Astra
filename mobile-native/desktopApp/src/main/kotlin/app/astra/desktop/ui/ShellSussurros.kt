@@ -40,6 +40,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
@@ -108,6 +109,7 @@ internal fun DmList(
             .getOrDefault(emptyList()).map { it.id }.toSet()
     }
     var query by remember { mutableStateOf("") }
+    var focado by remember { mutableStateOf(false) }
     val filtered = if (query.isBlank()) dms else dms.filter { c ->
         val n = c.otherUser?.displayName ?: c.otherUser?.username ?: ""
         n.contains(query.trim(), ignoreCase = true)
@@ -125,7 +127,11 @@ internal fun DmList(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(6.dp))
                         .background(Obsidian.base)
-                        .border(1.dp, Obsidian.borderMid.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
+                        .border(
+                            1.dp,
+                            bordaDoCampo(focado, Obsidian.borderMid.copy(alpha = 0.55f)),
+                            RoundedCornerShape(6.dp),
+                        )
                         .padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -143,7 +149,10 @@ internal fun DmList(
                     }
                 }
             },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 8.dp)
+                .onFocusChanged { focado = it.isFocused },
         )
         if (filtered.isEmpty()) {
             Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {

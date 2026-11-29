@@ -55,6 +55,7 @@ import app.astra.desktop.ui.theme.Text
 import app.astra.mobile.core.network.dto.RoleDto
 import app.astra.mobile.core.network.dto.RoleRequest
 import app.astra.mobile.core.network.dto.ServerMemberDto
+import com.composables.icons.lucide.ChevronLeft
 import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Plus
@@ -275,19 +276,21 @@ private fun RoleEditor(
     var msg by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
 
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        val src = remember { MutableInteractionSource() }
-        val hov by src.collectIsHoveredAsState()
-        Text(
-            "‹ voltar",
-            style = TextStyle(color = if (hov) Obsidian.text1 else Obsidian.text3, fontSize = 12.sp),
-            modifier = Modifier
-                .clickScale(src, formaDoFoco = RoundedCornerShape(7.dp))
-                .clip(RoundedCornerShape(7.dp))
-                .hoverable(src)
-                .clickable(interactionSource = src, indication = null, onClick = onBack)
-                .padding(horizontal = 8.dp, vertical = 5.dp),
-        )
+    val src = remember { MutableInteractionSource() }
+    val hov by src.collectIsHoveredAsState()
+    val corDoVoltar = if (hov) Obsidian.text1 else Obsidian.text3
+    Row(
+        Modifier
+            .clickScale(src, formaDoFoco = RoundedCornerShape(7.dp))
+            .clip(RoundedCornerShape(7.dp))
+            .hoverable(src)
+            .clickable(interactionSource = src, indication = null, onClick = onBack)
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LIcon(Lucide.ChevronLeft, tint = corDoVoltar, size = 12.dp)
+        Spacer(Modifier.width(4.dp))
+        Text("voltar", style = TextStyle(color = corDoVoltar, fontSize = 12.sp))
     }
     Spacer(Modifier.height(14.dp))
 

@@ -44,6 +44,7 @@ import app.astra.mobile.core.network.dto.ServerStickerDto
 import com.composables.icons.lucide.ChartNoAxesColumn
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Paperclip
+import com.composables.icons.lucide.Plus
 import com.composables.icons.lucide.Smile
 import com.composables.icons.lucide.Sticker
 import app.astra.desktop.JanelaDeArquivo
@@ -160,7 +161,7 @@ fun ComposerPlusButton(
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconeDoCompositor("+", tamanho = 17) { open = !open }
+        IconeVetorial(Lucide.Plus, "Mais opções") { open = !open }
         if (open) {
             Popup(
                 popupPositionProvider = AcimaPelaEsquerda,

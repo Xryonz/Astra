@@ -5,10 +5,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,6 +32,8 @@ import app.astra.desktop.ui.theme.DmSerif
 import app.astra.desktop.ui.theme.Obsidian
 import app.astra.desktop.ui.theme.Text
 import app.astra.desktop.ui.theme.Tipo
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Sparkle
 import org.jetbrains.skiko.GraphicsApi
 import kotlin.system.exitProcess
 
@@ -38,6 +42,17 @@ object DesenhoDaJanela {
 
     val peloProcessador: Boolean
         get() = api?.name?.startsWith("SOFTWARE") == true || Arranque.modoSeguro
+}
+
+@Composable
+private fun RowScope.TituloDoAviso() {
+    LIcon(Lucide.Sparkle, tint = Obsidian.accent, size = 14.dp)
+    Spacer(Modifier.width(6.dp))
+    Text(
+        "desenhando pelo processador",
+        style = TextStyle(color = Obsidian.accent, fontSize = 14.sp, fontFamily = DmSerif),
+        modifier = Modifier.weight(1f),
+    )
 }
 
 @Composable
@@ -65,11 +80,7 @@ fun AvisoDeDesenhoPeloProcessador(aoDispensar: () -> Unit) {
             .padding(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "✦ desenhando pelo processador",
-                style = TextStyle(color = Obsidian.accent, fontSize = 14.sp, fontFamily = DmSerif),
-                modifier = Modifier.weight(1f),
-            )
+            TituloDoAviso()
             val src = remember { MutableInteractionSource() }
             Text(
                 "entendi",

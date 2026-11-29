@@ -1,14 +1,24 @@
 package app.astra.desktop.ui
 
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.composables.icons.lucide.Hand
+import com.composables.icons.lucide.Heart
+import com.composables.icons.lucide.Leaf
+import com.composables.icons.lucide.Lightbulb
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Pizza
+import com.composables.icons.lucide.Plane
+import com.composables.icons.lucide.Smile
+import com.composables.icons.lucide.Trophy
 import java.util.Locale
 
-data class CategoriaEmoji(val id: String, val nome: String, val atalho: String, val itens: List<String>)
+data class CategoriaEmoji(val id: String, val nome: String, val atalho: ImageVector, val itens: List<String>)
 
-private fun cat(id: String, nome: String, atalho: String, glifos: String) =
+private fun cat(id: String, nome: String, atalho: ImageVector, glifos: String) =
     CategoriaEmoji(id, nome, atalho, glifos.trim().split(Regex("\\s+")).filter { it.isNotBlank() })
 
 val CATEGORIAS_EMOJI: List<CategoriaEmoji> = listOf(
-    cat("rostos", "rostos", "😀", """
+    cat("rostos", "rostos", Lucide.Smile, """
         😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 🫠 😉 😊 😇 🥰 😍 🤩 😘 😗 😚 😙 🥲
         😋 😛 😜 🤪 😝 🤑 🤗 🤭 🫢 🫣 🤫 🤔 🫡 🤐 🤨 😐 😑 😶 🫥 😏 😒 🙄
         😬 🫨 🤥 😌 😔 😪 🤤 😴 😷 🤒 🤕 🤢 🤮 🤧 🥵 🥶 🥴 😵 🤯 🤠 🥳 🥸
@@ -16,7 +26,7 @@ val CATEGORIAS_EMOJI: List<CategoriaEmoji> = listOf(
         😣 😞 😓 😩 😫 🥱 😤 😡 😠 🤬 😈 👿 💀 ☠️ 💩 🤡 👹 👺 👻 👽 👾 🤖
         😺 😸 😹 😻 😼 😽 🙀 😿 😾 🙈 🙉 🙊
     """),
-    cat("pessoas", "pessoas", "🙌", """
+    cat("pessoas", "pessoas", Lucide.Hand, """
         👋 🤚 🖐 ✋ 🖖 🫱 🫲 🫳 🫴 👌 🤌 🤏 ✌️ 🤞 🫰 🤟 🤘 🤙 👈 👉 👆 🖕
         👇 ☝️ 🫵 👍 👎 ✊ 👊 🤛 🤜 👏 🙌 🫶 👐 🤲 🤝 🙏 ✍️ 💅 🤳 💪 🦾 🦵
         🦿 🦶 👣 👂 🦻 👃 🧠 🫀 🫁 🦷 🦴 👀 👁 👅 👄 🫦 💋 🩸
@@ -25,7 +35,7 @@ val CATEGORIAS_EMOJI: List<CategoriaEmoji> = listOf(
         🧙 🧚 🧛 🧜 🧝 🧞 🧟 🧌 💆 💇 🚶 🧍 🧎 🏃 💃 🕺 🕴 👯 🧖 🧗
         👫 👬 👭 💏 💑 👪 🗣 👤 👥 🫂
     """),
-    cat("natureza", "natureza", "🌿", """
+    cat("natureza", "natureza", Lucide.Leaf, """
         🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐻‍❄️ 🐨 🐯 🦁 🐮 🐷 🐽 🐸 🐵 🙈 🙉 🙊 🐒 🐔
         🐧 🐦 🐤 🐣 🐥 🦆 🦅 🦉 🦇 🐺 🐗 🐴 🦄 🐝 🪱 🐛 🦋 🐌 🐞 🐜 🪰
         🪲 🪳 🦟 🦗 🕷 🕸 🦂 🐢 🐍 🦎 🦖 🦕 🐙 🦑 🦐 🦞 🦀 🐡 🐠 🐟 🐬 🐳
@@ -37,7 +47,7 @@ val CATEGORIAS_EMOJI: List<CategoriaEmoji> = listOf(
         🌪 🌈 ☀️ 🌤 ⛅ 🌥 ☁️ 🌦 🌧 ⛈ 🌩 🌨 ❄️ ☃️ ⛄ 🌬 💨 💧 💦 🫧 ☔ ☂️
         🌊 🌫
     """),
-    cat("comida", "comida", "🍕", """
+    cat("comida", "comida", Lucide.Pizza, """
         🍏 🍎 🍐 🍊 🍋 🍌 🍉 🍇 🍓 🫐 🍈 🍒 🍑 🥭 🍍 🥥 🥝 🍅 🍆 🥑 🥦 🥬
         🥒 🌶 🫑 🌽 🥕 🫒 🧄 🧅 🥔 🍠 🫘 🥐 🥯 🍞 🥖 🥨 🧀 🥚 🍳 🧈 🥞 🧇
         🥓 🥩 🍗 🍖 🦴 🌭 🍔 🍟 🍕 🫓 🥪 🥙 🧆 🌮 🌯 🫔 🥗 🥘 🫕 🥫 🍝 🍜
@@ -45,14 +55,14 @@ val CATEGORIAS_EMOJI: List<CategoriaEmoji> = listOf(
         🍮 🍭 🍬 🍫 🍿 🍩 🍪 🌰 🥜 🍯 🥛 🍼 🫖 ☕ 🍵 🧃 🥤 🧋 🍶 🍺 🍻 🥂
         🍷 🥃 🍸 🍹 🧉 🍾 🧊 🥄 🍴 🍽 🥢 🧂
     """),
-    cat("atividades", "atividades", "⚽", """
+    cat("atividades", "atividades", Lucide.Trophy, """
         ⚽ 🏀 🏈 ⚾ 🥎 🎾 🏐 🏉 🥏 🎱 🪀 🏓 🏸 🏒 🏑 🥍 🏏 🪃 🥅 ⛳ 🪁 🏹
         🎣 🤿 🥊 🥋 🎽 🛹 🛼 🛷 ⛸ 🥌 🎿 ⛷ 🏂 🪂 🏋️ 🤼 🤸 ⛹️ 🤺 🤾 🏌️ 🏇
         🧘 🏄 🏊 🤽 🚣 🧗 🚵 🚴 🏆 🥇 🥈 🥉 🏅 🎖 🏵 🎗 🎫 🎟 🎪 🤹 🎭 🩰
         🎨 🎬 🎤 🎧 🎼 🎹 🥁 🪘 🎷 🎺 🪗 🎸 🪕 🎻 🎲 ♟ 🎯 🎳 🎮 🎰 🧩 🪄
         🎊 🎉 🎈 🎁 🎀 🪅 🪩
     """),
-    cat("viagem", "viagem", "✈️", """
+    cat("viagem", "viagem", Lucide.Plane, """
         🚗 🚕 🚙 🚌 🚎 🏎 🚓 🚑 🚒 🚐 🛻 🚚 🚛 🚜 🦯 🦽 🦼 🛴 🚲 🛵 🏍 🛺
         🚨 🚔 🚍 🚘 🚖 🚡 🚠 🚟 🚃 🚋 🚞 🚝 🚄 🚅 🚈 🚂 🚆 🚇 🚊 🚉 ✈️ 🛫
         🛬 🛩 💺 🛰 🚀 🛸 🚁 🛶 ⛵ 🚤 🛥 🛳 ⛴ 🚢 ⚓ 🪝 ⛽ 🚧 🚦 🚥 🚏 🗺
@@ -60,7 +70,7 @@ val CATEGORIAS_EMOJI: List<CategoriaEmoji> = listOf(
         🏡 🏘 🏚 🏗 🏭 🏢 🏬 🏣 🏤 🏥 🏦 🏨 🏪 🏫 🏩 💒 🏛 ⛪ 🕌 🕍 🛕 🕋
         ⛩ 🛤 🛣 🗾 🎑 🏞 🌅 🌄 🌠 🎇 🎆 🌇 🌆 🏙 🌃 🌌 🌉 🌁
     """),
-    cat("objetos", "objetos", "💡", """
+    cat("objetos", "objetos", Lucide.Lightbulb, """
         ⌚ 📱 📲 💻 ⌨️ 🖥 🖨 🖱 🖲 🕹 🗜 💽 💾 💿 📀 📼 📷 📸 📹 🎥 📽 🎞
         📞 ☎️ 📟 📠 📺 📻 🎙 🎚 🎛 🧭 ⏱ ⏲ ⏰ 🕰 ⌛ ⏳ 📡 🔋 🪫 🔌 💡 🔦
         🕯 🪔 🧯 🛢 💸 💵 💴 💶 💷 🪙 💰 💳 🪪 💎 ⚖️ 🪜 🧰 🪛 🔧 🔨 ⚒ 🛠
@@ -72,7 +82,7 @@ val CATEGORIAS_EMOJI: List<CategoriaEmoji> = listOf(
         📇 🗃 🗳 🗄 📋 📁 📂 🗂 🗞 📰 📓 📔 📒 📕 📗 📘 📙 📚 📖 🔖 🧷 🔗
         📎 🖇 📐 📏 🧮 📌 📍 ✂️ 🖊 🖋 ✒️ 🖌 🖍 📝 ✏️ 🔍 🔎 🔏 🔐 🔒 🔓
     """),
-    cat("simbolos", "símbolos", "💜", """
+    cat("simbolos", "símbolos", Lucide.Heart, """
         ❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 ❣️ 💕 💞 💓 💗 💖 💘 💝 💟 ☮️ ✝️ ☪️
         🕉 ☸️ ✡️ 🔯 🕎 ☯️ ☦️ 🛐 ⛎ ♈ ♉ ♊ ♋ ♌ ♍ ♎ ♏ ♐ ♑ ♒ ♓ 🆔 ⚛️
         🉑 ☢️ ☣️ 📴 📳 🈶 🈚 🈸 🈺 🈷️ ✴️ 🆚 💮 🉐 ㊙️ ㊗️ 🈴 🈵 🈹 🈲 🅰️ 🅱️

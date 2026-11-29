@@ -140,12 +140,13 @@ object GoogleAuthFlow {
             font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
             display:flex;align-items:center;justify-content:center;min-height:100vh}
             .card{text-align:center;padding:44px 52px}
-            .glyph{font-size:46px;color:#d4d8e0;line-height:1;margin-bottom:22px}
+            .glyph{color:#d4d8e0;line-height:1;margin-bottom:22px}
+            .glyph svg{display:block;margin:0 auto;width:46px;height:46px}
             h1{font-weight:300;letter-spacing:5px;font-size:22px;margin-bottom:14px}
             p{font-size:14px;line-height:1.5;max-width:300px;color:$msgColor}
             </style></head>
             <body><div class="card">
-            <div class="glyph">&#10022;</div>
+            <div class="glyph"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg></div>
             <h1>ASTRA</h1>
             <p>$msg</p>
             </div></body></html>

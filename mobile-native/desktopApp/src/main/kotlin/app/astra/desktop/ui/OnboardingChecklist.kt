@@ -30,6 +30,9 @@ import app.astra.desktop.ui.theme.DmSerif
 import app.astra.desktop.ui.theme.Obsidian
 import app.astra.desktop.ui.theme.Text
 import app.astra.desktop.ui.theme.Tipo
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Sparkle
 
 @Composable
 fun FirstStepsCard(
@@ -48,8 +51,10 @@ fun FirstStepsCard(
             .padding(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            LIcon(Lucide.Sparkle, tint = Obsidian.accent, size = 14.dp)
+            Spacer(Modifier.width(6.dp))
             Text(
-                "✦ primeiros passos",
+                "primeiros passos",
                 style = TextStyle(color = Obsidian.accent, fontSize = 14.sp, fontFamily = DmSerif),
                 modifier = Modifier.weight(1f),
             )
@@ -85,7 +90,7 @@ private fun StepRow(done: Boolean, label: String) {
                 drawCircle(color = Obsidian.borderMid, radius = r, style = Stroke(1.4.dp.toPx()))
                 if (fill > 0f) drawCircle(color = Obsidian.success.copy(alpha = fill), radius = r * fill)
             }
-            if (fill > 0.6f) Text("✓", style = TextStyle(color = Obsidian.void, fontSize = 10.sp))
+            if (fill > 0.6f) LIcon(Lucide.Check, tint = Obsidian.void, size = 12.dp, rotulo = "concluído")
         }
         Spacer(Modifier.width(11.dp))
         Text(

@@ -182,7 +182,7 @@ fun EmojiPicker(onPick: (String) -> Unit, personalizados: List<EmojiDto> = empty
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
                 for (c in CATEGORIAS_EMOJI) {
-                    CelulaEmoji(c.atalho, tamanho = 26.dp) {
+                    AbaDaCategoria(c) {
                         escopo.launch {
                             ancoras[c.id]?.let { grade.animateScrollToItem(it) }
                         }
@@ -229,7 +229,25 @@ private fun CelulaEmojiPersonalizado(e: EmojiDto, onClick: () -> Unit) {
 }
 
 @Composable
-private fun CelulaEmoji(glifo: String, tamanho: androidx.compose.ui.unit.Dp = 34.dp, onClick: () -> Unit) {
+private fun CelulaEmoji(glifo: String, onClick: () -> Unit) {
+    MoldeDaCelulaEmoji(34.dp, onClick) {
+        Text(glifo, style = TextStyle(fontSize = 17.sp, color = Obsidian.text1))
+    }
+}
+
+@Composable
+private fun AbaDaCategoria(categoria: CategoriaEmoji, onClick: () -> Unit) {
+    MoldeDaCelulaEmoji(26.dp, onClick) { hov ->
+        LIcon(categoria.atalho, tint = if (hov) Obsidian.text1 else Obsidian.text2, rotulo = categoria.nome)
+    }
+}
+
+@Composable
+private fun MoldeDaCelulaEmoji(
+    tamanho: androidx.compose.ui.unit.Dp,
+    onClick: () -> Unit,
+    conteudo: @Composable (hov: Boolean) -> Unit,
+) {
     val src = remember { MutableInteractionSource() }
     val hov by src.collectIsHoveredAsState()
     Box(
@@ -242,6 +260,6 @@ private fun CelulaEmoji(glifo: String, tamanho: androidx.compose.ui.unit.Dp = 34
             .clickable(interactionSource = src, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(glifo, style = TextStyle(fontSize = 17.sp, color = Obsidian.text1))
+        conteudo(hov)
     }
 }

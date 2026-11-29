@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,6 +42,7 @@ import app.astra.mobile.core.network.dto.ChannelDto
 import app.astra.mobile.core.network.dto.ServerMemberDto
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Phone
+import com.composables.icons.lucide.Volume2
 import app.astra.desktop.ui.theme.Tipo
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -60,10 +62,14 @@ fun VoiceLobby(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(
-            "◉ ${channel.name}",
-            style = TextStyle(color = Obsidian.accent, fontSize = 18.sp, fontFamily = DmSerif),
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            LIcon(Lucide.Volume2, tint = Obsidian.accent, size = 20.dp)
+            Spacer(Modifier.width(6.dp))
+            Text(
+                channel.name,
+                style = TextStyle(color = Obsidian.accent, fontSize = 18.sp, fontFamily = DmSerif),
+            )
+        }
         Spacer(Modifier.height(4.dp))
         Text(
             when (present.size) {

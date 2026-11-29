@@ -59,6 +59,8 @@ import app.astra.mobile.core.network.dto.SetPasswordRequest
 import com.composables.icons.lucide.ChevronDown
 import com.composables.icons.lucide.Info
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Minus
+import com.composables.icons.lucide.Plus
 import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
 
@@ -398,9 +400,11 @@ internal fun InfoNote(title: String, body: String) {
                 style = Tipo.rotulo,
                 modifier = Modifier.weight(1f),
             )
-            Text(
-                if (open) "−" else "+",
-                style = TextStyle(color = Obsidian.text3, fontSize = 13.sp),
+            LIcon(
+                if (open) Lucide.Minus else Lucide.Plus,
+                tint = Obsidian.text3,
+                size = 14.dp,
+                rotulo = if (open) "recolher" else "expandir",
             )
         }
         if (open) {

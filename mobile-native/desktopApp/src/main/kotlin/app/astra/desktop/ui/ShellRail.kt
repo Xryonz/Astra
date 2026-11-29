@@ -99,7 +99,9 @@ import com.composables.icons.lucide.Copy
 import com.composables.icons.lucide.Link
 import com.composables.icons.lucide.LogOut
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Plus
 import com.composables.icons.lucide.Settings
+import com.composables.icons.lucide.Sparkle
 import com.composables.icons.lucide.Trash2
 import com.composables.icons.lucide.UserPlus
 import com.composables.icons.lucide.Users
@@ -461,11 +463,7 @@ private fun CreateServerButton(
             apagada = true,
             aoTocar = { menuOpen = true },
         ) {
-            Text(
-                "+",
-                style = TextStyle(color = Obsidian.text3, fontSize = 20.sp),
-                modifier = Modifier.clearAndSetSemantics { },
-            )
+            LIcon(Lucide.Plus, tint = Obsidian.text3, size = 20.dp, modifier = Modifier.clearAndSetSemantics { })
         }
         if (menuOpen) {
             Popup(
@@ -482,7 +480,10 @@ private fun CreateServerButton(
                         .border(1.dp, Obsidian.borderDim, RoundedCornerShape(10.dp))
                         .padding(4.dp),
                 ) {
-                    CreateMenuRow(glyph = "✦", label = "criar constelação") { menuOpen = false; criando = true }
+                    CreateMenuRow(icon = Lucide.Sparkle, label = "criar constelação") {
+                        menuOpen = false
+                        criando = true
+                    }
                     CreateMenuRow(icon = Lucide.Link, label = "entrar com convite") { menuOpen = false; onOpenJoin() }
                 }
             }
@@ -504,8 +505,7 @@ private fun CreateServerButton(
 @Composable
 private fun CreateMenuRow(
     label: String,
-    glyph: String? = null,
-    icon: ImageVector? = null,
+    icon: ImageVector,
     onClick: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -522,10 +522,7 @@ private fun CreateMenuRow(
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        when {
-            glyph != null -> Text(glyph, style = TextStyle(color = Obsidian.accent, fontSize = 14.sp))
-            icon != null -> LIcon(icon, tint = Obsidian.accent, size = 14.dp)
-        }
+        LIcon(icon, tint = Obsidian.accent, size = 14.dp)
         Spacer(Modifier.width(9.dp))
         Text(label, style = TextStyle(color = if (hovered) Obsidian.text1 else Obsidian.text2, fontSize = 13.sp))
     }

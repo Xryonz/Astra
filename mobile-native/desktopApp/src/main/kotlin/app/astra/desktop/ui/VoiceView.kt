@@ -140,10 +140,14 @@ fun VoiceView(
         Modifier.fillMaxSize().padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            text = "◉ ${channel.name}",
-            style = TextStyle(color = Obsidian.accent, fontSize = 18.sp, fontFamily = DmSerif),
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            LIcon(Lucide.Volume2, tint = Obsidian.accent, size = 20.dp)
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = channel.name,
+                style = TextStyle(color = Obsidian.accent, fontSize = 18.sp, fontFamily = DmSerif),
+            )
+        }
         Spacer(Modifier.height(4.dp))
         val (label, color) = when (val s = status) {
             VoiceStatus.Connecting -> "conectando…" to Obsidian.text3

@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -53,6 +54,10 @@ import app.astra.mobile.core.network.UserApi
 import app.astra.mobile.core.network.dto.InvitePreviewDto
 import app.astra.mobile.core.network.dto.ServerDto
 import app.astra.mobile.core.network.dto.UpdateProfileRequest
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Moon
+import com.composables.icons.lucide.Orbit
+import com.composables.icons.lucide.Sparkle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -209,21 +214,21 @@ private fun SkyStep() {
         )
         Spacer(Modifier.height(22.dp))
         Column(Modifier.width(360.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            SkyTerm("✦", "constelação", "um servidor: a comunidade e quem participa dela.")
-            SkyTerm("◉", "órbita", "um canal dentro de uma constelação.")
-            SkyTerm("☾", "sussurro", "uma conversa direta, no pé do ouvido.")
+            SkyTerm(Lucide.Sparkle, "constelação", "um servidor: a comunidade e quem participa dela.")
+            SkyTerm(Lucide.Orbit, "órbita", "um canal dentro de uma constelação.")
+            SkyTerm(Lucide.Moon, "sussurro", "uma conversa direta, no pé do ouvido.")
         }
     }
 }
 
 @Composable
-private fun SkyTerm(glyph: String, term: String, meaning: String) {
+private fun SkyTerm(icone: ImageVector, term: String, meaning: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(34.dp).clip(CircleShape).background(Obsidian.raised),
             contentAlignment = Alignment.Center,
         ) {
-            Text(glyph, style = TextStyle(color = Obsidian.accent, fontSize = 15.sp))
+            LIcon(icone, tint = Obsidian.accent, size = 16.dp)
         }
         Spacer(Modifier.width(14.dp))
         Column {
@@ -348,7 +353,7 @@ private fun CartaoDeEntrada(nome: String) {
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("✦", style = TextStyle(color = Obsidian.accent, fontSize = 16.sp))
+        LIcon(Lucide.Sparkle, tint = Obsidian.accent, size = 16.dp)
         Spacer(Modifier.width(12.dp))
         Column {
             Text(

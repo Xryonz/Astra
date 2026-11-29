@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
@@ -46,6 +47,7 @@ import app.astra.desktop.ui.theme.EaseOutSoft
 import app.astra.desktop.ui.theme.Obsidian
 import app.astra.desktop.ui.theme.Text
 import app.astra.mobile.core.network.dto.PollDto
+import androidx.compose.foundation.shape.CircleShape
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.X
@@ -131,6 +133,16 @@ fun PollBlock(
 }
 
 @Composable
+private fun PontoDoMeuVoto() {
+    Box(
+        Modifier
+            .size(6.dp)
+            .background(Obsidian.accent, CircleShape)
+            .semantics { contentDescription = "seu voto" },
+    )
+}
+
+@Composable
 private fun PollOptionRow(
     texto: String,
     votos: Int,
@@ -178,7 +190,7 @@ private fun PollOptionRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (votei) {
-                Text("●", style = TextStyle(color = Obsidian.accent, fontSize = 8.sp))
+                PontoDoMeuVoto()
                 Spacer(Modifier.width(7.dp))
             }
             Text(

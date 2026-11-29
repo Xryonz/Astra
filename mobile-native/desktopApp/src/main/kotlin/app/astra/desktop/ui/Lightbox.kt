@@ -12,6 +12,8 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,6 +48,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import app.astra.desktop.ui.theme.EaseOutStd
 import app.astra.desktop.ui.theme.Obsidian
 import app.astra.desktop.ui.theme.Text
+import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.X
 import app.astra.shared.AstraShared
@@ -126,7 +129,7 @@ fun Lightbox(url: String, onClose: () -> Unit) {
                 LightboxAction("abrir no navegador") {
                     runCatching { Desktop.getDesktop().browse(URI(abs)) }
                 }
-                LightboxAction(if (copied) "copiado ✓" else "copiar link") {
+                LightboxAction(if (copied) "copiado" else "copiar link", if (copied) Lucide.Check else null) {
                     clipboard.setText(AnnotatedString(abs))
                     copied = true
                 }
@@ -137,13 +140,11 @@ fun Lightbox(url: String, onClose: () -> Unit) {
 }
 
 @Composable
-private fun LightboxAction(label: String, onClick: () -> Unit) {
+private fun LightboxAction(label: String, icone: ImageVector? = null, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
     val sobre by src.collectIsHoveredAsState()
-    Text(
-        label,
-        style = Tipo.rotulo,
-        modifier = Modifier
+    Row(
+        Modifier
             .clickScale(src, formaDoFoco = RoundedCornerShape(7.dp))
             .clip(RoundedCornerShape(7.dp))
             .background(if (sobre) Obsidian.hover else Obsidian.raised.copy(alpha = 0.85f))
@@ -151,7 +152,14 @@ private fun LightboxAction(label: String, onClick: () -> Unit) {
             .hoverable(src)
             .clickable(interactionSource = src, indication = null, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp),
-    )
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = Tipo.rotulo)
+        if (icone != null) {
+            Spacer(Modifier.width(4.dp))
+            LIcon(icone, tint = Obsidian.text2, size = 12.dp)
+        }
+    }
 }
 
 @Composable

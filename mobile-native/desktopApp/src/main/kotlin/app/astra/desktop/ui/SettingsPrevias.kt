@@ -58,6 +58,8 @@ import app.astra.desktop.ui.theme.EaseOutStd
 import app.astra.desktop.ui.theme.Obsidian
 import app.astra.desktop.ui.theme.Text
 import app.astra.desktop.ui.theme.Tipo
+import com.composables.icons.lucide.Hash
+import com.composables.icons.lucide.Lucide
 import app.astra.mobile.core.network.UserApi
 import app.astra.mobile.core.network.dto.MutualServerDto
 import app.astra.mobile.core.network.dto.ProfileUserDto
@@ -486,7 +488,7 @@ private fun UiSamplePreview(fontSize: FontSizePref, density: DensityPref) {
             Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("#", style = TextStyle(color = Obsidian.text3, fontSize = 15.sp))
+            LIcon(Lucide.Hash, tint = Obsidian.text3, size = 16.dp)
             Spacer(Modifier.width(6.dp))
             Text("geral", style = TextStyle(color = Obsidian.text1, fontSize = 13.sp, fontFamily = DmSerif))
         }

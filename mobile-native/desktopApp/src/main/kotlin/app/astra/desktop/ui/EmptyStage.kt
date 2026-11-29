@@ -27,6 +27,8 @@ import app.astra.desktop.ui.theme.DmMono
 import app.astra.desktop.ui.theme.DmSerif
 import app.astra.desktop.ui.theme.Obsidian
 import app.astra.desktop.ui.theme.Text
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Sparkle
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -89,7 +91,7 @@ private fun OrbitGlyph() {
 
     Box(Modifier.size(118.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(118.dp)) { drawOrbit(volta.value * twoPi, front = false) }
-        Text("✦", style = TextStyle(color = accent.copy(alpha = 0.55f), fontSize = 24.sp))
+        LIcon(Lucide.Sparkle, tint = accent.copy(alpha = 0.55f), size = 20.dp)
         Canvas(Modifier.size(118.dp)) { drawOrbit(volta.value * twoPi, front = true) }
     }
 }
@@ -101,7 +103,7 @@ fun EmptyHint(text: String) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("✦", style = TextStyle(color = Obsidian.borderMid, fontSize = 22.sp))
+        LIcon(Lucide.Sparkle, tint = Obsidian.borderMid, size = 20.dp)
         Spacer(Modifier.height(8.dp))
         Text(text, style = TextStyle(color = Obsidian.text3, fontSize = 13.sp))
     }

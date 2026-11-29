@@ -301,10 +301,10 @@ private fun ColunaDeVinculos(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    globais.forEach { Insignia(it.icon, it.name, it.color) }
+                    globais.forEach { Insignia(it.simbolo, it.name, it.color) }
                     deServidor.forEach { b ->
                         val nome = b.serverName?.let { "${b.name} · $it" } ?: b.name
-                        Insignia(b.icon, nome, b.color)
+                        Insignia(b.simbolo, nome, b.color)
                     }
                 }
             }
@@ -430,7 +430,7 @@ private fun BarraDeNivel(p: ProgressoDto) {
 }
 
 @Composable
-private fun Insignia(icone: String, nome: String, corHex: String?) {
+private fun Insignia(simbolo: String?, nome: String, corHex: String?) {
     val cor = corHex?.removePrefix("#")?.toLongOrNull(16)?.let { Color(0xFF000000 or it) } ?: Obsidian.accent
     Row(
         Modifier
@@ -440,8 +440,8 @@ private fun Insignia(icone: String, nome: String, corHex: String?) {
             .padding(horizontal = 8.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icone.isNotBlank()) {
-            Text(icone, style = TextStyle(fontSize = 12.sp))
+        iconeDeInsignia(simbolo)?.let { icone ->
+            LIcon(icone, tint = cor, size = 12.dp)
             Spacer(Modifier.width(6.dp))
         }
         Text(nome, style = TextStyle(color = Obsidian.text2, fontSize = 11.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)

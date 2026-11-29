@@ -13,6 +13,7 @@ data class BadgeDto(
     val id: String,
     val name: String,
     val icon: String,
+    val simbolo: String? = null,
     val color: String? = null,
     val description: String? = null,
 )
@@ -22,6 +23,7 @@ data class ServerGrantedBadgeDto(
     val badgeId: String,
     val name: String,
     val icon: String,
+    val simbolo: String? = null,
     val color: String? = null,
     val description: String? = null,
     val serverId: String,
@@ -34,6 +36,7 @@ data class ServerBadgeDto(
     val serverId: String,
     val name: String,
     val icon: String,
+    val simbolo: String? = null,
     val color: String? = null,
     val description: String? = null,
     val grantedUserIds: List<String> = emptyList(),

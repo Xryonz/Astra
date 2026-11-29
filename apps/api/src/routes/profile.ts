@@ -9,7 +9,13 @@ import { validate } from '../middleware/validate'
 import { asyncHandler } from '../lib/asyncHandler'
 import { UpdateProfileSchema, RecortarFotoSchema } from '@astra/types'
 import { getUserStatus, setUserOnline, redis, presenceKeys, activityKeys, leAtividade } from '../lib/redis'
-import { persistImagemDeExibicao, isOwnStorageUrl, LADO_DO_BANNER, removeAttachment } from '../lib/storage'
+import {
+  persistImagemDeExibicao,
+  isOwnStorageUrl,
+  LADO_DO_BANNER,
+  removeAttachment,
+  trocaAOriginal,
+} from '../lib/storage'
 import { soltarFotosAntigas } from '../lib/arquivoCompartilhado'
 import { logger } from '../lib/logger'
 import { recortarFoto, AnimacaoGrandeDemais } from '../lib/recorteDeFoto'
@@ -159,12 +165,12 @@ router.patch(
     if (avatarUrl !== undefined) {
       const { url, original } = await persistImagemDeExibicao(avatarUrl)
       update.avatarUrl = url
-      if (original !== null || url !== antes?.avatarUrl) update.avatarFullUrl = original
+      if (trocaAOriginal(url, original, antes?.avatarUrl)) update.avatarFullUrl = original
     }
     if (bannerUrl !== undefined) {
       const { url, original } = await persistImagemDeExibicao(bannerUrl, LADO_DO_BANNER)
       update.bannerUrl = url
-      if (original !== null || url !== antes?.bannerUrl) update.bannerFullUrl = original
+      if (trocaAOriginal(url, original, antes?.bannerUrl)) update.bannerFullUrl = original
     }
     if (bannerColor !== undefined) update.bannerColor = bannerColor
     if (profileTheme !== undefined) update.profileTheme = profileTheme

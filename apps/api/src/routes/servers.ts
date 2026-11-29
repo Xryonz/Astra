@@ -26,7 +26,7 @@ import { AUDIT, audit } from '../lib/audit'
 import { createId } from '../db/cuid'
 import { invalidateMembersCache } from '../lib/membersCache'
 import { redis, presenceKeys } from '../lib/redis'
-import { persistImagemDeExibicao, isOwnStorageUrl, LADO_DO_BANNER } from '../lib/storage'
+import { persistImagemDeExibicao, isOwnStorageUrl, LADO_DO_BANNER, trocaAOriginal } from '../lib/storage'
 import { arquivosDaConstelacao, arquivosDoCanal, removerOsSemUso } from '../lib/arquivoCompartilhado'
 import { logger } from '../lib/logger'
 import { garantirBotNaConstelacao } from '../lib/botMembership'
@@ -323,12 +323,12 @@ serversRouter.patch(
     if (iconUrl !== undefined) {
       const { url, original } = await persistImagemDeExibicao(iconUrl)
       patch.iconUrl = url
-      if (original !== null) patch.iconFullUrl = original
+      if (trocaAOriginal(url, original, antes?.iconUrl)) patch.iconFullUrl = original
     }
     if (bannerUrl !== undefined) {
       const { url, original } = await persistImagemDeExibicao(bannerUrl, LADO_DO_BANNER)
       patch.bannerUrl = url
-      patch.bannerFullUrl = original
+      if (trocaAOriginal(url, original, antes?.bannerUrl)) patch.bannerFullUrl = original
     }
     if (bannerPositionY !== undefined) patch.bannerPositionY = bannerPositionY
     if (bannerScale !== undefined) patch.bannerScale = bannerScale

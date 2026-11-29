@@ -253,6 +253,14 @@ async function reduzirParaExibicao(bruto: Buffer, lado: number): Promise<Buffer 
   }
 }
 
+export function trocaAOriginal(
+  urlNova: string | null,
+  original: string | null,
+  urlAntiga: string | null | undefined,
+): boolean {
+  return original !== null || urlNova !== urlAntiga
+}
+
 export async function persistImagemDeExibicao(
   value: string | null | undefined,
   lado: number = LADO_DE_EXIBICAO,

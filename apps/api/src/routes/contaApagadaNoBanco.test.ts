@@ -29,7 +29,7 @@ vi.mock('../lib/storage', async (importOriginal) => ({
 
 import authRouter from './auth'
 import { db } from '../db'
-import { channels, messages, notifications, refreshTokens, servers, users } from '../db/schema'
+import { channels, messages, notifications, refreshTokens, servers, users, wishingStars } from '../db/schema'
 
 const FOTO = 'https://b/u1-foto.webp'
 const FOTO_GRANDE = 'https://b/u1-foto.png'
@@ -99,6 +99,10 @@ async function semear() {
   await db
     .insert(refreshTokens)
     .values({ id: 'r1', token: 'tk1', userId: 'u1', expiresAt: new Date(Date.now() + 86_400_000), sessionId: 's-u1' })
+  await db.insert(wishingStars).values([
+    { id: 'w1', userId: 'u1', content: 'um desejo da pessoa' },
+    { id: 'w2', userId: 'u2', content: 'um desejo da outra' },
+  ])
 }
 
 describe('apagar a conta num Postgres de verdade', () => {
@@ -151,6 +155,11 @@ describe('apagar a conta num Postgres de verdade', () => {
     })
     const [outro] = await db.select().from(notifications).where(eq(notifications.id, 'n2'))
     expect(outro.payload).toBe(AVISO_DE_OUTRA_PESSOA)
+  })
+
+  it('os desejos da conta saem do mural e os de outra pessoa ficam', async () => {
+    const restantes = await db.select({ id: wishingStars.id }).from(wishingStars)
+    expect(restantes).toEqual([{ id: 'w2' }])
   })
 
   it('as fotos saem do bucket, menos o banner que outra conta também usa', () => {

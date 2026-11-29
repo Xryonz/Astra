@@ -176,6 +176,7 @@ export function createMessagesRouter(io: SocketServer) {
           parentAuthorFont: parentAuthor.displayFont,
           parentNomeGuardado: parent.authorName,
           parentFotoGuardada: parent.authorAvatarUrl,
+          parentApagadaEm: parent.deletedAt,
         })
         .from(messages)
         .innerJoin(users, eq(users.id, messages.authorId))
@@ -201,7 +202,7 @@ export function createMessagesRouter(io: SocketServer) {
         replyTo: r.parentId
           ? {
               id: r.parentId,
-              content: (r.parentContent ?? '').slice(0, 160),
+              content: r.parentApagadaEm ? '' : (r.parentContent ?? '').slice(0, 160),
               authorId: r.parentAuthorId ?? null,
               authorName: r.parentNomeGuardado ?? r.parentAuthorName ?? 'Usuário',
               authorAvatar: fotoViva(r.parentFotoGuardada) ?? r.parentAuthorAvatar ?? null,
@@ -216,6 +217,7 @@ export function createMessagesRouter(io: SocketServer) {
         parentAuthorFont: undefined,
         parentNomeGuardado: undefined,
         parentFotoGuardada: undefined,
+        parentApagadaEm: undefined,
       }))
 
       const withReactions = await attachReactions(shaped.reverse())

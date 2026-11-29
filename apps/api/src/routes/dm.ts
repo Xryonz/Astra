@@ -226,6 +226,7 @@ export function createDMRouter(io: SocketServer) {
           .select({
             id: directMessages.id,
             content: directMessages.content,
+            apagadaEm: directMessages.deletedAt,
             author: {
               id: users.id,
               displayName: users.displayName,
@@ -241,7 +242,7 @@ export function createDMRouter(io: SocketServer) {
             r.id,
             {
               id: r.id,
-              content: r.content.slice(0, 160),
+              content: r.apagadaEm ? '' : r.content.slice(0, 160),
               authorId: r.author.id,
               authorName: r.author.displayName,
               authorAvatar: r.author.avatarUrl,
@@ -391,7 +392,13 @@ export function createDMRouter(io: SocketServer) {
           })
           .from(directMessages)
           .innerJoin(users, eq(users.id, directMessages.senderId))
-          .where(and(eq(directMessages.id, replyToId), eq(directMessages.conversationId, conversationId)))
+          .where(
+            and(
+              eq(directMessages.id, replyToId),
+              eq(directMessages.conversationId, conversationId),
+              isNull(directMessages.deletedAt),
+            ),
+          )
           .limit(1)
         if (r) {
           validReplyToId = r.id

@@ -16,6 +16,7 @@ import {
   servers,
   userBlocks,
   users,
+  wishingStars,
 } from '../db/schema'
 
 export async function constelacoesQueImpedem(userId: string) {
@@ -86,5 +87,6 @@ export async function virarLapide(userId: string, hashConferido: string | null):
   await db.delete(mutedMembers).where(eq(mutedMembers.userId, userId))
   await db.delete(friendships).where(or(eq(friendships.userAId, userId), eq(friendships.userBId, userId)))
   await db.delete(userBlocks).where(or(eq(userBlocks.blockerId, userId), eq(userBlocks.blockedId, userId)))
+  await db.delete(wishingStars).where(eq(wishingStars.userId, userId))
   return [...new Set(apagadas.filter((linha) => linha.revokedAt === null).map(sessaoDaLinha))]
 }

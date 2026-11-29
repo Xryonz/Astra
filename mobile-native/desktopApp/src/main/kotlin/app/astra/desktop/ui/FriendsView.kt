@@ -277,6 +277,7 @@ private fun FriendsList(
     onMessage: (app.astra.mobile.core.network.dto.FriendUserDto) -> Unit,
     onRemove: (String) -> Unit,
 ) {
+    var aRemover by remember { mutableStateOf<FriendDto?>(null) }
     when {
         loading && items.isEmpty() -> AvisoNoCentro("carregando amigos…")
         items.isEmpty() -> EmptyHint("nenhum amigo ainda. Use a aba Adicionar.")
@@ -292,13 +293,25 @@ private fun FriendsList(
                 }
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 12.dp)) {
                     items(items, key = { it.friendshipId }) { f ->
-                        FriendRow(f, onMessage = { onMessage(f.user) }, onRemove = { onRemove(f.friendshipId) })
+                        FriendRow(f, onMessage = { onMessage(f.user) }, onRemove = { aRemover = f })
                     }
                 }
             }
         }
     }
+    aRemover?.let { f ->
+        Confirmacao(
+            titulo = "remover ${f.nomeExibido} dos amigos",
+            consequencia = "os sussurros entre vocês continuam. " +
+                "Para voltar a ser amigos, é preciso um pedido novo, aceito pela outra pessoa.",
+            acao = "remover",
+            aoConfirmar = { aRemover = null; onRemove(f.friendshipId) },
+            aoFechar = { aRemover = null },
+        )
+    }
 }
+
+private val FriendDto.nomeExibido: String get() = user.displayName ?: user.username
 
 private const val VOLTA_DO_PULSO_MS = 2800
 
@@ -306,7 +319,7 @@ private fun respiroDoPulso(volta: Float): Float = 0.85f + 0.15f * FastOutSlowInE
 
 @Composable
 private fun FriendRow(f: FriendDto, onMessage: () -> Unit, onRemove: () -> Unit) {
-    val name = f.user.displayName ?: f.user.username
+    val name = f.nomeExibido
     Row(
         Modifier
             .fillMaxWidth()

@@ -284,6 +284,7 @@ private fun AttachmentBlock(att: AttachmentDto) {
             proporcaoBlur = proporcao ?: 1.5f,
             tocar = tocando,
             aoDescobrirQueAnima = { anima = true },
+            avisarSeGrandeDemais = true,
         )
     } else {
         val src = remember { MutableInteractionSource() }

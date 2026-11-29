@@ -97,6 +97,7 @@ fun Lightbox(url: String, onClose: () -> Unit) {
                 url = abs,
                 contentDescription = null,
                 contentScale = ContentScale.Inside,
+                avisarSeGrandeDemais = true,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(48.dp)

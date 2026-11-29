@@ -2,6 +2,7 @@ package app.astra.desktop.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.IntState
@@ -23,6 +24,7 @@ import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import app.astra.desktop.net.ClienteCompartilhado
@@ -33,6 +35,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.unit.dp
 import app.astra.desktop.ui.theme.Obsidian
+import app.astra.desktop.ui.theme.Text
+import app.astra.desktop.ui.theme.Tipo
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
@@ -103,6 +107,7 @@ fun AstraImage(
     proporcaoBlur: Float = 1.5f,
     tocar: Boolean = true,
     aoDescobrirQueAnima: () -> Unit = {},
+    avisarSeGrandeDemais: Boolean = false,
 ) {
     val reduce = LocalReduceMotion.current
     var anim by remember(url) { mutableStateOf(url?.let { AnimatedImageStore.cached(it) }) }
@@ -130,12 +135,15 @@ fun AstraImage(
                 dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
             )
         }
-        var falhou by remember(url, rodadaDasImagens) { mutableStateOf(false) }
-        if (falhou) {
+        var falha by remember(url, rodadaDasImagens) { mutableStateOf<Throwable?>(null) }
+        if (falha != null) {
             Box(
                 if (contentDescription == null) comBorrao
                 else comBorrao.semantics { this.contentDescription = contentDescription },
-            )
+                contentAlignment = Alignment.Center,
+            ) {
+                if (avisarSeGrandeDemais && falha is ImagemGrandeDemais) AvisoDeImagemGrande()
+            }
         } else {
             AsyncImage(
                 model = url,
@@ -143,10 +151,19 @@ fun AstraImage(
                 modifier = comBorrao,
                 alignment = alignment,
                 contentScale = contentScale,
-                onError = { falhou = true },
+                onError = { falha = it.result.throwable },
             )
         }
     }
+}
+
+@Composable
+private fun AvisoDeImagemGrande() {
+    Text(
+        "Imagem grande demais para abrir.",
+        modifier = Modifier.padding(8.dp),
+        style = Tipo.apoio.copy(textAlign = TextAlign.Center),
+    )
 }
 
 @Composable
@@ -273,7 +290,10 @@ private fun decodeAnimated(
     ativo: () -> Boolean,
 ): AnimatedFrames? = runCatching {
     Data.makeFromBytes(bytes).use { dados ->
-        Codec.makeFromData(dados).use { codec -> quadrosDoCodec(codec, lado, cobrir, ativo) }
+        Codec.makeFromData(dados).use { codec ->
+            val info = codec.imageInfo
+            if (cabeNaMemoria(info.width, info.height)) quadrosDoCodec(codec, lado, cobrir, ativo) else null
+        }
     }
 }.getOrElse { if (it is CancellationException) throw it else null }
 

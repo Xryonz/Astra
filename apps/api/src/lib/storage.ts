@@ -237,7 +237,7 @@ export async function persistDataUri<T extends string | null | undefined>(value:
   return putAttachment(chaveNova(ext), body, outMime)
 }
 
-const LADO_DE_EXIBICAO = 256
+export const LADO_DE_EXIBICAO = 256
 export const LADO_DO_BANNER = 1280
 
 async function reduzirParaExibicao(bruto: Buffer, lado: number): Promise<Buffer | null> {
@@ -256,6 +256,7 @@ async function reduzirParaExibicao(bruto: Buffer, lado: number): Promise<Buffer 
 export async function persistImagemDeExibicao(
   value: string | null | undefined,
   lado: number = LADO_DE_EXIBICAO,
+  guardarOriginal = true,
 ): Promise<{ url: string | null; original: string | null }> {
   if (!value) return { url: value ?? null, original: null }
 
@@ -265,6 +266,7 @@ export async function persistImagemDeExibicao(
   if (bruto) await exigirQueCaiba(bruto)
   const pequeno = bruto && (await reduzirParaExibicao(bruto, lado))
   if (!bruto || !pequeno) return { url: await persistDataUri(value), original: null }
+  if (!guardarOriginal) return { url: await putAttachment(chaveNova('webp'), pequeno, 'image/webp'), original: null }
 
   const [url, original] = await Promise.all([
     putAttachment(chaveNova('webp'), pequeno, 'image/webp'),

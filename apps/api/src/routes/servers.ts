@@ -27,6 +27,8 @@ import { createId } from '../db/cuid'
 import { invalidateMembersCache } from '../lib/membersCache'
 import { redis, presenceKeys } from '../lib/redis'
 import { persistImagemDeExibicao, isOwnStorageUrl, LADO_DO_BANNER } from '../lib/storage'
+import { arquivosDaConstelacao, arquivosDoCanal, removerOsSemUso } from '../lib/arquivoCompartilhado'
+import { logger } from '../lib/logger'
 import { garantirBotNaConstelacao } from '../lib/botMembership'
 import { catalogoDeComandos } from '../lib/bot'
 import { joinedServer, serverGone, leftServer, tirarDaConstelacao } from '../lib/realtime'
@@ -302,6 +304,20 @@ serversRouter.patch(
     if (bannerUrl && !isAllowedIcon(bannerUrl)) return res.status(422).json({ error: 'URL de banner não permitida' })
     if (isBannerTooBig(bannerUrl)) return res.status(413).json({ error: 'Banner muito grande (max 8MB)' })
 
+    const [antes] = await db
+      .select({
+        iconUrl: servers.iconUrl,
+        iconFullUrl: servers.iconFullUrl,
+        bannerUrl: servers.bannerUrl,
+        bannerFullUrl: servers.bannerFullUrl,
+      })
+      .from(servers)
+      .where(eq(servers.id, serverId))
+    const saiu = [
+      ...(iconUrl !== undefined ? [antes?.iconUrl, antes?.iconFullUrl] : []),
+      ...(bannerUrl !== undefined ? [antes?.bannerUrl, antes?.bannerFullUrl] : []),
+    ]
+
     const patch: Record<string, unknown> = {}
     if (name !== undefined) patch.name = name
     if (iconUrl !== undefined) {
@@ -349,6 +365,9 @@ serversRouter.patch(
       metadata: { fields: Object.keys(patch) },
     })
     void constelacaoMudou(serverId)
+    await removerOsSemUso(saiu).catch((e) =>
+      logger.warn('Constelacao', 'o ícone ou o banner antigo ficou no bucket', e),
+    )
     const updated = await serverWithChannelsAndCount(serverId)
     res.json({ data: updated })
   }),
@@ -470,9 +489,13 @@ serversRouter.delete(
       return res.status(403).json({ error: 'Apenas o dono pode excluir o servidor' })
     }
 
+    const arquivos = await arquivosDaConstelacao(serverId)
     serverGone(serverId)
     await db.delete(servers).where(eq(servers.id, serverId))
     res.json({ message: 'Servidor excluído com sucesso' })
+    void removerOsSemUso(arquivos).catch((e) =>
+      logger.warn('Constelacao', 'arquivos da constelação excluída ficaram no bucket', e),
+    )
   }),
 )
 
@@ -827,11 +850,13 @@ channelsRouter.delete(
     if (!m.isOwner && !m.permissions.has(PERMS.MANAGE_CHANNELS))
       return res.status(403).json({ error: 'Sem permissão para excluir canais' })
 
+    const arquivos = await arquivosDoCanal(channelId)
     const r = await db
       .delete(channels)
       .where(and(eq(channels.id, channelId), eq(channels.serverId, serverId)))
       .returning({ id: channels.id, name: channels.name })
     if (r.length === 0) return res.status(404).json({ error: 'Canal não encontrado' })
+    void removerOsSemUso(arquivos).catch((e) => logger.warn('Canal', 'arquivos do canal excluído ficaram no bucket', e))
 
     void audit({
       serverId,

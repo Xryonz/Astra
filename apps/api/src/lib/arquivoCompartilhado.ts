@@ -1,7 +1,8 @@
-import { and, eq, like, notInArray, or } from 'drizzle-orm'
+import { and, eq, like, ne, notInArray, or } from 'drizzle-orm'
 import { db } from '../db'
 import {
   botPersonas,
+  channels,
   directMessages,
   messages,
   roles,
@@ -68,6 +69,55 @@ export async function removerSeNinguemUsa(
 
 export async function removerOsSemUso(urls: Array<string | null | undefined>): Promise<void> {
   for (const url of new Set(urls)) await removerSeNinguemUsa(url)
+}
+
+export function enderecosDosAnexos(linhas: Array<{ attachments: string | null }>): string[] {
+  const enderecos = new Set<string>()
+  for (const { attachments } of linhas) {
+    try {
+      for (const anexo of JSON.parse(attachments || '[]') as Array<{ url?: string; thumbUrl?: string }>) {
+        if (anexo.url) enderecos.add(anexo.url)
+        if (anexo.thumbUrl) enderecos.add(anexo.thumbUrl)
+      }
+    } catch {}
+  }
+  return [...enderecos]
+}
+
+export async function arquivosDoCanal(channelId: string): Promise<string[]> {
+  const linhas = await db
+    .select({ attachments: messages.attachments })
+    .from(messages)
+    .where(and(eq(messages.channelId, channelId), ne(messages.attachments, '[]')))
+  return enderecosDosAnexos(linhas)
+}
+
+export async function arquivosDaConstelacao(serverId: string): Promise<string[]> {
+  const [icones, emojis, figurinhas, sons, cargos, mensagens] = await Promise.all([
+    db
+      .select({
+        iconUrl: servers.iconUrl,
+        iconFullUrl: servers.iconFullUrl,
+        bannerUrl: servers.bannerUrl,
+        bannerFullUrl: servers.bannerFullUrl,
+      })
+      .from(servers)
+      .where(eq(servers.id, serverId)),
+    db.select({ url: serverEmojis.url }).from(serverEmojis).where(eq(serverEmojis.serverId, serverId)),
+    db.select({ url: serverStickers.url }).from(serverStickers).where(eq(serverStickers.serverId, serverId)),
+    db.select({ url: serverSounds.url }).from(serverSounds).where(eq(serverSounds.serverId, serverId)),
+    db.select({ url: roles.iconUrl }).from(roles).where(eq(roles.serverId, serverId)),
+    db
+      .select({ attachments: messages.attachments })
+      .from(messages)
+      .innerJoin(channels, eq(channels.id, messages.channelId))
+      .where(and(eq(channels.serverId, serverId), ne(messages.attachments, '[]'))),
+  ])
+  return [
+    ...icones.flatMap((i) => [i.iconUrl, i.iconFullUrl, i.bannerUrl, i.bannerFullUrl]),
+    ...[...emojis, ...figurinhas, ...sons, ...cargos].map((linha) => linha.url),
+    ...enderecosDosAnexos(mensagens),
+  ].filter((url): url is string => !!url)
 }
 
 export async function soltarFotosAntigas(

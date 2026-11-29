@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNotNull, like, lt, ne, or, sql } from 'drizzle-orm'
 import { db } from '../db'
 import { servers, channels, messages, directMessages, notifications, refreshTokens } from '../db/schema'
-import { removerSeNinguemUsa } from './arquivoCompartilhado'
+import { enderecosDosAnexos, removerSeNinguemUsa } from './arquivoCompartilhado'
 import { logger } from './logger'
 
 const NOTIFICATION_TTL_DAYS = 30
@@ -9,19 +9,6 @@ const UM_DIA_MS = 24 * 60 * 60 * 1000
 const LOTE_DE_APAGADAS = 500
 
 type ComAnexos = { id: string; attachments: string | null }
-
-function enderecosDosAnexos(linhas: ComAnexos[]): Set<string> {
-  const enderecos = new Set<string>()
-  for (const { attachments } of linhas) {
-    try {
-      for (const anexo of JSON.parse(attachments || '[]') as Array<{ url?: string; thumbUrl?: string }>) {
-        if (anexo.url) enderecos.add(anexo.url)
-        if (anexo.thumbUrl) enderecos.add(anexo.thumbUrl)
-      }
-    } catch {}
-  }
-  return enderecos
-}
 
 async function removerArquivosDe(linhas: ComAnexos[], excetoMensagens: string[] = []): Promise<void> {
   for (const url of enderecosDosAnexos(linhas)) {

@@ -10,7 +10,9 @@ import { asyncHandler } from '../lib/asyncHandler'
 import { cargosDoServidorMudaram, cargosDoMembroMudaram } from '../lib/membros'
 import { PERMS, getMemberPerms, parsePermissionsJson, type MemberPerms, type Permission } from '../lib/permissions'
 import { AUDIT, audit } from '../lib/audit'
-import { persistImagemDeExibicao } from '../lib/storage'
+import { LADO_DE_EXIBICAO, persistImagemDeExibicao } from '../lib/storage'
+import { removerOsSemUso } from '../lib/arquivoCompartilhado'
+import { logger } from '../lib/logger'
 
 const HEX = /^#[0-9a-fA-F]{6}$/
 
@@ -23,6 +25,18 @@ const CreateRoleSchema = z.object({
 })
 
 const UpdateRoleSchema = CreateRoleSchema.partial()
+
+async function iconeDoCargo(roleId: string, serverId: string): Promise<string | null> {
+  const [cargo] = await db
+    .select({ iconUrl: roles.iconUrl })
+    .from(roles)
+    .where(and(eq(roles.id, roleId), eq(roles.serverId, serverId)))
+  return cargo?.iconUrl ?? null
+}
+
+async function soltarIcone(url: string | null): Promise<void> {
+  await removerOsSemUso([url]).catch((e) => logger.warn('Cargos', 'o ícone antigo do cargo ficou no bucket', e))
+}
 
 async function canManageRoles(userId: string, serverId: string) {
   const m = await getMemberPerms(userId, serverId)
@@ -86,7 +100,7 @@ rolesRouter.post(
         serverId,
         name: body.name,
         color: body.color ?? null,
-        iconUrl: (await persistImagemDeExibicao(body.iconUrl ?? null)).url,
+        iconUrl: (await persistImagemDeExibicao(body.iconUrl ?? null, LADO_DE_EXIBICAO, false)).url,
         position: (max ?? 0) + 1,
         permissions: JSON.stringify(permsToSet),
         hoist: body.hoist ?? false,
@@ -116,10 +130,13 @@ rolesRouter.patch(
       return res.status(403).json({ error: 'Sem permissão para editar cargos' })
 
     const body = req.body as z.infer<typeof UpdateRoleSchema>
+    const iconeAntigo = body.iconUrl !== undefined ? await iconeDoCargo(roleId, serverId) : null
     const patch: Record<string, unknown> = {}
     if (body.name !== undefined) patch.name = body.name
     if (body.color !== undefined) patch.color = body.color
-    if (body.iconUrl !== undefined) patch.iconUrl = (await persistImagemDeExibicao(body.iconUrl)).url
+    if (body.iconUrl !== undefined) {
+      patch.iconUrl = (await persistImagemDeExibicao(body.iconUrl, LADO_DE_EXIBICAO, false)).url
+    }
     if (body.hoist !== undefined) patch.hoist = body.hoist
     if (body.permissions !== undefined) patch.permissions = JSON.stringify(grantableSubset(actor, body.permissions))
     if (Object.keys(patch).length === 0) return res.status(400).json({ error: 'Nada para atualizar' })
@@ -140,6 +157,7 @@ rolesRouter.patch(
     })
 
     void cargosDoServidorMudaram(serverId)
+    await soltarIcone(iconeAntigo)
     res.json({ data: { ...updated, permissions: safeParseArr(updated.permissions) } })
   }),
 )
@@ -155,12 +173,13 @@ rolesRouter.delete(
     const r = await db
       .delete(roles)
       .where(and(eq(roles.id, roleId), eq(roles.serverId, serverId)))
-      .returning({ id: roles.id })
+      .returning({ id: roles.id, iconUrl: roles.iconUrl })
     if (r.length === 0) return res.status(404).json({ error: 'Cargo não encontrado' })
 
     void audit({ serverId, actorId: req.userId!, action: AUDIT.ROLE_DELETE, targetId: roleId })
 
     void cargosDoServidorMudaram(serverId)
+    await soltarIcone(r[0].iconUrl)
     res.json({ message: 'Cargo excluído' })
   }),
 )

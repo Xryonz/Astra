@@ -8,7 +8,9 @@ import { requireAuth } from '../middleware/auth'
 import { asyncHandler } from '../lib/asyncHandler'
 import { ehDonoDoAstra } from '../lib/donoDoAstra'
 import { personaDoDia, sincronizaPersona, getBotId, type Persona } from '../lib/bot'
-import { persistDataUri, persistImagemDeExibicao } from '../lib/storage'
+import { LADO_DE_EXIBICAO, persistDataUri, persistImagemDeExibicao } from '../lib/storage'
+import { removerOsSemUso } from '../lib/arquivoCompartilhado'
+import { logger } from '../lib/logger'
 
 const router = Router()
 
@@ -98,13 +100,19 @@ router.patch(
     const parsed = AjusteSchema.safeParse(req.body)
     if (!parsed.success) return res.status(400).json({ error: 'Dados inválidos' })
     const corpo = parsed.data
+    const [antes] = await db
+      .select({ avatarUrl: botPersonas.avatarUrl, bannerUrl: botPersonas.bannerUrl })
+      .from(botPersonas)
+      .where(eq(botPersonas.chave, chave))
 
     const patch: Record<string, unknown> = {}
     for (const campo of ['displayName', 'bannerColor', 'bannerScale', 'bannerPositionY'] as const) {
       if (campo in corpo) patch[campo] = corpo[campo]
     }
     if ('avatarUrl' in corpo) {
-      patch.avatarUrl = corpo.avatarUrl ? (await persistImagemDeExibicao(corpo.avatarUrl)).url : null
+      patch.avatarUrl = corpo.avatarUrl
+        ? (await persistImagemDeExibicao(corpo.avatarUrl, LADO_DE_EXIBICAO, false)).url
+        : null
     }
     if ('bannerUrl' in corpo) patch.bannerUrl = corpo.bannerUrl ? await persistDataUri(corpo.bannerUrl) : null
     for (const campo of corpo.limpar ?? []) patch[campo] = null
@@ -120,6 +128,9 @@ router.patch(
       const botId = await getBotId()
       if (botId) await sincronizaPersona(botId)
     }
+    await removerOsSemUso([antes?.avatarUrl, antes?.bannerUrl]).catch((e) =>
+      logger.warn('BotPersona', 'a foto antiga da bot ficou no bucket', e),
+    )
     res.json({ data: await efetiva(chave) })
   }),
 )

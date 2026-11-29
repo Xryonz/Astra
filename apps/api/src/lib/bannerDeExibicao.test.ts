@@ -126,3 +126,22 @@ describe('banner em versão média', () => {
     expect(await persistImagemDeExibicao('', LADO_DO_BANNER)).toEqual({ url: '', original: null })
   })
 })
+
+describe('imagem de exibição sem a original', () => {
+  it('quando quem chama não guarda a original, só a versão reduzida vai para o armazenamento', async () => {
+    const { persistImagemDeExibicao, LADO_DE_EXIBICAO } = await carregarStorageSemBucket()
+    const gravar = vi.spyOn(fs, 'writeFile')
+
+    const { url, original } = await persistImagemDeExibicao(
+      await dataUriDeImagem(600, 600, 'png'),
+      LADO_DE_EXIBICAO,
+      false,
+    )
+    const gravacoes = gravar.mock.calls.length
+    gravar.mockRestore()
+
+    expect(original).toBeNull()
+    expect((await medir(url!)).width).toBe(256)
+    expect(gravacoes).toBe(1)
+  })
+})

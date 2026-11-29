@@ -350,6 +350,7 @@ fun ShellScreen(
         LocalMinhaConta provides MinhaConta(session.userId, state.me?.username),
         LocalCoresDeCargo provides cores,
         LocalAcoesDoPerfil provides acoesDoPerfil,
+        LocalMinhasConstelacoes provides state.servers,
     ) {
     Box(
         Modifier

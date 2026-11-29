@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,6 +67,7 @@ import app.astra.mobile.core.network.XpApi
 import app.astra.mobile.core.network.dto.MutualServerDto
 import app.astra.mobile.core.network.dto.ProfileViewWrapper
 import app.astra.mobile.core.network.dto.ProgressoDto
+import app.astra.mobile.core.network.dto.ServerDto
 import app.astra.mobile.core.network.dto.UserBadgesDto
 import app.astra.mobile.core.network.dto.UserDto
 import com.composables.icons.lucide.Lucide
@@ -80,6 +82,11 @@ val LARGURA_COLUNA_DO_CARTAO = 380.dp
 val ALTURA_PAGINA_PERFIL = 640.dp
 
 private const val ENTRADA_DO_PERFIL_MS = 260
+
+internal val LocalMinhasConstelacoes = compositionLocalOf<List<ServerDto>> { emptyList() }
+
+private fun ServerDto.comoVinculoDe(userId: String) =
+    MutualServerDto(id, name, iconUrl, isGroup, if (ownerId == userId) "OWNER" else "MEMBER")
 
 private fun Modifier.veuNoPe(): Modifier = drawWithContent {
     drawContent()
@@ -104,6 +111,10 @@ fun ProfilePage(
     onClose: () -> Unit,
 ) {
     val koin = GlobalContext.get()
+    val minhasConstelacoes = LocalMinhasConstelacoes.current
+    val constelacoesDaPessoa = remember(minhasConstelacoes, userId) {
+        minhasConstelacoes.map { it.comoVinculoDe(userId) }
+    }
     var data by remember(userId) { mutableStateOf<ProfileViewWrapper?>(null) }
     var progresso by remember(userId) { mutableStateOf<ProgressoDto?>(null) }
     var insignias by remember(userId) { mutableStateOf<UserBadgesDto?>(null) }
@@ -216,7 +227,7 @@ fun ProfilePage(
                             isMe = isMe,
                             amigosEmComum = d.mutualFriends,
                             rostosEmComum = d.mutualFriendsList,
-                            constelacoes = d.mutualServers,
+                            constelacoes = if (isMe) constelacoesDaPessoa else d.mutualServers,
                             progresso = progresso,
                             insignias = insignias,
                             onFechar = { requestClose() },

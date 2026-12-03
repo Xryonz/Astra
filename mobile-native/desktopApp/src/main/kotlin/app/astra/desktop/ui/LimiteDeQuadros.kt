@@ -15,6 +15,7 @@ import org.jetbrains.skia.Canvas
 import org.jetbrains.skiko.SkikoRenderDelegate
 import java.awt.GraphicsDevice
 import java.awt.Window
+import java.util.concurrent.locks.LockSupport
 
 private const val INTERVALO_A_60_NS = 1_000_000_000L / 60
 private const val FOLGA_DO_MONITOR_NS = 1_500_000L
@@ -89,10 +90,11 @@ private class Compasso(private val intervalo: Long, private val relogio: Relogio
     }
 }
 
-private class RelogioPreciso(private val alca: WinNT.HANDLE) {
+private class RelogioPreciso(private val alca: WinNT.HANDLE?) {
     private val prazo = LongByReference()
 
     fun dormir(ns: Long) {
+        if (alca == null) return LockSupport.parkNanos(ns)
         prazo.value = -(ns / NS_POR_TIQUE_DO_RELOGIO)
         if (Temporizador.I?.SetWaitableTimer(alca, prazo, 0, null, null, false) == true) {
             Kernel32.INSTANCE.WaitForSingleObject(alca, WinBase.INFINITE)
@@ -100,13 +102,16 @@ private class RelogioPreciso(private val alca: WinNT.HANDLE) {
     }
 
     fun fechar() {
-        Kernel32.INSTANCE.CloseHandle(alca)
+        alca?.let { Kernel32.INSTANCE.CloseHandle(it) }
     }
 
     companion object {
-        fun abrir(): RelogioPreciso? = runCatching {
-            Temporizador.I?.CreateWaitableTimerExW(null, null, RELOGIO_DE_ALTA_RESOLUCAO, ACESSO_TOTAL_AO_RELOGIO)
-        }.getOrNull()?.let(::RelogioPreciso)
+        fun abrir(): RelogioPreciso? {
+            val temporizador = Temporizador.I ?: return RelogioPreciso(null)
+            return runCatching {
+                temporizador.CreateWaitableTimerExW(null, null, RELOGIO_DE_ALTA_RESOLUCAO, ACESSO_TOTAL_AO_RELOGIO)
+            }.getOrNull()?.let(::RelogioPreciso)
+        }
     }
 }
 

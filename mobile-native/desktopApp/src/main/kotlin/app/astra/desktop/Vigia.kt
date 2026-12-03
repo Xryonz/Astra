@@ -1,6 +1,7 @@
 package app.astra.desktop
 
 import app.astra.desktop.auth.SessionStore
+import com.sun.jna.Platform
 import java.io.File
 import kotlin.concurrent.thread
 import org.koin.core.context.GlobalContext
@@ -95,8 +96,10 @@ object Vigia {
         exitProcess(0)
     }
 
+    private val abridorDePasta = if (Platform.isWindows()) "explorer.exe" else "xdg-open"
+
     private fun abrirPasta() = runCatching {
-        ProcessBuilder("explorer.exe", CrashLog.dataDir().absolutePath).start()
+        ProcessBuilder(abridorDePasta, CrashLog.dataDir().absolutePath).start()
     }
 
     fun reabrir(): Boolean = runCatching {

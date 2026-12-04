@@ -22,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import org.koin.core.context.GlobalContext
 import app.astra.desktop.ui.theme.EaseOutStd
@@ -35,6 +36,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,14 +49,24 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
 import app.astra.desktop.ui.DesktopAvatar
 import app.astra.desktop.ui.LIcon
+import app.astra.desktop.ui.UnreadCountBadge
 import app.astra.desktop.ui.clickable
 import app.astra.desktop.ui.theme.Obsidian
 import app.astra.desktop.ui.theme.Text
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.X
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.awt.GraphicsEnvironment
 import java.awt.Toolkit
+import java.util.concurrent.TimeUnit
 import app.astra.desktop.ui.theme.Tipo
 
 data class AvisoNaTela(
@@ -63,6 +76,8 @@ data class AvisoNaTela(
     val trecho: String,
     val avatarUrl: String?,
     val abrir: (() -> Unit)?,
+    val conversa: String? = null,
+    val quantidade: Int = 1,
 )
 
 object AvisosNaTela {
@@ -72,14 +87,38 @@ object AvisosNaTela {
     val saindo = mutableStateListOf<Long>()
     private var proximoId = 0L
 
-    fun mostrar(quem: String, onde: String, trecho: String, avatarUrl: String?, abrir: (() -> Unit)? = null) {
-        while (vivos.count { it.id !in saindo } >= LIMITE) dispensar(vivos.first { it.id !in saindo }.id)
-        vivos.add(AvisoNaTela(proximoId++, quem, onde, trecho, avatarUrl, abrir))
+    fun mostrar(
+        quem: String,
+        onde: String,
+        trecho: String,
+        avatarUrl: String?,
+        abrir: (() -> Unit)? = null,
+        conversa: String? = null,
+    ) {
+        val indice = vivos.indexOfFirst { conversa != null && it.conversa == conversa && it.id !in saindo }
+        if (indice >= 0) {
+            val antigo = vivos[indice]
+            vivos[indice] = antigo.copy(
+                quem = quem,
+                onde = onde,
+                trecho = trecho,
+                avatarUrl = avatarUrl,
+                abrir = abrir,
+                quantidade = antigo.quantidade + 1,
+            )
+        } else {
+            while (vivos.count { it.id !in saindo } >= LIMITE) dispensar(vivos.first { it.id !in saindo }.id)
+            vivos.add(AvisoNaTela(proximoId++, quem, onde, trecho, avatarUrl, abrir, conversa))
+        }
         tocarAvisoDeMensagem()
     }
 
     fun dispensar(id: Long) {
         if (id !in saindo) saindo.add(id)
+    }
+
+    fun dispensarSeNaoMudou(aviso: AvisoNaTela) {
+        if (vivos.any { it.id == aviso.id && it.quantidade == aviso.quantidade }) dispensar(aviso.id)
     }
 
     fun remover(id: Long) {
@@ -92,11 +131,30 @@ private val LARGURA = 340.dp
 private val ALTURA = 84.dp
 private val RESPIRO_ENTRE = 8.dp
 private val MARGEM_DA_TELA = 16.dp
-private val DESLOCAMENTO_DA_ENTRADA = 16.dp
+private val DESLOCAMENTO_DA_ENTRADA = 8.dp
 
 private const val DURACAO_DO_AVISO_MS = 160
 
 private const val SEGUNDOS_NA_TELA = 6
+
+private const val ESPERA_DO_HYPRCTL_SEGUNDOS = 2L
+
+private const val INDICE_DA_RESERVA_EMBAIXO = 3
+
+private suspend fun areaReservadaEmbaixo(): Int = withContext(Dispatchers.IO) {
+    if (!System.getProperty("os.name").orEmpty().startsWith("Linux")) return@withContext 0
+    runCatching {
+        val processo = ProcessBuilder("hyprctl", "monitors", "-j").redirectErrorStream(true).start()
+        if (!processo.waitFor(ESPERA_DO_HYPRCTL_SEGUNDOS, TimeUnit.SECONDS)) {
+            processo.destroyForcibly()
+            return@runCatching 0
+        }
+        val monitores = Json.parseToJsonElement(processo.inputStream.bufferedReader().readText()).jsonArray
+        val monitor = monitores.firstOrNull { it.jsonObject["focused"]?.jsonPrimitive?.boolean == true }
+            ?: monitores.first()
+        monitor.jsonObject["reserved"]?.jsonArray?.get(INDICE_DA_RESERVA_EMBAIXO)?.jsonPrimitive?.int ?: 0
+    }.getOrDefault(0)
+}
 
 @Composable
 fun AvisosDeMensagem() {
@@ -108,6 +166,7 @@ fun AvisosDeMensagem() {
 @Composable
 private fun JanelaDeAviso(aviso: AvisoNaTela, indice: Int) {
     val densidade = androidx.compose.ui.platform.LocalDensity.current
+    val reservaEmbaixo by produceState<Int?>(null) { value = areaReservadaEmbaixo() }
 
     val tela = remember {
         runCatching {
@@ -124,10 +183,11 @@ private fun JanelaDeAviso(aviso: AvisoNaTela, indice: Int) {
     val respiroPx = with(densidade) { RESPIRO_ENTRE.roundToPx() }
     val margemPx = with(densidade) { MARGEM_DA_TELA.roundToPx() }
 
-    val (direita, baixo) = tela ?: run {
+    val (direita, baixoDaTela) = tela ?: run {
         LaunchedEffect(aviso.id) { AvisosNaTela.remover(aviso.id) }
         return
     }
+    val baixo = baixoDaTela - (reservaEmbaixo ?: return)
 
     val x = direita - larguraPx - margemPx
     val y = baixo - margemPx - alturaPx - indice * (alturaPx + respiroPx)
@@ -151,6 +211,14 @@ private fun JanelaDeAviso(aviso: AvisoNaTela, indice: Int) {
 }
 
 @Composable
+private fun ContadorDoAviso(quantidade: Int) {
+    if (quantidade < 2) return
+    Box(Modifier.padding(start = 6.dp).clearAndSetSemantics { contentDescription = "$quantidade mensagens novas" }) {
+        UnreadCountBadge(quantidade, destaque = false)
+    }
+}
+
+@Composable
 private fun avisoSemMovimento(): Boolean {
     val preferencias by remember { GlobalContext.get().get<DesktopPrefs>() }.state.collectAsState()
     return preferencias.reduceMotionEff || !janelaAceitaTransparencia
@@ -165,10 +233,10 @@ private fun CartaoDeAviso(aviso: AvisoNaTela) {
     var chegou by remember { mutableStateOf(parado) }
 
     LaunchedEffect(Unit) { chegou = true }
-    LaunchedEffect(sobMouse) {
+    LaunchedEffect(sobMouse, aviso.quantidade) {
         if (sobMouse) return@LaunchedEffect
         delay(SEGUNDOS_NA_TELA * 1000L)
-        AvisosNaTela.dispensar(aviso.id)
+        AvisosNaTela.dispensarSeNaoMudou(aviso)
     }
     LaunchedEffect(saindo) {
         if (!saindo) return@LaunchedEffect
@@ -223,6 +291,7 @@ private fun CartaoDeAviso(aviso: AvisoNaTela) {
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
+                    ContadorDoAviso(aviso.quantidade)
                     if (aviso.onde.isNotBlank()) {
                         Spacer(Modifier.width(7.dp))
                         Text(

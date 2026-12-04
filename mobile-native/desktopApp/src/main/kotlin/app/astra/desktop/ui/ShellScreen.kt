@@ -282,6 +282,7 @@ fun ShellScreen(
                     onde = "",
                     trecho = msg.content.ifBlank { "enviou um anexo" }.take(140),
                     avatarUrl = msg.author?.avatarUrl,
+                    conversa = msg.conversationId,
                     abrir = {
                         aoPedirJanela()
                         vm.select(Selection.Dms)
@@ -312,6 +313,7 @@ fun ShellScreen(
                     onde = listOfNotNull("#${ev.channelName ?: ch.name}", ev.serverName).joinToString(" · "),
                     trecho = ev.preview.orEmpty().ifBlank { "enviou um anexo" },
                     avatarUrl = ev.authorAvatar,
+                    conversa = ev.channelId,
                     abrir = {
                         aoPedirJanela()
                         estado.servers.firstOrNull { s -> s.channels.any { it.id == ev.channelId } }

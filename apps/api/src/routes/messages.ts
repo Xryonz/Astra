@@ -7,7 +7,6 @@ import { alias } from 'drizzle-orm/pg-core'
 import { channels, servers, serverMembers, messages, users, messageReactions } from '../db/schema'
 import { parseMentions } from '../lib/mentions'
 import { selectAuthorById, selectMemberColor } from '../db/prepared'
-import { getNotifModesFor } from './channelNotifPrefs'
 import { requireAuth } from '../middleware/auth'
 import { validate } from '../middleware/validate'
 import { messageLimiter } from '../middleware/rateLimiter'
@@ -15,8 +14,9 @@ import { asyncHandler } from '../lib/asyncHandler'
 import { SendMessageSchema, EditMessageSchema, MessageCursorSchema } from '@astra/types'
 import { duracaoDoSilencio, getMuteExpiry, isUserMuted, muteUser, trackMessage } from '../lib/spamDetector'
 import { getBotId } from '../lib/bot'
-import { notify, resumoDaMensagem } from '../lib/notifications'
-import { PERMS, getMemberPerms, membrosQueVeemCanal, userCanSeeChannel } from '../lib/permissions'
+import { notify } from '../lib/notifications'
+import { avisarSobreMensagemDeCanal } from '../lib/avisarMensagemDeCanal'
+import { PERMS, getMemberPerms, userCanSeeChannel } from '../lib/permissions'
 import { primeiroAnexoNaoPermitido } from '../lib/storage'
 import { AUDIT, audit } from '../lib/audit'
 import { safeParsePoll } from './polls'
@@ -375,72 +375,14 @@ export function createMessagesRouter(io: SocketServer) {
       setImmediate(() => {
         void (async () => {
           try {
-            const allMembers = await db
-              .select({ userId: serverMembers.userId })
-              .from(serverMembers)
-              .where(eq(serverMembers.serverId, channel.serverId))
-            const memberIds = allMembers.map((m) => m.userId).filter((id) => id !== req.userId)
-            const veem = await membrosQueVeemCanal(channelId, channel.isPrivate, channel.ownerId, memberIds)
-            const notifModes = await getNotifModesFor(channelId, memberIds)
-            const mentionedSet = new Set(mentionedIds)
-            const now = inserted.createdAt.toISOString()
-            const aviso = {
-              channelId,
-              lastMessageAt: now,
-              channelName: channel.channelName,
-              serverName: channel.serverName,
-              authorName: author.displayName || author.username,
-              authorAvatar: author.avatarUrl ?? null,
-              preview: resumoDaMensagem(content, Array.isArray(attachments) ? attachments.length : 0),
-            }
-            for (const userId of memberIds) {
-              if (!veem.has(userId)) continue
-              const mode = notifModes.get(userId) ?? 'all'
-              if (mode === 'mute') continue
-              if (mode === 'mentions' && !mentionedSet.has(userId)) continue
-              io.to(`user:${userId}`).emit('channel_activity', aviso)
-            }
-
-            for (const userId of mentionedIds) {
-              if (userId === req.userId) continue
-              if (notifModes.get(userId) === 'mute') continue
-              io.to(`user:${userId}`).emit('mention', {
-                messageId: inserted.id,
-                channelId,
-                serverId: channel.serverId,
-                serverName: channel.serverName,
-                channelName: channel.channelName,
-                authorName: author.displayName,
-                preview: content.slice(0, 80),
-              })
-              void notify({
-                io,
-                userId,
-                actorId: req.userId!,
-                type: 'mention',
-                payload: {
-                  messageId: inserted.id,
-                  channelId,
-                  serverId: channel.serverId,
-                  serverName: channel.serverName,
-                  channelName: channel.channelName,
-                  authorId: author.id,
-                  authorName: author.displayName,
-                  authorAvatar: author.avatarUrl,
-                  preview: content.slice(0, 140),
-                },
-                push: {
-                  title: `${author.displayName} mencionou você em #${channel.channelName}`,
-                  body: content.slice(0, 140),
-                  url: '/app',
-                  tag: `mention-${channelId}`,
-                  icon: author.avatarUrl ?? undefined,
-                  actionable: true,
-                  channelId,
-                  sender: author.displayName,
-                },
-              }).catch(() => {})
-            }
+            await avisarSobreMensagemDeCanal(io, {
+              canal: channel,
+              autor: author,
+              mensagem: inserted,
+              conteudo: content,
+              quantosAnexos: Array.isArray(attachments) ? attachments.length : 0,
+              mencionados: mentionedIds,
+            })
 
             if (validReplyToId && replyParent && replyParent.authorId !== req.userId) {
               void notify({

@@ -5,6 +5,7 @@ import { env, release } from '../lib/env'
 import { isMailEnabled, mailFalta } from '../lib/mailer'
 import { storageMode, storageFalta } from '../lib/storage'
 import { IA_LIGADA, IA_PROVEDOR } from '../lib/ia'
+import { globalLimiter } from '../middleware/rateLimiter'
 
 const PING_TIMEOUT_MS = 1500
 
@@ -42,7 +43,7 @@ healthRouter.get('/live', (_req, res) => {
   res.json({ status: 'ok', ts: new Date().toISOString() })
 })
 
-healthRouter.get(['/health', '/ready'], async (_req, res) => {
+healthRouter.get(['/health', '/ready'], globalLimiter, async (_req, res) => {
   const [db, rd] = await Promise.all([checkDb(), checkRedis()])
   const ok = db.ok && rd.ok
   res.status(ok ? 200 : 503).json({

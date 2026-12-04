@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { and, eq, or } from 'drizzle-orm'
 import { db } from '../db'
 import { users, dmConversations, directMessages, channels, messages, serverMembers, servers } from '../db/schema'
-import { notify, resumoDaMensagem } from '../lib/notifications'
+import { notify } from '../lib/notifications'
 import { verifyAccessToken } from '../lib/jwt'
 import {
   isSessaoEncerrada,
@@ -59,7 +59,8 @@ async function avisarMinhasConstelacoes(socket: Socket, userId: string, evento: 
     )
 }
 
-import { membrosQueVeemCanal, userCanSeeChannel } from '../lib/permissions'
+import { userCanSeeChannel } from '../lib/permissions'
+import { avisarSobreMensagemDeCanal } from '../lib/avisarMensagemDeCanal'
 import { fichaDoCanal } from '../lib/fichaDoCanal'
 import { identidadeParaGuardar } from '../lib/autorDaMensagem'
 async function userCanAccessChannel(userId: string, channelId: string): Promise<boolean> {
@@ -319,34 +320,21 @@ export function setupSocket(io: Server) {
           setImmediate(() => {
             void (async () => {
               try {
-                const allMembers = await db
-                  .select({ userId: serverMembers.userId })
-                  .from(serverMembers)
-                  .where(eq(serverMembers.serverId, ch.serverId))
-                const now = (inserted.createdAt instanceof Date ? inserted.createdAt : new Date()).toISOString()
-                const outros = allMembers.map((m) => m.userId).filter((id) => id !== userId)
-                const veem = await membrosQueVeemCanal(channelId, ch.isPrivate, ch.ownerId, outros)
-                const aviso = {
-                  channelId,
-                  lastMessageAt: now,
-                  channelName: ch.name,
-                  serverName: ch.serverName,
-                  authorName: author?.displayName || author?.username,
-                  authorAvatar: author?.avatarUrl ?? null,
-                  preview: resumoDaMensagem(trimmed, 0),
-                }
-                for (const id of outros) {
-                  if (!veem.has(id)) continue
-                  io.to(`user:${id}`).emit('channel_activity', aviso)
-                }
-                for (const targetId of mentionedIds) {
-                  if (targetId === userId) continue
-                  io.to(`user:${targetId}`).emit('mention', {
+                await avisarSobreMensagemDeCanal(io, {
+                  canal: {
                     channelId,
-                    messageId: inserted.id,
-                    from: socket.data.username,
-                  })
-                }
+                    channelName: ch.name,
+                    serverId: ch.serverId,
+                    serverName: ch.serverName,
+                    isPrivate: ch.isPrivate,
+                    ownerId: ch.ownerId,
+                  },
+                  autor: author,
+                  mensagem: inserted,
+                  conteudo: trimmed,
+                  quantosAnexos: 0,
+                  mencionados: mentionedIds,
+                })
               } catch (e) {
                 console.error('[fast_send_text/background]', e)
               }
@@ -423,6 +411,9 @@ export function setupSocket(io: Server) {
             )
             .limit(1)
           if (!conv) return safeAck({ ok: false, error: 'Acesso negado' })
+
+          const { spamDetected } = await trackMessage(userId, conversationId)
+          if (spamDetected) return safeAck({ ok: false, error: 'Você está enviando mensagens rápido demais.' })
 
           const receiverId = conv.userAId === userId ? conv.userBId : conv.userAId
           if (await haBloqueio(userId, receiverId)) {

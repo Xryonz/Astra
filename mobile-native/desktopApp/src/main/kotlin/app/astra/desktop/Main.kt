@@ -74,6 +74,7 @@ import app.astra.desktop.ui.vigiarRoteiroDeFluidez
 import app.astra.desktop.ui.LimitandoOsQuadros
 import app.astra.desktop.ui.MedindoCadaQuadro
 import app.astra.desktop.ui.AstraTitleBar
+import app.astra.desktop.ui.FaixaDoCabecalho
 import app.astra.desktop.ui.EmblemaDaBarra
 import app.astra.desktop.ui.LocalFundoLiso
 import app.astra.desktop.ui.LocalReduceMotion
@@ -781,6 +782,7 @@ fun main(args: Array<String>) {
             var missoesOpen by remember { mutableStateOf(false) }
             var notifUnread by remember { mutableStateOf(0) }
             var sinoAteABorda by remember { mutableFloatStateOf(Float.NaN) }
+            val faixaDoCabecalho = remember { FaixaDoCabecalho() }
             fun fecharPaineisDoTopo() {
                 searchOpen = false
                 notifOpen = false
@@ -842,6 +844,7 @@ fun main(args: Array<String>) {
                         onOpenDesejos = { val abrir = !desejosOpen; fecharPaineisDoTopo(); desejosOpen = abrir },
                         aoMedirOSino = { sinoAteABorda = it },
                         atualizacao = updater,
+                        faixa = faixaDoCabecalho,
                     )
                     ServidorAcordandoStrip()
                     if (pedeDesinstalar) PedidoDeDesinstalar(aoDesistir = { pedeDesinstalar = false })
@@ -954,6 +957,7 @@ fun main(args: Array<String>) {
                                             onAbrirMissoes = { fecharPaineisDoTopo(); missoesOpen = true },
                                             onCloseMissoes = { missoesOpen = false },
                                             onNotifUnread = { notifUnread = it },
+                                            faixaDoCabecalho = faixaDoCabecalho,
                                         )
                                     }
                                 }

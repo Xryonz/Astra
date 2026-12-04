@@ -30,6 +30,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -118,6 +119,7 @@ fun ShellScreen(
     onAbrirMissoes: () -> Unit = {},
     onCloseMissoes: () -> Unit = {},
     onNotifUnread: (Int) -> Unit = {},
+    faixaDoCabecalho: FaixaDoCabecalho? = null,
 ) {
     val koin = GlobalContext.get()
     val escopoDaTela = rememberCoroutineScope()
@@ -438,35 +440,48 @@ fun ShellScreen(
             serverSettingsOpen = true
         }
         LaunchedEffect(state.unread) { PulsosJaDados.esquecerOsLidos(state.unread) }
-        val constelacoesComNovidade = remember(state.servers, state.unread, state.mutedServers, state.mutedChannels) {
-            state.servers
-                .filter { s ->
-                    s.id !in state.mutedServers &&
-                        s.channels.any { it.id in state.unread && it.id !in state.mutedChannels }
+        DisposableEffect(faixaDoCabecalho) {
+            val publicada: @Composable () -> Unit = {
+                val faixaVisivel by remember { derivedStateOf { shellVisivel.value > 0.001f } }
+                if (faixaVisivel) {
+                    val constelacoesComNovidade = remember(state.servers, state.unread, state.mutedServers, state.mutedChannels) {
+                        state.servers
+                            .filter { s ->
+                                s.id !in state.mutedServers &&
+                                    s.channels.any { it.id in state.unread && it.id !in state.mutedChannels }
+                            }
+                            .mapTo(HashSet()) { it.id }
+                    }
+                    Box(Modifier.graphicsLayer { alpha = shellVisivel.value }) {
+                        Rail(
+                            servers = state.servers,
+                            selection = state.selection,
+                            myId = session.userId,
+                            mutedServers = state.mutedServers,
+                            sussurroNaoLido = state.dms.any { it.id in state.unread },
+                            constelacoesComNovidade = constelacoesComNovidade,
+                            carregado = !state.loading && state.error == null,
+                            canManageSelected = podeConfigurar,
+                            onOpenServerSettings = abrirConfigDaConstelacao,
+                            onSelect = vm::select,
+                            onLeaveServer = vm::leaveServer,
+                            onDeleteServer = vm::deleteServer,
+                            onCreateServer = vm::createServer,
+                            onToggleServerMute = vm::toggleServerMute,
+                            onMarkServerRead = vm::markServerRead,
+                            onAddMember = vm::addMember,
+                            onJoinInvite = vm::joinByInvite,
+                        )
+                    }
                 }
-                .mapTo(HashSet()) { it.id }
+            }
+            faixaDoCabecalho?.conteudo = publicada
+            onDispose {
+                if (faixaDoCabecalho?.conteudo === publicada) faixaDoCabecalho.conteudo = null
+            }
         }
         Column(Modifier.larguraDaColunaDasOrbitas().fillMaxHeight()) {
         Row(Modifier.weight(1f)) {
-        Rail(
-            servers = state.servers,
-            selection = state.selection,
-            myId = session.userId,
-            mutedServers = state.mutedServers,
-            sussurroNaoLido = state.dms.any { it.id in state.unread },
-            constelacoesComNovidade = constelacoesComNovidade,
-            carregado = !state.loading && state.error == null,
-            canManageSelected = podeConfigurar,
-            onOpenServerSettings = abrirConfigDaConstelacao,
-            onSelect = vm::select,
-            onLeaveServer = vm::leaveServer,
-            onDeleteServer = vm::deleteServer,
-            onCreateServer = vm::createServer,
-            onToggleServerMute = vm::toggleServerMute,
-            onMarkServerRead = vm::markServerRead,
-            onAddMember = vm::addMember,
-            onJoinInvite = vm::joinByInvite,
-        )
         Sidebar(
             selection = state.selection,
             servers = state.servers,
@@ -769,7 +784,6 @@ fun ShellScreen(
 
 internal const val USUARIO_DA_BOT = "astra_bot"
 
-internal val LARGURA_RAIL = 72.dp
 private val LARGURA_SIDEBAR = 260.dp
 private val LARGURA_SIDEBAR_MAXIMA = 320.dp
 private val ONDE_A_SIDEBAR_COMECA_A_CRESCER = 1280.dp
@@ -796,7 +810,7 @@ internal fun bordaDoItem(selecao: Color?, comOMouse: Boolean, emRepouso: Color =
 private fun Modifier.larguraDaColunaDasOrbitas(): Modifier = layout { medivel, limites ->
     val sidebar = (LARGURA_SIDEBAR + (limites.maxWidth.toDp() - ONDE_A_SIDEBAR_COMECA_A_CRESCER) * CRESCIMENTO_DA_SIDEBAR)
         .coerceIn(LARGURA_SIDEBAR, LARGURA_SIDEBAR_MAXIMA)
-    val largura = (LARGURA_RAIL + sidebar).roundToPx().coerceIn(limites.minWidth, limites.maxWidth)
+    val largura = sidebar.roundToPx().coerceIn(limites.minWidth, limites.maxWidth)
     val medido = medivel.measure(limites.copy(minWidth = largura, maxWidth = largura))
     layout(medido.width, medido.height) { medido.place(0, 0) }
 }

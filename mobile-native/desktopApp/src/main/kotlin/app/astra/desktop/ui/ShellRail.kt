@@ -6,8 +6,12 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -33,7 +37,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -46,10 +50,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -61,6 +67,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -105,7 +113,10 @@ import com.composables.icons.lucide.Sparkle
 import com.composables.icons.lucide.Trash2
 import com.composables.icons.lucide.UserPlus
 import com.composables.icons.lucide.Users
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
 import kotlin.math.abs
 
@@ -159,14 +170,14 @@ internal fun Rail(
     val zona = with(LocalDensity.current) { ZONA_DE_ROLAGEM.toPx() }
     val teto = with(LocalDensity.current) { PASSO_DA_ROLAGEM.toPx() }
     val itensAgora by rememberUpdatedState(naOrdem)
-    val comecarOArrasto: (Float) -> Unit = { y ->
+    val comecarOArrasto: (Float) -> Unit = { x ->
         val lista = itensAgora
-        val i = if (lista.size < 2) null else itemSob(estadoDaLista.layoutInfo, y, lista.size)
+        val i = if (lista.size < 2) null else itemSob(estadoDaLista.layoutInfo, x, lista.size)
         if (i != null) {
             arrasto.id = lista[i].id
             arrasto.indice = i
             arrasto.mexeu = false
-            arrasto.pontoY = y
+            arrasto.pontoX = x
         }
     }
     val acompanharOPonteiro = {
@@ -176,7 +187,7 @@ internal fun Rail(
             arrasto.soltar()
         } else {
             arrasto.indice = ondeEstaAgora
-            val alvo = alvoEm(estadoDaLista.layoutInfo, arrasto.pontoY, lista.size)
+            val alvo = alvoEm(estadoDaLista.layoutInfo, arrasto.pontoX, lista.size)
             if (alvo >= 0 && alvo != ondeEstaAgora) {
                 val ids = lista.map { it.id }.toMutableList()
                 ids.add(alvo, ids.removeAt(ondeEstaAgora))
@@ -195,38 +206,38 @@ internal fun Rail(
         if (!arrasto.arrastando) return@LaunchedEffect
         while (true) {
             withFrameNanos { }
-            val altura = estadoDaLista.layoutInfo.viewportSize.height.toFloat()
-            val velocidade = velocidadeDaBorda(arrasto.pontoY, altura, zona, teto)
+            val largura = estadoDaLista.layoutInfo.viewportSize.width.toFloat()
+            val velocidade = velocidadeDaBorda(arrasto.pontoX, largura, zona, teto)
             if (velocidade != 0f) {
                 estadoDaLista.scrollBy(velocidade)
                 acompanharOPonteiro()
             }
         }
     }
-    Column(
-        modifier = Modifier.width(LARGURA_RAIL).fillMaxHeight()
-            .panelSurface(Obsidian.void, 0.72f)
-            .marcoDoTour(Marco.CONSTELACOES),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    val reduzir = LocalReduceMotion.current
+    val escopoDaRoda = rememberCoroutineScope()
+    val densidade = LocalDensity.current
+    val passoDaRoda = with(densidade) { PASSO_DA_RODA.toPx() }
+    val passoDoItem = with(densidade) { (LADO_DO_CARTAO.roundToPx() + ESPACO_ENTRE_ITENS.roundToPx()).toFloat() }
+    val ladoDoItem = with(densidade) { LADO_DO_CARTAO.roundToPx().toFloat() }
+    val indicador = remember { IndicadorComCauda() }
+    val indiceAberto = when (selection) {
+        is Selection.Server -> naOrdem.indexOfFirst { it.id == selection.id }.takeIf { it >= 0 }
+        is Selection.Discover -> naOrdem.size + 1
+        else -> null
+    }
+    LaunchedEffect(indiceAberto, passoDoItem, ladoDoItem, reduzir) {
+        indicador.ir(indiceAberto, passoDoItem, ladoDoItem, reduzir)
+    }
+    Row(
+        modifier = Modifier.fillMaxHeight().marcoDoTour(Marco.CONSTELACOES),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Spacer(Modifier.height(12.dp))
         Box(
-            modifier = Modifier.size(72.dp).drawBehind {
-                drawRect(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            Obsidian.accent.copy(alpha = 0.16f),
-                            Obsidian.accent.copy(alpha = 0.05f),
-                            Color.Transparent,
-                        ),
-                        center = center,
-                        radius = size.minDimension * 0.52f,
-                    ),
-                )
-            },
+            modifier = Modifier.fillMaxHeight().aspectRatio(1f),
             contentAlignment = Alignment.Center,
         ) {
-            Box(Modifier.size(44.dp)) {
+            Box(Modifier.size(TAMANHO_DO_ITEM)) {
                 RailItem(
                     active = selection is Selection.Dms,
                     onClick = { onSelect(Selection.Dms) },
@@ -235,7 +246,7 @@ internal fun Rail(
                     Image(
                         painter = painterResource("astra-glyph.png"),
                         contentDescription = null,
-                        modifier = Modifier.size(26.dp),
+                        modifier = Modifier.size(LADO_DO_GLIFO),
                     )
                 }
                 if (sussurroNaoLido) {
@@ -243,15 +254,18 @@ internal fun Rail(
                 }
             }
         }
-        Box(Modifier.width(1.dp).height(ALTURA_DO_FIO_DE_CIMA).background(corDoFio))
-        LazyColumn(
+        Box(Modifier.width(LARGURA_DO_FIO_DA_CASA).height(1.dp).background(corDoFio))
+        LazyRow(
             state = estadoDaLista,
             modifier = Modifier
-                .weight(1f)
+                .weight(1f, fill = false)
+                .fillMaxHeight()
+                .rolagemPelaRoda(estadoDaLista, escopoDaRoda, passoDaRoda)
                 .arrastoDaRail(arrasto, comecarOArrasto, acompanharOPonteiro, soltarOArrasto)
-                .fioDasEstrelas(estadoDaLista, naOrdem.size, corDoFio),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(ESPACO_ENTRE_ITENS),
+                .fioDasEstrelas(estadoDaLista, naOrdem.size, corDoFio)
+                .indicadorDeslizante(indicador, estadoDaLista, passoDoItem),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ESPACO_ENTRE_ITENS),
         ) {
             itemsIndexed(naOrdem, key = { _, srv -> srv.id }) { indice, srv ->
                 var confirmLeave by remember(srv.id) { mutableStateOf(false) }
@@ -265,7 +279,7 @@ internal fun Rail(
                             if (!naMao) return@graphicsLayer
                             val fatia = estadoDaLista.layoutInfo.visibleItemsInfo
                                 .firstOrNull { it.index == indice } ?: return@graphicsLayer
-                            translationY = arrasto.pontoY - (fatia.offset + fatia.size / 2f)
+                            translationX = arrasto.pontoX - (fatia.offset + fatia.size / 2f)
                             scaleX = ESCALA_NA_MAO
                             scaleY = ESCALA_NA_MAO
                         },
@@ -379,11 +393,84 @@ internal fun Rail(
     }
 }
 
-private val TAMANHO_DO_ITEM = 44.dp
+private val TAMANHO_DO_ITEM = 34.dp
+private val LADO_DO_GLIFO = 20.dp
 private val ESPACO_ENTRE_ITENS = 4.dp
 private val ZONA_DE_ROLAGEM = 56.dp
 private val PASSO_DA_ROLAGEM = 9.dp
+private val PASSO_DA_RODA = 40.dp
 private const val ESCALA_NA_MAO = 1.06f
+private const val INDICADOR_MS = 160
+private const val INDICADOR_LENTO_MS = 220
+private const val ALFA_DA_BORDA_DO_CARTAO = 0.55f
+
+private class IndicadorComCauda {
+    val inicio = Animatable(0f)
+    val fim = Animatable(0f)
+    val presenca = Animatable(0f)
+
+    suspend fun ir(indice: Int?, passo: Float, lado: Float, reduzir: Boolean) {
+        coroutineScope {
+            val rapida = tween<Float>(INDICADOR_MS, easing = EaseOutStd)
+            if (indice == null) {
+                if (reduzir) presenca.snapTo(0f) else presenca.animateTo(0f, rapida)
+                return@coroutineScope
+            }
+            val novoInicio = indice * passo
+            val novoFim = novoInicio + lado
+            if (reduzir || presenca.targetValue == 0f) {
+                inicio.snapTo(novoInicio)
+                fim.snapTo(novoFim)
+                if (reduzir) presenca.snapTo(1f) else presenca.animateTo(1f, rapida)
+                return@coroutineScope
+            }
+            val paraAFrente = novoInicio > inicio.value
+            val lenta = tween<Float>(INDICADOR_LENTO_MS, easing = EaseOutStd)
+            launch { inicio.animateTo(novoInicio, if (paraAFrente) lenta else rapida) }
+            launch { fim.animateTo(novoFim, if (paraAFrente) rapida else lenta) }
+            launch { presenca.animateTo(1f, rapida) }
+        }
+    }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+private fun Modifier.rolagemPelaRoda(
+    estado: LazyListState,
+    escopo: CoroutineScope,
+    passo: Float,
+): Modifier = onPointerEvent(PointerEventType.Scroll) { evento ->
+    val toque = evento.changes.firstOrNull() ?: return@onPointerEvent
+    if (toque.isConsumed) return@onPointerEvent
+    val giro = toque.scrollDelta
+    escopo.launch { estado.scrollBy((giro.x + giro.y) * passo) }
+    toque.consume()
+}
+
+private fun Modifier.indicadorDeslizante(
+    indicador: IndicadorComCauda,
+    estado: LazyListState,
+    passo: Float,
+): Modifier = drawBehind {
+    val alfa = indicador.presenca.value
+    if (alfa <= 0f) return@drawBehind
+    val rolagem = estado.firstVisibleItemIndex * passo + estado.firstVisibleItemScrollOffset
+    val lado = LADO_DO_CARTAO.roundToPx().toFloat()
+    val origem = Offset(indicador.inicio.value - rolagem, (size.height - lado) / 2f)
+    val tamanho = Size(indicador.fim.value - indicador.inicio.value, lado)
+    val canto = CornerRadius(CANTO_DO_CARTAO.toPx())
+    val traco = 1.dp.toPx()
+    val meioTraco = traco / 2f
+    clipRect {
+        drawRoundRect(Obsidian.overlay.copy(alpha = alfa), origem, tamanho, canto)
+        drawRoundRect(
+            Obsidian.accent.copy(alpha = ALFA_DA_BORDA_DO_CARTAO * alfa),
+            origem + Offset(meioTraco, meioTraco),
+            Size(tamanho.width - traco, tamanho.height - traco),
+            CornerRadius(canto.x - meioTraco),
+            style = Stroke(traco),
+        )
+    }
+}
 
 private fun naOrdemEscolhida(servers: List<ServerDto>, ordem: List<String>): List<ServerDto> {
     if (ordem.isEmpty() || servers.size < 2) return servers
@@ -398,32 +485,32 @@ private class ArrastoDaRail {
     var id by mutableStateOf<String?>(null)
     var indice by mutableStateOf(-1)
     var mexeu by mutableStateOf(false)
-    var pontoY by mutableStateOf(0f)
+    var pontoX by mutableStateOf(0f)
     val arrastando: Boolean get() = id != null
     fun soltar() {
         id = null
         indice = -1
         mexeu = false
-        pontoY = 0f
+        pontoX = 0f
     }
 }
 
-private fun alvoEm(info: LazyListLayoutInfo, y: Float, quantas: Int): Int {
+private fun alvoEm(info: LazyListLayoutInfo, x: Float, quantas: Int): Int {
     val itens = info.visibleItemsInfo.filter { it.index < quantas }
     if (itens.isEmpty()) return -1
-    return itens.minByOrNull { abs(y - (it.offset + it.size / 2f)) }?.index ?: -1
+    return itens.minByOrNull { abs(x - (it.offset + it.size / 2f)) }?.index ?: -1
 }
 
-private fun itemSob(info: LazyListLayoutInfo, y: Float, quantas: Int): Int? =
+private fun itemSob(info: LazyListLayoutInfo, x: Float, quantas: Int): Int? =
     info.visibleItemsInfo.firstOrNull {
-        it.index < quantas && y >= it.offset && y < it.offset + it.size
+        it.index < quantas && x >= it.offset && x < it.offset + it.size
     }?.index
 
-private fun velocidadeDaBorda(y: Float, altura: Float, zona: Float, teto: Float): Float {
-    if (altura <= 0f || zona <= 0f) return 0f
+private fun velocidadeDaBorda(x: Float, largura: Float, zona: Float, teto: Float): Float {
+    if (largura <= 0f || zona <= 0f) return 0f
     return when {
-        y < zona -> -teto * ((zona - y) / zona).coerceIn(0f, 1f)
-        y > altura - zona -> teto * ((y - (altura - zona)) / zona).coerceIn(0f, 1f)
+        x < zona -> -teto * ((zona - x) / zona).coerceIn(0f, 1f)
+        x > largura - zona -> teto * ((x - (largura - zona)) / zona).coerceIn(0f, 1f)
         else -> 0f
     }
 }
@@ -435,11 +522,11 @@ private fun Modifier.arrastoDaRail(
     aoSoltar: () -> Unit,
 ): Modifier = this.pointerInput(Unit) {
     detectDragGesturesAfterLongPress(
-        onDragStart = { aoComecar(it.y) },
+        onDragStart = { aoComecar(it.x) },
         onDrag = { change, _ ->
             if (arrasto.arrastando) {
                 change.consume()
-                arrasto.pontoY = change.position.y
+                arrasto.pontoX = change.position.x
                 acompanhar()
             }
         },
@@ -467,7 +554,7 @@ private fun CreateServerButton(
         }
         if (menuOpen) {
             Popup(
-                popupPositionProvider = RailMenuBeside,
+                popupPositionProvider = RailMenuAbaixo,
                 onDismissRequest = { menuOpen = false },
                 properties = PopupProperties(focusable = true),
             ) {
@@ -528,37 +615,37 @@ private fun CreateMenuRow(
     }
 }
 
-private object RailMenuBeside : PopupPositionProvider {
+private object RailMenuAbaixo : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
     ): IntOffset = IntOffset(
-        x = (anchorBounds.right + 8).coerceAtMost(windowSize.width - popupContentSize.width).coerceAtLeast(0),
-        y = anchorBounds.top.coerceAtMost(windowSize.height - popupContentSize.height).coerceAtLeast(0),
+        x = anchorBounds.left.coerceAtMost(windowSize.width - popupContentSize.width).coerceAtLeast(0),
+        y = (anchorBounds.bottom + 8).coerceAtMost(windowSize.height - popupContentSize.height).coerceAtLeast(0),
     )
 }
 
 private fun Modifier.fioDasEstrelas(estado: LazyListState, estrelas: Int, cor: Color): Modifier = drawBehind {
     val itens = estado.layoutInfo.visibleItemsInfo
     if (itens.isEmpty()) return@drawBehind
-    val x = size.width / 2f
+    val y = size.height / 2f
     val espessura = 1.dp.toPx()
     fun centro(indice: Int): Float? = itens.firstOrNull { it.index == indice }?.let { it.offset + it.size / 2f }
     val fimSolido = when {
         estrelas == 0 -> 0f
         itens.first().index >= estrelas -> 0f
-        else -> centro(estrelas - 1) ?: size.height
+        else -> centro(estrelas - 1) ?: size.width
     }
-    if (fimSolido > 0f) drawLine(cor, Offset(x, 0f), Offset(x, fimSolido), espessura)
+    if (fimSolido > 0f) drawLine(cor, Offset(0f, y), Offset(fimSolido, y), espessura)
     val descobrir = estrelas + 1
-    val fimTracejado = centro(descobrir) ?: if (itens.last().index < descobrir) size.height else 0f
+    val fimTracejado = centro(descobrir) ?: if (itens.last().index < descobrir) size.width else 0f
     if (fimTracejado > fimSolido) {
         drawLine(
             cor.copy(alpha = cor.alpha * ALFA_DO_FIO_TRACEJADO),
-            Offset(x, fimSolido),
-            Offset(x, fimTracejado),
+            Offset(fimSolido, y),
+            Offset(fimTracejado, y),
             espessura,
             pathEffect = PathEffect.dashPathEffect(floatArrayOf(TRACO_DO_FIO.toPx(), VAO_DO_FIO.toPx())),
         )
@@ -601,10 +688,10 @@ private fun EstrelaDaRail(
         aoFormar()
     }
     val aceso by animateFloatAsState(
-        if (aberta || formando) 1f else 0f,
+        if (formando) 1f else 0f,
         when {
             reduzir -> snap()
-            aberta || formando -> tween(ENTRADA_DO_CARTAO_MS, easing = EaseOutStd)
+            formando -> tween(ENTRADA_DO_CARTAO_MS, easing = EaseOutStd)
             else -> tween(SAIDA_DO_CARTAO_MS)
         },
         label = "cartaoAceso",
@@ -621,7 +708,6 @@ private fun EstrelaDaRail(
     )
     val formaDoCartao = RoundedCornerShape(CANTO_DO_CARTAO)
     val formaDaEstrela = RoundedCornerShape(CANTO_DA_ESTRELA)
-    val acendendo = aberta || formando
     Box(Modifier.size(LADO_DO_CARTAO), contentAlignment = Alignment.Center) {
         if (aceso > 0f) {
             Box(
@@ -629,7 +715,7 @@ private fun EstrelaDaRail(
                     .matchParentSize()
                     .graphicsLayer {
                         alpha = aceso
-                        val escala = if (acendendo) ESCALA_INICIAL + (1f - ESCALA_INICIAL) * aceso else 1f
+                        val escala = if (formando) ESCALA_INICIAL + (1f - ESCALA_INICIAL) * aceso else 1f
                         scaleX = escala
                         scaleY = escala
                     }
@@ -710,11 +796,11 @@ private fun BalaoAoPassar(hovered: Boolean, rotulo: String?) {
     }
 }
 
-private val ALTURA_DO_FIO_DE_CIMA = 15.dp
-private val LADO_DO_CARTAO = 52.dp
-private val LADO_DA_ESTRELA = 42.dp
-private val LADO_DO_DESENHO = 46.dp
-private val CANTO_DO_CARTAO = 14.dp
+private val LARGURA_DO_FIO_DA_CASA = 14.dp
+private val LADO_DO_CARTAO = 42.dp
+private val LADO_DA_ESTRELA = 34.dp
+private val LADO_DO_DESENHO = 38.dp
+private val CANTO_DO_CARTAO = 10.dp
 private val CANTO_DA_ESTRELA = 8.dp
 private val TRACO_DO_FIO = 3.dp
 private val VAO_DO_FIO = 4.dp
@@ -738,9 +824,9 @@ private class BalaoDaRail(private val margem: Int) : PopupPositionProvider {
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
     ): IntOffset = IntOffset(
-        x = (anchorBounds.right + margem).coerceAtMost(windowSize.width - popupContentSize.width).coerceAtLeast(0),
-        y = (anchorBounds.top + anchorBounds.height / 2 - popupContentSize.height / 2)
-            .coerceAtMost(windowSize.height - popupContentSize.height).coerceAtLeast(0),
+        x = (anchorBounds.left + anchorBounds.width / 2 - popupContentSize.width / 2)
+            .coerceAtMost(windowSize.width - popupContentSize.width).coerceAtLeast(0),
+        y = (anchorBounds.bottom + margem).coerceAtMost(windowSize.height - popupContentSize.height).coerceAtLeast(0),
     )
 }
 
@@ -753,18 +839,18 @@ private fun BalaoDoNome(nome: String) {
     }
     val desliza = with(LocalDensity.current) { 6.dp.toPx() }
     val forma = RoundedCornerShape(8.dp)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.graphicsLayer {
             alpha = entrada.value
-            translationX = -(1f - entrada.value) * desliza
+            translationY = -(1f - entrada.value) * desliza
         },
     ) {
-        Canvas(Modifier.size(width = 5.dp, height = 10.dp)) {
+        Canvas(Modifier.size(width = 10.dp, height = 5.dp)) {
             drawPath(
                 Path().apply {
-                    moveTo(size.width, 0f)
-                    lineTo(0f, size.height / 2f)
+                    moveTo(0f, size.height)
+                    lineTo(size.width / 2f, 0f)
                     lineTo(size.width, size.height)
                     close()
                 },

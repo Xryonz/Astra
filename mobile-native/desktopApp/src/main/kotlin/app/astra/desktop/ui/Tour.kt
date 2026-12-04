@@ -101,7 +101,7 @@ private val ESTREIA = listOf(
     PassoDoTour(
         Marco.CONSTELACOES,
         "As constelações",
-        "Cada esfera desta coluna é uma comunidade sua. É por aqui que se troca de lugar, e o " +
+        "Cada esfera desta barra é uma comunidade sua. É por aqui que se troca de lugar, e o " +
             "ponto aceso avisa onde apareceu coisa nova.",
     ),
     PassoDoTour(
@@ -285,7 +285,7 @@ fun TourNaTela(prefs: DesktopPrefs) {
         val larguraDoCartao = with(densidade) { LARGURA_DO_CARTAO.toPx() }
         val folga = with(densidade) { DISTANCIA_DO_CARTAO.toPx() }
         val posicao = remember(buraco, tamanho) {
-            cantoDoCartao(buraco, tamanho, larguraDoCartao, folga)
+            cantoDoCartao(buraco, tamanho, larguraDoCartao, folga, abaixoDoAlvo = passo.marco == Marco.CONSTELACOES)
         }
 
         Box(
@@ -309,15 +309,15 @@ fun TourNaTela(prefs: DesktopPrefs) {
     }
 }
 
-private fun cantoDoCartao(buraco: Rect?, tela: Size, largura: Float, folga: Float): Offset {
+private fun cantoDoCartao(buraco: Rect?, tela: Size, largura: Float, folga: Float, abaixoDoAlvo: Boolean): Offset {
     if (buraco == null || tela == Size.Zero) {
         return Offset((tela.width - largura) / 2f, tela.height * 0.42f)
     }
     val y = (buraco.top).coerceIn(folga, (tela.height - folga * 12f).coerceAtLeast(folga))
     val aDireita = buraco.right + folga
-    if (aDireita + largura + folga <= tela.width) return Offset(aDireita, y)
+    if (!abaixoDoAlvo && aDireita + largura + folga <= tela.width) return Offset(aDireita, y)
     val aEsquerda = buraco.left - folga - largura
-    if (aEsquerda >= folga) return Offset(aEsquerda, y)
+    if (!abaixoDoAlvo && aEsquerda >= folga) return Offset(aEsquerda, y)
     val centrado = ((tela.width - largura) / 2f).coerceAtLeast(folga)
     return Offset(centrado, (buraco.bottom + folga).coerceAtMost(tela.height - folga * 10f))
 }

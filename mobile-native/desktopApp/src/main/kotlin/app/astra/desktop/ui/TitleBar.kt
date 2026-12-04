@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -34,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.findRootCoordinates
@@ -42,6 +44,7 @@ import app.astra.desktop.limitarMaximizadaAAreaUtil
 import java.awt.Frame
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.WindowPlacement
@@ -67,6 +70,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
 
+private val ALTURA_DA_BARRA = 38.dp
+private val ALTURA_DO_CABECALHO = 48.dp
+private val VAO_ARRASTAVEL = 48.dp
+
 @Composable
 fun WindowScope.AstraTitleBar(
     state: WindowState,
@@ -80,44 +87,89 @@ fun WindowScope.AstraTitleBar(
     onOpenDesejos: () -> Unit = {},
     atualizacao: UpdateService? = null,
     aoMedirOSino: (Float) -> Unit = {},
+    faixa: FaixaDoCabecalho? = null,
 ) {
-    WindowDraggableArea {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(38.dp)
-                .background(Obsidian.void),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "Astra",
-                style = TextStyle(color = Obsidian.text3, fontSize = 13.sp, fontFamily = DmSerif),
-                modifier = Modifier.padding(start = 14.dp),
-            )
-            Spacer(Modifier.weight(1f))
-            if (showActions) {
-                atualizacao?.let { PontoDeAtualizacao(it) }
-                TitleBarButton(Lucide.Search, "Buscar", marco = Marco.BUSCA, onClick = onOpenSearch)
-                TitleBarBell(notifUnread, aoMedir = aoMedirOSino, onClick = onOpenNotifications)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(if (showActions) ALTURA_DO_CABECALHO else ALTURA_DA_BARRA)
+            .background(Obsidian.void),
+    ) {
+        WindowDraggableArea(Modifier.fillMaxSize())
+        BarraEmTresPartes(
+            esquerda = {
+                Box(Modifier.fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
+                    Text(
+                        text = "Astra",
+                        style = TextStyle(color = Obsidian.text3, fontSize = 13.sp, fontFamily = DmSerif),
+                        modifier = Modifier.padding(start = 14.dp),
+                    )
+                }
+            },
+            centro = {
+                if (showActions) faixa?.conteudo?.let { conteudo -> Box(Modifier.fillMaxHeight()) { conteudo() } }
+            },
+            direita = {
+                if (showActions) {
+                    atualizacao?.let { PontoDeAtualizacao(it) }
+                    TitleBarButton(Lucide.Search, "Buscar", marco = Marco.BUSCA, onClick = onOpenSearch)
+                    TitleBarBell(notifUnread, aoMedir = aoMedirOSino, onClick = onOpenNotifications)
+                    TitleBarButton(
+                        Lucide.Target,
+                        if (missoesProntas > 0) "Missões: $missoesProntas para resgatar" else "Missões",
+                        aviso = missoesProntas,
+                        onClick = onOpenMissions,
+                    )
+                    TitleBarButton(Lucide.Sparkles, "Estrela dos desejos", onClick = onOpenDesejos)
+                }
+                TitleBarButton(Lucide.Minus, "Minimizar") { state.isMinimized = true }
+                val maximizada = state.placement == WindowPlacement.Maximized
                 TitleBarButton(
-                    Lucide.Target,
-                    if (missoesProntas > 0) "Missões: $missoesProntas para resgatar" else "Missões",
-                    aviso = missoesProntas,
-                    onClick = onOpenMissions,
-                )
-                TitleBarButton(Lucide.Sparkles, "Estrela dos desejos", onClick = onOpenDesejos)
-            }
-            TitleBarButton(Lucide.Minus, "Minimizar") { state.isMinimized = true }
-            val maximizada = state.placement == WindowPlacement.Maximized
-            TitleBarButton(
-                if (maximizada) Lucide.Copy else Lucide.Square,
-                if (maximizada) "Restaurar" else "Maximizar",
-            ) {
-                if (!maximizada) (window as? Frame)?.limitarMaximizadaAAreaUtil()
-                state.placement =
-                    if (maximizada) WindowPlacement.Floating else WindowPlacement.Maximized
-            }
-            TitleBarButton(Lucide.X, "Fechar", hoverColor = Obsidian.danger, onClick = onClose)
+                    if (maximizada) Lucide.Copy else Lucide.Square,
+                    if (maximizada) "Restaurar" else "Maximizar",
+                ) {
+                    if (!maximizada) (window as? Frame)?.limitarMaximizadaAAreaUtil()
+                    state.placement =
+                        if (maximizada) WindowPlacement.Floating else WindowPlacement.Maximized
+                }
+                TitleBarButton(Lucide.X, "Fechar", hoverColor = Obsidian.danger, onClick = onClose)
+            },
+        )
+    }
+}
+
+@Composable
+private fun BarraEmTresPartes(
+    esquerda: @Composable () -> Unit,
+    centro: @Composable () -> Unit,
+    direita: @Composable () -> Unit,
+) {
+    Layout(
+        content = {
+            Box { esquerda() }
+            Box { centro() }
+            Row(verticalAlignment = Alignment.CenterVertically) { direita() }
+        },
+        modifier = Modifier.fillMaxSize(),
+    ) { medidas, restricoes ->
+        val largura = restricoes.maxWidth
+        val altura = restricoes.maxHeight
+        val fixaNaAltura = Constraints(minHeight = altura, maxHeight = altura)
+        val vao = VAO_ARRASTAVEL.roundToPx()
+        val doTexto = medidas[0].measure(fixaNaAltura)
+        val dosBotoes = medidas[2].measure(fixaNaAltura)
+        val inicioLivre = doTexto.width + vao
+        val fimLivre = largura - dosBotoes.width - vao
+        val dasConstelacoes = medidas[1].measure(
+            fixaNaAltura.copy(maxWidth = (fimLivre - inicioLivre).coerceAtLeast(0)),
+        )
+        val x = ((largura - dasConstelacoes.width) / 2)
+            .coerceAtMost(fimLivre - dasConstelacoes.width)
+            .coerceAtLeast(inicioLivre)
+        layout(largura, altura) {
+            doTexto.place(0, 0)
+            dasConstelacoes.place(x, 0)
+            dosBotoes.place(largura - dosBotoes.width, 0)
         }
     }
 }

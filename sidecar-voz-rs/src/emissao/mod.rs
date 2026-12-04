@@ -1,6 +1,10 @@
+#[cfg(windows)]
 mod laco;
+#[cfg(windows)]
 mod ritmo;
+#[cfg(windows)]
 mod ritmo_que_cabe;
+#[cfg(windows)]
 mod troca;
 
 use crate::entrega::Entrega;
@@ -26,6 +30,17 @@ pub struct Emissor {
 }
 
 impl Emissor {
+    #[cfg(not(windows))]
+    pub fn ligar(
+        _pedido: PedidoDeTela,
+        _fonte: NativeVideoSource,
+        _escritor: Arc<Escritor>,
+        _entrega: Option<Entrega>,
+    ) -> Result<Self, String> {
+        Err("transmitir a tela ainda não funciona neste sistema".into())
+    }
+
+    #[cfg(windows)]
     pub fn ligar(
         pedido: PedidoDeTela,
         fonte: NativeVideoSource,

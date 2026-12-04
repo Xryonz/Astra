@@ -1,18 +1,24 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::todo, clippy::unimplemented, clippy::unreachable)]
+#![cfg_attr(not(windows), allow(dead_code))]
 
 mod aparelhos;
 mod base64;
+#[cfg_attr(not(windows), path = "com_sem_windows.rs")]
 mod com;
 mod despacho;
 mod emissao;
 mod entrega;
+#[cfg_attr(not(windows), path = "ferramentas_sem_windows.rs")]
 mod ferramentas;
 mod ponte;
 mod recepcao;
 mod registro_do_webrtc;
 mod sala;
+#[cfg_attr(not(windows), path = "tela_sem_windows.rs")]
 mod tela;
+#[cfg(windows)]
 mod video;
+#[cfg_attr(not(windows), path = "vigilia_sem_windows.rs")]
 mod vigilia;
 
 use despacho::Resultado;

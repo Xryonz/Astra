@@ -28,12 +28,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import app.astra.desktop.ui.theme.Text
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,7 +44,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -62,6 +63,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.text.TextLayoutResult
+import app.astra.desktop.ui.theme.EaseOutStd
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.astra.desktop.auth.AuthRepository
@@ -179,8 +186,6 @@ fun LoginScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.padding(horizontal = 28.dp),
             ) {
-                RotatingStarsLogo(LocalReduceMotion.current, diameter = 132.dp, planetRes = "astra-glyph.png")
-                Spacer(Modifier.height(10.dp))
                 Text(
                     text = "ASTRA",
                     style = TextStyle(
@@ -270,12 +275,7 @@ fun LoginScreen(
                 }
                 Spacer(Modifier.height(18.dp))
                 SubmitButton(
-                    text = when {
-                        loading && mode == AuthMode.LOGIN -> "entrando…"
-                        loading -> "criando…"
-                        mode == AuthMode.LOGIN -> "ENTRAR"
-                        else -> "CRIAR CONTA"
-                    },
+                    text = if (mode == AuthMode.LOGIN) "ENTRAR" else "CRIAR CONTA",
                     enabled = !loading && allOk,
                     loading = loading,
                     onClick = ::submit,
@@ -401,7 +401,12 @@ private fun GoogleButton(loading: Boolean, enabled: Boolean, onClick: () -> Unit
 }
 
 private const val LAST_EMAIL_KEY = "lastEmail"
-private const val VOLTA_DA_VARREDURA_DO_ENTRAR_MS = 1100
+private const val MORFOSE_DO_ENTRAR_MS = 220
+private const val VOLTA_DO_GIRO_DO_ENTRAR_MS = 900
+private const val GRAUS_DA_VOLTA = 360f
+private val ALTURA_DO_ENTRAR = 42.dp
+private val CANTO_DO_ENTRAR = 10.dp
+private val ESTRELA_DO_ENTRAR = 8.dp
 
 private fun capsLockOn(): Boolean = runCatching {
     Toolkit.getDefaultToolkit().getLockingKeyState(AwtKeyEvent.VK_CAPS_LOCK)
@@ -428,6 +433,9 @@ private fun EditorialField(
         Spacer(Modifier.height(6.dp))
         val shape = RoundedCornerShape(10.dp)
         var focused by remember { mutableStateOf(false) }
+        var disposicao by remember { mutableStateOf<TextLayoutResult?>(null) }
+        var larguraDaCaixa by remember { mutableStateOf(0) }
+        val disposicaoDasEstrelas = disposicao.seCabeEmEstrelas(password, reveal, larguraDaCaixa)
         BasicTextField(
             value = value,
             onValueChange = { onValue(it.take(200)) },
@@ -446,7 +454,11 @@ private fun EditorialField(
             keyboardOptions = KeyboardOptions(
                 keyboardType = if (password) KeyboardType.Password else KeyboardType.Email,
             ),
-            textStyle = TextStyle(color = Obsidian.text1, fontSize = 15.sp),
+            textStyle = TextStyle(
+                color = if (disposicaoDasEstrelas != null) Color.Transparent else Obsidian.text1,
+                fontSize = 15.sp,
+            ),
+            onTextLayout = aoDispor(password) { disposicao = it },
             cursorBrush = SolidColor(Obsidian.accent),
             decorationBox = { inner ->
                 Row(
@@ -458,7 +470,12 @@ private fun EditorialField(
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.weight(1f)) { inner() }
+                    Box(Modifier.weight(1f).medirLargura(password) { larguraDaCaixa = it }) {
+                        inner()
+                        if (disposicaoDasEstrelas != null) {
+                            EstrelasDaSenha(value.length, disposicaoDasEstrelas, Modifier.matchParentSize())
+                        }
+                    }
                     if (onToggleReveal != null) {
                         Spacer(Modifier.width(8.dp))
                         val olho = remember { MutableInteractionSource() }
@@ -492,47 +509,66 @@ private fun EditorialField(
 private fun SubmitButton(text: String, enabled: Boolean, loading: Boolean, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    val shape = RoundedCornerShape(10.dp)
     val reduce = LocalReduceMotion.current
-    val sweep = if (!loading || reduce) 0f else faseDeEnfeite(VOLTA_DA_VARREDURA_DO_ENTRAR_MS, repouso = 0f).value
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .veuDoAperto(interaction, forma = shape, corDoVeu = Obsidian.void)
-            .clip(shape)
-            .background(
-                when {
-                    !enabled -> Obsidian.raised
-                    hovered -> Color.White
-                    else -> Obsidian.text1
-                },
-            )
-            .then(
-                if (!loading) Modifier else Modifier.drawBehind {
-                    val bandW = size.width * 0.32f
-                    val x = -bandW + (size.width + bandW) * sweep
-                    drawRect(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                Obsidian.text1.copy(alpha = 0.5f),
-                                Color.Transparent,
-                            ),
-                            startX = x,
-                            endX = x + bandW,
-                        ),
-                    )
-                },
-            )
-            .border(1.dp, if (enabled) Color.Transparent else Obsidian.borderMid, shape)
-            .hoverable(interaction)
-            .clickable(enabled = enabled, interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(vertical = 13.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Crossfade(targetState = text, animationSpec = tween(if (reduce) 0 else 220), label = "submitLabel") { t ->
+    val giro = if (!loading || reduce) null else faseDeEnfeite(VOLTA_DO_GIRO_DO_ENTRAR_MS, repouso = 0f)
+    val caminho = remember { Path() }
+    val duracao = if (reduce) 0 else MORFOSE_DO_ENTRAR_MS
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val largura by animateDpAsState(
+            targetValue = if (loading) ALTURA_DO_ENTRAR else maxWidth,
+            animationSpec = tween(duracao, easing = EaseOutStd),
+            label = "larguraDoEntrar",
+        )
+        val raio by animateDpAsState(
+            targetValue = if (loading) ALTURA_DO_ENTRAR / 2 else CANTO_DO_ENTRAR,
+            animationSpec = tween(duracao, easing = EaseOutStd),
+            label = "raioDoEntrar",
+        )
+        val shape = RoundedCornerShape(raio)
+        Box(
+            modifier = Modifier
+                .width(largura)
+                .height(ALTURA_DO_ENTRAR)
+                .veuDoAperto(interaction, forma = shape, corDoVeu = Obsidian.void)
+                .clip(shape)
+                .background(
+                    when {
+                        !enabled -> Obsidian.raised
+                        hovered -> Color.White
+                        else -> Obsidian.text1
+                    },
+                )
+                .border(1.dp, if (enabled) Color.Transparent else Obsidian.borderMid, shape)
+                .hoverable(interaction)
+                .clickable(enabled = enabled, interactionSource = interaction, indication = null, onClick = onClick)
+                .semantics { if (loading) contentDescription = "${text.lowercase()}, em andamento" },
+            contentAlignment = Alignment.Center,
+        ) {
+            Crossfade(
+                targetState = loading,
+                modifier = Modifier.fillMaxSize(),
+                animationSpec = tween(duracao),
+                label = "submitLabel",
+            ) { carregando -> ConteudoDoEntrar(carregando, text, enabled, giro, caminho) }
+        }
+    }
+}
+
+@Composable
+private fun ConteudoDoEntrar(carregando: Boolean, text: String, enabled: Boolean, giro: State<Float>?, caminho: Path) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        if (carregando) {
+            Canvas(Modifier.size(ESTRELA_DO_ENTRAR * 2)) {
+                rotate((giro?.value ?: 0f) * GRAUS_DA_VOLTA) {
+                    estrelaDeQuatroPontas(center, ESTRELA_DO_ENTRAR.toPx(), Obsidian.text1, caminho)
+                }
+            }
+        } else {
             Text(
-                text = t,
+                text = text,
+                modifier = Modifier.wrapContentWidth(unbounded = true),
+                maxLines = 1,
+                softWrap = false,
                 style = TextStyle(
                     color = if (enabled) Obsidian.void else Obsidian.text3,
                     fontSize = 13.sp,

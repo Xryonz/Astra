@@ -23,6 +23,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import org.koin.core.context.GlobalContext
+import app.astra.desktop.ui.theme.EaseOutStd
+import app.astra.desktop.prefs.DesktopPrefs
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,16 +69,22 @@ object AvisosNaTela {
     private const val LIMITE = 3
 
     val vivos = mutableStateListOf<AvisoNaTela>()
+    val saindo = mutableStateListOf<Long>()
     private var proximoId = 0L
 
     fun mostrar(quem: String, onde: String, trecho: String, avatarUrl: String?, abrir: (() -> Unit)? = null) {
-        while (vivos.size >= LIMITE) vivos.removeAt(0)
+        while (vivos.count { it.id !in saindo } >= LIMITE) dispensar(vivos.first { it.id !in saindo }.id)
         vivos.add(AvisoNaTela(proximoId++, quem, onde, trecho, avatarUrl, abrir))
         tocarAvisoDeMensagem()
     }
 
     fun dispensar(id: Long) {
+        if (id !in saindo) saindo.add(id)
+    }
+
+    fun remover(id: Long) {
         vivos.removeAll { it.id == id }
+        saindo.remove(id)
     }
 }
 
@@ -79,6 +92,9 @@ private val LARGURA = 340.dp
 private val ALTURA = 84.dp
 private val RESPIRO_ENTRE = 8.dp
 private val MARGEM_DA_TELA = 16.dp
+private val DESLOCAMENTO_DA_ENTRADA = 16.dp
+
+private const val DURACAO_DO_AVISO_MS = 160
 
 private const val SEGUNDOS_NA_TELA = 6
 
@@ -108,17 +124,21 @@ private fun JanelaDeAviso(aviso: AvisoNaTela, indice: Int) {
     val respiroPx = with(densidade) { RESPIRO_ENTRE.roundToPx() }
     val margemPx = with(densidade) { MARGEM_DA_TELA.roundToPx() }
 
-    val (direita, baixo) = tela ?: return
+    val (direita, baixo) = tela ?: run {
+        LaunchedEffect(aviso.id) { AvisosNaTela.remover(aviso.id) }
+        return
+    }
 
     val x = direita - larguraPx - margemPx
     val y = baixo - margemPx - alturaPx - indice * (alturaPx + respiroPx)
 
+    val posicao = WindowPosition(with(densidade) { x.toDp() }, with(densidade) { y.toDp() })
+    val estado = rememberWindowState(position = posicao, size = DpSize(LARGURA, ALTURA))
+    LaunchedEffect(posicao) { estado.position = posicao }
+
     Window(
-        onCloseRequest = { AvisosNaTela.dispensar(aviso.id) },
-        state = rememberWindowState(
-            position = WindowPosition(with(densidade) { x.toDp() }, with(densidade) { y.toDp() }),
-            size = DpSize(LARGURA, ALTURA),
-        ),
+        onCloseRequest = { AvisosNaTela.remover(aviso.id) },
+        state = estado,
         undecorated = true,
         transparent = janelaAceitaTransparencia,
         resizable = false,
@@ -131,27 +151,51 @@ private fun JanelaDeAviso(aviso: AvisoNaTela, indice: Int) {
 }
 
 @Composable
+private fun avisoSemMovimento(): Boolean {
+    val preferencias by remember { GlobalContext.get().get<DesktopPrefs>() }.state.collectAsState()
+    return preferencias.reduceMotionEff || !janelaAceitaTransparencia
+}
+
+@Composable
 private fun CartaoDeAviso(aviso: AvisoNaTela) {
     val fonte = remember { MutableInteractionSource() }
     val sobMouse by fonte.collectIsHoveredAsState()
+    val parado = avisoSemMovimento()
+    val saindo = aviso.id in AvisosNaTela.saindo
+    var chegou by remember { mutableStateOf(parado) }
 
+    LaunchedEffect(Unit) { chegou = true }
     LaunchedEffect(sobMouse) {
         if (sobMouse) return@LaunchedEffect
         delay(SEGUNDOS_NA_TELA * 1000L)
         AvisosNaTela.dispensar(aviso.id)
     }
+    LaunchedEffect(saindo) {
+        if (!saindo) return@LaunchedEffect
+        if (!parado) delay(DURACAO_DO_AVISO_MS.toLong())
+        AvisosNaTela.remover(aviso.id)
+    }
 
     val realce = animateFloatAsState(if (sobMouse) 1f else 0f, tween(140), label = "realceDoAviso")
+    val presenca by animateFloatAsState(
+        targetValue = if (chegou && !saindo) 1f else 0f,
+        animationSpec = tween(if (parado) 0 else DURACAO_DO_AVISO_MS, easing = EaseOutStd),
+        label = "presencaDoAviso",
+    )
 
     Box(
         Modifier
             .fillMaxSize()
+            .graphicsLayer {
+                alpha = presenca
+                translationX = (1f - presenca) * DESLOCAMENTO_DA_ENTRADA.toPx()
+            }
             .clip(RoundedCornerShape(10.dp))
             .background(Obsidian.overlay)
             .border(1.dp, Obsidian.borderDim, RoundedCornerShape(10.dp))
             .hoverable(fonte)
             .let {
-                if (aviso.abrir == null) it
+                if (aviso.abrir == null || saindo) it
                 else it.clickable(interactionSource = fonte, indication = null) {
                     aviso.abrir.invoke()
                     AvisosNaTela.dispensar(aviso.id)

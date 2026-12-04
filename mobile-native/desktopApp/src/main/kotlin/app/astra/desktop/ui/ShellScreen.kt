@@ -680,10 +680,11 @@ fun ShellScreen(
             )
         }
 
+        val reduzirNosOverlays = LocalReduceMotion.current
         AnimatedVisibility(
             visible = paletteOpen,
-            enter = fadeIn(tween(140)) + scaleIn(tween(140), initialScale = 0.97f, transformOrigin = TransformOrigin(0.5f, 0f)),
-            exit = fadeOut(tween(110)) + scaleOut(tween(110), targetScale = 0.97f, transformOrigin = TransformOrigin(0.5f, 0f)),
+            enter = if (reduzirNosOverlays) EnterTransition.None else ENTRADA_DO_OVERLAY,
+            exit = if (reduzirNosOverlays) ExitTransition.None else SAIDA_DO_OVERLAY,
         ) {
             CommandPalette(
                 servers = state.servers,
@@ -702,8 +703,8 @@ fun ShellScreen(
 
         AnimatedVisibility(
             visible = searchOpen,
-            enter = fadeIn(tween(140)) + scaleIn(tween(140), initialScale = 0.97f, transformOrigin = TransformOrigin(0.5f, 0f)),
-            exit = fadeOut(tween(110)) + scaleOut(tween(110), targetScale = 0.97f, transformOrigin = TransformOrigin(0.5f, 0f)),
+            enter = if (reduzirNosOverlays) EnterTransition.None else ENTRADA_DO_OVERLAY,
+            exit = if (reduzirNosOverlays) ExitTransition.None else SAIDA_DO_OVERLAY,
         ) {
             SearchOverlay(
                 currentServerId = state.selectedServer?.id,
@@ -791,6 +792,10 @@ private const val CRESCIMENTO_DA_SIDEBAR = 0.15f
 private val RESPIRO_DA_JANELA = 10.dp
 private val FORMA_DO_SHELL = RoundedCornerShape(10.dp)
 private val ALTURA_DO_RODAPE = 62.dp
+private val ENTRADA_DO_OVERLAY = fadeIn(tween(160, easing = EaseOutStd)) +
+    scaleIn(tween(160, easing = EaseOutStd), initialScale = 0.97f, transformOrigin = TransformOrigin(0.5f, 0f))
+private val SAIDA_DO_OVERLAY = fadeOut(tween(120, easing = EaseOutStd)) +
+    scaleOut(tween(120, easing = EaseOutStd), targetScale = 0.97f, transformOrigin = TransformOrigin(0.5f, 0f))
 
 @Composable
 internal fun Modifier.panelSurface(bg: Color, alpha: Float): Modifier =

@@ -680,10 +680,8 @@
     <ID>MaxLineLength:ShellRail.kt:else</ID>
     <ID>MaxLineLength:ShellRail.kt:if</ID>
     <ID>MaxLineLength:ShellScreen.kt:enter = fadeIn(tween(120)) + scaleIn(tween(120), initialScale = 0.98f, transformOrigin = TransformOrigin(1f, 0f))</ID>
-    <ID>MaxLineLength:ShellScreen.kt:enter = fadeIn(tween(140)) + scaleIn(tween(140), initialScale = 0.97f, transformOrigin = TransformOrigin(0.5f, 0f))</ID>
     <ID>MaxLineLength:ShellScreen.kt:enter = fadeIn(tween(140)) + scaleIn(tween(140), initialScale = 0.97f, transformOrigin = TransformOrigin(1f, 0f))</ID>
     <ID>MaxLineLength:ShellScreen.kt:exit = fadeOut(tween(100)) + scaleOut(tween(100), targetScale = 0.98f, transformOrigin = TransformOrigin(1f, 0f))</ID>
-    <ID>MaxLineLength:ShellScreen.kt:exit = fadeOut(tween(110)) + scaleOut(tween(110), targetScale = 0.97f, transformOrigin = TransformOrigin(0.5f, 0f))</ID>
     <ID>MaxLineLength:ShellScreen.kt:exit = fadeOut(tween(110)) + scaleOut(tween(110), targetScale = 0.97f, transformOrigin = TransformOrigin(1f, 0f))</ID>
     <ID>MaxLineLength:ShellScreen.kt:koin.get&lt;NotificationApi&gt;()</ID>
     <ID>MaxLineLength:ShellScreen.kt:scope</ID>

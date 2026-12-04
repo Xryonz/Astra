@@ -244,7 +244,7 @@ internal fun Rail(
                     rotulo = "sussurros",
                 ) {
                     Image(
-                        painter = painterResource("astra-glyph.png"),
+                        painter = painterResource("astra-glyph-64.png"),
                         contentDescription = null,
                         modifier = Modifier.size(LADO_DO_GLIFO),
                     )

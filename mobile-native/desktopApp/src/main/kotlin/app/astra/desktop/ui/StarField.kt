@@ -62,7 +62,7 @@ private const val TWINKLE_PERIOD = 5f
 private const val METEOR_PERIOD = 24f
 private const val STAR_LOOP = 360f
 private const val WANDER_DP = 9f
-private const val QUADROS_DAS_ESTRELAS = 60
+private const val QUADROS_DAS_ESTRELAS = 30
 
 @Composable
 fun StarField(modifier: Modifier = Modifier, color: Color = Obsidian.accent) {

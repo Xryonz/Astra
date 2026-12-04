@@ -71,11 +71,15 @@ dependencies {
 
 val motorFonte = project.file("../../sidecar-voz-rs")
 val recursosDoPacote = project.file("appResources")
-val motorSaida = recursosDoPacote.resolve("windows/astra-voz.exe")
+val noWindows = System.getProperty("os.name").startsWith("Windows")
+val noLinux = System.getProperty("os.name").startsWith("Linux")
+val nomeDoMotor = if (noWindows) "astra-voz.exe" else "astra-voz"
+val motorSaida = recursosDoPacote.resolve("${if (noWindows) "windows" else "linux"}/$nomeDoMotor")
 val alvoDoCargo = providers.environmentVariable("CARGO_TARGET_DIR")
     .map { File(it) }
     .orElse(motorFonte.resolve("target"))
 val compilarMotorDeVoz = tasks.register("compilarMotorDeVoz") {
+    onlyIf { noWindows || noLinux }
     inputs.dir(motorFonte.resolve("src")).withPropertyName("fonte")
     inputs.files(
         motorFonte.resolve("Cargo.toml"),
@@ -94,8 +98,8 @@ val compilarMotorDeVoz = tasks.register("compilarMotorDeVoz") {
         if (p.waitFor() != 0) {
             throw GradleException("cargo build falhou. Rust instalado? Saida:\n$saida")
         }
-        alvoDoCargo.get().resolve("release/astra-voz.exe").copyTo(motorSaida, overwrite = true)
-        logger.lifecycle("astra-voz.exe -> ${motorSaida.length() / 1024} KB")
+        alvoDoCargo.get().resolve("release/$nomeDoMotor").copyTo(motorSaida, overwrite = true)
+        logger.lifecycle("$nomeDoMotor -> ${motorSaida.length() / 1024} KB")
     }
 }
 

@@ -1,5 +1,6 @@
 package app.astra.desktop.voice
 
+import com.sun.jna.Platform
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -191,7 +192,7 @@ class SidecarDeVoz(private val scope: CoroutineScope) {
         while (vida.vale(geracao) && scope.isActive) {
             val exe = LocalizadorDoSidecar.caminho?.takeIf { it.isFile }
             if (exe == null) {
-                desistirDoMotor("o astra-voz.exe não está na pasta do Astra")
+                desistirDoMotor("o motor de voz não está na pasta do Astra")
                 return
             }
 
@@ -203,7 +204,7 @@ class SidecarDeVoz(private val scope: CoroutineScope) {
                     partidasQueFalharam++
                     VoiceLog.nota("[voz] o motor não abriu (tentativa $partidasQueFalharam): ${desfecho.motivo}")
                     if (partidasQueFalharam >= TENTATIVAS_DE_ABRIR) {
-                        desistirDoMotor("o Windows não deixou o motor abrir: ${desfecho.motivo}")
+                        desistirDoMotor("o sistema não deixou o motor abrir: ${desfecho.motivo}")
                         return
                     }
                 }
@@ -340,12 +341,16 @@ object LocalizadorDoSidecar {
     val caminho: File? by lazy { resolver() }
 
     private fun resolver(): File? {
-        if (!System.getProperty("os.name").orEmpty().startsWith("Windows")) return null
+        val (pasta, nome) = when {
+            Platform.isWindows() -> "windows" to "astra-voz.exe"
+            Platform.isLinux() -> "linux" to "astra-voz"
+            else -> return null
+        }
         val candidatos = buildList {
             System.getProperty("compose.application.resources.dir")
-                ?.let { add(File(it, "astra-voz.exe")) }
-            add(File("desktopApp/appResources/windows/astra-voz.exe"))
+                ?.let { add(File(it, nome)) }
+            add(File("desktopApp/appResources/$pasta/$nome"))
         }
-        return candidatos.firstOrNull { it.isFile }
+        return candidatos.firstOrNull { it.isFile }?.also { it.setExecutable(true) }
     }
 }

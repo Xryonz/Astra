@@ -1,5 +1,6 @@
 package app.astra.desktop.voice
 
+import com.sun.jna.Platform
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -39,7 +40,7 @@ object CompressorDeVideo {
     private val umDeCadaVez = Semaphore(1)
     private val varrido = AtomicBoolean(false)
 
-    val disponivel: Boolean get() = LocalizadorDoSidecar.caminho != null
+    val disponivel: Boolean get() = Platform.isWindows() && LocalizadorDoSidecar.caminho != null
 
     suspend fun preparar(original: File, teto: Long, andamento: (Float) -> Unit): PreparoDoVideo {
         withContext(Dispatchers.IO) { varrerSobras() }

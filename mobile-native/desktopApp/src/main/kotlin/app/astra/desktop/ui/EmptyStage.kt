@@ -64,7 +64,7 @@ private fun OrbitGlyph() {
     val twoPi = (2.0 * PI).toFloat()
     val count = 12
     val tilt = (-12.0 * PI / 180.0).toFloat()
-    val volta = faseDeEnfeite(VOLTA_DA_ORBITA_MS, repouso = FASE_PARADA_DA_ORBITA / twoPi)
+    val volta = faseDeEnfeite(VOLTA_DA_ORBITA_MS, repouso = FASE_PARADA_DA_ORBITA / twoPi, soComFoco = true)
 
     fun DrawScope.drawOrbit(ph: Float, front: Boolean) {
         val half = size.minDimension / 2f

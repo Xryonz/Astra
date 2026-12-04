@@ -414,8 +414,12 @@ private const val VOLTA_DO_AVISO_MS = 3400
 private const val FASE_COM_O_AVISO_INTEIRO = 0.5f
 
 @Composable
+private fun faseDoAvisoNaPrevia() =
+    faseDeEnfeite(VOLTA_DO_AVISO_MS, repouso = FASE_COM_O_AVISO_INTEIRO, soComFoco = true)
+
+@Composable
 private fun NotifPreviewCard(reduceMotion: Boolean, discreto: Boolean) {
-    val cycle = if (reduceMotion) 0f else faseDeEnfeite(VOLTA_DO_AVISO_MS, repouso = FASE_COM_O_AVISO_INTEIRO).value
+    val cycle = if (reduceMotion) 0f else faseDoAvisoNaPrevia().value
     var dx = 0f
     var a = 1f
     if (!reduceMotion) {

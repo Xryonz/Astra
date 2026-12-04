@@ -31,14 +31,17 @@ suspend fun tocarNoRitmo(quadrosPorSegundo: Int, aCadaQuadro: () -> Unit) {
 internal fun idaEVolta(fase: Float): Float = if (fase < 0.5f) fase * 2f else 2f - fase * 2f
 
 @Composable
-internal fun faseDeEnfeite(voltaMs: Int, repouso: Float): State<Float> {
+internal fun faseDeEnfeite(voltaMs: Int, repouso: Float, soComFoco: Boolean = false): State<Float> {
     val parado = LocalReduceMotion.current
-    return produceState(repouso, parado, voltaMs) {
+    val semFoco = soComFoco && !LocalWindowActive.current
+    return produceState(repouso, parado, semFoco, voltaMs) {
         if (parado) {
             value = repouso
             return@produceState
         }
-        val inicio = System.nanoTime()
+        if (semFoco) return@produceState
+        val faseAtual = ((value - repouso) % 1f + 1f) % 1f
+        val inicio = System.nanoTime() - (faseAtual * voltaMs).toLong() * NS_POR_MS
         tocarNoRitmo(QUADROS_DO_ENFEITE) {
             val decorrido = (System.nanoTime() - inicio) / NS_POR_MS % voltaMs
             value = (repouso + decorrido.toFloat() / voltaMs) % 1f

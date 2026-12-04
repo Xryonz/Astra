@@ -1,5 +1,14 @@
 package app.astra.desktop.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -39,6 +48,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -50,6 +60,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.astra.desktop.prefs.DesktopPrefs
 import app.astra.desktop.ui.theme.DmSerif
+import app.astra.desktop.ui.theme.EaseOutStd
+import app.astra.desktop.ui.theme.EaseStdAccel
 import app.astra.desktop.ui.theme.Obsidian
 import app.astra.desktop.ui.theme.Text
 import app.astra.desktop.ui.theme.Tipo
@@ -110,7 +122,20 @@ internal val LARGURA_DO_TEXTO_DE_CONFIG = 520.dp
 private val ESPACO_PARA_A_BARRA = 78.dp
 private const val VIDA_DA_CONFIRMACAO_MS = 2_600L
 private const val PERFIL_SALVO = "perfil salvo"
+private const val TROCA_DE_ABA_MS = 160
+private const val ESCALA_DA_TROCA_DE_ABA = 0.96f
 internal val FORMA_DO_CARTAO_DE_CONFIG = RoundedCornerShape(16.dp)
+
+private fun transicaoDaAba(reduzir: Boolean): ContentTransform {
+    if (reduzir) return ContentTransform(EnterTransition.None, ExitTransition.None, sizeTransform = null)
+    val metade = TROCA_DE_ABA_MS / 2
+    val origem = TransformOrigin(0.5f, 0f)
+    val entra = fadeIn(tween(metade, delayMillis = metade, easing = EaseOutStd)) +
+        scaleIn(tween(metade, delayMillis = metade, easing = EaseOutStd), ESCALA_DA_TROCA_DE_ABA, origem)
+    val sai = fadeOut(tween(metade, easing = EaseStdAccel)) +
+        scaleOut(tween(metade, easing = EaseStdAccel), ESCALA_DA_TROCA_DE_ABA, origem)
+    return ContentTransform(entra, sai, sizeTransform = null)
+}
 
 @Composable
 fun SettingsScreen(
@@ -125,6 +150,7 @@ fun SettingsScreen(
 ) {
     var tab by remember(initialTab) { mutableStateOf(initialTab) }
     val tabAtiva = tab
+    val reduzir = LocalReduceMotion.current
     val prefState by prefs.state.collectAsState()
     var draft by remember(me) { mutableStateOf(ProfileDraft.from(me)) }
     var perfilSalvo by remember(me) { mutableStateOf(ProfileDraft.from(me)) }
@@ -244,8 +270,11 @@ fun SettingsScreen(
                     .fillMaxHeight().verticalScroll(rememberScrollState())
                     .padding(horizontal = RECUO_DA_COLUNA_DE_CONFIG, vertical = 22.dp),
             ) {
-                key(tab) {
-                    val current = tab
+                AnimatedContent(
+                    targetState = tab,
+                    transitionSpec = { transicaoDaAba(reduzir) },
+                    label = "abaDasConfiguracoes",
+                ) { current ->
                     val temPrevia = temPrevia(current)
                     Column(Modifier.fillMaxWidth()) {
                     Text(

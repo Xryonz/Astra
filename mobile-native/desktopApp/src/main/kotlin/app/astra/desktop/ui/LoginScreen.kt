@@ -186,6 +186,8 @@ fun LoginScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.padding(horizontal = 28.dp),
             ) {
+                RotatingStarsLogo(LocalReduceMotion.current, diameter = 132.dp, planetRes = "astra-glyph.png")
+                Spacer(Modifier.height(10.dp))
                 Text(
                     text = "ASTRA",
                     style = TextStyle(

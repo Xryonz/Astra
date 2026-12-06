@@ -44,3 +44,34 @@ updates:
         patterns: ["*"]
         exclude-patterns: ["livekit*", "libwebrtc", "webrtc-sys*"]
         update-types: [minor, patch]
+
+  - package-ecosystem: pub
+    directories:
+      - /app-flutter/astra_app
+      - /app-flutter/astra_ui
+      - /app-flutter/astra_lints
+    target-branch: astra-dev
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: flutter_rust_bridge
+    groups:
+      pub-menores:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: cargo
+    directory: /app-flutter/astra_app/rust
+    target-branch: astra-dev
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: flutter_rust_bridge
+    groups:
+      cargo-flutter-menores:
+        patterns: ["*"]
+        update-types: [minor, patch]

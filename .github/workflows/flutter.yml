@@ -1,0 +1,96 @@
+name: Flutter
+
+on:
+  push:
+    branches: [main, astra-dev]
+    paths:
+      - 'app-flutter/**'
+      - '.github/workflows/flutter.yml'
+  pull_request:
+    branches: [main, astra-dev]
+    paths:
+      - 'app-flutter/**'
+      - '.github/workflows/flutter.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  flutter:
+    name: Flutter · ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    env:
+      FLUTTER_VERSAO: '3.50.2'
+      FLUTTER_COMMIT: '7ba05ddf9b7af365a5d690bd7c42718d74a17a75'
+      RUST_VERSAO: '1.100.1'
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Instalar o Flutter fixado
+        run: |
+          git clone --depth 1 --branch "$FLUTTER_VERSAO" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          vista=$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)
+          if [ "$vista" != "$FLUTTER_COMMIT" ]; then
+            echo "::error::o Flutter $FLUTTER_VERSAO nao confere: $vista"
+            exit 1
+          fi
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Instalar o Rust fixado
+        run: rustup toolchain install "$RUST_VERSAO" --profile minimal --component clippy,rustfmt
+
+      - name: Instalar o que o Linux precisa
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev
+
+      - name: Cache do pub
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ~/.pub-cache
+          key: pub-${{ runner.os }}-${{ env.FLUTTER_VERSAO }}-${{ hashFiles('app-flutter/**/pubspec.lock') }}
+          restore-keys: pub-${{ runner.os }}-${{ env.FLUTTER_VERSAO }}-
+
+      - name: Regras do analisador (astra_lints)
+        working-directory: app-flutter/astra_lints
+        run: |
+          flutter pub get
+          dart analyze --fatal-infos
+          dart test
+
+      - name: Peças de interface (astra_ui)
+        working-directory: app-flutter/astra_ui
+        run: |
+          flutter pub get
+          dart analyze --fatal-infos
+          flutter test
+
+      - name: Núcleo em Rust (astra_nucleo)
+        working-directory: app-flutter/astra_app/rust
+        run: |
+          cargo +"$RUST_VERSAO" fmt --check
+          cargo +"$RUST_VERSAO" clippy --all-targets --locked -- -D warnings
+          cargo +"$RUST_VERSAO" test --locked
+
+      - name: Aplicativo (astra_app)
+        working-directory: app-flutter/astra_app
+        run: |
+          flutter pub get
+          dart analyze --fatal-infos
+          flutter test
+
+      - name: Compilar o aplicativo
+        working-directory: app-flutter/astra_app
+        run: flutter build ${{ runner.os == 'Windows' && 'windows' || 'linux' }} --debug

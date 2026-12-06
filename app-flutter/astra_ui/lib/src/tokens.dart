@@ -71,7 +71,7 @@ abstract final class Curvas {
 }
 
 abstract final class Tipos {
-  static const corpo = TextStyle(fontFamily: 'DM Sans', fontSize: 13, color: Cores.text1);
-  static const rotulo = TextStyle(fontFamily: 'DM Sans', fontSize: 12, color: Cores.text2);
-  static const apoio = TextStyle(fontFamily: 'DM Sans', fontSize: 11, color: Cores.text3);
+  static const corpo = TextStyle(fontFamily: 'DM Sans', package: 'astra_ui', fontSize: 13, color: Cores.text1);
+  static const rotulo = TextStyle(fontFamily: 'DM Sans', package: 'astra_ui', fontSize: 12, color: Cores.text2);
+  static const apoio = TextStyle(fontFamily: 'DM Sans', package: 'astra_ui', fontSize: 11, color: Cores.text3);
 }

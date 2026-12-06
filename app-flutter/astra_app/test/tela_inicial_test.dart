@@ -1,8 +1,10 @@
 import 'dart:async';
 
-import 'package:astra_app/src/rust/api/sessao.dart' show Canal, Constelacao, ErroDeAcesso, GrupoDeCanais, Usuario;
+import 'package:astra_app/conversa.dart' show ColunaDaConversa;
+import 'package:astra_app/src/rust/api/sessao.dart'
+    show Canal, Constelacao, ErroDeAcesso, GrupoDeCanais, Mensagem, Usuario;
 import 'package:astra_app/tela_inicial.dart';
-import 'package:astra_ui/astra_ui.dart' show BarraLateral, Espacos, ItemDaBarra, ItemDeLista;
+import 'package:astra_ui/astra_ui.dart' show BarraLateral, Cartao, Espacos, ItemDaBarra, ItemDeLista;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -41,10 +43,36 @@ const sala = Constelacao(
 );
 const vazia = Constelacao(id: 'c3', nome: 'Vazia', membros: 1, online: 1, grupos: []);
 
+Future<List<Mensagem>> semMensagens({required String canal}) async => [];
+
+const dupla = Constelacao(
+  id: 'c4',
+  nome: 'Dupla',
+  membros: 2,
+  online: 1,
+  grupos: [
+    GrupoDeCanais(
+      categoria: null,
+      canais: [
+        Canal(id: 'chA', nome: 'prosa', voz: false),
+        Canal(id: 'chB', nome: 'avisos', voz: false),
+      ],
+    ),
+  ],
+);
+
+Mensagem fala(String id, String autor, String texto) =>
+    Mensagem(id: id, autor: autor, conteudo: texto, criadaEm: DateTime.now().toUtc().toIso8601String());
+
+Finder get conversa => find.byType(ColunaDaConversa);
+
+Finder tituloDaConversa(String nome) => find.descendant(of: conversa, matching: find.text('# $nome'));
+
 Constelacao numerada(int i) => Constelacao(id: 'c$i', nome: 'Constelação $i', membros: i, online: 0, grupos: const []);
 
 Widget tela({
   required Future<List<Constelacao>> Function() listar,
+  Future<List<Mensagem>> Function({required String canal}) mensagens = semMensagens,
   VoidCallback? sair,
   Size tamanho = const Size(800, 600),
 }) => Directionality(
@@ -52,7 +80,12 @@ Widget tela({
   child: MediaQuery(
     data: MediaQueryData(size: tamanho),
     child: FocusScope(
-      child: TelaInicial(usuario: pessoa, sair: sair ?? () {}, listarConstelacoes: listar),
+      child: TelaInicial(
+        usuario: pessoa,
+        sair: sair ?? () {},
+        listarConstelacoes: listar,
+        listarMensagens: mensagens,
+      ),
     ),
   ),
 );
@@ -332,7 +365,12 @@ void main() {
     await tester.pumpWidget(
       WidgetsApp(
         color: const Color(0xFF040404),
-        builder: (context, _) => TelaInicial(usuario: pessoa, sair: () {}, listarConstelacoes: () async => muitas),
+        builder: (context, _) => TelaInicial(
+          usuario: pessoa,
+          sair: () {},
+          listarConstelacoes: () async => muitas,
+          listarMensagens: semMensagens,
+        ),
       ),
     );
     await tester.pump();
@@ -431,5 +469,271 @@ void main() {
       expect(tester.takeException(), isNull, reason: 'largura $largura');
       expect(find.text('# geral'), findsOneWidget);
     }
+  });
+
+  testWidgets('tocar num canal de texto pede as mensagens dele e mostra, do mais antigo ao mais novo, autor e texto', (
+    tester,
+  ) async {
+    final pedidos = <String>[];
+    final espera = Completer<List<Mensagem>>();
+    await tester.pumpWidget(
+      tela(
+        listar: () async => [orbita],
+        mensagens: ({required canal}) {
+          pedidos.add(canal);
+          return espera.future;
+        },
+      ),
+    );
+    await tester.pump();
+
+    expect(conversa, findsNothing);
+    expect(pedidos, isEmpty);
+
+    await tester.tap(find.text('# geral'));
+    await tester.pump();
+
+    expect(pedidos, ['ch1']);
+    expect(find.text('Carregando mensagens…'), findsOneWidget);
+    expect(tituloDaConversa('geral'), findsOneWidget);
+
+    espera.complete([fala('m1', 'Ana', 'oi, tudo bem?'), fala('m2', 'Beto', 'tudo!')]);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Carregando mensagens…'), findsNothing);
+    expect(find.text('oi, tudo bem?'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Ana')).dy, lessThan(tester.getTopLeft(find.text('Beto')).dy));
+  });
+
+  testWidgets('canal de voz não vira botão, não abre conversa e continua sem pedir mensagens', (tester) async {
+    final semantica = tester.ensureSemantics();
+    var pedidos = 0;
+    await tester.pumpWidget(
+      tela(
+        listar: () async => [orbita],
+        mensagens: ({required canal}) {
+          pedidos++;
+          return Future.value(const []);
+        },
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Canal de voz Sala de estar')),
+      matchesSemantics(label: 'Canal de voz Sala de estar', isFocusable: true, hasFocusAction: true),
+    );
+
+    await tester.tap(find.text('voz · Sala de estar'));
+    await tester.pumpAndSettle();
+
+    expect(pedidos, 0);
+    expect(conversa, findsNothing);
+    semantica.dispose();
+  });
+
+  testWidgets('o canal aberto é anunciado como botão selecionado e com foco, e os outros como não selecionados', (
+    tester,
+  ) async {
+    final semantica = tester.ensureSemantics();
+    await tester.pumpWidget(tela(listar: () async => [dupla]));
+    await tester.pump();
+
+    Matcher botao(String rotulo, {required bool selecionado, bool comFoco = false}) => matchesSemantics(
+      label: rotulo,
+      isButton: true,
+      isFocusable: true,
+      isFocused: comFoco,
+      hasFocusAction: true,
+      hasTapAction: true,
+      hasSelectedState: true,
+      isSelected: selecionado,
+    );
+
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Canal de texto prosa')),
+      botao('Canal de texto prosa', selecionado: false),
+    );
+
+    await tester.tap(find.text('# prosa'));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Canal de texto prosa')),
+      botao('Canal de texto prosa', selecionado: true, comFoco: true),
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Canal de texto avisos')),
+      botao('Canal de texto avisos', selecionado: false),
+    );
+    semantica.dispose();
+  });
+
+  testWidgets('tocar de novo no canal que já está aberto não repete o pedido nem pisca Carregando', (tester) async {
+    var pedidos = 0;
+    await tester.pumpWidget(
+      tela(
+        listar: () async => [dupla],
+        mensagens: ({required canal}) {
+          pedidos++;
+          return Future.value([fala('m1', 'Ana', 'oi')]);
+        },
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('# prosa'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('# prosa').first);
+    await tester.pump();
+
+    expect(pedidos, 1);
+    expect(find.text('Carregando mensagens…'), findsNothing);
+    expect(find.text('oi'), findsOneWidget);
+  });
+
+  testWidgets('abrir outro canal troca o título e pede as mensagens do outro, sem sobrar as do primeiro', (
+    tester,
+  ) async {
+    final pedidos = <String>[];
+    await tester.pumpWidget(
+      tela(
+        listar: () async => [dupla],
+        mensagens: ({required canal}) {
+          pedidos.add(canal);
+          return Future.value([fala('m-$canal', 'Ana', 'texto de $canal')]);
+        },
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('# prosa'));
+    await tester.pumpAndSettle();
+    expect(find.text('texto de chA'), findsOneWidget);
+
+    await tester.tap(find.text('# avisos'));
+    await tester.pumpAndSettle();
+
+    expect(pedidos, ['chA', 'chB']);
+    expect(tituloDaConversa('avisos'), findsOneWidget);
+    expect(tituloDaConversa('prosa'), findsNothing);
+    expect(find.text('texto de chB'), findsOneWidget);
+    expect(find.text('texto de chA'), findsNothing);
+  });
+
+  testWidgets('a resposta do canal anterior que chega atrasada não substitui a do canal aberto', (tester) async {
+    final esperas = {'chA': Completer<List<Mensagem>>(), 'chB': Completer<List<Mensagem>>()};
+    await tester.pumpWidget(tela(listar: () async => [dupla], mensagens: ({required canal}) => esperas[canal]!.future));
+    await tester.pump();
+    await tester.tap(find.text('# prosa'));
+    await tester.pump();
+    await tester.tap(find.text('# avisos'));
+    await tester.pump();
+
+    esperas['chB']!.complete([fala('b', 'Beto', 'do canal B')]);
+    await tester.pumpAndSettle();
+    esperas['chA']!.complete([fala('a', 'Ana', 'do canal A')]);
+    await tester.pumpAndSettle();
+
+    expect(find.text('do canal B'), findsOneWidget);
+    expect(find.text('do canal A'), findsNothing);
+    expect(tituloDaConversa('avisos'), findsOneWidget);
+  });
+
+  testWidgets('falha ao ler as mensagens aparece na conversa e Tentar de novo refaz só esse pedido', (tester) async {
+    var constelacoes = 0;
+    final pedidos = <String>[];
+    await tester.pumpWidget(
+      tela(
+        listar: () async {
+          constelacoes++;
+          return [orbita];
+        },
+        mensagens: ({required canal}) {
+          pedidos.add(canal);
+          if (pedidos.length == 1) return Future.error(ErroDeAcesso.semConexao);
+          return Future.value([fala('m1', 'Ana', 'voltou')]);
+        },
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('# geral'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Não foi possível alcançar o servidor. Confira a conexão e tente de novo.'), findsOneWidget);
+    expect(find.text('Encontros'), findsOneWidget);
+
+    await tester.tap(find.text('Tentar de novo'));
+    await tester.pumpAndSettle();
+
+    expect(pedidos, ['ch1', 'ch1']);
+    expect(constelacoes, 1);
+    expect(find.text('voltou'), findsOneWidget);
+    expect(find.text('Tentar de novo'), findsNothing);
+  });
+
+  testWidgets('trocar de constelação fecha a conversa, e tocar na que já está escolhida não fecha', (tester) async {
+    var pedidos = 0;
+    await tester.pumpWidget(
+      tela(
+        listar: () async => [orbita, sala],
+        mensagens: ({required canal}) {
+          pedidos++;
+          return Future.value([fala('m1', 'Ana', 'oi')]);
+        },
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('# geral'));
+    await tester.pumpAndSettle();
+    expect(conversa, findsOneWidget);
+
+    await tester.tap(tiles.at(0));
+    await tester.pumpAndSettle();
+
+    expect(conversa, findsOneWidget);
+    expect(pedidos, 1);
+
+    await tester.tap(tiles.at(1));
+    await tester.pumpAndSettle();
+
+    expect(conversa, findsNothing);
+    expect(find.text('# papo'), findsOneWidget);
+  });
+
+  testWidgets('a conversa fica 20 dp à direita dos canais e vai do topo às margens de baixo e da direita', (
+    tester,
+  ) async {
+    for (final (largura, canais) in [(800.0, 320.0), (1280.0, 320.0), (480.0, 175.0)]) {
+      tester.view.physicalSize = Size(largura, 600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(tela(listar: () async => [orbita], tamanho: Size(largura, 600)));
+      await tester.pump();
+      await tester.tap(find.text('# geral'));
+      await tester.pumpAndSettle();
+
+      final cartaoDosCanais = tester.getRect(find.byType(Cartao).first);
+      final area = tester.getRect(conversa);
+      expect(cartaoDosCanais.width, canais, reason: 'largura $largura');
+      expect(area.left, cartaoDosCanais.right + Espacos.respiroDoDialogo, reason: 'largura $largura');
+      expect(area.right, largura - Espacos.margemDaJanela, reason: 'largura $largura');
+      expect(area.top, Espacos.margemDaJanela, reason: 'largura $largura');
+      expect(area.bottom, 600 - Espacos.margemDaJanela, reason: 'largura $largura');
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('com a conversa aberta a barra e os canais não saem do lugar', (tester) async {
+    await tester.pumpWidget(tela(listar: () async => [orbita]));
+    await tester.pump();
+    final barra = tester.getRect(tiles.first);
+    final titulo = tester.getRect(find.text('Canais'));
+
+    await tester.tap(find.text('# geral'));
+    await tester.pumpAndSettle();
+
+    expect(tester.getRect(tiles.first), barra);
+    expect(tester.getRect(find.text('Canais')), titulo);
   });
 }

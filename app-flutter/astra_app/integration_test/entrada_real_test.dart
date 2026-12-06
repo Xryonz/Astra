@@ -210,6 +210,33 @@ void main() {
     await aguardar(tester, find.text('E-mail'));
   });
 
+  testWidgets('tocar no canal mostra na tela as mensagens reais, do mais antigo ao mais novo, com hora e dia', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const Aplicativo());
+    await aguardar(tester, find.text('E-mail'));
+    await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
+    await aguardar(tester, find.text('# geral'));
+
+    await tester.tap(find.text('# geral'));
+    await aguardar(tester, find.text('oi, tudo bem?'));
+
+    expect(find.text('bom dia'), findsOneWidget);
+    expect(find.text('tudo'), findsOneWidget);
+    expect(find.text('Pessoa de Teste'), findsNWidgets(2));
+    expect(find.text('Outra Pessoa'), findsOneWidget);
+    expect(find.text('hoje'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^\d{2}:\d{2}$')), findsNWidgets(3));
+    final alturas = [
+      for (final texto in ['bom dia', 'oi, tudo bem?', 'tudo']) tester.getTopLeft(find.text(texto)).dy,
+    ];
+    expect(alturas, orderedEquals([...alturas]..sort()));
+    expect(alturas.toSet().length, 3);
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
   testWidgets('com o acesso vencido o núcleo renova sozinho e troca o token guardado no cofre', (tester) async {
     final vaga = Platform.environment['ASTRA_MULTI']!;
     await tester.pumpWidget(const Aplicativo());

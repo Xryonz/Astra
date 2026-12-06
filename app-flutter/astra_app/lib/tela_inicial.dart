@@ -1,11 +1,12 @@
-import 'package:astra_app/src/rust/api/sessao.dart' show Canal, Constelacao, ErroDeAcesso, GrupoDeCanais, Usuario;
-import 'package:astra_app/tela_de_entrada.dart' show mensagemDoErro;
+import 'dart:math';
+
+import 'package:astra_app/conversa.dart';
+import 'package:astra_app/falha.dart';
+import 'package:astra_app/src/rust/api/sessao.dart' show Canal, Constelacao, GrupoDeCanais, Mensagem, Usuario;
 import 'package:astra_ui/astra_ui.dart';
 import 'package:flutter/widgets.dart';
 
 const _larguraDaColuna = 320.0;
-
-String _inicial(String nome) => nome.trim().characters.firstOrNull?.toUpperCase() ?? '';
 
 String _contagem(Constelacao constelacao) {
   final membros = constelacao.membros;
@@ -13,11 +14,18 @@ String _contagem(Constelacao constelacao) {
 }
 
 class TelaInicial extends StatefulWidget {
-  const TelaInicial({super.key, required this.usuario, required this.sair, required this.listarConstelacoes});
+  const TelaInicial({
+    super.key,
+    required this.usuario,
+    required this.sair,
+    required this.listarConstelacoes,
+    required this.listarMensagens,
+  });
 
   final Usuario usuario;
   final VoidCallback sair;
   final Future<List<Constelacao>> Function() listarConstelacoes;
+  final Future<List<Mensagem>> Function({required String canal}) listarMensagens;
 
   @override
   State<TelaInicial> createState() => _TelaInicialState();
@@ -26,6 +34,8 @@ class TelaInicial extends StatefulWidget {
 class _TelaInicialState extends State<TelaInicial> {
   late Future<List<Constelacao>> _constelacoes = widget.listarConstelacoes();
   String? _escolhida;
+  Canal? _canal;
+  Future<List<Mensagem>>? _mensagens;
 
   void _recarregar() {
     setState(() {
@@ -36,6 +46,22 @@ class _TelaInicialState extends State<TelaInicial> {
   void _escolher(String id) {
     setState(() {
       _escolhida = id;
+      _canal = null;
+      _mensagens = null;
+    });
+  }
+
+  void _abrir(Canal canal) {
+    if (canal.id == _canal?.id) return;
+    setState(() {
+      _canal = canal;
+      _mensagens = widget.listarMensagens(canal: canal.id)..ignore();
+    });
+  }
+
+  void _recarregarMensagens(Canal canal) {
+    setState(() {
+      _mensagens = widget.listarMensagens(canal: canal.id)..ignore();
     });
   }
 
@@ -44,12 +70,12 @@ class _TelaInicialState extends State<TelaInicial> {
       return const Text('Carregando constelações…', style: Tipos.apoio);
     }
     if (resultado.error case final erro?) {
-      return _Falha(erro: erro, tentarDeNovo: _recarregar);
+      return Falha(erro: erro, tentarDeNovo: _recarregar);
     }
     if (escolhida == null) {
       return const Text('Você ainda não participa de nenhuma constelação.', style: Tipos.apoio);
     }
-    return _ColunaDeCanais(grupos: escolhida.grupos);
+    return _ColunaDeCanais(grupos: escolhida.grupos, aberto: _canal?.id, aoAbrir: _abrir);
   }
 
   @override
@@ -62,6 +88,8 @@ class _TelaInicialState extends State<TelaInicial> {
           final pronta = resultado.connectionState == ConnectionState.done && resultado.error == null;
           final lista = pronta ? resultado.requireData : const <Constelacao>[];
           final escolhida = lista.where((item) => item.id == _escolhida).firstOrNull ?? lista.firstOrNull;
+          final canal = _canal;
+          final mensagens = _mensagens;
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -70,16 +98,36 @@ class _TelaInicialState extends State<TelaInicial> {
                 sair: widget.sair,
                 lista: lista,
                 escolhida: escolhida,
-                aoEscolher: _escolher,
+                aoEscolher: (id) {
+                  if (id != escolhida?.id) _escolher(id);
+                },
               ),
               const SizedBox(width: Espacos.respiroDoDialogo),
               Expanded(
-                child: Align(
-                  alignment: Alignment.topLeft,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: _larguraDaColuna),
-                    child: _corpo(resultado, escolhida),
-                  ),
+                child: LayoutBuilder(
+                  builder: (context, area) {
+                    final conversa = canal == null || mensagens == null
+                        ? null
+                        : ColunaDaConversa(
+                            nome: canal.nome,
+                            mensagens: mensagens,
+                            tentarDeNovo: () => _recarregarMensagens(canal),
+                          );
+                    final espaco = conversa == null ? area.maxWidth : (area.maxWidth - Espacos.respiroDoDialogo) / 2;
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SizedBox(
+                          width: min(_larguraDaColuna, espaco),
+                          child: Align(alignment: Alignment.topLeft, child: _corpo(resultado, escolhida)),
+                        ),
+                        if (conversa != null) ...[
+                          const SizedBox(width: Espacos.respiroDoDialogo),
+                          Expanded(child: conversa),
+                        ],
+                      ],
+                    );
+                  },
                 ),
               ),
             ],
@@ -87,30 +135,6 @@ class _TelaInicialState extends State<TelaInicial> {
         },
       ),
     ),
-  );
-}
-
-class _Falha extends StatelessWidget {
-  const _Falha({required this.erro, required this.tentarDeNovo});
-
-  final Object erro;
-  final VoidCallback tentarDeNovo;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Semantics(
-        liveRegion: true,
-        child: Text(
-          mensagemDoErro(erro is ErroDeAcesso ? erro as ErroDeAcesso : ErroDeAcesso.servidor),
-          style: Tipos.rotulo.copyWith(color: Cores.danger),
-        ),
-      ),
-      const SizedBox(height: Espacos.rodapeDoDialogo),
-      Botao(texto: 'Tentar de novo', aoToque: tentarDeNovo, variante: VarianteDeBotao.secundario),
-    ],
   );
 }
 
@@ -175,7 +199,7 @@ class _Barra extends StatelessWidget {
                             Text(_contagem(constelacao), style: Tipos.apoio),
                           ],
                         ),
-                        child: Text(_inicial(constelacao.nome), style: Tipos.corpo),
+                        child: Text(inicialDoNome(constelacao.nome), style: Tipos.corpo),
                       ),
                   ],
                 ),
@@ -194,7 +218,7 @@ class _Barra extends StatelessWidget {
                 const Text('Conectado', style: Tipos.apoio),
               ],
             ),
-            child: Text(_inicial(usuario.nomeDeExibicao), style: Tipos.corpo),
+            child: Text(inicialDoNome(usuario.nomeDeExibicao), style: Tipos.corpo),
           ),
           ItemDaBarra(
             rotulo: 'Sair',
@@ -208,9 +232,11 @@ class _Barra extends StatelessWidget {
 }
 
 class _ColunaDeCanais extends StatelessWidget {
-  const _ColunaDeCanais({required this.grupos});
+  const _ColunaDeCanais({required this.grupos, required this.aberto, required this.aoAbrir});
 
   final List<GrupoDeCanais> grupos;
+  final String? aberto;
+  final ValueChanged<Canal> aoAbrir;
 
   @override
   Widget build(BuildContext context) => _Coluna(
@@ -225,7 +251,7 @@ class _ColunaDeCanais extends StatelessWidget {
         ],
         for (final (indice, canal) in grupo.canais.indexed) ...[
           if (indice > 0) const SizedBox(height: Espacos.rodapeDoDialogo),
-          _ItemDeCanal(canal),
+          _ItemDeCanal(canal, selecionado: canal.id == aberto, aoAbrir: () => aoAbrir(canal)),
         ],
       ],
     ],
@@ -233,12 +259,16 @@ class _ColunaDeCanais extends StatelessWidget {
 }
 
 class _ItemDeCanal extends StatelessWidget {
-  const _ItemDeCanal(this.canal);
+  const _ItemDeCanal(this.canal, {required this.selecionado, required this.aoAbrir});
 
   final Canal canal;
+  final bool selecionado;
+  final VoidCallback aoAbrir;
 
   @override
   Widget build(BuildContext context) => ItemDeLista(
+    aoToque: canal.voz ? null : aoAbrir,
+    selecionado: selecionado,
     child: Semantics(
       label: '${canal.voz ? 'Canal de voz' : 'Canal de texto'} ${canal.nome}',
       excludeSemantics: true,

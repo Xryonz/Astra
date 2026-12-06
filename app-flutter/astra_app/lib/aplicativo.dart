@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:astra_app/src/rust/api/sessao.dart' as nucleo;
-import 'package:astra_app/src/rust/api/sessao.dart' show Constelacao, Usuario;
+import 'package:astra_app/src/rust/api/sessao.dart' show Constelacao, Mensagem, Usuario;
 import 'package:astra_app/tela_de_entrada.dart';
 import 'package:astra_app/tela_inicial.dart';
 import 'package:astra_ui/astra_ui.dart';
@@ -34,6 +34,7 @@ class Aplicativo extends StatefulWidget {
     this.usuarioAtual = nucleo.usuarioAtual,
     this.sessaoEncerrada = nucleo.sessaoEncerrada,
     this.listarConstelacoes = nucleo.listarConstelacoes,
+    this.listarMensagens = nucleo.listarMensagens,
   });
 
   final Future<Usuario?> Function() restaurar;
@@ -42,6 +43,7 @@ class Aplicativo extends StatefulWidget {
   final Usuario? Function() usuarioAtual;
   final Stream<void> Function() sessaoEncerrada;
   final Future<List<Constelacao>> Function() listarConstelacoes;
+  final Future<List<Mensagem>> Function({required String canal}) listarMensagens;
 
   @override
   State<Aplicativo> createState() => _AplicativoState();
@@ -104,6 +106,7 @@ class _AplicativoState extends State<Aplicativo> {
             usuario: usuario,
             sair: _sair,
             listarConstelacoes: widget.listarConstelacoes,
+            listarMensagens: widget.listarMensagens,
           ),
         },
       ),

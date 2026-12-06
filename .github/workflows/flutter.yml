@@ -93,4 +93,13 @@ jobs:
 
       - name: Compilar o aplicativo
         working-directory: app-flutter/astra_app
-        run: flutter build ${{ runner.os == 'Windows' && 'windows' || 'linux' }} --debug
+        run: flutter build ${{ runner.os == 'Windows' && 'windows' || 'linux' }} --release
+
+      - name: Guardar o pacote do Windows
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: astra-app-windows
+          path: app-flutter/astra_app/build/windows/x64/runner/Release
+          retention-days: 7
+          if-no-files-found: error

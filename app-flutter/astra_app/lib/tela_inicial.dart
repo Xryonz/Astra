@@ -43,7 +43,8 @@ class _TelaInicialState extends State<TelaInicial> {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.all(Espacos.margemDaJanela),
-    child: Center(
+    child: Align(
+      alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: _larguraDasColunas),
         child: Column(

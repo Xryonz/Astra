@@ -170,6 +170,32 @@ void main() {
     expect(find.text('3 membros · 1 online'), findsOneWidget);
   });
 
+  testWidgets('trocar de constelação não move o cabeçalho nem o item que acabou de ser tocado', (tester) async {
+    final cheia = Constelacao(
+      id: 'c6',
+      nome: 'Cheia',
+      membros: 5,
+      online: 2,
+      grupos: [
+        GrupoDeCanais(
+          categoria: null,
+          canais: [for (var i = 0; i < 8; i++) Canal(id: 'k$i', nome: 'canal $i', voz: false)],
+        ),
+      ],
+    );
+    await tester.pumpWidget(tela(listar: () async => [cheia, vazia]));
+    await tester.pump();
+    final cabecalho = find.text('Conectado como Pessoa de Teste');
+    final tocado = find.text('Vazia');
+    final antes = [tester.getTopLeft(cabecalho), tester.getTopLeft(tocado), tester.getTopLeft(find.text('Cheia'))];
+
+    await tester.tap(tocado);
+    await tester.pump();
+
+    expect(find.text('Esta constelação ainda não tem canais.'), findsOneWidget);
+    expect([tester.getTopLeft(cabecalho), tester.getTopLeft(tocado), tester.getTopLeft(find.text('Cheia'))], antes);
+  });
+
   testWidgets('canal de nome muito longo não fica mais alto que o de nome curto', (tester) async {
     final comLongo = Constelacao(
       id: 'c5',

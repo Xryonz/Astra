@@ -1,4 +1,5 @@
 import 'package:astra_ui/astra_ui.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -99,6 +100,117 @@ void main() {
     expect(
       tester.getSemantics(find.byType(ItemDeLista)),
       matchesSemantics(label: 'Órbita', isFocusable: true, isFocused: true, hasFocusAction: true),
+    );
+    semantica.dispose();
+  });
+
+  testWidgets('tocar no item com ação chama aoToque uma vez e dá foco a ele', (tester) async {
+    var toques = 0;
+    await tester.pumpWidget(
+      app(
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ItemDeLista(aoToque: () => toques++, child: const Text('Órbita')),
+            const ItemDeLista(child: Text('Sala')),
+          ],
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Órbita'));
+    await tester.pump();
+
+    expect(toques, 1);
+    expect(itemComFoco(tester, 'Órbita'), isTrue);
+  });
+
+  testWidgets('Enter e espaço no item focado chamam aoToque, e sem ação não fazem nada', (tester) async {
+    var toques = 0;
+    await tester.pumpWidget(
+      app(
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ItemDeLista(aoToque: () => toques++, child: const Text('Órbita')),
+            const ItemDeLista(child: Text('Sala')),
+          ],
+        ),
+      ),
+    );
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    expect(toques, 2);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.tap(find.text('Sala'));
+    expect(toques, 2);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('o fundo vira hover com o mouse em cima só quando o item tem ação', (tester) async {
+    await tester.pumpWidget(
+      app(
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ItemDeLista(aoToque: () {}, child: const Text('Órbita')),
+            const ItemDeLista(child: Text('Sala')),
+          ],
+        ),
+      ),
+    );
+    Color? fundoDe(String texto) =>
+        (tester
+                    .widgetList<DecoratedBox>(
+                      find.descendant(
+                        of: find.ancestor(of: find.text(texto), matching: find.byType(Cartao)),
+                        matching: find.byType(DecoratedBox),
+                      ),
+                    )
+                    .first
+                    .decoration
+                as BoxDecoration)
+            .color;
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    expect(fundoDe('Órbita'), Cores.base);
+
+    await mouse.moveTo(tester.getCenter(find.text('Órbita')));
+    await tester.pump();
+    expect(fundoDe('Órbita'), Cores.hover);
+
+    await mouse.moveTo(tester.getCenter(find.text('Sala')));
+    await tester.pump();
+    expect(fundoDe('Órbita'), Cores.base);
+    expect(fundoDe('Sala'), Cores.base);
+    await mouse.removePointer();
+  });
+
+  testWidgets('item selecionado ganha borda e o leitor de tela o anuncia como botão selecionado', (tester) async {
+    final semantica = tester.ensureSemantics();
+    await tester.pumpWidget(app(ItemDeLista(aoToque: () {}, selecionado: true, child: const Text('Órbita'))));
+
+    final bordas = tester
+        .widgetList<DecoratedBox>(find.descendant(of: find.byType(Cartao), matching: find.byType(DecoratedBox)))
+        .map((caixa) => (caixa.decoration as BoxDecoration).border)
+        .toList();
+    expect(bordas, contains(Border.all(color: Cores.borderDim)));
+    expect(
+      tester.getSemantics(find.byType(ItemDeLista)),
+      matchesSemantics(
+        label: 'Órbita',
+        isButton: true,
+        isFocusable: true,
+        hasSelectedState: true,
+        isSelected: true,
+        hasTapAction: true,
+        hasFocusAction: true,
+      ),
     );
     semantica.dispose();
   });

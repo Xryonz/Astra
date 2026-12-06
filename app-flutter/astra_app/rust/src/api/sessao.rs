@@ -21,11 +21,25 @@ pub struct Usuario {
 }
 
 #[derive(Clone, Debug, PartialEq)]
+pub struct Canal {
+    pub id: String,
+    pub nome: String,
+    pub voz: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct GrupoDeCanais {
+    pub categoria: Option<String>,
+    pub canais: Vec<Canal>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub struct Constelacao {
     pub id: String,
     pub nome: String,
     pub membros: u32,
     pub online: u32,
+    pub grupos: Vec<GrupoDeCanais>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -87,11 +101,31 @@ struct ContagemRemota {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CanalRemoto {
+    id: String,
+    name: String,
+    #[serde(rename = "type")]
+    tipo: String,
+    category_id: Option<String>,
+    position: i32,
+}
+
+#[derive(Deserialize)]
+struct CategoriaRemota {
+    id: String,
+    name: String,
+    position: i32,
+}
+
+#[derive(Deserialize)]
 struct ConstelacaoRemota {
     id: String,
     name: String,
     #[serde(rename = "_count")]
     contagem: ContagemRemota,
+    channels: Vec<CanalRemoto>,
+    categories: Vec<CategoriaRemota>,
 }
 
 impl From<ConstelacaoRemota> for Constelacao {
@@ -101,8 +135,40 @@ impl From<ConstelacaoRemota> for Constelacao {
             nome: remota.name,
             membros: remota.contagem.members,
             online: remota.contagem.online,
+            grupos: agrupar(remota.channels, remota.categories),
         }
     }
+}
+
+fn agrupar(
+    mut canais: Vec<CanalRemoto>,
+    mut categorias: Vec<CategoriaRemota>,
+) -> Vec<GrupoDeCanais> {
+    categorias.sort_by_key(|categoria| categoria.position);
+    canais.sort_by_key(|canal| canal.position);
+    let mut grupos = vec![GrupoDeCanais {
+        categoria: None,
+        canais: vec![],
+    }];
+    grupos.extend(categorias.iter().map(|categoria| GrupoDeCanais {
+        categoria: Some(categoria.name.clone()),
+        canais: vec![],
+    }));
+    for canal in canais {
+        let grupo = categorias
+            .iter()
+            .position(|categoria| Some(&categoria.id) == canal.category_id.as_ref())
+            .map_or(0, |posicao| posicao + 1);
+        grupos[grupo].canais.push(Canal {
+            id: canal.id,
+            nome: canal.name,
+            voz: canal.tipo == "VOICE",
+        });
+    }
+    if grupos[0].canais.is_empty() {
+        grupos.remove(0);
+    }
+    grupos
 }
 
 impl From<UsuarioRemoto> for Usuario {
@@ -387,8 +453,16 @@ mod testes {
     const SAIDA_FEITA: &str = r#"{"message":"Logout realizado"}"#;
     const CONSTELACOES: &str = r#"{"data":[
         {"id":"c1","name":"Órbita","iconUrl":null,"ownerId":"u","isGroup":false,
-         "channels":[{"id":"ch1","name":"geral","type":"TEXT","lastMessageAt":null}],
-         "categories":[],"_count":{"members":12,"online":3}},
+         "channels":[
+           {"id":"ch2","name":"avisos","type":"TEXT","categoryId":"k1","position":1,"lastMessageAt":null},
+           {"id":"ch1","name":"geral","type":"TEXT","categoryId":null,"position":1,"lastMessageAt":null},
+           {"id":"ch3","name":"Sala de estar","type":"VOICE","categoryId":"k0","position":0,"lastMessageAt":null},
+           {"id":"ch4","name":"perdido","type":"TEXT","categoryId":"k-que-nao-existe","position":0,"lastMessageAt":null},
+           {"id":"ch5","name":"papo","type":"TEXT","categoryId":"k1","position":0,"lastMessageAt":null}],
+         "categories":[
+           {"id":"k1","name":"Conversas","position":1,"botEnabled":null},
+           {"id":"k0","name":"Encontros","position":0,"botEnabled":null}],
+         "_count":{"members":12,"online":3}},
         {"id":"c2","name":"Sala","iconUrl":"data:image/png;base64,AAA","ownerId":"o","isGroup":true,
          "channels":[],"categories":[],"_count":{"members":1,"online":0}}]}"#;
     const ATRASO_DA_RENOVACAO: Duration = Duration::from_millis(150);
@@ -663,18 +737,38 @@ mod testes {
     #[tokio::test]
     async fn lista_da_api_vira_constelacoes_com_nome_e_contagens() {
         let (_serie, servidor) = preparar(api_de_constelacoes).await;
+        let canal = |id: &str, nome: &str, voz: bool| Canal {
+            id: id.into(),
+            nome: nome.into(),
+            voz,
+        };
         let esperadas = vec![
             Constelacao {
                 id: "c1".into(),
                 nome: "Órbita".into(),
                 membros: 12,
                 online: 3,
+                grupos: vec![
+                    GrupoDeCanais {
+                        categoria: None,
+                        canais: vec![canal("ch4", "perdido", false), canal("ch1", "geral", false)],
+                    },
+                    GrupoDeCanais {
+                        categoria: Some("Encontros".into()),
+                        canais: vec![canal("ch3", "Sala de estar", true)],
+                    },
+                    GrupoDeCanais {
+                        categoria: Some("Conversas".into()),
+                        canais: vec![canal("ch5", "papo", false), canal("ch2", "avisos", false)],
+                    },
+                ],
             },
             Constelacao {
                 id: "c2".into(),
                 nome: "Sala".into(),
                 membros: 1,
                 online: 0,
+                grupos: vec![],
             },
         ];
         assert_eq!(listar_constelacoes().await, Ok(esperadas));

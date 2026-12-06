@@ -18,10 +18,11 @@ class NivelDeSuperficie extends InheritedWidget {
 }
 
 class Cartao extends StatelessWidget {
-  const Cartao({super.key, required this.child, this.comBorda = false});
+  const Cartao({super.key, required this.child, this.comBorda = false, this.fundo});
 
   final Widget child;
   final bool comBorda;
+  final Color? fundo;
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +31,7 @@ class Cartao extends StatelessWidget {
       nivel: nivel,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: _rampaDeAninhamento[nivel],
+          color: fundo ?? _rampaDeAninhamento[nivel],
           borderRadius: Raios.padrao,
           border: comBorda ? Border.all(color: Cores.borderDim) : null,
         ),

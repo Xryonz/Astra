@@ -145,7 +145,9 @@ void main() {
   testWidgets('depois de entrar a tela inicial mostra as constelações da pessoa', (tester) async {
     final nucleo = NucleoFalso()
       ..restauravel = pessoa
-      ..listaDeConstelacoes = () async => [const Constelacao(id: 'c1', nome: 'Órbita', membros: 4, online: 2)];
+      ..listaDeConstelacoes = () async => [
+        const Constelacao(id: 'c1', nome: 'Órbita', membros: 4, online: 2, grupos: []),
+      ];
     await tester.pumpWidget(nucleo.aplicativo());
     await tester.pump();
     await tester.pump();

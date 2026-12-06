@@ -31,7 +31,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String dco_decode_String(dynamic raw);
 
   @protected
+  bool dco_decode_bool(dynamic raw);
+
+  @protected
   Usuario dco_decode_box_autoadd_usuario(dynamic raw);
+
+  @protected
+  Canal dco_decode_canal(dynamic raw);
 
   @protected
   Constelacao dco_decode_constelacao(dynamic raw);
@@ -40,13 +46,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ErroDeAcesso dco_decode_erro_de_acesso(dynamic raw);
 
   @protected
+  GrupoDeCanais dco_decode_grupo_de_canais(dynamic raw);
+
+  @protected
   int dco_decode_i_32(dynamic raw);
+
+  @protected
+  List<Canal> dco_decode_list_canal(dynamic raw);
 
   @protected
   List<Constelacao> dco_decode_list_constelacao(dynamic raw);
 
   @protected
+  List<GrupoDeCanais> dco_decode_list_grupo_de_canais(dynamic raw);
+
+  @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
+
+  @protected
+  String? dco_decode_opt_String(dynamic raw);
 
   @protected
   Usuario? dco_decode_opt_box_autoadd_usuario(dynamic raw);
@@ -75,7 +93,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String sse_decode_String(SseDeserializer deserializer);
 
   @protected
+  bool sse_decode_bool(SseDeserializer deserializer);
+
+  @protected
   Usuario sse_decode_box_autoadd_usuario(SseDeserializer deserializer);
+
+  @protected
+  Canal sse_decode_canal(SseDeserializer deserializer);
 
   @protected
   Constelacao sse_decode_constelacao(SseDeserializer deserializer);
@@ -84,13 +108,27 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ErroDeAcesso sse_decode_erro_de_acesso(SseDeserializer deserializer);
 
   @protected
+  GrupoDeCanais sse_decode_grupo_de_canais(SseDeserializer deserializer);
+
+  @protected
   int sse_decode_i_32(SseDeserializer deserializer);
+
+  @protected
+  List<Canal> sse_decode_list_canal(SseDeserializer deserializer);
 
   @protected
   List<Constelacao> sse_decode_list_constelacao(SseDeserializer deserializer);
 
   @protected
+  List<GrupoDeCanais> sse_decode_list_grupo_de_canais(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
+  String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
   Usuario? sse_decode_opt_box_autoadd_usuario(SseDeserializer deserializer);
@@ -108,9 +146,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Usuario sse_decode_usuario(SseDeserializer deserializer);
 
   @protected
-  bool sse_decode_bool(SseDeserializer deserializer);
-
-  @protected
   void sse_encode_AnyhowException(
     AnyhowException self,
     SseSerializer serializer,
@@ -126,7 +161,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_String(String self, SseSerializer serializer);
 
   @protected
+  void sse_encode_bool(bool self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_usuario(Usuario self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_canal(Canal self, SseSerializer serializer);
 
   @protected
   void sse_encode_constelacao(Constelacao self, SseSerializer serializer);
@@ -135,7 +176,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_erro_de_acesso(ErroDeAcesso self, SseSerializer serializer);
 
   @protected
+  void sse_encode_grupo_de_canais(GrupoDeCanais self, SseSerializer serializer);
+
+  @protected
   void sse_encode_i_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_canal(List<Canal> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_constelacao(
@@ -144,10 +191,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_grupo_de_canais(
+    List<GrupoDeCanais> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_prim_u_8_strict(
     Uint8List self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_usuario(
@@ -166,9 +222,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_usuario(Usuario self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_bool(bool self, SseSerializer serializer);
 }
 
 // Section: wire_class

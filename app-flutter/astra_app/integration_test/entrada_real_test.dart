@@ -140,6 +140,34 @@ void main() {
     await aguardar(tester, find.text('E-mail'));
   });
 
+  testWidgets('a primeira constelação mostra os canais reais agrupados e tocar noutra troca a lista', (tester) async {
+    await tester.pumpWidget(const Aplicativo());
+    await aguardar(tester, find.text('E-mail'));
+    await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
+    await aguardar(tester, find.text('# geral'));
+
+    double alto(String texto) => tester.getTopLeft(find.text(texto)).dy;
+    expect(find.text('Canais'), findsOneWidget);
+    expect(find.text('voz · Sala de estar'), findsOneWidget);
+    final emOrdem = ['# geral', 'Encontros', 'voz · Sala de estar', 'Conversas', '# papo', '# avisos'];
+    expect(emOrdem.map(alto).toList(), orderedEquals([...emOrdem.map(alto)]..sort()));
+
+    await tester.tap(find.text('sala dos três'));
+    await tester.pump();
+
+    expect(find.text('Esta constelação ainda não tem canais.'), findsOneWidget);
+    expect(find.text('# geral'), findsNothing);
+
+    await tester.tap(find.text('Órbita'));
+    await tester.pump();
+
+    expect(find.text('# geral'), findsOneWidget);
+    expect(find.text('Esta constelação ainda não tem canais.'), findsNothing);
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
   testWidgets('com o acesso vencido o núcleo renova sozinho e troca o token guardado no cofre', (tester) async {
     final vaga = Platform.environment['ASTRA_MULTI']!;
     await tester.pumpWidget(const Aplicativo());

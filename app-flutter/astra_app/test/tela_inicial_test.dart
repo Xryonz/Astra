@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:astra_app/src/rust/api/sessao.dart' show Constelacao, ErroDeAcesso, Usuario;
+import 'package:astra_app/src/rust/api/sessao.dart' show Canal, Constelacao, ErroDeAcesso, GrupoDeCanais, Usuario;
 import 'package:astra_app/tela_inicial.dart';
 import 'package:astra_ui/astra_ui.dart' show ItemDeLista;
 import 'package:flutter/services.dart';
@@ -9,8 +9,37 @@ import 'package:flutter_test/flutter_test.dart';
 
 const pessoa = Usuario(id: 'u1', username: 'pessoa', nomeDeExibicao: 'Pessoa de Teste');
 
-const orbita = Constelacao(id: 'c1', nome: 'órbita', membros: 12, online: 3);
-const sala = Constelacao(id: 'c2', nome: 'Sala', membros: 1, online: 0);
+const orbita = Constelacao(
+  id: 'c1',
+  nome: 'órbita',
+  membros: 12,
+  online: 3,
+  grupos: [
+    GrupoDeCanais(
+      categoria: null,
+      canais: [Canal(id: 'ch1', nome: 'geral', voz: false)],
+    ),
+    GrupoDeCanais(
+      categoria: 'Encontros',
+      canais: [Canal(id: 'ch3', nome: 'Sala de estar', voz: true)],
+    ),
+  ],
+);
+const sala = Constelacao(
+  id: 'c2',
+  nome: 'Sala',
+  membros: 1,
+  online: 0,
+  grupos: [
+    GrupoDeCanais(
+      categoria: null,
+      canais: [Canal(id: 'ch9', nome: 'papo', voz: false)],
+    ),
+  ],
+);
+const vazia = Constelacao(id: 'c3', nome: 'Vazia', membros: 1, online: 1, grupos: []);
+
+Constelacao numerada(int i) => Constelacao(id: 'c$i', nome: 'Constelação $i', membros: i, online: 0, grupos: const []);
 
 Widget tela({
   required Future<List<Constelacao>> Function() listar,
@@ -47,7 +76,7 @@ void main() {
   });
 
   testWidgets('o círculo mostra a inicial em maiúscula, inclusive quando o nome começa com emoji', (tester) async {
-    const estrela = Constelacao(id: 'c3', nome: '  ✨ Brilho', membros: 2, online: 1);
+    const estrela = Constelacao(id: 'c3', nome: '  ✨ Brilho', membros: 2, online: 1, grupos: []);
     await tester.pumpWidget(tela(listar: () async => [orbita, estrela]));
     await tester.pump();
 
@@ -128,20 +157,47 @@ void main() {
   });
 
   testWidgets('nome muito longo não deixa o item mais alto que o de nome curto', (tester) async {
-    final longo = Constelacao(id: 'c4', nome: 'Constelação ' * 20, membros: 3, online: 1);
+    final longo = Constelacao(id: 'c4', nome: 'Constelação ' * 20, membros: 3, online: 1, grupos: const []);
     await tester.pumpWidget(tela(listar: () async => [sala, longo]));
     await tester.pump();
 
+    final constelacoes = find.descendant(of: find.byType(ListView).first, matching: find.byType(ItemDeLista));
     final alturas = tester
-        .widgetList<ItemDeLista>(find.byType(ItemDeLista))
+        .widgetList<ItemDeLista>(constelacoes)
         .map((item) => tester.getSize(find.byWidget(item)).height);
     expect(alturas.toSet(), hasLength(1));
     expect(tester.takeException(), isNull);
     expect(find.text('3 membros · 1 online'), findsOneWidget);
   });
 
+  testWidgets('canal de nome muito longo não fica mais alto que o de nome curto', (tester) async {
+    final comLongo = Constelacao(
+      id: 'c5',
+      nome: 'Longa',
+      membros: 1,
+      online: 0,
+      grupos: [
+        GrupoDeCanais(
+          categoria: null,
+          canais: [
+            const Canal(id: 'a', nome: 'geral', voz: false),
+            Canal(id: 'b', nome: 'canal ' * 30, voz: false),
+          ],
+        ),
+      ],
+    );
+    await tester.pumpWidget(tela(listar: () async => [comLongo]));
+    await tester.pump();
+
+    final canais = find.descendant(of: find.byType(ListView).last, matching: find.byType(ItemDeLista));
+    final alturas = tester.widgetList<ItemDeLista>(canais).map((item) => tester.getSize(find.byWidget(item)).height);
+    expect(alturas, hasLength(2));
+    expect(alturas.toSet(), hasLength(1));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('com muitas constelações a lista rola e o botão Sair continua na tela', (tester) async {
-    final muitas = [for (var i = 0; i < 40; i++) Constelacao(id: 'c$i', nome: 'Constelação $i', membros: i, online: 0)];
+    final muitas = [for (var i = 0; i < 40; i++) numerada(i)];
     await tester.pumpWidget(tela(listar: () async => muitas, tamanho: const Size(800, 400)));
     await tester.pump();
 
@@ -149,7 +205,7 @@ void main() {
     expect(find.text('Constelação 39'), findsNothing);
     expect(find.text('Sair'), findsOneWidget);
 
-    await tester.drag(find.byType(ListView), const Offset(0, -20000));
+    await tester.drag(find.byType(ListView).first, const Offset(0, -20000));
     await tester.pump();
 
     expect(find.text('Constelação 39'), findsOneWidget);
@@ -167,7 +223,7 @@ void main() {
   });
 
   testWidgets('Page Down rola a lista depois de clicar nela, como no aplicativo de verdade', (tester) async {
-    final muitas = [for (var i = 0; i < 40; i++) Constelacao(id: 'c$i', nome: 'Constelação $i', membros: i, online: 0)];
+    final muitas = [for (var i = 0; i < 40; i++) numerada(i)];
     tester.view.physicalSize = const Size(800, 400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -179,12 +235,87 @@ void main() {
     );
     await tester.pump();
 
-    double posicao() => tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels;
+    double posicao() => tester.state<ScrollableState>(find.byType(Scrollable).first).position.pixels;
     final antes = posicao();
     await tester.tap(find.text('Constelação 1'));
     await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
     await tester.pumpAndSettle();
 
     expect(posicao(), greaterThan(antes));
+  });
+
+  testWidgets('a primeira constelação vem escolhida e mostra os canais na ordem recebida, sem os das outras', (
+    tester,
+  ) async {
+    await tester.pumpWidget(tela(listar: () async => [orbita, sala]));
+    await tester.pump();
+
+    expect(find.text('# geral'), findsOneWidget);
+    expect(find.text('Encontros'), findsOneWidget);
+    expect(find.text('voz · Sala de estar'), findsOneWidget);
+    expect(find.text('# papo'), findsNothing);
+    final alturas = [
+      for (final texto in ['# geral', 'Encontros', 'voz · Sala de estar']) tester.getTopLeft(find.text(texto)).dy,
+    ];
+    expect(alturas, orderedEquals([...alturas]..sort()));
+    expect(alturas.toSet(), hasLength(3));
+  });
+
+  testWidgets('tocar numa constelação troca os canais e passa a seleção para ela', (tester) async {
+    final semantica = tester.ensureSemantics();
+    await tester.pumpWidget(tela(listar: () async => [orbita, sala]));
+    await tester.pump();
+
+    await tester.tap(find.text('Sala'));
+    await tester.pump();
+
+    expect(find.text('# papo'), findsOneWidget);
+    expect(find.text('# geral'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('^Sala')), findsOneWidget);
+    expect(
+      tester.getSemantics(find.ancestor(of: find.text('Sala'), matching: find.byType(ItemDeLista))),
+      matchesSemantics(
+        label: 'Sala\n1 membro · 0 online',
+        isButton: true,
+        isFocusable: true,
+        isFocused: true,
+        hasSelectedState: true,
+        isSelected: true,
+        hasTapAction: true,
+        hasFocusAction: true,
+      ),
+    );
+    semantica.dispose();
+  });
+
+  testWidgets('constelação sem canais diz que ainda não tem canais', (tester) async {
+    await tester.pumpWidget(tela(listar: () async => [vazia]));
+    await tester.pump();
+
+    expect(find.text('Esta constelação ainda não tem canais.'), findsOneWidget);
+  });
+
+  testWidgets('o leitor de tela diz se o canal é de voz ou de texto', (tester) async {
+    final semantica = tester.ensureSemantics();
+    await tester.pumpWidget(tela(listar: () async => [orbita]));
+    await tester.pump();
+
+    expect(find.bySemanticsLabel('Canal de texto geral'), findsOneWidget);
+    expect(find.bySemanticsLabel('Canal de voz Sala de estar'), findsOneWidget);
+    semantica.dispose();
+  });
+
+  testWidgets('as duas colunas cabem em 800 dp e encolhem em janela estreita sem estourar', (tester) async {
+    for (final largura in [800.0, 480.0]) {
+      await tester.pumpWidget(tela(listar: () async => [orbita, sala], tamanho: Size(largura, 600)));
+      tester.view.physicalSize = Size(largura, 600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pump();
+      await tester.pump();
+
+      expect(tester.takeException(), isNull, reason: 'largura $largura');
+      expect(find.text('# geral'), findsOneWidget);
+    }
   });
 }

@@ -7,9 +7,9 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `abrir_sessao`, `acesso_atual`, `apagar_do_cofre`, `autenticada`, `avisar_encerramento`, `cliente`, `encerrar`, `endereco`, `enviar`, `erro_do_status`, `guardar_no_cofre`, `ler_dados`, `pedido`, `pedir_saida`, `registrar_aviso`, `renovar`, `revogar_no_servidor`, `sessao`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `ConstelacaoRemota`, `ContagemRemota`, `Entrada`, `Envelope`, `Perfil`, `Renovacao`, `Sessao`, `UsuarioRemoto`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `from`, `from`
+// These functions are ignored because they are not marked as `pub`: `abrir_sessao`, `acesso_atual`, `agrupar`, `apagar_do_cofre`, `autenticada`, `avisar_encerramento`, `cliente`, `encerrar`, `endereco`, `enviar`, `erro_do_status`, `guardar_no_cofre`, `ler_dados`, `pedido`, `pedir_saida`, `registrar_aviso`, `renovar`, `revogar_no_servidor`, `sessao`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `CanalRemoto`, `CategoriaRemota`, `ConstelacaoRemota`, `ContagemRemota`, `Entrada`, `Envelope`, `Perfil`, `Renovacao`, `Sessao`, `UsuarioRemoto`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`
 
 Future<Usuario> entrar({required String email, required String senha}) =>
     RustLib.instance.api.crateApiSessaoEntrar(email: email, senha: senha);
@@ -26,21 +26,43 @@ Usuario? usuarioAtual() => RustLib.instance.api.crateApiSessaoUsuarioAtual();
 
 Stream<void> sessaoEncerrada() => RustLib.instance.api.crateApiSessaoSessaoEncerrada();
 
+class Canal {
+  final String id;
+  final String nome;
+  final bool voz;
+
+  const Canal({
+    required this.id,
+    required this.nome,
+    required this.voz,
+  });
+
+  @override
+  int get hashCode => id.hashCode ^ nome.hashCode ^ voz.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Canal && runtimeType == other.runtimeType && id == other.id && nome == other.nome && voz == other.voz;
+}
+
 class Constelacao {
   final String id;
   final String nome;
   final int membros;
   final int online;
+  final List<GrupoDeCanais> grupos;
 
   const Constelacao({
     required this.id,
     required this.nome,
     required this.membros,
     required this.online,
+    required this.grupos,
   });
 
   @override
-  int get hashCode => id.hashCode ^ nome.hashCode ^ membros.hashCode ^ online.hashCode;
+  int get hashCode => id.hashCode ^ nome.hashCode ^ membros.hashCode ^ online.hashCode ^ grupos.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -50,7 +72,8 @@ class Constelacao {
           id == other.id &&
           nome == other.nome &&
           membros == other.membros &&
-          online == other.online;
+          online == other.online &&
+          grupos == other.grupos;
 }
 
 enum ErroDeAcesso {
@@ -59,6 +82,27 @@ enum ErroDeAcesso {
   muitasTentativas,
   semConexao,
   servidor,
+}
+
+class GrupoDeCanais {
+  final String? categoria;
+  final List<Canal> canais;
+
+  const GrupoDeCanais({
+    this.categoria,
+    required this.canais,
+  });
+
+  @override
+  int get hashCode => categoria.hashCode ^ canais.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is GrupoDeCanais &&
+          runtimeType == other.runtimeType &&
+          categoria == other.categoria &&
+          canais == other.canais;
 }
 
 class Usuario {

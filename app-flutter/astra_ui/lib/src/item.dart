@@ -1,11 +1,14 @@
 import 'package:flutter/widgets.dart';
 
+import 'superficie.dart';
 import 'tokens.dart';
 
 class ItemDeLista extends StatefulWidget {
-  const ItemDeLista({super.key, required this.child});
+  const ItemDeLista({super.key, required this.child, this.aoToque, this.selecionado = false});
 
   final Widget child;
+  final VoidCallback? aoToque;
+  final bool selecionado;
 
   @override
   State<ItemDeLista> createState() => _ItemDeListaState();
@@ -13,6 +16,7 @@ class ItemDeLista extends StatefulWidget {
 
 class _ItemDeListaState extends State<ItemDeLista> {
   final _no = FocusNode();
+  var _sobre = false;
   var _anel = false;
   var _comFoco = false;
 
@@ -23,29 +27,46 @@ class _ItemDeListaState extends State<ItemDeLista> {
   }
 
   @override
-  Widget build(BuildContext context) => MergeSemantics(
-    child: Semantics(
-      focusable: true,
-      focused: _comFoco,
-      onFocus: _no.requestFocus,
-      child: FocusableActionDetector(
-        focusNode: _no,
-        onFocusChange: (valor) => setState(() => _comFoco = valor),
-        onShowFocusHighlight: (valor) => setState(() => _anel = valor),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          excludeFromSemantics: true,
-          onTapDown: (_) => _no.requestFocus(),
-          child: DecoratedBox(
-            position: DecorationPosition.foreground,
-            decoration: BoxDecoration(
-              borderRadius: Raios.padrao,
-              border: _anel ? Border.all(color: Cores.accent, width: Medidas.anelDeFoco) : null,
+  Widget build(BuildContext context) {
+    final ativo = widget.aoToque != null;
+    return MergeSemantics(
+      child: Semantics(
+        button: ativo,
+        selected: ativo ? widget.selecionado : null,
+        focusable: true,
+        focused: _comFoco,
+        onFocus: _no.requestFocus,
+        onTap: widget.aoToque,
+        child: FocusableActionDetector(
+          focusNode: _no,
+          onFocusChange: (valor) => setState(() => _comFoco = valor),
+          onShowFocusHighlight: (valor) => setState(() => _anel = valor),
+          actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => widget.aoToque?.call())},
+          child: MouseRegion(
+            cursor: ativo ? SystemMouseCursors.click : MouseCursor.defer,
+            onEnter: (_) => setState(() => _sobre = true),
+            onExit: (_) => setState(() => _sobre = false),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onTap: widget.aoToque,
+              onTapDown: (_) => _no.requestFocus(),
+              child: DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  borderRadius: Raios.padrao,
+                  border: _anel ? Border.all(color: Cores.accent, width: Medidas.anelDeFoco) : null,
+                ),
+                child: Cartao(
+                  comBorda: widget.selecionado,
+                  fundo: _sobre && ativo ? Cores.hover : null,
+                  child: widget.child,
+                ),
+              ),
             ),
-            child: widget.child,
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

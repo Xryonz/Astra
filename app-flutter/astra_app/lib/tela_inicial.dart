@@ -1,9 +1,10 @@
-import 'package:astra_app/src/rust/api/sessao.dart' show Constelacao, ErroDeAcesso, Usuario;
+import 'package:astra_app/src/rust/api/sessao.dart' show Canal, Constelacao, ErroDeAcesso, GrupoDeCanais, Usuario;
 import 'package:astra_app/tela_de_entrada.dart' show mensagemDoErro;
 import 'package:astra_ui/astra_ui.dart';
 import 'package:flutter/widgets.dart';
 
 const _larguraDaColuna = 320.0;
+const _larguraDasColunas = _larguraDaColuna * 2 + Espacos.respiroDoDialogo;
 
 String _inicial(String nome) => nome.trim().characters.firstOrNull?.toUpperCase() ?? '';
 
@@ -25,6 +26,7 @@ class TelaInicial extends StatefulWidget {
 
 class _TelaInicialState extends State<TelaInicial> {
   late Future<List<Constelacao>> _constelacoes = widget.listarConstelacoes();
+  String? _escolhida;
 
   void _recarregar() {
     setState(() {
@@ -32,20 +34,29 @@ class _TelaInicialState extends State<TelaInicial> {
     });
   }
 
+  void _escolher(String id) {
+    setState(() {
+      _escolhida = id;
+    });
+  }
+
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.all(Espacos.margemDaJanela),
     child: Center(
-      child: SizedBox(
-        width: _larguraDaColuna,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: _larguraDasColunas),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Conectado como ${widget.usuario.nomeDeExibicao}', style: Tipos.corpo),
+            Row(
+              children: [
+                Expanded(child: Text('Conectado como ${widget.usuario.nomeDeExibicao}', style: Tipos.corpo)),
+                Botao(texto: 'Sair', aoToque: widget.sair, variante: VarianteDeBotao.secundario),
+              ],
+            ),
             const SizedBox(height: Espacos.respiroDoDialogo),
-            const Text('Constelações', style: Tipos.rotulo),
-            const SizedBox(height: Espacos.rodapeDoDialogo),
             Flexible(
               child: FutureBuilder<List<Constelacao>>(
                 future: _constelacoes,
@@ -60,12 +71,28 @@ class _TelaInicialState extends State<TelaInicial> {
                   if (lista.isEmpty) {
                     return const Text('Você ainda não participa de nenhuma constelação.', style: Tipos.apoio);
                   }
-                  return _ListaDeConstelacoes(lista);
+                  final escolhida = lista.where((item) => item.id == _escolhida).firstOrNull ?? lista.first;
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Flexible(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: _larguraDaColuna),
+                          child: _ColunaDeConstelacoes(lista: lista, escolhida: escolhida.id, aoEscolher: _escolher),
+                        ),
+                      ),
+                      const SizedBox(width: Espacos.respiroDoDialogo),
+                      Flexible(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: _larguraDaColuna),
+                          child: _ColunaDeCanais(grupos: escolhida.grupos),
+                        ),
+                      ),
+                    ],
+                  );
                 },
               ),
             ),
-            const SizedBox(height: Espacos.respiroDoDialogo),
-            Botao(texto: 'Sair', aoToque: widget.sair, variante: VarianteDeBotao.secundario),
           ],
         ),
       ),
@@ -97,46 +124,76 @@ class _Falha extends StatelessWidget {
   );
 }
 
-class _ListaDeConstelacoes extends StatelessWidget {
-  const _ListaDeConstelacoes(this.constelacoes);
+class _Coluna extends StatelessWidget {
+  const _Coluna({required this.titulo, required this.filhos});
 
-  final List<Constelacao> constelacoes;
+  final String titulo;
+  final List<Widget> filhos;
 
   @override
-  Widget build(BuildContext context) => Cartao(
-    child: ListView.separated(
-      shrinkWrap: true,
-      padding: EdgeInsets.zero,
-      itemCount: constelacoes.length,
-      separatorBuilder: (context, _) => const SizedBox(height: Espacos.rodapeDoDialogo),
-      itemBuilder: (context, posicao) => _ItemDeConstelacao(constelacoes[posicao]),
-    ),
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(titulo, style: Tipos.rotulo),
+      const SizedBox(height: Espacos.rodapeDoDialogo),
+      Flexible(
+        child: Cartao(
+          child: ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: filhos),
+        ),
+      ),
+    ],
+  );
+}
+
+class _ColunaDeConstelacoes extends StatelessWidget {
+  const _ColunaDeConstelacoes({required this.lista, required this.escolhida, required this.aoEscolher});
+
+  final List<Constelacao> lista;
+  final String escolhida;
+  final ValueChanged<String> aoEscolher;
+
+  @override
+  Widget build(BuildContext context) => _Coluna(
+    titulo: 'Constelações',
+    filhos: [
+      for (final (posicao, constelacao) in lista.indexed) ...[
+        if (posicao > 0) const SizedBox(height: Espacos.rodapeDoDialogo),
+        _ItemDeConstelacao(
+          constelacao,
+          selecionada: constelacao.id == escolhida,
+          aoEscolher: () => aoEscolher(constelacao.id),
+        ),
+      ],
+    ],
   );
 }
 
 class _ItemDeConstelacao extends StatelessWidget {
-  const _ItemDeConstelacao(this.constelacao);
+  const _ItemDeConstelacao(this.constelacao, {required this.selecionada, required this.aoEscolher});
 
   final Constelacao constelacao;
+  final bool selecionada;
+  final VoidCallback aoEscolher;
 
   @override
   Widget build(BuildContext context) => ItemDeLista(
-    child: Cartao(
-      child: Row(
-        children: [
-          ExcludeSemantics(child: _Inicial(constelacao.nome)),
-          const SizedBox(width: Espacos.cartaoX),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(constelacao.nome, style: Tipos.corpo, maxLines: 1, overflow: TextOverflow.ellipsis),
-                Text(_contagem(constelacao), style: Tipos.apoio),
-              ],
-            ),
+    selecionado: selecionada,
+    aoToque: aoEscolher,
+    child: Row(
+      children: [
+        ExcludeSemantics(child: _Inicial(constelacao.nome)),
+        const SizedBox(width: Espacos.cartaoX),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(constelacao.nome, style: Tipos.corpo, maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text(_contagem(constelacao), style: Tipos.apoio),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     ),
   );
 }
@@ -152,6 +209,51 @@ class _Inicial extends StatelessWidget {
     child: DecoratedBox(
       decoration: const BoxDecoration(color: Cores.overlay, borderRadius: Raios.pilula),
       child: Center(child: Text(_inicial(nome), style: Tipos.corpo)),
+    ),
+  );
+}
+
+class _ColunaDeCanais extends StatelessWidget {
+  const _ColunaDeCanais({required this.grupos});
+
+  final List<GrupoDeCanais> grupos;
+
+  @override
+  Widget build(BuildContext context) => _Coluna(
+    titulo: 'Canais',
+    filhos: [
+      if (grupos.isEmpty) const Text('Esta constelação ainda não tem canais.', style: Tipos.apoio),
+      for (final (posicao, grupo) in grupos.indexed) ...[
+        if (posicao > 0) const SizedBox(height: Espacos.respiroDoDialogo),
+        if (grupo.categoria case final categoria?) ...[
+          Text(categoria, style: Tipos.apoio),
+          const SizedBox(height: Espacos.respiroDoMenu),
+        ],
+        for (final (indice, canal) in grupo.canais.indexed) ...[
+          if (indice > 0) const SizedBox(height: Espacos.rodapeDoDialogo),
+          _ItemDeCanal(canal),
+        ],
+      ],
+    ],
+  );
+}
+
+class _ItemDeCanal extends StatelessWidget {
+  const _ItemDeCanal(this.canal);
+
+  final Canal canal;
+
+  @override
+  Widget build(BuildContext context) => ItemDeLista(
+    child: Semantics(
+      label: '${canal.voz ? 'Canal de voz' : 'Canal de texto'} ${canal.nome}',
+      excludeSemantics: true,
+      child: Text(
+        canal.voz ? 'voz · ${canal.nome}' : '# ${canal.nome}',
+        style: Tipos.corpo,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
     ),
   );
 }

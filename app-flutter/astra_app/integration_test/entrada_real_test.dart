@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:astra_app/aplicativo.dart';
@@ -9,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
 const _limite = Duration(seconds: 30);
+const _paraVencerOAcesso = Duration(seconds: 4);
 
 Future<void> aguardar(WidgetTester tester, Finder procurado) async {
   final fim = DateTime.now().add(_limite);
@@ -25,6 +27,42 @@ Future<void> preencherEEntrar(WidgetTester tester, {required String email, requi
   await tester.enterText(find.byType(EditableText).last, senha);
   await tester.pump();
   await tester.tap(find.text('Entrar'));
+}
+
+String identificadorDoAparelho(String vaga) {
+  final casa = Platform.environment['HOME'] ?? '';
+  final base = Platform.environment['XDG_DATA_HOME'] ?? '$casa/.local/share';
+  return File('$base/astra-flutter-teste$vaga/aparelho').readAsStringSync().trim();
+}
+
+Future<String> guardadoNoCofre(String vaga) async {
+  final resultado = await Process.run('secret-tool', ['lookup', 'service', 'astra', 'account', 'teste$vaga']);
+  return (resultado.stdout as String).trim();
+}
+
+Future<int> entrarDeOutroLugar({required String servidor, required String aparelho}) async {
+  final cliente = HttpClient();
+  try {
+    final pedido = await cliente.postUrl(Uri.parse('$servidor/api/auth/login'));
+    pedido.headers
+      ..contentType = ContentType.json
+      ..set('x-device-id', aparelho);
+    pedido.write(jsonEncode({'email': 'pessoa@exemplo.com', 'password': 'Senha1234'}));
+    final resposta = await pedido.close();
+    await resposta.drain<void>();
+    return resposta.statusCode;
+  } finally {
+    cliente.close();
+  }
+}
+
+Future<ErroDeAcesso?> erroAoAtualizarOPerfil() async {
+  try {
+    await atualizarPerfil();
+    return null;
+  } on ErroDeAcesso catch (erro) {
+    return erro;
+  }
 }
 
 void main() {
@@ -72,5 +110,49 @@ void main() {
     await tester.pumpWidget(const Aplicativo());
     await aguardar(tester, find.text('E-mail'));
     expect(find.text('Conectado como Pessoa de Teste'), findsNothing);
+  });
+
+  testWidgets('com o acesso vencido o núcleo renova sozinho e troca o token guardado no cofre', (tester) async {
+    final vaga = Platform.environment['ASTRA_MULTI']!;
+    await tester.pumpWidget(const Aplicativo());
+    await aguardar(tester, find.text('E-mail'));
+    await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
+    await aguardar(tester, find.text('Conectado como Pessoa de Teste'));
+
+    await tester.runAsync(() => Future<void>.delayed(_paraVencerOAcesso));
+    final antes = await tester.runAsync(() => guardadoNoCofre(vaga));
+    final usuario = await tester.runAsync(atualizarPerfil);
+    final depois = await tester.runAsync(() => guardadoNoCofre(vaga));
+
+    expect(usuario?.username, 'pessoa');
+    expect(antes, isNotEmpty);
+    expect(depois, isNotEmpty);
+    expect(depois, isNot(antes));
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('sessão derrubada por outro login do mesmo aparelho devolve a tela à entrada', (tester) async {
+    final servidor = Platform.environment['ASTRA_API']!;
+    final vaga = Platform.environment['ASTRA_MULTI']!;
+    await tester.pumpWidget(const Aplicativo());
+    await aguardar(tester, find.text('E-mail'));
+    await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
+    await aguardar(tester, find.text('Conectado como Pessoa de Teste'));
+
+    final status = await tester.runAsync(
+      () => entrarDeOutroLugar(servidor: servidor, aparelho: identificadorDoAparelho(vaga)),
+    );
+    expect(status, 200);
+    await tester.runAsync(() => Future<void>.delayed(_paraVencerOAcesso));
+    expect(await tester.runAsync(erroAoAtualizarOPerfil), ErroDeAcesso.credenciais);
+
+    await aguardar(tester, find.text('E-mail'));
+    expect(usuarioAtual(), isNull);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(const Aplicativo());
+    await aguardar(tester, find.text('E-mail'));
   });
 }

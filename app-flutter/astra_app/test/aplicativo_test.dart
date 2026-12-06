@@ -12,6 +12,7 @@ class NucleoFalso {
   Usuario? restauravel;
   ErroDeAcesso? erroAoEntrar;
   Completer<void>? esperaDaRestauracao;
+  final encerramentos = StreamController<void>.broadcast(sync: true);
   var saidas = 0;
 
   Future<Usuario?> restaurar() async {
@@ -32,7 +33,13 @@ class NucleoFalso {
 
   Usuario? usuarioAtual() => aberta;
 
-  Widget aplicativo() => Aplicativo(restaurar: restaurar, entrar: entrar, sair: sair, usuarioAtual: usuarioAtual);
+  Widget aplicativo() => Aplicativo(
+    restaurar: restaurar,
+    entrar: entrar,
+    sair: sair,
+    usuarioAtual: usuarioAtual,
+    sessaoEncerrada: () => encerramentos.stream,
+  );
 }
 
 void main() {
@@ -102,6 +109,34 @@ void main() {
     nucleo.esperaDaRestauracao!.complete();
     await tester.pump();
 
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('quando o núcleo avisa que a sessão caiu, o aplicativo volta para a entrada', (tester) async {
+    final nucleo = NucleoFalso()..restauravel = pessoa;
+    await tester.pumpWidget(nucleo.aplicativo());
+    await tester.pump();
+    expect(find.text('Conectado como Pessoa de Teste'), findsOneWidget);
+
+    nucleo.aberta = null;
+    nucleo.encerramentos.add(null);
+    await tester.pump();
+
+    expect(find.text('E-mail'), findsOneWidget);
+    expect(find.text('Conectado como Pessoa de Teste'), findsNothing);
+  });
+
+  testWidgets('fechar a janela cancela a escuta do aviso e um aviso tardio não derruba nada', (tester) async {
+    final nucleo = NucleoFalso()..restauravel = pessoa;
+    await tester.pumpWidget(nucleo.aplicativo());
+    await tester.pump();
+    expect(nucleo.encerramentos.hasListener, isTrue);
+
+    await tester.pumpWidget(const SizedBox());
+    nucleo.encerramentos.add(null);
+    await tester.pump();
+
+    expect(nucleo.encerramentos.hasListener, isFalse);
     expect(tester.takeException(), isNull);
   });
 }

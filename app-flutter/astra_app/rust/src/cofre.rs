@@ -5,6 +5,8 @@ use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
 use tokio::time::timeout;
 
+use crate::aparelho::vaga_de_teste;
+
 const SERVICO: &str = "astra";
 const LIMITE_DE_ESPERA: Duration = Duration::from_secs(10);
 
@@ -19,9 +21,9 @@ struct Saida {
 
 impl Cofre {
     pub fn da_sessao() -> Self {
-        let conta = match std::env::var("ASTRA_MULTI") {
-            Ok(vaga) if !vaga.is_empty() => format!("teste{vaga}"),
-            _ => "flutter".to_string(),
+        let conta = match vaga_de_teste() {
+            Some(vaga) => format!("teste{vaga}"),
+            None => "flutter".to_string(),
         };
         Self::da_conta(&conta)
     }

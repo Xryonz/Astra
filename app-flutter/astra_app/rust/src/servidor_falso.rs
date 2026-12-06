@@ -1,0 +1,135 @@
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
+
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
+
+const FIM_DO_CABECALHO: &[u8] = b"\r\n\r\n";
+
+#[derive(Clone, Debug)]
+pub struct Recebido {
+    pub metodo: String,
+    pub caminho: String,
+    pub cabecalhos: HashMap<String, String>,
+}
+
+impl Recebido {
+    pub fn portador(&self) -> Option<&str> {
+        self.cabecalhos
+            .get("authorization")
+            .and_then(|valor| valor.strip_prefix("Bearer "))
+    }
+}
+
+pub struct Resposta {
+    pub status: u16,
+    pub corpo: String,
+    pub atraso: Duration,
+}
+
+impl Resposta {
+    pub fn com(status: u16, corpo: &str) -> Self {
+        Self {
+            status,
+            corpo: corpo.to_string(),
+            atraso: Duration::ZERO,
+        }
+    }
+
+    pub fn depois_de(mut self, atraso: Duration) -> Self {
+        self.atraso = atraso;
+        self
+    }
+}
+
+pub struct ServidorFalso {
+    pub endereco: String,
+    recebidos: Arc<Mutex<Vec<Recebido>>>,
+}
+
+impl ServidorFalso {
+    pub async fn iniciar(rotas: impl Fn(&Recebido) -> Resposta + Send + Sync + 'static) -> Self {
+        let ouvinte = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let endereco = format!("http://{}", ouvinte.local_addr().unwrap());
+        let recebidos = Arc::new(Mutex::new(Vec::new()));
+        let rotas = Arc::new(rotas);
+        let anotados = Arc::clone(&recebidos);
+        tokio::spawn(async move {
+            while let Ok((conexao, _)) = ouvinte.accept().await {
+                tokio::spawn(atender(conexao, Arc::clone(&rotas), Arc::clone(&anotados)));
+            }
+        });
+        Self {
+            endereco,
+            recebidos,
+        }
+    }
+
+    pub fn recebidos(&self) -> Vec<Recebido> {
+        self.recebidos
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    pub fn quantos(&self, metodo: &str, caminho: &str) -> usize {
+        self.recebidos()
+            .iter()
+            .filter(|pedido| pedido.metodo == metodo && pedido.caminho == caminho)
+            .count()
+    }
+}
+
+async fn atender<F>(mut conexao: TcpStream, rotas: Arc<F>, anotados: Arc<Mutex<Vec<Recebido>>>)
+where
+    F: Fn(&Recebido) -> Resposta,
+{
+    let Some(pedido) = ler_pedido(&mut conexao).await else {
+        return;
+    };
+    anotados
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .push(pedido.clone());
+    let resposta = rotas(&pedido);
+    tokio::time::sleep(resposta.atraso).await;
+    let texto = format!(
+        "HTTP/1.1 {} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+        resposta.status,
+        resposta.corpo.len(),
+        resposta.corpo
+    );
+    let _ = conexao.write_all(texto.as_bytes()).await;
+    let _ = conexao.shutdown().await;
+}
+
+async fn ler_pedido(conexao: &mut TcpStream) -> Option<Recebido> {
+    let mut lido = Vec::new();
+    let mut pedaco = [0u8; 1024];
+    while !lido
+        .windows(FIM_DO_CABECALHO.len())
+        .any(|janela| janela == FIM_DO_CABECALHO)
+    {
+        let tamanho = conexao.read(&mut pedaco).await.ok()?;
+        if tamanho == 0 {
+            return None;
+        }
+        lido.extend_from_slice(&pedaco[..tamanho]);
+    }
+    let texto = String::from_utf8_lossy(&lido).into_owned();
+    let mut linhas = texto.split("\r\n");
+    let mut inicio = linhas.next()?.split(' ');
+    let metodo = inicio.next()?.to_string();
+    let caminho = inicio.next()?.to_string();
+    let cabecalhos = linhas
+        .take_while(|linha| !linha.is_empty())
+        .filter_map(|linha| linha.split_once(':'))
+        .map(|(nome, valor)| (nome.trim().to_lowercase(), valor.trim().to_string()))
+        .collect();
+    Some(Recebido {
+        metodo,
+        caminho,
+        cabecalhos,
+    })
+}

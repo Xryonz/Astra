@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:astra_app/src/rust/api/sessao.dart' as nucleo;
 import 'package:astra_app/src/rust/api/sessao.dart' show Usuario;
 import 'package:astra_app/tela_de_entrada.dart';
@@ -30,12 +32,14 @@ class Aplicativo extends StatefulWidget {
     this.entrar = nucleo.entrar,
     this.sair = nucleo.sair,
     this.usuarioAtual = nucleo.usuarioAtual,
+    this.sessaoEncerrada = nucleo.sessaoEncerrada,
   });
 
   final Future<Usuario?> Function() restaurar;
   final Future<void> Function({required String email, required String senha}) entrar;
   final Future<void> Function() sair;
   final Usuario? Function() usuarioAtual;
+  final Stream<void> Function() sessaoEncerrada;
 
   @override
   State<Aplicativo> createState() => _AplicativoState();
@@ -43,15 +47,18 @@ class Aplicativo extends StatefulWidget {
 
 class _AplicativoState extends State<Aplicativo> {
   final _acesso = ValueNotifier<Acesso>(const Restaurando());
+  late final StreamSubscription<void> _encerramentos;
 
   @override
   void initState() {
     super.initState();
+    _encerramentos = widget.sessaoEncerrada().listen((_) => _sincronizar());
     _restaurar();
   }
 
   @override
   void dispose() {
+    unawaited(_encerramentos.cancel());
     _acesso.dispose();
     super.dispose();
   }

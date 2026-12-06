@@ -1,12 +1,14 @@
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
-use reqwest::{Client, RequestBuilder, Response, StatusCode};
+use reqwest::{Client, Method, RequestBuilder, Response, StatusCode};
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
 use serde_json::json;
 
+use crate::aparelho;
 use crate::cofre::Cofre;
+use crate::frb_generated::StreamSink;
 
 const SERVIDOR_PADRAO: &str = "https://astra-kwzc.onrender.com";
 const LIMITE_DA_REQUISICAO: Duration = Duration::from_secs(60);
@@ -34,6 +36,8 @@ struct Sessao {
 }
 
 static SESSAO: Mutex<Option<Sessao>> = Mutex::new(None);
+static RENOVACAO: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static AVISO_DE_ENCERRAMENTO: Mutex<Option<Box<dyn Fn() + Send>>> = Mutex::new(None);
 
 #[derive(Deserialize)]
 struct Envelope<T> {
@@ -84,9 +88,7 @@ impl From<UsuarioRemoto> for Usuario {
 
 pub async fn entrar(email: String, senha: String) -> Result<Usuario, ErroDeAcesso> {
     let resposta = enviar(
-        cliente()
-            .post(endereco("/api/auth/login"))
-            .json(&json!({ "email": email, "password": senha })),
+        pedido(Method::POST, "/api/auth/login").json(&json!({ "email": email, "password": senha })),
     )
     .await?;
     let entrada: Entrada = ler_dados(resposta).await?;
@@ -102,28 +104,19 @@ pub async fn entrar(email: String, senha: String) -> Result<Usuario, ErroDeAcess
 }
 
 pub async fn restaurar() -> Option<Usuario> {
-    let cofre = Cofre::da_sessao();
-    let guardado = cofre.ler().await?;
-    let resposta = enviar(
-        cliente()
-            .post(endereco("/api/auth/refresh"))
-            .bearer_auth(guardado),
-    )
-    .await
-    .ok()?;
+    let guardado = Cofre::da_sessao().ler().await?;
+    let resposta = enviar(pedido(Method::POST, "/api/auth/refresh").bearer_auth(guardado))
+        .await
+        .ok()?;
     if resposta.status() == StatusCode::UNAUTHORIZED {
-        cofre.apagar().await;
+        apagar_do_cofre().await;
         return None;
     }
     let novos: Renovacao = ler_dados(resposta).await.ok()?;
-    cofre.guardar(&novos.refresh_token).await;
-    let resposta = enviar(
-        cliente()
-            .get(endereco("/api/auth/me"))
-            .bearer_auth(&novos.access_token),
-    )
-    .await
-    .ok()?;
+    guardar_no_cofre(&novos.refresh_token).await;
+    let resposta = enviar(pedido(Method::GET, "/api/auth/me").bearer_auth(&novos.access_token))
+        .await
+        .ok()?;
     let perfil: Perfil = ler_dados(resposta).await.ok()?;
     Some(abrir_sessao(
         perfil.user.into(),
@@ -134,15 +127,14 @@ pub async fn restaurar() -> Option<Usuario> {
 
 pub async fn sair() {
     let anterior = sessao().take();
-    Cofre::da_sessao().apagar().await;
+    apagar_do_cofre().await;
     if let Some(Sessao {
         acesso, renovacao, ..
     }) = anterior
     {
         tokio::spawn(async move {
             let _ = enviar(
-                cliente()
-                    .post(endereco("/api/auth/logout"))
+                pedido(Method::POST, "/api/auth/logout")
                     .bearer_auth(acesso)
                     .json(&json!({ "refreshToken": renovacao })),
             )
@@ -151,9 +143,26 @@ pub async fn sair() {
     }
 }
 
+pub async fn atualizar_perfil() -> Result<Usuario, ErroDeAcesso> {
+    let resposta =
+        autenticada(|acesso| pedido(Method::GET, "/api/auth/me").bearer_auth(acesso)).await?;
+    let perfil: Perfil = ler_dados(resposta).await?;
+    let usuario = Usuario::from(perfil.user);
+    if let Some(aberta) = sessao().as_mut() {
+        aberta.usuario = usuario.clone();
+    }
+    Ok(usuario)
+}
+
 #[flutter_rust_bridge::frb(sync)]
 pub fn usuario_atual() -> Option<Usuario> {
     sessao().as_ref().map(|aberta| aberta.usuario.clone())
+}
+
+pub fn sessao_encerrada(avisos: StreamSink<()>) {
+    registrar_aviso(move || {
+        let _ = avisos.add(());
+    });
 }
 
 fn sessao() -> MutexGuard<'static, Option<Sessao>> {
@@ -169,6 +178,89 @@ fn abrir_sessao(usuario: Usuario, acesso: String, renovacao: String) -> Usuario 
     usuario
 }
 
+fn acesso_atual() -> Option<String> {
+    sessao().as_ref().map(|aberta| aberta.acesso.clone())
+}
+
+fn registrar_aviso(aviso: impl Fn() + Send + 'static) {
+    *AVISO_DE_ENCERRAMENTO
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner) = Some(Box::new(aviso));
+}
+
+fn avisar_encerramento() {
+    let registrado = AVISO_DE_ENCERRAMENTO
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    if let Some(aviso) = registrado.as_ref() {
+        aviso();
+    }
+}
+
+async fn encerrar() {
+    sessao().take();
+    avisar_encerramento();
+    apagar_do_cofre().await;
+}
+
+async fn autenticada(montar: impl Fn(&str) -> RequestBuilder) -> Result<Response, ErroDeAcesso> {
+    let usado = acesso_atual().ok_or(ErroDeAcesso::Credenciais)?;
+    let resposta = enviar(montar(&usado)).await?;
+    if resposta.status() != StatusCode::UNAUTHORIZED {
+        return Ok(resposta);
+    }
+    let renovado = renovar(&usado).await?;
+    enviar(montar(&renovado)).await
+}
+
+async fn renovar(recusado: &str) -> Result<String, ErroDeAcesso> {
+    let _vez = RENOVACAO.lock().await;
+    let (acesso, renovacao) = {
+        let guarda = sessao();
+        let aberta = guarda.as_ref().ok_or(ErroDeAcesso::Credenciais)?;
+        (aberta.acesso.clone(), aberta.renovacao.clone())
+    };
+    if acesso != recusado {
+        return Ok(acesso);
+    }
+    let resposta = enviar(pedido(Method::POST, "/api/auth/refresh").bearer_auth(renovacao)).await?;
+    if matches!(
+        resposta.status(),
+        StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN
+    ) {
+        encerrar().await;
+        return Err(ErroDeAcesso::Credenciais);
+    }
+    let novos: Renovacao = ler_dados(resposta).await?;
+    {
+        let mut guarda = sessao();
+        let aberta = guarda.as_mut().ok_or(ErroDeAcesso::Credenciais)?;
+        aberta.acesso.clone_from(&novos.access_token);
+        aberta.renovacao.clone_from(&novos.refresh_token);
+    }
+    guardar_no_cofre(&novos.refresh_token).await;
+    Ok(novos.access_token)
+}
+
+#[cfg(not(test))]
+async fn guardar_no_cofre(renovacao: &str) {
+    let cofre = Cofre::da_sessao();
+    if !cofre.guardar(renovacao).await {
+        cofre.apagar().await;
+    }
+}
+
+#[cfg(test)]
+async fn guardar_no_cofre(_renovacao: &str) {}
+
+#[cfg(not(test))]
+async fn apagar_do_cofre() {
+    Cofre::da_sessao().apagar().await;
+}
+
+#[cfg(test)]
+async fn apagar_do_cofre() {}
+
 fn cliente() -> &'static Client {
     static CLIENTE: OnceLock<Client> = OnceLock::new();
     CLIENTE.get_or_init(|| {
@@ -182,6 +274,12 @@ fn cliente() -> &'static Client {
 fn endereco(caminho: &str) -> String {
     let servidor = std::env::var("ASTRA_API").unwrap_or_else(|_| SERVIDOR_PADRAO.to_string());
     format!("{}{caminho}", servidor.trim_end_matches('/'))
+}
+
+fn pedido(metodo: Method, caminho: &str) -> RequestBuilder {
+    cliente()
+        .request(metodo, endereco(caminho))
+        .header("x-device-id", aparelho::identificador())
 }
 
 async fn enviar(requisicao: RequestBuilder) -> Result<Response, ErroDeAcesso> {
@@ -214,7 +312,76 @@ fn erro_do_status(status: StatusCode) -> ErroDeAcesso {
 
 #[cfg(test)]
 mod testes {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+
     use super::*;
+    use crate::servidor_falso::{Recebido, Resposta, ServidorFalso};
+
+    static SERIE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+    const PERFIL: &str =
+        r#"{"data":{"user":{"id":"u","username":"pessoa","displayName":"Pessoa Nova"}}}"#;
+    const RENOVADOS: &str = r#"{"data":{"accessToken":"novo","refreshToken":"renovacao-nova"}}"#;
+    const RECUSADO: &str = r#"{"error":"recusado"}"#;
+    const ATRASO_DA_RENOVACAO: Duration = Duration::from_millis(150);
+
+    fn api_que_aceita_so_o_acesso_novo(recebido: &Recebido) -> Resposta {
+        match (
+            recebido.metodo.as_str(),
+            recebido.caminho.as_str(),
+            recebido.portador(),
+        ) {
+            ("GET", "/api/auth/me", Some("novo")) => Resposta::com(200, PERFIL),
+            ("POST", "/api/auth/refresh", Some("renovacao-velha")) => {
+                Resposta::com(200, RENOVADOS).depois_de(ATRASO_DA_RENOVACAO)
+            }
+            _ => Resposta::com(401, RECUSADO),
+        }
+    }
+
+    fn api_que_recusa_a_renovacao(status: u16) -> impl Fn(&Recebido) -> Resposta {
+        move |recebido| match recebido.caminho.as_str() {
+            "/api/auth/refresh" => Resposta::com(status, RECUSADO),
+            _ => Resposta::com(401, RECUSADO),
+        }
+    }
+
+    async fn preparar(
+        rotas: impl Fn(&Recebido) -> Resposta + Send + Sync + 'static,
+    ) -> (tokio::sync::MutexGuard<'static, ()>, ServidorFalso) {
+        let serie = SERIE.lock().await;
+        let servidor = ServidorFalso::iniciar(rotas).await;
+        std::env::set_var("ASTRA_API", &servidor.endereco);
+        abrir_sessao(
+            Usuario {
+                id: "u".into(),
+                username: "pessoa".into(),
+                nome_de_exibicao: "Pessoa".into(),
+            },
+            "velho".into(),
+            "renovacao-velha".into(),
+        );
+        *AVISO_DE_ENCERRAMENTO
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = None;
+        (serie, servidor)
+    }
+
+    fn contar_avisos() -> Arc<AtomicUsize> {
+        let avisos = Arc::new(AtomicUsize::new(0));
+        let contagem = Arc::clone(&avisos);
+        registrar_aviso(move || {
+            contagem.fetch_add(1, Ordering::SeqCst);
+        });
+        avisos
+    }
+
+    fn tokens_da_sessao() -> Option<(String, String)> {
+        sessao()
+            .as_ref()
+            .map(|aberta| (aberta.acesso.clone(), aberta.renovacao.clone()))
+    }
 
     #[test]
     fn cada_status_do_login_vira_o_erro_certo() {
@@ -272,8 +439,9 @@ mod testes {
         assert_eq!(lido.data.user.username, "p");
     }
 
-    #[test]
-    fn endereco_usa_a_variavel_de_ambiente_sem_barra_sobrando() {
+    #[tokio::test]
+    async fn endereco_usa_a_variavel_de_ambiente_sem_barra_sobrando() {
+        let _serie = SERIE.lock().await;
         let anterior = std::env::var("ASTRA_API").ok();
         std::env::set_var("ASTRA_API", "http://127.0.0.1:1234/");
         assert_eq!(
@@ -284,5 +452,110 @@ mod testes {
             Some(valor) => std::env::set_var("ASTRA_API", valor),
             None => std::env::remove_var("ASTRA_API"),
         }
+    }
+
+    #[tokio::test]
+    async fn acesso_vencido_renova_uma_vez_e_repete_o_pedido_com_o_aparelho_em_todos() {
+        let (_serie, servidor) = preparar(api_que_aceita_so_o_acesso_novo).await;
+        let usuario = atualizar_perfil().await.unwrap();
+        assert_eq!(usuario.nome_de_exibicao, "Pessoa Nova");
+        assert_eq!(usuario_atual(), Some(usuario));
+        assert_eq!(
+            tokens_da_sessao(),
+            Some(("novo".into(), "renovacao-nova".into()))
+        );
+        let recebidos = servidor.recebidos();
+        let portadores: Vec<_> = recebidos.iter().map(Recebido::portador).collect();
+        assert_eq!(
+            portadores,
+            [Some("velho"), Some("renovacao-velha"), Some("novo")]
+        );
+        for recebido in &recebidos {
+            assert_eq!(
+                recebido.cabecalhos.get("x-device-id").map(String::as_str),
+                Some(aparelho::identificador()),
+                "{} {}",
+                recebido.metodo,
+                recebido.caminho
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn pedidos_ao_mesmo_tempo_com_acesso_vencido_renovam_uma_so_vez() {
+        let (_serie, servidor) = preparar(api_que_aceita_so_o_acesso_novo).await;
+        let tarefas: Vec<_> = (0..5).map(|_| tokio::spawn(atualizar_perfil())).collect();
+        for tarefa in tarefas {
+            assert!(tarefa.await.unwrap().is_ok());
+        }
+        assert_eq!(servidor.quantos("POST", "/api/auth/refresh"), 1);
+    }
+
+    #[tokio::test]
+    async fn renovacao_recusada_encerra_a_sessao_e_avisa_uma_vez() {
+        for status in [401, 403] {
+            let (_serie, servidor) = preparar(api_que_recusa_a_renovacao(status)).await;
+            let avisos = contar_avisos();
+            assert_eq!(atualizar_perfil().await, Err(ErroDeAcesso::Credenciais));
+            assert_eq!(usuario_atual(), None, "status {status}");
+            assert_eq!(avisos.load(Ordering::SeqCst), 1, "status {status}");
+            assert_eq!(servidor.quantos("POST", "/api/auth/refresh"), 1);
+        }
+    }
+
+    #[tokio::test]
+    async fn renovacao_com_erro_do_servidor_mantem_a_sessao_e_nao_avisa() {
+        let (_serie, _servidor) = preparar(api_que_recusa_a_renovacao(500)).await;
+        let avisos = contar_avisos();
+        assert_eq!(atualizar_perfil().await, Err(ErroDeAcesso::Servidor));
+        assert_eq!(
+            tokens_da_sessao(),
+            Some(("velho".into(), "renovacao-velha".into()))
+        );
+        assert_eq!(avisos.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn renovacao_sem_conexao_mantem_a_sessao_e_nao_avisa() {
+        let (_serie, _servidor) = preparar(api_que_aceita_so_o_acesso_novo).await;
+        std::env::set_var("ASTRA_API", "http://127.0.0.1:1");
+        let avisos = contar_avisos();
+        assert_eq!(renovar("velho").await, Err(ErroDeAcesso::SemConexao));
+        assert!(usuario_atual().is_some());
+        assert_eq!(avisos.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn segundo_401_depois_de_renovar_nao_renova_de_novo_nem_derruba_a_sessao() {
+        let (_serie, servidor) = preparar(|recebido| match recebido.caminho.as_str() {
+            "/api/auth/refresh" => Resposta::com(200, RENOVADOS),
+            _ => Resposta::com(401, RECUSADO),
+        })
+        .await;
+        let avisos = contar_avisos();
+        assert_eq!(atualizar_perfil().await, Err(ErroDeAcesso::Credenciais));
+        assert_eq!(servidor.quantos("POST", "/api/auth/refresh"), 1);
+        assert_eq!(servidor.quantos("GET", "/api/auth/me"), 2);
+        assert_eq!(
+            tokens_da_sessao(),
+            Some(("novo".into(), "renovacao-nova".into()))
+        );
+        assert_eq!(avisos.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn erro_que_nao_e_401_nao_renova() {
+        let (_serie, servidor) = preparar(|_| Resposta::com(500, RECUSADO)).await;
+        assert_eq!(atualizar_perfil().await, Err(ErroDeAcesso::Servidor));
+        assert_eq!(servidor.quantos("POST", "/api/auth/refresh"), 0);
+        assert_eq!(servidor.quantos("GET", "/api/auth/me"), 1);
+    }
+
+    #[tokio::test]
+    async fn sem_sessao_nem_chega_ao_servidor() {
+        let (_serie, servidor) = preparar(api_que_aceita_so_o_acesso_novo).await;
+        sessao().take();
+        assert_eq!(atualizar_perfil().await, Err(ErroDeAcesso::Credenciais));
+        assert!(servidor.recebidos().is_empty());
     }
 }

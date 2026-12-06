@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1570384791;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -2107140274;
 
 // Section: executor
 
@@ -180,6 +180,42 @@ fn wire__crate__api__sessao__listar_constelacoes_impl(
                 transform_result_sse::<_, crate::api::sessao::ErroDeAcesso>(
                     (move || async move {
                         let output_ok = crate::api::sessao::listar_constelacoes().await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__sessao__listar_mensagens_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "listar_mensagens",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_canal = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::sessao::ErroDeAcesso>(
+                    (move || async move {
+                        let output_ok = crate::api::sessao::listar_mensagens(api_canal).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -465,6 +501,18 @@ impl SseDecode for Vec<crate::api::sessao::GrupoDeCanais> {
     }
 }
 
+impl SseDecode for Vec<crate::api::sessao::Mensagem> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::sessao::Mensagem>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<u8> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -474,6 +522,22 @@ impl SseDecode for Vec<u8> {
             ans_.push(<u8>::sse_decode(deserializer));
         }
         return ans_;
+    }
+}
+
+impl SseDecode for crate::api::sessao::Mensagem {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_autor = <String>::sse_decode(deserializer);
+        let mut var_conteudo = <String>::sse_decode(deserializer);
+        let mut var_criadaEm = <String>::sse_decode(deserializer);
+        return crate::api::sessao::Mensagem {
+            id: var_id,
+            autor: var_autor,
+            conteudo: var_conteudo,
+            criada_em: var_criadaEm,
+        };
     }
 }
 
@@ -545,9 +609,10 @@ fn pde_ffi_dispatcher_primary_impl(
         2 => wire__crate__api__sessao__entrar_impl(port, ptr, rust_vec_len, data_len),
         3 => wire__crate__api__inicio__iniciar_nucleo_impl(port, ptr, rust_vec_len, data_len),
         4 => wire__crate__api__sessao__listar_constelacoes_impl(port, ptr, rust_vec_len, data_len),
-        5 => wire__crate__api__sessao__restaurar_impl(port, ptr, rust_vec_len, data_len),
-        6 => wire__crate__api__sessao__sair_impl(port, ptr, rust_vec_len, data_len),
-        7 => wire__crate__api__sessao__sessao_encerrada_impl(port, ptr, rust_vec_len, data_len),
+        5 => wire__crate__api__sessao__listar_mensagens_impl(port, ptr, rust_vec_len, data_len),
+        6 => wire__crate__api__sessao__restaurar_impl(port, ptr, rust_vec_len, data_len),
+        7 => wire__crate__api__sessao__sair_impl(port, ptr, rust_vec_len, data_len),
+        8 => wire__crate__api__sessao__sessao_encerrada_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -560,7 +625,7 @@ fn pde_ffi_dispatcher_sync_impl(
 ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        8 => wire__crate__api__sessao__usuario_atual_impl(ptr, rust_vec_len, data_len),
+        9 => wire__crate__api__sessao__usuario_atual_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -650,6 +715,26 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::sessao::GrupoDeCanais>
     for crate::api::sessao::GrupoDeCanais
 {
     fn into_into_dart(self) -> crate::api::sessao::GrupoDeCanais {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::sessao::Mensagem {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.id.into_into_dart().into_dart(),
+            self.autor.into_into_dart().into_dart(),
+            self.conteudo.into_into_dart().into_dart(),
+            self.criada_em.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::sessao::Mensagem {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::sessao::Mensagem>
+    for crate::api::sessao::Mensagem
+{
+    fn into_into_dart(self) -> crate::api::sessao::Mensagem {
         self
     }
 }
@@ -785,6 +870,16 @@ impl SseEncode for Vec<crate::api::sessao::GrupoDeCanais> {
     }
 }
 
+impl SseEncode for Vec<crate::api::sessao::Mensagem> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::sessao::Mensagem>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<u8> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -792,6 +887,16 @@ impl SseEncode for Vec<u8> {
         for item in self {
             <u8>::sse_encode(item, serializer);
         }
+    }
+}
+
+impl SseEncode for crate::api::sessao::Mensagem {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <String>::sse_encode(self.autor, serializer);
+        <String>::sse_encode(self.conteudo, serializer);
+        <String>::sse_encode(self.criada_em, serializer);
     }
 }
 

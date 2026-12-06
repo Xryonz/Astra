@@ -42,6 +42,14 @@ pub struct Constelacao {
     pub grupos: Vec<GrupoDeCanais>,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct Mensagem {
+    pub id: String,
+    pub autor: String,
+    pub conteudo: String,
+    pub criada_em: String,
+}
+
 #[derive(Debug, PartialEq)]
 pub enum ErroDeAcesso {
     DadosInvalidos,
@@ -171,16 +179,50 @@ fn agrupar(
     grupos
 }
 
+fn nome_para_exibir(exibicao: Option<String>, username: &str) -> String {
+    exibicao
+        .filter(|nome| !nome.trim().is_empty())
+        .unwrap_or_else(|| username.to_owned())
+}
+
 impl From<UsuarioRemoto> for Usuario {
     fn from(remoto: UsuarioRemoto) -> Self {
-        let nome_de_exibicao = remoto
-            .display_name
-            .filter(|nome| !nome.trim().is_empty())
-            .unwrap_or_else(|| remoto.username.clone());
         Self {
+            nome_de_exibicao: nome_para_exibir(remoto.display_name, &remoto.username),
             id: remoto.id,
             username: remoto.username,
-            nome_de_exibicao,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AutorRemoto {
+    username: String,
+    display_name: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct MensagemRemota {
+    id: String,
+    content: String,
+    created_at: String,
+    author: AutorRemoto,
+}
+
+#[derive(Deserialize)]
+struct PaginaRemota {
+    items: Vec<MensagemRemota>,
+}
+
+impl From<MensagemRemota> for Mensagem {
+    fn from(remota: MensagemRemota) -> Self {
+        Self {
+            id: remota.id,
+            autor: nome_para_exibir(remota.author.display_name, &remota.author.username),
+            conteudo: remota.content,
+            criada_em: remota.created_at,
         }
     }
 }
@@ -278,6 +320,20 @@ pub async fn listar_constelacoes() -> Result<Vec<Constelacao>, ErroDeAcesso> {
         autenticada(|acesso| pedido(Method::GET, "/api/servers").bearer_auth(acesso)).await?;
     let remotas: Vec<ConstelacaoRemota> = ler_dados(resposta).await?;
     Ok(remotas.into_iter().map(Constelacao::from).collect())
+}
+
+pub async fn listar_mensagens(canal: String) -> Result<Vec<Mensagem>, ErroDeAcesso> {
+    let valido = !canal.is_empty()
+        && canal
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    if !valido {
+        return Err(ErroDeAcesso::DadosInvalidos);
+    }
+    let caminho = format!("/api/channels/{canal}/messages");
+    let resposta = autenticada(|acesso| pedido(Method::GET, &caminho).bearer_auth(acesso)).await?;
+    let pagina: PaginaRemota = ler_dados(resposta).await?;
+    Ok(pagina.items.into_iter().map(Mensagem::from).collect())
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -830,6 +886,108 @@ mod testes {
         let (_serie, _servidor) =
             preparar(|_| Resposta::com(200, r#"{"data":[{"id":"c1","name":"Órbita"}]}"#)).await;
         assert_eq!(listar_constelacoes().await, Err(ErroDeAcesso::Servidor));
+    }
+
+    const MENSAGENS: &str = r#"{"data":{"items":[
+        {"id":"m1","content":"bom dia","createdAt":"2026-12-06T09:00:00.000Z","kind":null,
+         "author":{"id":"u1","username":"pessoa","displayName":"Pessoa de Teste","avatarUrl":null}},
+        {"id":"m2","content":"oi","createdAt":"2026-12-06T09:01:30.000Z","attachments":[],
+         "author":{"id":"u2","username":"outra","displayName":null,"avatarUrl":null}}
+    ],"nextCursor":null,"hasMore":false}}"#;
+
+    fn api_de_mensagens(recebido: &Recebido) -> Resposta {
+        match (recebido.caminho.as_str(), recebido.portador()) {
+            ("/api/channels/ch1/messages", Some("velho")) => Resposta::com(200, MENSAGENS),
+            _ => Resposta::com(401, RECUSADO),
+        }
+    }
+
+    #[tokio::test]
+    async fn mensagens_da_api_viram_lista_na_ordem_recebida_com_autor_e_hora() {
+        let (_serie, servidor) = preparar(api_de_mensagens).await;
+        let esperadas = vec![
+            Mensagem {
+                id: "m1".into(),
+                autor: "Pessoa de Teste".into(),
+                conteudo: "bom dia".into(),
+                criada_em: "2026-12-06T09:00:00.000Z".into(),
+            },
+            Mensagem {
+                id: "m2".into(),
+                autor: "outra".into(),
+                conteudo: "oi".into(),
+                criada_em: "2026-12-06T09:01:30.000Z".into(),
+            },
+        ];
+        assert_eq!(listar_mensagens("ch1".into()).await, Ok(esperadas));
+        let recebidos = servidor.recebidos();
+        assert_eq!(recebidos.len(), 1);
+        assert_eq!(
+            (recebidos[0].metodo.as_str(), recebidos[0].caminho.as_str()),
+            ("GET", "/api/channels/ch1/messages")
+        );
+        assert_eq!(
+            recebidos[0]
+                .cabecalhos
+                .get("x-device-id")
+                .map(String::as_str),
+            Some(aparelho::identificador())
+        );
+    }
+
+    #[tokio::test]
+    async fn mensagens_com_acesso_vencido_renovam_e_repetem_o_pedido() {
+        let (_serie, servidor) =
+            preparar(
+                |recebido| match (recebido.caminho.as_str(), recebido.portador()) {
+                    ("/api/channels/ch1/messages", Some("novo")) => Resposta::com(200, MENSAGENS),
+                    ("/api/auth/refresh", Some("renovacao-velha")) => Resposta::com(200, RENOVADOS),
+                    _ => Resposta::com(401, RECUSADO),
+                },
+            )
+            .await;
+        assert_eq!(
+            listar_mensagens("ch1".into())
+                .await
+                .map(|lista| lista.len()),
+            Ok(2)
+        );
+        assert_eq!(servidor.quantos("GET", "/api/channels/ch1/messages"), 2);
+        assert_eq!(servidor.quantos("POST", "/api/auth/refresh"), 1);
+    }
+
+    #[tokio::test]
+    async fn mensagens_de_canal_negado_viram_erro_do_servidor_e_mantem_a_sessao() {
+        let (_serie, servidor) =
+            preparar(|_| Resposta::com(403, r#"{"error":"Acesso negado"}"#)).await;
+        assert_eq!(
+            listar_mensagens("ch1".into()).await,
+            Err(ErroDeAcesso::Servidor)
+        );
+        assert_eq!(servidor.quantos("POST", "/api/auth/refresh"), 0);
+        assert!(usuario_atual().is_some());
+    }
+
+    #[tokio::test]
+    async fn mensagens_de_canal_com_id_estranho_nem_chegam_ao_servidor() {
+        let (_serie, servidor) = preparar(api_de_mensagens).await;
+        for canal in ["", "a/b", "../servers", "a b", "ch1?limit=50"] {
+            assert_eq!(
+                listar_mensagens(canal.into()).await,
+                Err(ErroDeAcesso::DadosInvalidos),
+                "{canal:?}"
+            );
+        }
+        assert!(servidor.recebidos().is_empty());
+    }
+
+    #[tokio::test]
+    async fn mensagens_sem_itens_na_resposta_viram_erro_do_servidor() {
+        let (_serie, _servidor) = preparar(|_| Resposta::com(200, r#"{"data":{}}"#)).await;
+        assert_eq!(
+            listar_mensagens("ch1".into()).await,
+            Err(ErroDeAcesso::Servidor)
+        );
     }
 
     #[tokio::test]

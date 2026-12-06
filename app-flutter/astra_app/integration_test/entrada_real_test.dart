@@ -74,6 +74,15 @@ Future<ErroDeAcesso?> erroAoAtualizarOPerfil() async {
   }
 }
 
+Future<ErroDeAcesso?> erroAoListarMensagens(String canal) async {
+  try {
+    await listarMensagens(canal: canal);
+    return null;
+  } on ErroDeAcesso catch (erro) {
+    return erro;
+  }
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -163,6 +172,34 @@ void main() {
 
     expect(find.text('# geral'), findsOneWidget);
     expect(find.text('Esta constelação ainda não tem canais.'), findsNothing);
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('o núcleo lê as mensagens reais de um canal na ordem do servidor e recusa as de canal alheio', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const Aplicativo());
+    await aguardar(tester, find.text('E-mail'));
+    await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
+    await aguardar(tester, find.text('# geral'));
+
+    final constelacoes = await tester.runAsync(listarConstelacoes);
+    final geral = constelacoes!.first.grupos
+        .expand((grupo) => grupo.canais)
+        .firstWhere((canal) => canal.nome == 'geral');
+    final lidas = await tester.runAsync(() => listarMensagens(canal: geral.id));
+    final recusa = await tester.runAsync(() => erroAoListarMensagens('canal-fechado'));
+
+    expect(lidas!.map((mensagem) => (mensagem.autor, mensagem.conteudo)), [
+      ('Pessoa de Teste', 'bom dia'),
+      ('Outra Pessoa', 'oi, tudo bem?'),
+      ('Pessoa de Teste', 'tudo'),
+    ]);
+    final horas = lidas.map((mensagem) => DateTime.parse(mensagem.criadaEm)).toList();
+    expect(horas, orderedEquals([...horas]..sort()));
+    expect(recusa, ErroDeAcesso.servidor);
 
     await tester.tap(find.text('Sair'));
     await aguardar(tester, find.text('E-mail'));

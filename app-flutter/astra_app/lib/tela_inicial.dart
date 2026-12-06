@@ -4,7 +4,6 @@ import 'package:astra_ui/astra_ui.dart';
 import 'package:flutter/widgets.dart';
 
 const _larguraDaColuna = 320.0;
-const _larguraDasColunas = _larguraDaColuna * 2 + Espacos.respiroDoDialogo;
 
 String _inicial(String nome) => nome.trim().characters.firstOrNull?.toUpperCase() ?? '';
 
@@ -40,62 +39,52 @@ class _TelaInicialState extends State<TelaInicial> {
     });
   }
 
+  Widget _corpo(AsyncSnapshot<List<Constelacao>> resultado, Constelacao? escolhida) {
+    if (resultado.connectionState != ConnectionState.done) {
+      return const Text('Carregando constelações…', style: Tipos.apoio);
+    }
+    if (resultado.error case final erro?) {
+      return _Falha(erro: erro, tentarDeNovo: _recarregar);
+    }
+    if (escolhida == null) {
+      return const Text('Você ainda não participa de nenhuma constelação.', style: Tipos.apoio);
+    }
+    return _ColunaDeCanais(grupos: escolhida.grupos);
+  }
+
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(Espacos.margemDaJanela),
-    child: Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: _larguraDasColunas),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(child: Text('Conectado como ${widget.usuario.nomeDeExibicao}', style: Tipos.corpo)),
-                Botao(texto: 'Sair', aoToque: widget.sair, variante: VarianteDeBotao.secundario),
-              ],
-            ),
-            const SizedBox(height: Espacos.respiroDoDialogo),
-            Flexible(
-              child: FutureBuilder<List<Constelacao>>(
-                future: _constelacoes,
-                builder: (context, resultado) {
-                  if (resultado.connectionState != ConnectionState.done) {
-                    return const Text('Carregando constelações…', style: Tipos.apoio);
-                  }
-                  if (resultado.error case final erro?) {
-                    return _Falha(erro: erro, tentarDeNovo: _recarregar);
-                  }
-                  final lista = resultado.requireData;
-                  if (lista.isEmpty) {
-                    return const Text('Você ainda não participa de nenhuma constelação.', style: Tipos.apoio);
-                  }
-                  final escolhida = lista.where((item) => item.id == _escolhida).firstOrNull ?? lista.first;
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Flexible(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: _larguraDaColuna),
-                          child: _ColunaDeConstelacoes(lista: lista, escolhida: escolhida.id, aoEscolher: _escolher),
-                        ),
-                      ),
-                      const SizedBox(width: Espacos.respiroDoDialogo),
-                      Flexible(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: _larguraDaColuna),
-                          child: _ColunaDeCanais(grupos: escolhida.grupos),
-                        ),
-                      ),
-                    ],
-                  );
-                },
+  Widget build(BuildContext context) => Overlay.wrap(
+    child: Padding(
+      padding: const EdgeInsets.all(Espacos.margemDaJanela),
+      child: FutureBuilder<List<Constelacao>>(
+        future: _constelacoes,
+        builder: (context, resultado) {
+          final pronta = resultado.connectionState == ConnectionState.done && resultado.error == null;
+          final lista = pronta ? resultado.requireData : const <Constelacao>[];
+          final escolhida = lista.where((item) => item.id == _escolhida).firstOrNull ?? lista.firstOrNull;
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Barra(
+                usuario: widget.usuario,
+                sair: widget.sair,
+                lista: lista,
+                escolhida: escolhida,
+                aoEscolher: _escolher,
               ),
-            ),
-          ],
-        ),
+              const SizedBox(width: Espacos.respiroDoDialogo),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: _larguraDaColuna),
+                    child: _corpo(resultado, escolhida),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     ),
   );
@@ -147,70 +136,74 @@ class _Coluna extends StatelessWidget {
   );
 }
 
-class _ColunaDeConstelacoes extends StatelessWidget {
-  const _ColunaDeConstelacoes({required this.lista, required this.escolhida, required this.aoEscolher});
+class _Barra extends StatelessWidget {
+  const _Barra({
+    required this.usuario,
+    required this.sair,
+    required this.lista,
+    required this.escolhida,
+    required this.aoEscolher,
+  });
 
+  final Usuario usuario;
+  final VoidCallback sair;
   final List<Constelacao> lista;
-  final String escolhida;
+  final Constelacao? escolhida;
   final ValueChanged<String> aoEscolher;
 
   @override
-  Widget build(BuildContext context) => _Coluna(
-    titulo: 'Constelações',
-    filhos: [
-      for (final (posicao, constelacao) in lista.indexed) ...[
-        if (posicao > 0) const SizedBox(height: Espacos.rodapeDoDialogo),
-        _ItemDeConstelacao(
-          constelacao,
-          selecionada: constelacao.id == escolhida,
-          aoEscolher: () => aoEscolher(constelacao.id),
+  Widget build(BuildContext context) => Column(
+    children: [
+      Expanded(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: lista.isEmpty
+              ? null
+              : BarraLateral(
+                  selecionado: lista.indexWhere((item) => item.id == escolhida?.id),
+                  filhos: [
+                    for (final constelacao in lista)
+                      ItemDaBarra(
+                        rotulo: '${constelacao.nome}, ${_contagem(constelacao)}',
+                        selecionado: constelacao.id == escolhida?.id,
+                        aoToque: () => aoEscolher(constelacao.id),
+                        balao: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(constelacao.nome, style: Tipos.corpo, maxLines: 1, overflow: TextOverflow.ellipsis),
+                            Text(_contagem(constelacao), style: Tipos.apoio),
+                          ],
+                        ),
+                        child: Text(_inicial(constelacao.nome), style: Tipos.corpo),
+                      ),
+                  ],
+                ),
         ),
-      ],
-    ],
-  );
-}
-
-class _ItemDeConstelacao extends StatelessWidget {
-  const _ItemDeConstelacao(this.constelacao, {required this.selecionada, required this.aoEscolher});
-
-  final Constelacao constelacao;
-  final bool selecionada;
-  final VoidCallback aoEscolher;
-
-  @override
-  Widget build(BuildContext context) => ItemDeLista(
-    selecionado: selecionada,
-    aoToque: aoEscolher,
-    child: Row(
-      children: [
-        ExcludeSemantics(child: _Inicial(constelacao.nome)),
-        const SizedBox(width: Espacos.cartaoX),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(constelacao.nome, style: Tipos.corpo, maxLines: 1, overflow: TextOverflow.ellipsis),
-              Text(_contagem(constelacao), style: Tipos.apoio),
-            ],
+      ),
+      const SizedBox(height: Espacos.rodapeDoDialogo),
+      BarraLateral(
+        filhos: [
+          ItemDaBarra(
+            rotulo: 'Conectado como ${usuario.nomeDeExibicao}',
+            balao: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(usuario.nomeDeExibicao, style: Tipos.corpo, maxLines: 1, overflow: TextOverflow.ellipsis),
+                const Text('Conectado', style: Tipos.apoio),
+              ],
+            ),
+            child: Text(_inicial(usuario.nomeDeExibicao), style: Tipos.corpo),
           ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _Inicial extends StatelessWidget {
-  const _Inicial(this.nome);
-
-  final String nome;
-
-  @override
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: Medidas.alvoDoIcone,
-    child: DecoratedBox(
-      decoration: const BoxDecoration(color: Cores.overlay, borderRadius: Raios.pilula),
-      child: Center(child: Text(_inicial(nome), style: Tipos.corpo)),
-    ),
+          ItemDaBarra(
+            rotulo: 'Sair',
+            aoToque: sair,
+            child: Text('Sair', style: Tipos.apoio.copyWith(color: Cores.danger)),
+          ),
+        ],
+      ),
+    ],
   );
 }
 

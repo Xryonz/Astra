@@ -98,6 +98,7 @@ void main() {
   });
 
   testWidgets('entrar, restaurar a sessão guardada no cofre e sair, com a API real', (tester) async {
+    final semantica = tester.ensureSemantics();
     await tester.pumpWidget(const Aplicativo());
     await aguardar(tester, find.text('E-mail'));
     expect(usuarioAtual(), isNull);
@@ -111,14 +112,14 @@ void main() {
     await tester.enterText(find.byType(EditableText).last, 'Senha1234');
     await tester.pump();
     await tester.tap(find.text('Entrar'));
-    await aguardar(tester, find.text('Conectado como Pessoa de Teste'));
+    await aguardar(tester, find.bySemanticsLabel('Conectado como Pessoa de Teste'));
     expect(usuarioAtual()?.username, 'pessoa');
 
     await tester.runAsync(() => Future<void>.delayed(const Duration(seconds: 2)));
 
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(const Aplicativo());
-    await aguardar(tester, find.text('Conectado como Pessoa de Teste'));
+    await aguardar(tester, find.bySemanticsLabel('Conectado como Pessoa de Teste'));
 
     await tester.tap(find.text('Sair'));
     await aguardar(tester, find.text('E-mail'));
@@ -127,29 +128,32 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(const Aplicativo());
     await aguardar(tester, find.text('E-mail'));
-    expect(find.text('Conectado como Pessoa de Teste'), findsNothing);
+    expect(find.bySemanticsLabel('Conectado como Pessoa de Teste'), findsNothing);
+    semantica.dispose();
   });
 
   testWidgets('depois de entrar a tela mostra as constelações reais da pessoa, na ordem da API', (tester) async {
+    final semantica = tester.ensureSemantics();
     await tester.pumpWidget(const Aplicativo());
     await aguardar(tester, find.text('E-mail'));
     await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
-    await aguardar(tester, find.text('Conectado como Pessoa de Teste'));
-    await aguardar(tester, find.text('2 membros · 1 online'));
+    await aguardar(tester, find.bySemanticsLabel('Órbita, 2 membros · 1 online'));
 
+    final orbita = find.bySemanticsLabel('Órbita, 2 membros · 1 online');
+    final sala = find.bySemanticsLabel('sala dos três, 1 membro · 0 online');
     expect(find.text('Carregando constelações…'), findsNothing);
-    expect(find.text('Órbita'), findsOneWidget);
-    expect(find.text('sala dos três'), findsOneWidget);
-    expect(find.text('1 membro · 0 online'), findsOneWidget);
+    expect(sala, findsOneWidget);
     expect(find.text('Ó'), findsOneWidget);
     expect(find.text('S'), findsOneWidget);
-    expect(tester.getTopLeft(find.text('Órbita')).dy, lessThan(tester.getTopLeft(find.text('sala dos três')).dy));
+    expect(tester.getTopLeft(orbita).dy, lessThan(tester.getTopLeft(sala).dy));
 
     await tester.tap(find.text('Sair'));
     await aguardar(tester, find.text('E-mail'));
+    semantica.dispose();
   });
 
   testWidgets('a primeira constelação mostra os canais reais agrupados e tocar noutra troca a lista', (tester) async {
+    final semantica = tester.ensureSemantics();
     await tester.pumpWidget(const Aplicativo());
     await aguardar(tester, find.text('E-mail'));
     await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
@@ -161,13 +165,13 @@ void main() {
     final emOrdem = ['# geral', 'Encontros', 'voz · Sala de estar', 'Conversas', '# papo', '# avisos'];
     expect(emOrdem.map(alto).toList(), orderedEquals([...emOrdem.map(alto)]..sort()));
 
-    await tester.tap(find.text('sala dos três'));
+    await tester.tap(find.bySemanticsLabel(RegExp('^sala dos três')));
     await tester.pump();
 
     expect(find.text('Esta constelação ainda não tem canais.'), findsOneWidget);
     expect(find.text('# geral'), findsNothing);
 
-    await tester.tap(find.text('Órbita'));
+    await tester.tap(find.bySemanticsLabel(RegExp('^Órbita')));
     await tester.pump();
 
     expect(find.text('# geral'), findsOneWidget);
@@ -175,6 +179,7 @@ void main() {
 
     await tester.tap(find.text('Sair'));
     await aguardar(tester, find.text('E-mail'));
+    semantica.dispose();
   });
 
   testWidgets('o núcleo lê as mensagens reais de um canal na ordem do servidor e recusa as de canal alheio', (
@@ -210,7 +215,7 @@ void main() {
     await tester.pumpWidget(const Aplicativo());
     await aguardar(tester, find.text('E-mail'));
     await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
-    await aguardar(tester, find.text('Conectado como Pessoa de Teste'));
+    await aguardar(tester, find.text('Sair'));
 
     await tester.runAsync(() => Future<void>.delayed(_paraVencerOAcesso));
     final antes = await tester.runAsync(() => guardadoNoCofre(vaga));
@@ -232,7 +237,7 @@ void main() {
     await tester.pumpWidget(const Aplicativo());
     await aguardar(tester, find.text('E-mail'));
     await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
-    await aguardar(tester, find.text('Conectado como Pessoa de Teste'));
+    await aguardar(tester, find.text('Sair'));
 
     final status = await tester.runAsync(
       () => entrarDeOutroLugar(servidor: servidor, aparelho: identificadorDoAparelho(vaga)),
@@ -255,7 +260,7 @@ void main() {
     await tester.pumpWidget(const Aplicativo());
     await aguardar(tester, find.text('E-mail'));
     await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
-    await aguardar(tester, find.text('Conectado como Pessoa de Teste'));
+    await aguardar(tester, find.text('Sair'));
 
     await tester.runAsync(() => Future<void>.delayed(_paraVencerOAcesso));
     final guardada = await tester.runAsync(() => guardadoNoCofre(vaga));

@@ -61,12 +61,14 @@ void main() {
   });
 
   testWidgets('com sessão guardada pula a entrada e mostra quem está conectado', (tester) async {
+    final semantica = tester.ensureSemantics();
     final nucleo = NucleoFalso()..restauravel = pessoa;
     await tester.pumpWidget(nucleo.aplicativo());
     await tester.pump();
 
-    expect(find.text('Conectado como Pessoa de Teste'), findsOneWidget);
+    expect(find.bySemanticsLabel('Conectado como Pessoa de Teste'), findsOneWidget);
     expect(find.text('E-mail'), findsNothing);
+    semantica.dispose();
   });
 
   testWidgets('entrar pela tela leva à tela inicial e sair devolve à entrada', (tester) async {
@@ -79,13 +81,13 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Entrar'));
     await tester.pump();
-    expect(find.text('Conectado como Pessoa de Teste'), findsOneWidget);
+    expect(find.text('Sair'), findsOneWidget);
 
     await tester.tap(find.text('Sair'));
     await tester.pump();
     expect(nucleo.saidas, 1);
     expect(find.text('E-mail'), findsOneWidget);
-    expect(find.text('Conectado como Pessoa de Teste'), findsNothing);
+    expect(find.text('Sair'), findsNothing);
   });
 
   testWidgets('credencial recusada mantém a entrada e mostra o motivo', (tester) async {
@@ -118,14 +120,14 @@ void main() {
     final nucleo = NucleoFalso()..restauravel = pessoa;
     await tester.pumpWidget(nucleo.aplicativo());
     await tester.pump();
-    expect(find.text('Conectado como Pessoa de Teste'), findsOneWidget);
+    expect(find.text('Sair'), findsOneWidget);
 
     nucleo.aberta = null;
     nucleo.encerramentos.add(null);
     await tester.pump();
 
     expect(find.text('E-mail'), findsOneWidget);
-    expect(find.text('Conectado como Pessoa de Teste'), findsNothing);
+    expect(find.text('Sair'), findsNothing);
   });
 
   testWidgets('fechar a janela cancela a escuta do aviso e um aviso tardio não derruba nada', (tester) async {
@@ -143,6 +145,7 @@ void main() {
   });
 
   testWidgets('depois de entrar a tela inicial mostra as constelações da pessoa', (tester) async {
+    final semantica = tester.ensureSemantics();
     final nucleo = NucleoFalso()
       ..restauravel = pessoa
       ..listaDeConstelacoes = () async => [
@@ -152,8 +155,8 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('Órbita'), findsOneWidget);
-    expect(find.text('4 membros · 2 online'), findsOneWidget);
+    expect(find.bySemanticsLabel('Órbita, 4 membros · 2 online'), findsOneWidget);
+    semantica.dispose();
   });
 
   testWidgets('sessão encerrada com a lista ainda carregando volta para a entrada sem erro', (tester) async {

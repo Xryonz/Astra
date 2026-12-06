@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:astra_app/src/rust/api/sessao.dart' show Canal, Constelacao, ErroDeAcesso, GrupoDeCanais, Usuario;
 import 'package:astra_app/tela_inicial.dart';
-import 'package:astra_ui/astra_ui.dart' show ItemDeLista;
+import 'package:astra_ui/astra_ui.dart' show BarraLateral, Espacos, ItemDaBarra, ItemDeLista;
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -55,24 +57,34 @@ Widget tela({
   ),
 );
 
+Finder get tiles => find.byType(ItemDaBarra);
+
+Future<void> passarMouse(WidgetTester tester, Finder alvo) async {
+  final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+  await mouse.addPointer(location: const Offset(790, 590));
+  addTearDown(mouse.removePointer);
+  await mouse.moveTo(tester.getCenter(alvo));
+  await tester.pump(const Duration(milliseconds: 100));
+  await tester.pump();
+}
+
 void main() {
-  testWidgets('enquanto a lista não chega mostra Carregando e depois cada constelação com as contagens', (
+  testWidgets('enquanto a lista não chega mostra Carregando e depois uma peça na barra por constelação', (
     tester,
   ) async {
     final espera = Completer<List<Constelacao>>();
     await tester.pumpWidget(tela(listar: () => espera.future));
 
     expect(find.text('Carregando constelações…'), findsOneWidget);
-    expect(find.text('órbita'), findsNothing);
+    expect(tiles, findsNWidgets(2));
 
     espera.complete([orbita, sala]);
     await tester.pumpAndSettle();
 
     expect(find.text('Carregando constelações…'), findsNothing);
-    expect(find.text('órbita'), findsOneWidget);
-    expect(find.text('12 membros · 3 online'), findsOneWidget);
-    expect(find.text('Sala'), findsOneWidget);
-    expect(find.text('1 membro · 0 online'), findsOneWidget);
+    expect(tiles, findsNWidgets(4));
+    expect(find.text('órbita'), findsNothing);
+    expect(find.text('12 membros · 3 online'), findsNothing);
   });
 
   testWidgets('o círculo mostra a inicial em maiúscula, inclusive quando o nome começa com emoji', (tester) async {
@@ -90,6 +102,8 @@ void main() {
 
     expect(find.text('Você ainda não participa de nenhuma constelação.'), findsOneWidget);
     expect(find.text('Tentar de novo'), findsNothing);
+    expect(tiles, findsNWidgets(2));
+    expect(find.text('Sair'), findsOneWidget);
   });
 
   testWidgets('falha de conexão mostra o motivo e Tentar de novo refaz o pedido sem mostrar o erro velho', (
@@ -109,6 +123,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('Não foi possível alcançar o servidor. Confira a conexão e tente de novo.'), findsOneWidget);
+    expect(find.text('Sair'), findsOneWidget);
 
     await tester.tap(find.text('Tentar de novo'));
     await tester.pump();
@@ -120,7 +135,8 @@ void main() {
     segunda.complete([sala]);
     await tester.pumpAndSettle();
 
-    expect(find.text('Sala'), findsOneWidget);
+    expect(tiles, findsNWidgets(3));
+    expect(find.text('# papo'), findsOneWidget);
     expect(find.text('Tentar de novo'), findsNothing);
   });
 
@@ -156,21 +172,21 @@ void main() {
     expect(saidas, 1);
   });
 
-  testWidgets('nome muito longo não deixa o item mais alto que o de nome curto', (tester) async {
+  testWidgets('nome muito longo fica numa linha só no balão, sem passar de 220 dp nem estourar', (tester) async {
     final longo = Constelacao(id: 'c4', nome: 'Constelação ' * 20, membros: 3, online: 1, grupos: const []);
     await tester.pumpWidget(tela(listar: () async => [sala, longo]));
     await tester.pump();
 
-    final constelacoes = find.descendant(of: find.byType(ListView).first, matching: find.byType(ItemDeLista));
-    final alturas = tester
-        .widgetList<ItemDeLista>(constelacoes)
-        .map((item) => tester.getSize(find.byWidget(item)).height);
-    expect(alturas.toSet(), hasLength(1));
+    await passarMouse(tester, tiles.at(1));
+
     expect(tester.takeException(), isNull);
     expect(find.text('3 membros · 1 online'), findsOneWidget);
+    final nome = find.textContaining('Constelação Constelação');
+    expect(tester.getSize(nome).width, lessThanOrEqualTo(220));
+    expect(tester.renderObject<RenderParagraph>(nome).didExceedMaxLines, isTrue);
   });
 
-  testWidgets('trocar de constelação não move o cabeçalho nem o item que acabou de ser tocado', (tester) async {
+  testWidgets('trocar de constelação não move a barra nem o título dos canais', (tester) async {
     final cheia = Constelacao(
       id: 'c6',
       nome: 'Cheia',
@@ -185,15 +201,17 @@ void main() {
     );
     await tester.pumpWidget(tela(listar: () async => [cheia, vazia]));
     await tester.pump();
-    final cabecalho = find.text('Conectado como Pessoa de Teste');
-    final tocado = find.text('Vazia');
-    final antes = [tester.getTopLeft(cabecalho), tester.getTopLeft(tocado), tester.getTopLeft(find.text('Cheia'))];
+    List<Offset> posicoes() => [
+      for (var i = 0; i < 4; i++) tester.getTopLeft(tiles.at(i)),
+      tester.getTopLeft(find.text('Canais')),
+    ];
+    final antes = posicoes();
 
-    await tester.tap(tocado);
+    await tester.tap(tiles.at(1));
     await tester.pump();
 
     expect(find.text('Esta constelação ainda não tem canais.'), findsOneWidget);
-    expect([tester.getTopLeft(cabecalho), tester.getTopLeft(tocado), tester.getTopLeft(find.text('Cheia'))], antes);
+    expect(posicoes(), antes);
   });
 
   testWidgets('canal de nome muito longo não fica mais alto que o de nome curto', (tester) async {
@@ -222,20 +240,20 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('com muitas constelações a lista rola e o botão Sair continua na tela', (tester) async {
+  testWidgets('com muitas constelações a barra rola e o rodapé com Sair continua na tela', (tester) async {
     final muitas = [for (var i = 0; i < 40; i++) numerada(i)];
     await tester.pumpWidget(tela(listar: () async => muitas, tamanho: const Size(800, 400)));
     await tester.pump();
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Constelação 39'), findsNothing);
-    expect(find.text('Sair'), findsOneWidget);
+    expect(tiles.at(39).hitTestable(), findsNothing);
+    expect(find.text('Sair').hitTestable(), findsOneWidget);
 
     await tester.drag(find.byType(ListView).first, const Offset(0, -20000));
     await tester.pump();
 
-    expect(find.text('Constelação 39'), findsOneWidget);
-    expect(find.text('Sair'), findsOneWidget);
+    expect(tiles.at(39).hitTestable(), findsOneWidget);
+    expect(find.text('Sair').hitTestable(), findsOneWidget);
   });
 
   testWidgets('o leitor de tela lê nome e contagens de cada constelação como um item só', (tester) async {
@@ -243,12 +261,70 @@ void main() {
     await tester.pumpWidget(tela(listar: () async => [orbita]));
     await tester.pump();
 
-    expect(find.bySemanticsLabel(RegExp(r'órbita\s12 membros · 3 online')), findsOneWidget);
+    expect(find.bySemanticsLabel('órbita, 12 membros · 3 online'), findsOneWidget);
     expect(find.bySemanticsLabel('Ó'), findsNothing);
     semantica.dispose();
   });
 
-  testWidgets('Page Down rola a lista depois de clicar nela, como no aplicativo de verdade', (tester) async {
+  testWidgets('o rodapé da barra diz quem está conectado, sem ser botão, e tem o botão Sair', (tester) async {
+    final semantica = tester.ensureSemantics();
+    await tester.pumpWidget(tela(listar: () async => [orbita]));
+    await tester.pump();
+
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Conectado como Pessoa de Teste')),
+      matchesSemantics(label: 'Conectado como Pessoa de Teste'),
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Sair')),
+      matchesSemantics(
+        label: 'Sair',
+        isButton: true,
+        isFocusable: true,
+        hasSelectedState: true,
+        hasTapAction: true,
+        hasFocusAction: true,
+      ),
+    );
+    semantica.dispose();
+  });
+
+  testWidgets('passar o mouse numa constelação abre o balão com o nome e as contagens', (tester) async {
+    await tester.pumpWidget(tela(listar: () async => [orbita, sala]));
+    await tester.pump();
+
+    await passarMouse(tester, tiles.at(1));
+
+    expect(find.text('Sala'), findsOneWidget);
+    expect(find.text('1 membro · 0 online'), findsOneWidget);
+    expect(find.text('órbita'), findsNothing);
+  });
+
+  testWidgets('passar o mouse na inicial da pessoa abre o balão com o nome inteiro e Conectado', (tester) async {
+    await tester.pumpWidget(tela(listar: () async => [orbita]));
+    await tester.pump();
+
+    await passarMouse(tester, tiles.at(1));
+
+    expect(find.text('Pessoa de Teste'), findsOneWidget);
+    expect(find.text('Conectado'), findsOneWidget);
+  });
+
+  testWidgets('a barra fica à esquerda dos canais e o rodapé encosta embaixo, na margem da janela', (tester) async {
+    await tester.pumpWidget(tela(listar: () async => [orbita, sala], tamanho: const Size(800, 600)));
+    await tester.pump();
+
+    final barras = find.byType(BarraLateral);
+    final constelacoes = tester.getRect(barras.at(0));
+    final rodape = tester.getRect(barras.at(1));
+    expect(constelacoes.left, Espacos.margemDaJanela);
+    expect(constelacoes.top, Espacos.margemDaJanela);
+    expect(rodape.left, Espacos.margemDaJanela);
+    expect(rodape.bottom, 600 - Espacos.margemDaJanela);
+    expect(tester.getRect(find.text('Canais')).left, constelacoes.right + Espacos.respiroDoDialogo);
+  });
+
+  testWidgets('Page Down rola a barra depois de clicar nela, como no aplicativo de verdade', (tester) async {
     final muitas = [for (var i = 0; i < 40; i++) numerada(i)];
     tester.view.physicalSize = const Size(800, 400);
     tester.view.devicePixelRatio = 1;
@@ -263,7 +339,7 @@ void main() {
 
     double posicao() => tester.state<ScrollableState>(find.byType(Scrollable).first).position.pixels;
     final antes = posicao();
-    await tester.tap(find.text('Constelação 1'));
+    await tester.tap(tiles.at(1));
     await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
     await tester.pumpAndSettle();
 
@@ -280,6 +356,7 @@ void main() {
     expect(find.text('Encontros'), findsOneWidget);
     expect(find.text('voz · Sala de estar'), findsOneWidget);
     expect(find.text('# papo'), findsNothing);
+    expect(tester.widgetList<BarraLateral>(find.byType(BarraLateral)).first.selecionado, 0);
     final alturas = [
       for (final texto in ['# geral', 'Encontros', 'voz · Sala de estar']) tester.getTopLeft(find.text(texto)).dy,
     ];
@@ -287,26 +364,37 @@ void main() {
     expect(alturas.toSet(), hasLength(3));
   });
 
-  testWidgets('tocar numa constelação troca os canais e passa a seleção para ela', (tester) async {
+  testWidgets('tocar numa constelação troca os canais e passa a seleção e o indicador para ela', (tester) async {
     final semantica = tester.ensureSemantics();
     await tester.pumpWidget(tela(listar: () async => [orbita, sala]));
     await tester.pump();
 
-    await tester.tap(find.text('Sala'));
-    await tester.pump();
+    await tester.tap(tiles.at(1));
+    await tester.pumpAndSettle();
 
     expect(find.text('# papo'), findsOneWidget);
     expect(find.text('# geral'), findsNothing);
-    expect(find.bySemanticsLabel(RegExp('^Sala')), findsOneWidget);
+    expect(tester.widgetList<BarraLateral>(find.byType(BarraLateral)).first.selecionado, 1);
     expect(
-      tester.getSemantics(find.ancestor(of: find.text('Sala'), matching: find.byType(ItemDeLista))),
+      tester.getSemantics(find.bySemanticsLabel(RegExp('^Sala'))),
       matchesSemantics(
-        label: 'Sala\n1 membro · 0 online',
+        label: 'Sala, 1 membro · 0 online',
         isButton: true,
         isFocusable: true,
         isFocused: true,
         hasSelectedState: true,
         isSelected: true,
+        hasTapAction: true,
+        hasFocusAction: true,
+      ),
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel(RegExp('^órbita'))),
+      matchesSemantics(
+        label: 'órbita, 12 membros · 3 online',
+        isButton: true,
+        isFocusable: true,
+        hasSelectedState: true,
         hasTapAction: true,
         hasFocusAction: true,
       ),
@@ -331,7 +419,7 @@ void main() {
     semantica.dispose();
   });
 
-  testWidgets('as duas colunas cabem em 800 dp e encolhem em janela estreita sem estourar', (tester) async {
+  testWidgets('a barra e os canais cabem em 800 dp e em janela estreita sem estourar', (tester) async {
     for (final largura in [800.0, 480.0]) {
       await tester.pumpWidget(tela(listar: () async => [orbita, sala], tamanho: Size(largura, 600)));
       tester.view.physicalSize = Size(largura, 600);

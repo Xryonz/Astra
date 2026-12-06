@@ -44,6 +44,8 @@ abstract final class Espacos {
   static const rodapeDoDialogo = 8.0;
   static const rotuloAoCampo = 6.0;
   static const respiroDoMenu = 4.0;
+  static const dicaX = 9.0;
+  static const dicaY = 5.0;
 }
 
 abstract final class Medidas {
@@ -59,10 +61,13 @@ abstract final class Duracoes {
   static const resposta = Duration(milliseconds: 120);
   static const estado = Duration(milliseconds: 160);
   static const painel = Duration(milliseconds: 220);
+  static const bordaDoPainel = Duration(milliseconds: 300);
+  static const atrasoDoBalao = Duration(milliseconds: 90);
 }
 
 abstract final class Curvas {
   static const easeOutStd = Cubic(0, 0, 0.2, 1);
+  static const espacial = Cubic(0.38, 1.21, 0.22, 1);
 }
 
 abstract final class Tipos {

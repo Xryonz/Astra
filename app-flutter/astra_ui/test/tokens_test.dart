@@ -33,8 +33,9 @@ void main() {
     expect(contraste(Cores.accent, Cores.base), greaterThanOrEqualTo(3));
   });
 
-  test('perigo em texto chega a AA sobre raised', () {
+  test('perigo em texto chega a AA sobre raised e sobre overlay, onde o Sair da barra o usa', () {
     expect(contraste(Cores.danger, Cores.raised), greaterThanOrEqualTo(4.5));
+    expect(contraste(Cores.danger, Cores.overlay), greaterThanOrEqualTo(4.5));
   });
 
   test('a rampa de superfície sobe de luminosidade a cada degrau', () {

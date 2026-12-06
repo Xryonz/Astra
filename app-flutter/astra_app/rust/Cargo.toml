@@ -8,10 +8,12 @@ crate-type = ["cdylib", "staticlib"]
 
 [dependencies]
 flutter_rust_bridge = "=2.13.0"
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
-tokio = { version = "1.54.1", features = ["rt", "process", "sync", "time", "io-util"] }
+tokio = { version = "1.54.1", features = ["rt", "process", "sync", "time", "io-util", "net", "macros"] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "rustls-tls-native-roots"] }
 uuid = { version = "1.18", default-features = false, features = ["v4"] }
 
 [target.'cfg(windows)'.dependencies]
@@ -22,4 +24,4 @@ windows-native-keyring-store = { version = "1.1", default-features = false }
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
 
 [dev-dependencies]
-tokio = { version = "1.54.1", features = ["macros", "net", "rt-multi-thread"] }
+tokio = { version = "1.54.1", features = ["rt-multi-thread"] }

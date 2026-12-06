@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:astra_app/ao_vivo.dart' show AoVivo;
 import 'package:astra_app/conversa.dart' show ColunaDaConversa;
+import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo;
 import 'package:astra_app/src/rust/api/sessao.dart'
     show Canal, Constelacao, ErroDeAcesso, GrupoDeCanais, Mensagem, Usuario;
 import 'package:astra_app/tela_inicial.dart';
@@ -64,6 +66,30 @@ const dupla = Constelacao(
   ],
 );
 
+const semAoVivo = AoVivo(iniciar: _semEventos, parar: _nada, acompanhar: _ninguem);
+
+Stream<MensagemAoVivo> _semEventos() => const Stream.empty();
+
+void _nada() {}
+
+void _ninguem({String? canal}) {}
+
+class AoVivoFalso {
+  final eventos = StreamController<MensagemAoVivo>();
+  final acompanhados = <String?>[];
+  var iniciadas = 0;
+  var paradas = 0;
+
+  AoVivo get ao => AoVivo(
+    iniciar: () {
+      iniciadas++;
+      return eventos.stream;
+    },
+    parar: () => paradas++,
+    acompanhar: ({canal}) => acompanhados.add(canal),
+  );
+}
+
 Mensagem fala(String id, String autor, String texto) =>
     Mensagem(id: id, autor: autor, conteudo: texto, criadaEm: DateTime.now().toUtc().toIso8601String());
 
@@ -78,6 +104,7 @@ Widget tela({
   Future<List<Mensagem>> Function({required String canal}) mensagens = semMensagens,
   Future<Mensagem> Function({required String canal, required String conteudo}) envio = semEnvio,
   VoidCallback? sair,
+  AoVivo aoVivo = semAoVivo,
   Size tamanho = const Size(800, 600),
 }) => Directionality(
   textDirection: TextDirection.ltr,
@@ -90,6 +117,7 @@ Widget tela({
         listarConstelacoes: listar,
         listarMensagens: mensagens,
         enviarMensagem: envio,
+        aoVivo: aoVivo,
       ),
     ),
   ),
@@ -396,6 +424,7 @@ void main() {
           listarConstelacoes: () async => muitas,
           listarMensagens: semMensagens,
           enviarMensagem: semEnvio,
+          aoVivo: semAoVivo,
         ),
       ),
     );
@@ -800,6 +829,99 @@ void main() {
       expect(area.bottom, 600 - Espacos.margemDaJanela, reason: 'largura $largura');
       expect(tester.takeException(), isNull);
     }
+  });
+
+  group('tempo real', () {
+    late AoVivoFalso aoVivo;
+
+    setUp(() => aoVivo = AoVivoFalso());
+    tearDown(() => aoVivo.eventos.close());
+
+    MensagemAoVivo aviso(String canal, Mensagem mensagem) => MensagemAoVivo(canal: canal, mensagem: mensagem);
+
+    testWidgets('liga o fluxo uma vez ao entrar na tela e desliga e deixa de ouvir ao sair dela', (tester) async {
+      await tester.pumpWidget(tela(listar: () async => [orbita], aoVivo: aoVivo.ao));
+      await tester.pump();
+
+      expect(aoVivo.iniciadas, 1);
+      expect(aoVivo.eventos.hasListener, isTrue);
+      expect(aoVivo.paradas, 0);
+
+      await tester.pumpWidget(const SizedBox());
+
+      expect(aoVivo.paradas, 1);
+      expect(aoVivo.eventos.hasListener, isFalse);
+    });
+
+    testWidgets('abrir um canal passa a acompanhá-lo, abrir outro troca e tocar no aberto não repete', (tester) async {
+      await tester.pumpWidget(tela(listar: () async => [dupla], aoVivo: aoVivo.ao));
+      await tester.pump();
+      expect(aoVivo.acompanhados, isEmpty);
+
+      await tester.tap(find.text('# prosa'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('# prosa').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('# avisos'));
+      await tester.pumpAndSettle();
+
+      expect(aoVivo.acompanhados, ['chA', 'chB']);
+    });
+
+    testWidgets('trocar de constelação deixa de acompanhar o canal que estava aberto', (tester) async {
+      await tester.pumpWidget(tela(listar: () async => [orbita, sala], aoVivo: aoVivo.ao));
+      await tester.pump();
+      await tester.tap(find.text('# geral'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(tiles.at(1));
+      await tester.pumpAndSettle();
+
+      expect(aoVivo.acompanhados, ['ch1', null]);
+    });
+
+    testWidgets('mensagem ao vivo do canal aberto aparece na conversa e a de outro canal não', (tester) async {
+      await tester.pumpWidget(tela(listar: () async => [dupla], aoVivo: aoVivo.ao));
+      await tester.pump();
+      await tester.tap(find.text('# prosa'));
+      await tester.pumpAndSettle();
+
+      aoVivo.eventos
+        ..add(aviso('chA', fala('a1', 'Ana', 'daqui mesmo')))
+        ..add(aviso('chB', fala('b1', 'Beto', 'do outro canal')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('daqui mesmo'), findsOneWidget);
+      expect(find.text('do outro canal'), findsNothing);
+    });
+
+    testWidgets('a mensagem ao vivo do canal anterior não aparece depois de abrir outro', (tester) async {
+      await tester.pumpWidget(tela(listar: () async => [dupla], aoVivo: aoVivo.ao));
+      await tester.pump();
+      await tester.tap(find.text('# prosa'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('# avisos'));
+      await tester.pumpAndSettle();
+
+      aoVivo.eventos
+        ..add(aviso('chA', fala('a1', 'Ana', 'atrasada do A')))
+        ..add(aviso('chB', fala('b1', 'Beto', 'do B')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('atrasada do A'), findsNothing);
+      expect(find.text('do B'), findsOneWidget);
+    });
+
+    testWidgets('mensagem ao vivo sem nenhuma conversa aberta passa sem erro', (tester) async {
+      await tester.pumpWidget(tela(listar: () async => [orbita], aoVivo: aoVivo.ao));
+      await tester.pump();
+
+      aoVivo.eventos.add(aviso('ch1', fala('m1', 'Ana', 'ninguém olhando')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('ninguém olhando'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   testWidgets('com a conversa aberta a barra e os canais não saem do lugar', (tester) async {

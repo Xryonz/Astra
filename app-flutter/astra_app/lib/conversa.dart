@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:astra_app/falha.dart';
+import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo;
 import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso, Mensagem;
 import 'package:astra_app/tela_de_entrada.dart' show mensagemDoErro;
 import 'package:astra_ui/astra_ui.dart';
@@ -41,9 +44,11 @@ String mensagemDoErroDeEnvio(ErroDeAcesso erro) => switch (erro) {
   ErroDeAcesso.semConexao || ErroDeAcesso.servidor => mensagemDoErro(erro),
 };
 
-List<Mensagem> _comEnviadas(List<Mensagem> carregadas, List<Mensagem> enviadas) {
+List<Mensagem> _comNovas(List<Mensagem> carregadas, List<Mensagem> novas) {
   final ids = {for (final mensagem in carregadas) mensagem.id};
-  return [...carregadas, ...enviadas.where((mensagem) => !ids.contains(mensagem.id))];
+  final restantes = novas.where((mensagem) => !ids.contains(mensagem.id)).toList()
+    ..sort((a, b) => a.criadaEm.compareTo(b.criadaEm));
+  return [...carregadas, ...restantes];
 }
 
 List<Widget> _linhas(List<Mensagem> mensagens, DateTime hoje) {
@@ -69,14 +74,18 @@ List<Widget> _linhas(List<Mensagem> mensagens, DateTime hoje) {
 class ColunaDaConversa extends StatefulWidget {
   const ColunaDaConversa({
     super.key,
+    required this.canal,
     required this.nome,
     required this.mensagens,
+    required this.aoVivo,
     required this.tentarDeNovo,
     required this.enviar,
   });
 
+  final String canal;
   final String nome;
   final Future<List<Mensagem>> mensagens;
+  final Stream<MensagemAoVivo> aoVivo;
   final VoidCallback tentarDeNovo;
   final Future<Mensagem> Function(String texto) enviar;
 
@@ -87,15 +96,30 @@ class ColunaDaConversa extends StatefulWidget {
 class _ColunaDaConversaState extends State<ColunaDaConversa> {
   final _texto = TextEditingController();
   final _rolagem = ScrollController();
-  var _enviadas = <Mensagem>[];
+  late final StreamSubscription<MensagemAoVivo> _assinatura;
+  var _novas = <Mensagem>[];
   var _enviando = false;
   String? _erro;
 
   @override
+  void initState() {
+    super.initState();
+    _assinatura = widget.aoVivo
+        .where((aviso) => aviso.canal == widget.canal)
+        .listen((aviso) => _receber(aviso.mensagem));
+  }
+
+  @override
   void dispose() {
+    unawaited(_assinatura.cancel());
     _texto.dispose();
     _rolagem.dispose();
     super.dispose();
+  }
+
+  void _receber(Mensagem mensagem) {
+    if (_novas.any((existente) => existente.id == mensagem.id)) return;
+    setState(() => _novas = [..._novas, mensagem]);
   }
 
   Future<void> _enviar() async {
@@ -107,7 +131,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
       final enviada = await widget.enviar(_texto.text);
       if (!mounted) return;
       _texto.clear();
-      setState(() => _enviadas = [..._enviadas, enviada]);
+      _receber(enviada);
       if (_rolagem.hasClients) _rolagem.jumpTo(0);
     } catch (erro) {
       if (mounted) setState(() => _erro = mensagemDoErroDeEnvio(erro is ErroDeAcesso ? erro : ErroDeAcesso.servidor));
@@ -129,7 +153,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
         ),
       );
     }
-    final linhas = _linhas(_comEnviadas(resultado.requireData, _enviadas), DateTime.now());
+    final linhas = _linhas(_comNovas(resultado.requireData, _novas), DateTime.now());
     if (linhas.isEmpty) {
       return const Text('Esta conversa ainda não tem mensagens.', style: Tipos.apoio);
     }

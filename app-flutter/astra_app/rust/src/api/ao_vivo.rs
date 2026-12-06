@@ -1,0 +1,1157 @@
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use futures_util::{SinkExt, StreamExt};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use tokio::net::TcpStream;
+use tokio::sync::watch;
+use tokio::task::AbortHandle;
+use tokio::time::{interval_at, sleep, sleep_until, timeout, Instant};
+use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::{connect_async, MaybeTlsStream, WebSocketStream};
+
+use super::sessao::{acesso_atual, endereco, listar_mensagens, renovar, Mensagem, MensagemRemota};
+use crate::frb_generated::StreamSink;
+
+const PONG: &str = "3";
+const PRESENCA: &str = r#"42["heartbeat"]"#;
+const EVENTO_DE_MENSAGEM: &str = "new_message";
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct MensagemAoVivo {
+    pub canal: String,
+    pub mensagem: Mensagem,
+}
+
+#[derive(Clone, Copy)]
+struct Tempos {
+    abertura: Duration,
+    silencio: Duration,
+    presenca: Duration,
+    espera_inicial: Duration,
+    espera_maxima: Duration,
+}
+
+const TEMPOS: Tempos = Tempos {
+    abertura: Duration::from_secs(20),
+    silencio: Duration::from_secs(45),
+    presenca: Duration::from_secs(25),
+    espera_inicial: Duration::from_secs(1),
+    espera_maxima: Duration::from_secs(30),
+};
+
+#[derive(Debug, PartialEq)]
+enum Quadro {
+    Abertura(Duration),
+    Ping,
+    Conectado,
+    Recusado,
+    Desconexao,
+    Evento(String, Value),
+    Ignorado,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AberturaRemota {
+    ping_interval: u64,
+    ping_timeout: u64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct NovaMensagemRemota {
+    channel_id: String,
+    #[serde(flatten)]
+    mensagem: MensagemRemota,
+}
+
+fn interpretar(texto: &str) -> Quadro {
+    if let Some(abertura) = texto.strip_prefix('0') {
+        return interpretar_abertura(abertura);
+    }
+    if let Some(evento) = texto.strip_prefix("42") {
+        return interpretar_evento(evento);
+    }
+    match texto {
+        "2" => Quadro::Ping,
+        _ if texto.starts_with("40") => Quadro::Conectado,
+        _ if texto.starts_with("41") => Quadro::Desconexao,
+        _ if texto.starts_with("44") => Quadro::Recusado,
+        _ => Quadro::Ignorado,
+    }
+}
+
+fn interpretar_abertura(json: &str) -> Quadro {
+    match serde_json::from_str::<AberturaRemota>(json) {
+        Ok(abertura) => Quadro::Abertura(Duration::from_millis(
+            abertura.ping_interval + abertura.ping_timeout,
+        )),
+        Err(_) => Quadro::Ignorado,
+    }
+}
+
+fn interpretar_evento(texto: &str) -> Quadro {
+    let argumentos = texto.trim_start_matches(|c: char| c.is_ascii_digit());
+    let Ok(partes) = serde_json::from_str::<Vec<Value>>(argumentos) else {
+        return Quadro::Ignorado;
+    };
+    let mut partes = partes.into_iter();
+    match (partes.next(), partes.next()) {
+        (Some(Value::String(nome)), dados) => Quadro::Evento(nome, dados.unwrap_or(Value::Null)),
+        _ => Quadro::Ignorado,
+    }
+}
+
+fn quadro_de_conexao(acesso: &str) -> String {
+    format!("40{}", json!({ "token": acesso }))
+}
+
+fn quadro_de_evento(nome: &str, argumento: &str) -> String {
+    format!("42{}", json!([nome, argumento]))
+}
+
+fn recuar(espera: Duration, maxima: Duration) -> Duration {
+    (espera * 2).min(maxima)
+}
+
+type Soquete = WebSocketStream<MaybeTlsStream<TcpStream>>;
+
+async fn enviar(soquete: &mut Soquete, texto: &str) -> bool {
+    soquete.send(Message::text(texto)).await.is_ok()
+}
+
+enum Fim {
+    Perdida,
+    Recusada(String),
+    Encerrada,
+}
+
+struct Laco<E> {
+    url: String,
+    canal: watch::Receiver<Option<String>>,
+    emitir: Arc<E>,
+    tempos: Tempos,
+}
+
+impl<E: Fn(MensagemAoVivo) + Send + Sync + 'static> Laco<E> {
+    async fn manter(mut self) {
+        let mut espera = self.tempos.espera_inicial;
+        let mut renovou = false;
+        loop {
+            match self.conexao(&mut espera).await {
+                Fim::Encerrada => return,
+                Fim::Recusada(recusado) => {
+                    if renovar(&recusado).await.is_ok() && !renovou {
+                        renovou = true;
+                        continue;
+                    }
+                }
+                Fim::Perdida => {}
+            }
+            renovou = false;
+            sleep(espera).await;
+            espera = recuar(espera, self.tempos.espera_maxima);
+        }
+    }
+
+    async fn conexao(&mut self, espera: &mut Duration) -> Fim {
+        let Some(acesso) = acesso_atual() else {
+            return Fim::Encerrada;
+        };
+        let Ok(Ok((mut soquete, _))) =
+            timeout(self.tempos.abertura, connect_async(self.url.as_str())).await
+        else {
+            return Fim::Perdida;
+        };
+        let mut silencio = self.tempos.silencio;
+        let mut prazo = Instant::now() + silencio;
+        let mut presenca = interval_at(Instant::now() + self.tempos.presenca, self.tempos.presenca);
+        let mut entrado = None;
+        let mut conectado = false;
+        loop {
+            tokio::select! {
+                quadro = soquete.next() => match quadro {
+                    Some(Ok(Message::Text(texto))) => {
+                        match interpretar(texto.as_str()) {
+                            Quadro::Abertura(combinado) => {
+                                silencio = combinado;
+                                if !enviar(&mut soquete, &quadro_de_conexao(&acesso)).await {
+                                    return Fim::Perdida;
+                                }
+                            }
+                            Quadro::Ping => {
+                                if !enviar(&mut soquete, PONG).await {
+                                    return Fim::Perdida;
+                                }
+                            }
+                            Quadro::Conectado => {
+                                conectado = true;
+                                *espera = self.tempos.espera_inicial;
+                                if !self.sincronizar(&mut soquete, &mut entrado).await {
+                                    return Fim::Perdida;
+                                }
+                                if let Some(canal) = &entrado {
+                                    self.recuperar(canal.clone());
+                                }
+                            }
+                            Quadro::Recusado => return Fim::Recusada(acesso),
+                            Quadro::Desconexao => return Fim::Perdida,
+                            Quadro::Evento(nome, dados) => self.receber(&nome, dados),
+                            Quadro::Ignorado => {}
+                        }
+                        prazo = Instant::now() + silencio;
+                    }
+                    Some(Ok(_)) => {}
+                    _ => return Fim::Perdida,
+                },
+                () = sleep_until(prazo) => return Fim::Perdida,
+                mudou = self.canal.changed() => {
+                    if mudou.is_err() {
+                        return Fim::Encerrada;
+                    }
+                    if conectado && !self.sincronizar(&mut soquete, &mut entrado).await {
+                        return Fim::Perdida;
+                    }
+                }
+                _ = presenca.tick() => {
+                    if conectado && !enviar(&mut soquete, PRESENCA).await {
+                        return Fim::Perdida;
+                    }
+                }
+            }
+        }
+    }
+
+    async fn sincronizar(&self, soquete: &mut Soquete, entrado: &mut Option<String>) -> bool {
+        let desejado = self.canal.borrow().clone();
+        if *entrado == desejado {
+            return true;
+        }
+        if let Some(antigo) = entrado.take() {
+            if !enviar(soquete, &quadro_de_evento("leave_channel", &antigo)).await {
+                return false;
+            }
+        }
+        if let Some(novo) = desejado {
+            if !enviar(soquete, &quadro_de_evento("join_channel", &novo)).await {
+                return false;
+            }
+            *entrado = Some(novo);
+        }
+        true
+    }
+
+    fn receber(&self, nome: &str, dados: Value) {
+        if nome != EVENTO_DE_MENSAGEM {
+            return;
+        }
+        if let Ok(nova) = serde_json::from_value::<NovaMensagemRemota>(dados) {
+            (self.emitir)(MensagemAoVivo {
+                canal: nova.channel_id,
+                mensagem: nova.mensagem.into(),
+            });
+        }
+    }
+
+    fn recuperar(&self, canal: String) {
+        let emitir = Arc::clone(&self.emitir);
+        tokio::spawn(async move {
+            let Ok(mensagens) = listar_mensagens(canal.clone()).await else {
+                return;
+            };
+            for mensagem in mensagens {
+                emitir(MensagemAoVivo {
+                    canal: canal.clone(),
+                    mensagem,
+                });
+            }
+        });
+    }
+}
+
+static CANAL_ABERTO: LazyLock<watch::Sender<Option<String>>> =
+    LazyLock::new(|| watch::channel(None).0);
+static TAREFA: Mutex<Option<AbortHandle>> = Mutex::new(None);
+
+fn tarefa() -> MutexGuard<'static, Option<AbortHandle>> {
+    TAREFA.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn endereco_do_socket() -> String {
+    let base = endereco("/socket.io/?EIO=4&transport=websocket");
+    match base.strip_prefix("http") {
+        Some(resto) => format!("ws{resto}"),
+        None => base,
+    }
+}
+
+pub async fn iniciar_ao_vivo(mensagens: StreamSink<MensagemAoVivo>) {
+    parar_ao_vivo();
+    let laco = Laco {
+        url: endereco_do_socket(),
+        canal: CANAL_ABERTO.subscribe(),
+        emitir: Arc::new(move |mensagem| {
+            let _ = mensagens.add(mensagem);
+        }),
+        tempos: TEMPOS,
+    };
+    *tarefa() = Some(tokio::spawn(laco.manter()).abort_handle());
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn parar_ao_vivo() {
+    if let Some(aberta) = tarefa().take() {
+        aberta.abort();
+    }
+    CANAL_ABERTO.send_replace(None);
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn acompanhar_canal(canal: Option<String>) {
+    CANAL_ABERTO.send_replace(canal);
+}
+
+#[cfg(test)]
+mod testes {
+    use std::future::Future;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use tokio::net::TcpListener;
+    use tokio::task::JoinHandle;
+    use tokio_tungstenite::accept_async;
+
+    use super::*;
+    use crate::api::sessao::{sair, testes::esperar_ate, testes::preparar};
+    use crate::servidor_falso::{Recebido, Resposta};
+
+    type Servidor = WebSocketStream<TcpStream>;
+    type Anotados = Arc<Mutex<Vec<String>>>;
+    type Emitidas = Arc<Mutex<Vec<MensagemAoVivo>>>;
+
+    const ABERTURA: &str = r#"0{"sid":"s1","upgrades":[],"pingInterval":25000,"pingTimeout":20000,"maxPayload":1000000}"#;
+    const ABERTURA_CURTA: &str =
+        r#"0{"sid":"s1","upgrades":[],"pingInterval":30,"pingTimeout":30,"maxPayload":1000000}"#;
+    const ADMITIDO: &str = r#"40{"sid":"s1"}"#;
+    const NEGADO: &str = r#"44{"message":"INVALID_TOKEN"}"#;
+    const JOIN_C0: &str = r#"42["join_channel","c0"]"#;
+    const JOIN_C1: &str = r#"42["join_channel","c1"]"#;
+    const LEAVE_C0: &str = r#"42["leave_channel","c0"]"#;
+    const LEAVE_C1: &str = r#"42["leave_channel","c1"]"#;
+    const OUTRO_EVENTO: &str = r#"42["presence_update",{"userId":"u2","status":"ONLINE"}]"#;
+    const SEM_AUTOR: &str = r#"42["new_message",{"id":"m8","channelId":"c0","content":"x","createdAt":"2026-12-06T10:00:00.000Z"}]"#;
+    const MENSAGEM_EDITADA: &str = r#"42["message_edited",{"id":"m7","channelId":"c0","content":"editada",
+        "createdAt":"2026-12-06T10:00:00.000Z","edited":true,"reactions":[],"mentions":[],
+        "author":{"id":"u2","username":"outra","displayName":"Outra Pessoa","avatarUrl":null}}]"#;
+    const MENSAGEM_NOVA: &str = r#"42["new_message",{"id":"m9","channelId":"c0","content":"ao vivo",
+        "createdAt":"2026-12-06T10:00:00.000Z","edited":false,"reactions":[],"mentions":[],"clientNonce":null,
+        "author":{"id":"u2","username":"outra","displayName":"Outra Pessoa","avatarUrl":null}}]"#;
+    const PAGINA: &str = r#"{"data":{"items":[
+        {"id":"m1","content":"bom dia","createdAt":"2026-12-06T09:00:00.000Z",
+         "author":{"id":"u1","username":"pessoa","displayName":"Pessoa de Teste","avatarUrl":null}},
+        {"id":"m2","content":"oi","createdAt":"2026-12-06T09:01:30.000Z",
+         "author":{"id":"u2","username":"outra","displayName":null,"avatarUrl":null}}
+    ],"nextCursor":null,"hasMore":false}}"#;
+    const PAGINA_VAZIA: &str = r#"{"data":{"items":[],"nextCursor":null,"hasMore":false}}"#;
+    const RENOVADOS: &str = r#"{"data":{"accessToken":"novo","refreshToken":"renovacao-nova"}}"#;
+    const RECUSADO: &str = r#"{"error":"recusado"}"#;
+    const LIMITE_DE_LEITURA: Duration = Duration::from_secs(3);
+    const PAUSA_DE_CONFERENCIA: Duration = Duration::from_millis(80);
+    const TEMPOS_DE_TESTE: Tempos = Tempos {
+        abertura: Duration::from_secs(2),
+        silencio: Duration::from_secs(10),
+        presenca: Duration::from_secs(10),
+        espera_inicial: Duration::from_millis(10),
+        espera_maxima: Duration::from_millis(40),
+    };
+
+    fn api_dos_canais(recebido: &Recebido) -> Resposta {
+        match (recebido.metodo.as_str(), recebido.caminho.as_str()) {
+            ("GET", "/api/channels/c1/messages") => Resposta::com(200, PAGINA),
+            ("GET", "/api/channels/c0/messages") => Resposta::com(200, PAGINA_VAZIA),
+            ("POST", "/api/auth/refresh") => Resposta::com(200, RENOVADOS),
+            _ => Resposta::com(401, RECUSADO),
+        }
+    }
+
+    fn mensagem_nova() -> MensagemAoVivo {
+        MensagemAoVivo {
+            canal: "c0".into(),
+            mensagem: Mensagem {
+                id: "m9".into(),
+                autor: "Outra Pessoa".into(),
+                conteudo: "ao vivo".into(),
+                criada_em: "2026-12-06T10:00:00.000Z".into(),
+            },
+        }
+    }
+
+    async fn dizer(soquete: &mut Servidor, texto: &str) {
+        soquete.send(Message::text(texto)).await.unwrap();
+    }
+
+    async fn ouvir(soquete: &mut Servidor, anotados: &Anotados) -> Option<String> {
+        loop {
+            let quadro = timeout(LIMITE_DE_LEITURA, soquete.next())
+                .await
+                .ok()??
+                .ok()?;
+            if let Message::Text(texto) = quadro {
+                let texto = texto.as_str().to_owned();
+                anotados.lock().unwrap().push(texto.clone());
+                return Some(texto);
+            }
+        }
+    }
+
+    async fn ouvir_tudo(soquete: &mut Servidor, anotados: &Anotados) {
+        while ouvir(soquete, anotados).await.is_some() {}
+    }
+
+    async fn receber_conexao(
+        soquete: &mut Servidor,
+        anotados: &Anotados,
+        abertura: &str,
+        aceito: &str,
+    ) -> bool {
+        dizer(soquete, abertura).await;
+        let Some(pedido) = ouvir(soquete, anotados).await else {
+            return false;
+        };
+        if pedido == quadro_de_conexao(aceito) {
+            dizer(soquete, ADMITIDO).await;
+            return true;
+        }
+        dizer(soquete, NEGADO).await;
+        false
+    }
+
+    async fn soquete_falso<F, Fut>(roteiro: F) -> (String, Arc<AtomicUsize>)
+    where
+        F: Fn(Servidor, usize) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = ()> + Send + 'static,
+    {
+        let ouvinte = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!(
+            "ws://{}/socket.io/?EIO=4&transport=websocket",
+            ouvinte.local_addr().unwrap()
+        );
+        let conexoes = Arc::new(AtomicUsize::new(0));
+        let contadas = Arc::clone(&conexoes);
+        let roteiro = Arc::new(roteiro);
+        tokio::spawn(async move {
+            while let Ok((conexao, _)) = ouvinte.accept().await {
+                let numero = contadas.fetch_add(1, Ordering::SeqCst);
+                let roteiro = Arc::clone(&roteiro);
+                tokio::spawn(async move {
+                    if let Ok(soquete) = accept_async(conexao).await {
+                        roteiro(soquete, numero).await;
+                    }
+                });
+            }
+        });
+        (url, conexoes)
+    }
+
+    struct Execucao {
+        canal: watch::Sender<Option<String>>,
+        emitidas: Emitidas,
+        tarefa: JoinHandle<()>,
+    }
+
+    impl Execucao {
+        fn emitidas(&self) -> Vec<MensagemAoVivo> {
+            self.emitidas.lock().unwrap().clone()
+        }
+    }
+
+    impl Drop for Execucao {
+        fn drop(&mut self) {
+            self.tarefa.abort();
+        }
+    }
+
+    fn lancar(
+        url: &str,
+        tempos: Tempos,
+        receptor: watch::Receiver<Option<String>>,
+    ) -> (Emitidas, JoinHandle<()>) {
+        let emitidas = Emitidas::default();
+        let coletor = Arc::clone(&emitidas);
+        let laco = Laco {
+            url: url.into(),
+            canal: receptor,
+            emitir: Arc::new(move |mensagem| coletor.lock().unwrap().push(mensagem)),
+            tempos,
+        };
+        (emitidas, tokio::spawn(laco.manter()))
+    }
+
+    fn executar(url: &str, tempos: Tempos, canal: Option<&str>) -> Execucao {
+        let (canal, receptor) = watch::channel(canal.map(str::to_owned));
+        let (emitidas, tarefa) = lancar(url, tempos, receptor);
+        Execucao {
+            canal,
+            emitidas,
+            tarefa,
+        }
+    }
+
+    fn anotados_agora(anotados: &Anotados) -> Vec<String> {
+        anotados.lock().unwrap().clone()
+    }
+
+    #[test]
+    fn abertura_do_servidor_vira_o_silencio_tolerado() {
+        assert_eq!(
+            interpretar(ABERTURA),
+            Quadro::Abertura(Duration::from_millis(45_000))
+        );
+    }
+
+    #[test]
+    fn abertura_ilegivel_e_ignorada() {
+        assert_eq!(interpretar("0{}"), Quadro::Ignorado);
+        assert_eq!(interpretar("0"), Quadro::Ignorado);
+    }
+
+    #[test]
+    fn ping_conexao_desconexao_e_recusa_viram_quadros() {
+        assert_eq!(interpretar("2"), Quadro::Ping);
+        assert_eq!(interpretar(ADMITIDO), Quadro::Conectado);
+        assert_eq!(interpretar("41"), Quadro::Desconexao);
+        assert_eq!(interpretar(NEGADO), Quadro::Recusado);
+    }
+
+    #[test]
+    fn evento_vira_nome_e_primeiro_argumento() {
+        assert_eq!(
+            interpretar(r#"42["new_message",{"id":"m1"}]"#),
+            Quadro::Evento("new_message".into(), json!({ "id": "m1" }))
+        );
+    }
+
+    #[test]
+    fn evento_com_numero_de_confirmacao_e_lido_do_mesmo_jeito() {
+        assert_eq!(
+            interpretar(r#"42137["x",1]"#),
+            Quadro::Evento("x".into(), json!(1))
+        );
+    }
+
+    #[test]
+    fn evento_sem_argumento_leva_nulo() {
+        assert_eq!(
+            interpretar(r#"42["x"]"#),
+            Quadro::Evento("x".into(), Value::Null)
+        );
+    }
+
+    #[test]
+    fn binario_e_lixo_sao_ignorados() {
+        for texto in [
+            r#"451-["x",{"_placeholder":true,"num":0}]"#,
+            "",
+            "4",
+            "9",
+            "42nao-json",
+            "42[1,2]",
+            r#"42/chat,["x"]"#,
+        ] {
+            assert_eq!(interpretar(texto), Quadro::Ignorado, "{texto}");
+        }
+    }
+
+    #[test]
+    fn quadro_de_conexao_leva_o_token_escapado() {
+        assert_eq!(quadro_de_conexao(r#"a"b"#), r#"40{"token":"a\"b"}"#);
+    }
+
+    #[test]
+    fn quadro_de_evento_leva_nome_e_argumento() {
+        assert_eq!(
+            quadro_de_evento("join_channel", "c1"),
+            r#"42["join_channel","c1"]"#
+        );
+    }
+
+    #[tokio::test]
+    async fn endereco_do_socket_troca_o_esquema_e_aponta_para_o_socketio() {
+        let (_serie, servidor) = preparar(api_dos_canais).await;
+        assert_eq!(
+            endereco_do_socket(),
+            format!(
+                "ws{}/socket.io/?EIO=4&transport=websocket",
+                servidor.endereco.strip_prefix("http").unwrap()
+            )
+        );
+        std::env::set_var("ASTRA_API", "https://exemplo.test/");
+        assert_eq!(
+            endereco_do_socket(),
+            "wss://exemplo.test/socket.io/?EIO=4&transport=websocket"
+        );
+    }
+
+    #[tokio::test]
+    async fn mensagem_nova_do_canal_aberto_chega_com_autor_e_hora() {
+        let (_serie, _api) = preparar(api_dos_canais).await;
+        let anotados = Anotados::default();
+        let do_servidor = Arc::clone(&anotados);
+        let (url, _) = soquete_falso(move |mut soquete, _| {
+            let anotados = Arc::clone(&do_servidor);
+            async move {
+                if !receber_conexao(&mut soquete, &anotados, ABERTURA, "velho").await {
+                    return;
+                }
+                ouvir(&mut soquete, &anotados).await;
+                dizer(&mut soquete, OUTRO_EVENTO).await;
+                dizer(&mut soquete, SEM_AUTOR).await;
+                dizer(&mut soquete, MENSAGEM_EDITADA).await;
+                dizer(&mut soquete, MENSAGEM_NOVA).await;
+                ouvir_tudo(&mut soquete, &anotados).await;
+            }
+        })
+        .await;
+        let execucao = executar(&url, TEMPOS_DE_TESTE, Some("c0"));
+        esperar_ate(|| !execucao.emitidas().is_empty()).await;
+        assert_eq!(execucao.emitidas(), vec![mensagem_nova()]);
+        assert_eq!(
+            anotados_agora(&anotados),
+            vec![quadro_de_conexao("velho"), JOIN_C0.to_owned()]
+        );
+    }
+
+    #[tokio::test]
+    async fn ping_do_servidor_e_respondido_com_pong() {
+        let (_serie, _api) = preparar(api_dos_canais).await;
+        let anotados = Anotados::default();
+        let do_servidor = Arc::clone(&anotados);
+        let (url, _) = soquete_falso(move |mut soquete, _| {
+            let anotados = Arc::clone(&do_servidor);
+            async move {
+                if !receber_conexao(&mut soquete, &anotados, ABERTURA, "velho").await {
+                    return;
+                }
+                dizer(&mut soquete, "2").await;
+                ouvir_tudo(&mut soquete, &anotados).await;
+            }
+        })
+        .await;
+        let _execucao = executar(&url, TEMPOS_DE_TESTE, None);
+        esperar_ate(|| anotados_agora(&anotados).len() == 2).await;
+        assert_eq!(
+            anotados_agora(&anotados),
+            vec![quadro_de_conexao("velho"), "3".to_owned()]
+        );
+    }
+
+    #[tokio::test]
+    async fn canal_trocado_com_a_conexao_aberta_sai_do_antigo_e_entra_no_novo() {
+        let (_serie, _api) = preparar(api_dos_canais).await;
+        let anotados = Anotados::default();
+        let do_servidor = Arc::clone(&anotados);
+        let (url, _) = soquete_falso(move |mut soquete, _| {
+            let anotados = Arc::clone(&do_servidor);
+            async move {
+                if receber_conexao(&mut soquete, &anotados, ABERTURA, "velho").await {
+                    ouvir_tudo(&mut soquete, &anotados).await;
+                }
+            }
+        })
+        .await;
+        let execucao = executar(&url, TEMPOS_DE_TESTE, None);
+        esperar_ate(|| !anotados_agora(&anotados).is_empty()).await;
+        execucao.canal.send_replace(Some("c1".into()));
+        esperar_ate(|| anotados_agora(&anotados).len() == 2).await;
+        execucao.canal.send_replace(Some("c1".into()));
+        tokio::time::sleep(PAUSA_DE_CONFERENCIA).await;
+        execucao.canal.send_replace(Some("c0".into()));
+        esperar_ate(|| anotados_agora(&anotados).len() == 4).await;
+        execucao.canal.send_replace(None);
+        esperar_ate(|| anotados_agora(&anotados).len() == 5).await;
+        assert_eq!(
+            anotados_agora(&anotados),
+            vec![
+                quadro_de_conexao("velho"),
+                JOIN_C1.to_owned(),
+                LEAVE_C1.to_owned(),
+                JOIN_C0.to_owned(),
+                LEAVE_C0.to_owned()
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn presenca_e_enviada_no_intervalo_para_manter_a_pessoa_online() {
+        let (_serie, _api) = preparar(api_dos_canais).await;
+        let anotados = Anotados::default();
+        let do_servidor = Arc::clone(&anotados);
+        let (url, _) = soquete_falso(move |mut soquete, _| {
+            let anotados = Arc::clone(&do_servidor);
+            async move {
+                if receber_conexao(&mut soquete, &anotados, ABERTURA, "velho").await {
+                    ouvir_tudo(&mut soquete, &anotados).await;
+                }
+            }
+        })
+        .await;
+        let tempos = Tempos {
+            presenca: Duration::from_millis(30),
+            ..TEMPOS_DE_TESTE
+        };
+        let _execucao = executar(&url, tempos, None);
+        esperar_ate(|| anotados_agora(&anotados).len() >= 3).await;
+        assert_eq!(
+            anotados_agora(&anotados)[..3],
+            [
+                quadro_de_conexao("velho"),
+                r#"42["heartbeat"]"#.to_owned(),
+                r#"42["heartbeat"]"#.to_owned()
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn conexao_perdida_reconecta_entra_no_canal_de_novo_e_recupera_a_ultima_pagina() {
+        let (_serie, api) = preparar(api_dos_canais).await;
+        let anotados = Anotados::default();
+        let do_servidor = Arc::clone(&anotados);
+        let (url, conexoes) = soquete_falso(move |mut soquete, numero| {
+            let anotados = Arc::clone(&do_servidor);
+            async move {
+                if !receber_conexao(&mut soquete, &anotados, ABERTURA, "velho").await {
+                    return;
+                }
+                if numero == 0 {
+                    ouvir(&mut soquete, &anotados).await;
+                    let _ = soquete.close(None).await;
+                    return;
+                }
+                ouvir_tudo(&mut soquete, &anotados).await;
+            }
+        })
+        .await;
+        let execucao = executar(&url, TEMPOS_DE_TESTE, Some("c1"));
+        esperar_ate(|| execucao.emitidas().len() == 4).await;
+        assert_eq!(conexoes.load(Ordering::SeqCst), 2);
+        assert_eq!(
+            anotados_agora(&anotados),
+            vec![
+                quadro_de_conexao("velho"),
+                JOIN_C1.to_owned(),
+                quadro_de_conexao("velho"),
+                JOIN_C1.to_owned()
+            ]
+        );
+        assert_eq!(api.quantos("GET", "/api/channels/c1/messages"), 2);
+        let mut ids: Vec<String> = execucao
+            .emitidas()
+            .into_iter()
+            .map(|aviso| aviso.mensagem.id)
+            .collect();
+        ids.sort();
+        assert_eq!(ids, ["m1", "m1", "m2", "m2"]);
+    }
+
+    #[tokio::test]
+    async fn token_recusado_renova_a_sessao_e_conecta_com_o_novo() {
+        let (_serie, api) = preparar(api_dos_canais).await;
+        let anotados = Anotados::default();
+        let do_servidor = Arc::clone(&anotados);
+        let (url, conexoes) = soquete_falso(move |mut soquete, _| {
+            let anotados = Arc::clone(&do_servidor);
+            async move {
+                if receber_conexao(&mut soquete, &anotados, ABERTURA, "novo").await {
+                    ouvir_tudo(&mut soquete, &anotados).await;
+                }
+            }
+        })
+        .await;
+        let _execucao = executar(&url, TEMPOS_DE_TESTE, None);
+        esperar_ate(|| anotados_agora(&anotados).len() == 2).await;
+        assert_eq!(
+            anotados_agora(&anotados),
+            vec![quadro_de_conexao("velho"), quadro_de_conexao("novo")]
+        );
+        assert_eq!(api.quantos("POST", "/api/auth/refresh"), 1);
+        assert_eq!(conexoes.load(Ordering::SeqCst), 2);
+    }
+
+    #[tokio::test]
+    async fn sessao_renovada_reconecta_na_hora_sem_esperar_o_recuo() {
+        let (_serie, _api) = preparar(api_dos_canais).await;
+        let anotados = Anotados::default();
+        let do_servidor = Arc::clone(&anotados);
+        let (url, _) = soquete_falso(move |mut soquete, _| {
+            let anotados = Arc::clone(&do_servidor);
+            async move {
+                if receber_conexao(&mut soquete, &anotados, ABERTURA, "novo").await {
+                    ouvir_tudo(&mut soquete, &anotados).await;
+                }
+            }
+        })
+        .await;
+        let tempos = Tempos {
+            espera_inicial: Duration::from_secs(30),
+            espera_maxima: Duration::from_secs(30),
+            ..TEMPOS_DE_TESTE
+        };
+        let _execucao = executar(&url, tempos, None);
+        esperar_ate(|| anotados_agora(&anotados).len() == 2).await;
+        assert_eq!(
+            anotados_agora(&anotados),
+            vec![quadro_de_conexao("velho"), quadro_de_conexao("novo")]
+        );
+    }
+
+    #[tokio::test]
+    async fn servidor_que_recusa_mesmo_com_token_novo_nao_e_martelado() {
+        let (_serie, _api) = preparar(api_dos_canais).await;
+        let anotados = Anotados::default();
+        let do_servidor = Arc::clone(&anotados);
+        let (url, conexoes) = soquete_falso(move |mut soquete, _| {
+            let anotados = Arc::clone(&do_servidor);
+            async move {
+                receber_conexao(&mut soquete, &anotados, ABERTURA, "nunca").await;
+            }
+        })
+        .await;
+        let tempos = Tempos {
+            espera_inicial: Duration::from_millis(200),
+            espera_maxima: Duration::from_secs(5),
+            ..TEMPOS_DE_TESTE
+        };
+        let _execucao = executar(&url, tempos, None);
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        assert!(conexoes.load(Ordering::SeqCst) <= 8);
+        assert!(conexoes.load(Ordering::SeqCst) >= 4);
+    }
+
+    #[test]
+    fn recuo_dobra_a_espera_ate_o_maximo() {
+        let maxima = Duration::from_secs(30);
+        assert_eq!(
+            recuar(Duration::from_secs(1), maxima),
+            Duration::from_secs(2)
+        );
+        assert_eq!(recuar(Duration::from_secs(16), maxima), maxima);
+        assert_eq!(recuar(maxima, maxima), maxima);
+    }
+
+    #[tokio::test]
+    async fn recuo_volta_ao_inicial_depois_de_uma_conexao_que_deu_certo() {
+        let (_serie, _api) = preparar(api_dos_canais).await;
+        let anotados = Anotados::default();
+        let do_servidor = Arc::clone(&anotados);
+        let momentos = Arc::new(Mutex::new(Vec::new()));
+        let marcados = Arc::clone(&momentos);
+        let (url, _) = soquete_falso(move |mut soquete, numero| {
+            let anotados = Arc::clone(&do_servidor);
+            let marcados = Arc::clone(&marcados);
+            async move {
+                marcados.lock().unwrap().push(Instant::now());
+                match numero {
+                    0 => {}
+                    1 => {
+                        receber_conexao(&mut soquete, &anotados, ABERTURA, "velho").await;
+                    }
+                    _ => {
+                        if receber_conexao(&mut soquete, &anotados, ABERTURA, "velho").await {
+                            ouvir_tudo(&mut soquete, &anotados).await;
+                        }
+                    }
+                }
+            }
+        })
+        .await;
+        let tempos = Tempos {
+            espera_inicial: Duration::from_millis(300),
+            espera_maxima: Duration::from_secs(5),
+            ..TEMPOS_DE_TESTE
+        };
+        let _execucao = executar(&url, tempos, None);
+        esperar_ate(|| momentos.lock().unwrap().len() >= 3).await;
+        let momentos = momentos.lock().unwrap().clone();
+        assert!(momentos.len() >= 3);
+        assert!(momentos[2] - momentos[1] < Duration::from_millis(450));
+    }
+
+    #[tokio::test]
+    async fn nova_recusa_depois_de_uma_conexao_boa_tambem_reconecta_na_hora() {
+        let (_serie, _api) = preparar(api_dos_canais).await;
+        let anotados = Anotados::default();
+        let do_servidor = Arc::clone(&anotados);
+        let momentos = Arc::new(Mutex::new(Vec::new()));
+        let marcados = Arc::clone(&momentos);
+        let (url, _) = soquete_falso(move |mut soquete, numero| {
+            let anotados = Arc::clone(&do_servidor);
+            let marcados = Arc::clone(&marcados);
+            async move {
+                marcados.lock().unwrap().push(Instant::now());
+                let aceito = if numero == 0 || numero == 2 {
+                    "nunca"
+                } else {
+                    "novo"
+                };
+                if !receber_conexao(&mut soquete, &anotados, ABERTURA, aceito).await {
+                    return;
+                }
+                if numero == 1 {
+                    return;
+                }
+                ouvir_tudo(&mut soquete, &anotados).await;
+            }
+        })
+        .await;
+        let tempos = Tempos {
+            espera_inicial: Duration::from_millis(300),
+            espera_maxima: Duration::from_secs(5),
+            ..TEMPOS_DE_TESTE
+        };
+        let _execucao = executar(&url, tempos, None);
+        esperar_ate(|| momentos.lock().unwrap().len() >= 4).await;
+        let momentos = momentos.lock().unwrap().clone();
+        assert!(momentos.len() >= 4);
+        assert!(momentos[3] - momentos[2] < Duration::from_millis(250));
+    }
+
+    #[tokio::test]
+    async fn abertura_do_servidor_amplia_o_prazo_inicial_da_conexao() {
+        let (_serie, _api) = preparar(api_dos_canais).await;
+        let anotados = Anotados::default();
+        let do_servidor = Arc::clone(&anotados);
+        let (url, conexoes) = soquete_falso(move |mut soquete, _| {
+            let anotados = Arc::clone(&do_servidor);
+            async move {
+                if receber_conexao(&mut soquete, &anotados, ABERTURA, "velho").await {
+                    ouvir_tudo(&mut soquete, &anotados).await;
+                }
+            }
+        })
+        .await;
+        let tempos = Tempos {
+            silencio: Duration::from_millis(100),
+            ..TEMPOS_DE_TESTE
+        };
+        let _execucao = executar(&url, tempos, None);
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        assert_eq!(conexoes.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn canal_pedido_antes_de_a_conexao_ser_admitida_so_entra_depois_dela() {
+        let (_serie, _api) = preparar(api_dos_canais).await;
+        let anotados = Anotados::default();
+        let do_servidor = Arc::clone(&anotados);
+        let (url, _) = soquete_falso(move |mut soquete, _| {
+            let anotados = Arc::clone(&do_servidor);
+            async move {
+                dizer(&mut soquete, ABERTURA).await;
+                if ouvir(&mut soquete, &anotados).await.is_none() {
+                    return;
+                }
+                if let Ok(Some(Ok(Message::Text(cedo)))) =
+                    timeout(Duration::from_millis(300), soquete.next()).await
+                {
+                    anotados
+                        .lock()
+                        .unwrap()
+                        .push(format!("CEDO {}", cedo.as_str()));
+                }
+                dizer(&mut soquete, ADMITIDO).await;
+                ouvir_tudo(&mut soquete, &anotados).await;
+            }
+        })
+        .await;
+        let execucao = executar(&url, TEMPOS_DE_TESTE, None);
+        esperar_ate(|| !anotados_agora(&anotados).is_empty()).await;
+        execucao.canal.send_replace(Some("c1".into()));
+        esperar_ate(|| anotados_agora(&anotados).len() >= 2).await;
+        tokio::time::sleep(PAUSA_DE_CONFERENCIA).await;
+        assert_eq!(
+            anotados_agora(&anotados),
+            vec![quadro_de_conexao("velho"), JOIN_C1.to_owned()]
+        );
+    }
+
+    #[tokio::test]
+    async fn quadro_binario_nao_derruba_a_conexao() {
+        let (_serie, _api) = preparar(api_dos_canais).await;
+        let anotados = Anotados::default();
+        let do_servidor = Arc::clone(&anotados);
+        let (url, conexoes) = soquete_falso(move |mut soquete, _| {
+            let anotados = Arc::clone(&do_servidor);
+            async move {
+                if !receber_conexao(&mut soquete, &anotados, ABERTURA, "velho").await {
+                    return;
+                }
+                soquete
+                    .send(Message::Binary(vec![1, 2, 3].into()))
+                    .await
+                    .unwrap();
+                dizer(&mut soquete, "2").await;
+                ouvir_tudo(&mut soquete, &anotados).await;
+            }
+        })
+        .await;
+        let _execucao = executar(&url, TEMPOS_DE_TESTE, None);
+        esperar_ate(|| anotados_agora(&anotados).len() == 2).await;
+        assert_eq!(
+            anotados_agora(&anotados),
+            vec![quadro_de_conexao("velho"), "3".to_owned()]
+        );
+        assert_eq!(conexoes.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn desconexao_pedida_pelo_servidor_reconecta() {
+        let (_serie, _api) = preparar(api_dos_canais).await;
+        let anotados = Anotados::default();
+        let do_servidor = Arc::clone(&anotados);
+        let (url, conexoes) = soquete_falso(move |mut soquete, numero| {
+            let anotados = Arc::clone(&do_servidor);
+            async move {
+                if !receber_conexao(&mut soquete, &anotados, ABERTURA, "velho").await {
+                    return;
+                }
+                if numero == 0 {
+                    dizer(&mut soquete, "41").await;
+                }
+                ouvir_tudo(&mut soquete, &anotados).await;
+            }
+        })
+        .await;
+        let _execucao = executar(&url, TEMPOS_DE_TESTE, None);
+        esperar_ate(|| conexoes.load(Ordering::SeqCst) >= 2).await;
+        assert_eq!(conexoes.load(Ordering::SeqCst), 2);
+    }
+
+    #[tokio::test]
+    async fn quadros_dentro_do_prazo_mantem_a_conexao() {
+        let (_serie, _api) = preparar(api_dos_canais).await;
+        let anotados = Anotados::default();
+        let do_servidor = Arc::clone(&anotados);
+        let (url, conexoes) = soquete_falso(move |mut soquete, _| {
+            let anotados = Arc::clone(&do_servidor);
+            async move {
+                if !receber_conexao(&mut soquete, &anotados, ABERTURA_CURTA, "velho").await {
+                    return;
+                }
+                for _ in 0..15 {
+                    dizer(&mut soquete, "2").await;
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+                ouvir_tudo(&mut soquete, &anotados).await;
+            }
+        })
+        .await;
+        let _execucao = executar(&url, TEMPOS_DE_TESTE, None);
+        tokio::time::sleep(Duration::from_millis(350)).await;
+        assert_eq!(conexoes.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn servidor_que_aceita_mas_nao_responde_estoura_o_prazo_de_abertura() {
+        let (_serie, _api) = preparar(api_dos_canais).await;
+        let ouvinte = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("ws://{}/socket.io/", ouvinte.local_addr().unwrap());
+        let aceitas = Arc::new(AtomicUsize::new(0));
+        let contadas = Arc::clone(&aceitas);
+        tokio::spawn(async move {
+            let mut presas = Vec::new();
+            while let Ok((conexao, _)) = ouvinte.accept().await {
+                contadas.fetch_add(1, Ordering::SeqCst);
+                presas.push(conexao);
+            }
+        });
+        let tempos = Tempos {
+            abertura: Duration::from_millis(100),
+            ..TEMPOS_DE_TESTE
+        };
+        let _execucao = executar(&url, tempos, None);
+        esperar_ate(|| aceitas.load(Ordering::SeqCst) >= 2).await;
+        assert!(aceitas.load(Ordering::SeqCst) >= 2);
+    }
+
+    #[tokio::test]
+    async fn sem_ninguem_para_mudar_o_canal_o_laco_termina() {
+        let (_serie, _api) = preparar(api_dos_canais).await;
+        let anotados = Anotados::default();
+        let do_servidor = Arc::clone(&anotados);
+        let (url, _) = soquete_falso(move |mut soquete, _| {
+            let anotados = Arc::clone(&do_servidor);
+            async move {
+                if receber_conexao(&mut soquete, &anotados, ABERTURA, "velho").await {
+                    ouvir_tudo(&mut soquete, &anotados).await;
+                }
+            }
+        })
+        .await;
+        let (canal, receptor) = watch::channel(None);
+        drop(canal);
+        let (_emitidas, mut tarefa) = lancar(&url, TEMPOS_DE_TESTE, receptor);
+        assert!(timeout(LIMITE_DE_LEITURA, &mut tarefa).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn renovacao_recusada_encerra_o_laco_sem_tentar_de_novo() {
+        let (_serie, _api) = preparar(|_| Resposta::com(401, RECUSADO)).await;
+        let anotados = Anotados::default();
+        let do_servidor = Arc::clone(&anotados);
+        let (url, conexoes) = soquete_falso(move |mut soquete, _| {
+            let anotados = Arc::clone(&do_servidor);
+            async move {
+                receber_conexao(&mut soquete, &anotados, ABERTURA, "nunca").await;
+            }
+        })
+        .await;
+        let mut execucao = executar(&url, TEMPOS_DE_TESTE, None);
+        assert!(timeout(LIMITE_DE_LEITURA, &mut execucao.tarefa)
+            .await
+            .is_ok());
+        assert_eq!(conexoes.load(Ordering::SeqCst), 1);
+        assert_eq!(acesso_atual(), None);
+    }
+
+    #[tokio::test]
+    async fn silencio_alem_do_combinado_derruba_a_conexao_e_reconecta() {
+        let (_serie, _api) = preparar(api_dos_canais).await;
+        let anotados = Anotados::default();
+        let do_servidor = Arc::clone(&anotados);
+        let (url, conexoes) = soquete_falso(move |mut soquete, _| {
+            let anotados = Arc::clone(&do_servidor);
+            async move {
+                if receber_conexao(&mut soquete, &anotados, ABERTURA_CURTA, "velho").await {
+                    ouvir_tudo(&mut soquete, &anotados).await;
+                }
+            }
+        })
+        .await;
+        let _execucao = executar(&url, TEMPOS_DE_TESTE, None);
+        esperar_ate(|| conexoes.load(Ordering::SeqCst) >= 2).await;
+        assert!(conexoes.load(Ordering::SeqCst) >= 2);
+    }
+
+    #[tokio::test]
+    async fn sem_sessao_o_laco_termina_sem_conectar() {
+        let (_serie, _api) = preparar(api_dos_canais).await;
+        sair().await;
+        let mut execucao = executar("ws://127.0.0.1:1/", TEMPOS_DE_TESTE, None);
+        assert!(timeout(LIMITE_DE_LEITURA, &mut execucao.tarefa)
+            .await
+            .is_ok());
+    }
+
+    #[tokio::test]
+    async fn parar_aborta_a_tarefa_e_esquece_o_canal_aberto() {
+        let (_serie, _api) = preparar(api_dos_canais).await;
+        let pendente = tokio::spawn(std::future::pending::<()>());
+        *tarefa() = Some(pendente.abort_handle());
+        acompanhar_canal(Some("c1".into()));
+        assert_eq!(*CANAL_ABERTO.borrow(), Some("c1".to_string()));
+        parar_ao_vivo();
+        assert!(pendente.await.unwrap_err().is_cancelled());
+        assert_eq!(*CANAL_ABERTO.borrow(), None);
+    }
+}

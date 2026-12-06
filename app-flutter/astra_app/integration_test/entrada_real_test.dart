@@ -13,6 +13,8 @@ import 'package:integration_test/integration_test.dart';
 const _limite = Duration(seconds: 30);
 const _paraVencerOAcesso = Duration(seconds: 4);
 const _paraTerminarASaida = Duration(seconds: 2);
+const _paraConectarAoVivo = Duration(seconds: 3);
+const _paraOServidorDerrubar = Duration(milliseconds: 150);
 
 Future<void> aguardar(WidgetTester tester, Finder procurado) async {
   final fim = DateTime.now().add(_limite);
@@ -55,6 +57,46 @@ Future<int> postar(String url, {Map<String, String> cabecalhos = const {}, Objec
   } finally {
     cliente.close();
   }
+}
+
+Future<Object?> pedirJson(String metodo, String url, {String? token, Object? corpo}) async {
+  final cliente = HttpClient();
+  try {
+    final pedido = await cliente.openUrl(metodo, Uri.parse(url));
+    pedido.headers.contentType = ContentType.json;
+    pedido.headers.set('x-device-id', 'aparelho-da-outra-pessoa');
+    if (token != null) pedido.headers.set('authorization', 'Bearer $token');
+    if (corpo != null) pedido.write(jsonEncode(corpo));
+    final resposta = await pedido.close();
+    return jsonDecode(await utf8.decoder.bind(resposta).join());
+  } finally {
+    cliente.close();
+  }
+}
+
+Future<void> falarComoOutra(String texto) async {
+  final servidor = Platform.environment['ASTRA_API']!;
+  final entrada = await pedirJson(
+    'POST',
+    '$servidor/api/auth/login',
+    corpo: {'email': 'outra@exemplo.com', 'password': 'Senha1234'},
+  ) as Map<String, dynamic>;
+  final acesso = (entrada['data'] as Map<String, dynamic>)['accessToken'] as String;
+  final constelacoes = (await pedirJson('GET', '$servidor/api/servers', token: acesso) as Map<String, dynamic>)['data'];
+  final geral = [
+    for (final constelacao in constelacoes as List<dynamic>)
+      for (final canal in (constelacao as Map<String, dynamic>)['channels'] as List<dynamic>)
+        if ((canal as Map<String, dynamic>)['name'] == 'geral') canal['id'] as String,
+  ].first;
+  await pedirJson('POST', '$servidor/api/channels/$geral/messages', token: acesso, corpo: {'content': texto});
+}
+
+Future<void> pedirParaDerrubarAsConexoes(String gatilho) async {
+  File(gatilho).writeAsStringSync('');
+  while (File(gatilho).existsSync()) {
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+  }
+  await Future<void>.delayed(_paraOServidorDerrubar);
 }
 
 Future<int> entrarDeOutroLugar({required String servidor, required String aparelho}) => postar(
@@ -338,6 +380,48 @@ void main() {
     expect((lidas!.last.autor, lidas.last.conteudo), ('Pessoa de Teste', texto));
     expect(lidas.length, 4);
 
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('mensagem de outra pessoa chega à conversa aberta ao vivo, sem recarregar', (tester) async {
+    await tester.pumpWidget(const Aplicativo());
+    await aguardar(tester, find.text('E-mail'));
+    await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
+    await aguardar(tester, find.text('# geral'));
+    await tester.tap(find.text('# geral'));
+    await aguardar(tester, find.text('tudo'));
+    await tester.runAsync(() => Future<void>.delayed(_paraConectarAoVivo));
+
+    await tester.runAsync(() => falarComoOutra('chegou ao vivo'));
+    await aguardar(tester, find.text('chegou ao vivo'));
+
+    expect(find.text('chegou ao vivo'), findsOneWidget);
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('conexão derrubada pelo servidor volta sozinha com token novo e recupera o que passou na queda', (
+    tester,
+  ) async {
+    final gatilho = Platform.environment['ASTRA_DERRUBAR'] ?? '';
+    if (gatilho.isEmpty) fail('Falta ASTRA_DERRUBAR=<arquivo que o servidor local vigia para derrubar as conexões>');
+    await tester.pumpWidget(const Aplicativo());
+    await aguardar(tester, find.text('E-mail'));
+    await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
+    await aguardar(tester, find.text('# geral'));
+    await tester.tap(find.text('# geral'));
+    await aguardar(tester, find.text('tudo'));
+    await tester.runAsync(() => Future<void>.delayed(_paraConectarAoVivo));
+
+    await tester.runAsync(() => pedirParaDerrubarAsConexoes(gatilho));
+    await tester.runAsync(() => falarComoOutra('durante a queda'));
+    await aguardar(tester, find.text('durante a queda'));
+
+    await tester.runAsync(() => falarComoOutra('depois da volta'));
+    await aguardar(tester, find.text('depois da volta'));
+    expect(find.text('durante a queda'), findsOneWidget);
+    expect(find.text('depois da volta'), findsOneWidget);
     await tester.tap(find.text('Sair'));
     await aguardar(tester, find.text('E-mail'));
   });

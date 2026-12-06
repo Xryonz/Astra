@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:math';
 
+import 'package:astra_app/ao_vivo.dart';
 import 'package:astra_app/conversa.dart';
 import 'package:astra_app/falha.dart';
+import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo;
 import 'package:astra_app/src/rust/api/sessao.dart' show Canal, Constelacao, GrupoDeCanais, Mensagem, Usuario;
 import 'package:astra_ui/astra_ui.dart';
 import 'package:flutter/widgets.dart';
@@ -21,6 +24,7 @@ class TelaInicial extends StatefulWidget {
     required this.listarConstelacoes,
     required this.listarMensagens,
     required this.enviarMensagem,
+    required this.aoVivo,
   });
 
   final Usuario usuario;
@@ -28,6 +32,7 @@ class TelaInicial extends StatefulWidget {
   final Future<List<Constelacao>> Function() listarConstelacoes;
   final Future<List<Mensagem>> Function({required String canal}) listarMensagens;
   final Future<Mensagem> Function({required String canal, required String conteudo}) enviarMensagem;
+  final AoVivo aoVivo;
 
   @override
   State<TelaInicial> createState() => _TelaInicialState();
@@ -38,6 +43,21 @@ class _TelaInicialState extends State<TelaInicial> {
   String? _escolhida;
   Canal? _canal;
   Future<List<Mensagem>>? _mensagens;
+  final _novas = StreamController<MensagemAoVivo>.broadcast();
+  late final StreamSubscription<MensagemAoVivo> _assinatura;
+
+  @override
+  void initState() {
+    super.initState();
+    _assinatura = widget.aoVivo.iniciar().listen(_novas.add);
+  }
+
+  @override
+  void dispose() {
+    unawaited(_assinatura.cancel());
+    widget.aoVivo.parar();
+    super.dispose();
+  }
 
   void _recarregar() {
     setState(() {
@@ -46,6 +66,7 @@ class _TelaInicialState extends State<TelaInicial> {
   }
 
   void _escolher(String id) {
+    widget.aoVivo.acompanhar();
     setState(() {
       _escolhida = id;
       _canal = null;
@@ -55,6 +76,7 @@ class _TelaInicialState extends State<TelaInicial> {
 
   void _abrir(Canal canal) {
     if (canal.id == _canal?.id) return;
+    widget.aoVivo.acompanhar(canal: canal.id);
     setState(() {
       _canal = canal;
       _mensagens = widget.listarMensagens(canal: canal.id)..ignore();
@@ -112,8 +134,10 @@ class _TelaInicialState extends State<TelaInicial> {
                         ? null
                         : ColunaDaConversa(
                             key: ValueKey(canal.id),
+                            canal: canal.id,
                             nome: canal.nome,
                             mensagens: mensagens,
+                            aoVivo: _novas.stream,
                             tentarDeNovo: () => _recarregarMensagens(canal),
                             enviar: (texto) => widget.enviarMensagem(canal: canal.id, conteudo: texto),
                           );

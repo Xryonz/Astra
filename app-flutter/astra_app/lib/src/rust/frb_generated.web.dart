@@ -6,6 +6,7 @@
 // Static analysis wrongly picks the IO variant, thus ignore this
 // ignore_for_file: argument_type_not_assignable
 
+import 'api/ao_vivo.dart';
 import 'api/sessao.dart';
 
 import 'dart:async';
@@ -25,6 +26,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   AnyhowException dco_decode_AnyhowException(dynamic raw);
+
+  @protected
+  RustStreamSink<MensagemAoVivo> dco_decode_StreamSink_mensagem_ao_vivo_Sse(
+    dynamic raw,
+  );
 
   @protected
   RustStreamSink<void> dco_decode_StreamSink_unit_Sse(dynamic raw);
@@ -72,6 +78,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Mensagem dco_decode_mensagem(dynamic raw);
 
   @protected
+  MensagemAoVivo dco_decode_mensagem_ao_vivo(dynamic raw);
+
+  @protected
   String? dco_decode_opt_String(dynamic raw);
 
   @protected
@@ -91,6 +100,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
+
+  @protected
+  RustStreamSink<MensagemAoVivo> sse_decode_StreamSink_mensagem_ao_vivo_Sse(
+    SseDeserializer deserializer,
+  );
 
   @protected
   RustStreamSink<void> sse_decode_StreamSink_unit_Sse(
@@ -142,6 +156,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Mensagem sse_decode_mensagem(SseDeserializer deserializer);
 
   @protected
+  MensagemAoVivo sse_decode_mensagem_ao_vivo(SseDeserializer deserializer);
+
+  @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
@@ -162,6 +179,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_AnyhowException(
     AnyhowException self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_StreamSink_mensagem_ao_vivo_Sse(
+    RustStreamSink<MensagemAoVivo> self,
     SseSerializer serializer,
   );
 
@@ -221,6 +244,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_mensagem(Mensagem self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_mensagem_ao_vivo(
+    MensagemAoVivo self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);

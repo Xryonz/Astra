@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:astra_app/conversa.dart';
 import 'package:astra_app/falha.dart' show Falha;
+import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo;
 import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso, Mensagem;
 import 'package:astra_ui/astra_ui.dart' show Cartao, CaixaDeMensagem, CartaoDeMensagem, Cores, Espacos;
 import 'package:flutter/services.dart';
@@ -22,6 +23,7 @@ Widget conversa(
   Future<List<Mensagem>> mensagens, {
   VoidCallback? tentarDeNovo,
   Future<Mensagem> Function(String texto) enviar = semEnvio,
+  Stream<MensagemAoVivo> aoVivo = const Stream.empty(),
   Size tamanho = const Size(400, 500),
 }) => Directionality(
   textDirection: TextDirection.ltr,
@@ -32,8 +34,10 @@ Widget conversa(
       child: SizedBox.fromSize(
         size: tamanho,
         child: ColunaDaConversa(
+          canal: 'c1',
           nome: 'geral',
           mensagens: mensagens,
+          aoVivo: aoVivo,
           tentarDeNovo: tentarDeNovo ?? () {},
           enviar: enviar,
         ),
@@ -222,8 +226,10 @@ void main() {
                 width: 200,
                 height: 300,
                 child: ColunaDaConversa(
+                  canal: 'c1',
                   nome: 'um canal com um nome que não cabe em duzentos pontos de largura',
                   mensagens: Future.value(const []),
+                  aoVivo: const Stream.empty(),
                   tentarDeNovo: () {},
                   enviar: semEnvio,
                 ),
@@ -273,6 +279,160 @@ void main() {
       final caixa = tester.getRect(find.byType(CaixaDeMensagem));
       expect(tester.getRect(find.byType(Cartao).first).bottom + Espacos.rodapeDoDialogo, caixa.top);
       expect(caixa.bottom, tester.getRect(find.byType(ColunaDaConversa)).bottom);
+    });
+  });
+
+  group('mensagens ao vivo', () {
+    late StreamController<MensagemAoVivo> chegadas;
+
+    setUp(() => chegadas = StreamController<MensagemAoVivo>());
+    tearDown(() => chegadas.close());
+
+    MensagemAoVivo aviso(String canal, Mensagem mensagem) => MensagemAoVivo(canal: canal, mensagem: mensagem);
+
+    Finder cartaoDe(String texto) => find.ancestor(of: find.text(texto), matching: find.byType(CartaoDeMensagem));
+
+    testWidgets('mensagem nova do canal entra no fim da lista, depois das carregadas', (tester) async {
+      await tester.pumpWidget(
+        conversa(Future.value([fala('1', 'Ana', 'oi', hojeAs(9, 0))]), aoVivo: chegadas.stream),
+      );
+      await tester.pump();
+
+      chegadas.add(aviso('c1', fala('2', 'Beto', 'chegou agora', hojeAs(9, 1))));
+      await tester.pumpAndSettle();
+
+      expect(find.text('chegou agora'), findsOneWidget);
+      expect(tester.getTopLeft(cartaoDe('oi')).dy, lessThan(tester.getTopLeft(cartaoDe('chegou agora')).dy));
+    });
+
+    testWidgets('mensagem de outro canal não aparece', (tester) async {
+      await tester.pumpWidget(conversa(Future.value([fala('1', 'Ana', 'oi', hojeAs(9, 0))]), aoVivo: chegadas.stream));
+      await tester.pump();
+
+      chegadas.add(aviso('c2', fala('2', 'Beto', 'é de outro canal', hojeAs(9, 1))));
+      await tester.pumpAndSettle();
+
+      expect(find.text('é de outro canal'), findsNothing);
+      expect(find.byType(CartaoDeMensagem), findsOneWidget);
+    });
+
+    testWidgets('mensagem que já veio na lista carregada não aparece duas vezes', (tester) async {
+      final oi = fala('1', 'Ana', 'oi', hojeAs(9, 0));
+      await tester.pumpWidget(conversa(Future.value([oi]), aoVivo: chegadas.stream));
+      await tester.pump();
+
+      chegadas.add(aviso('c1', oi));
+      await tester.pump();
+
+      expect(find.text('oi'), findsOneWidget);
+    });
+
+    testWidgets('a mesma mensagem ao vivo duas vezes aparece uma só', (tester) async {
+      await tester.pumpWidget(conversa(Future.value(const []), aoVivo: chegadas.stream));
+      await tester.pump();
+
+      final nova = fala('2', 'Beto', 'repetida', hojeAs(9, 1));
+      chegadas
+        ..add(aviso('c1', nova))
+        ..add(aviso('c1', nova));
+      await tester.pumpAndSettle();
+
+      expect(find.text('repetida'), findsOneWidget);
+    });
+
+    testWidgets('mensagem enviada que volta ao vivo, antes ou depois da resposta do envio, aparece uma só', (
+      tester,
+    ) async {
+      final resposta = Completer<Mensagem>();
+      await tester.pumpWidget(
+        conversa(Future.value(const []), aoVivo: chegadas.stream, enviar: (texto) => resposta.future),
+      );
+      await tester.pump();
+      await tester.tap(find.byType(EditableText));
+      await tester.enterText(find.byType(EditableText), 'minha');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+
+      final minha = fala('3', 'Pessoa', 'minha', hojeAs(9, 2));
+      chegadas.add(aviso('c1', minha));
+      await tester.pump();
+      resposta.complete(minha);
+      await tester.pumpAndSettle();
+
+      expect(find.text('minha'), findsOneWidget);
+    });
+
+    testWidgets('mensagem enviada cuja resposta chega antes do evento ao vivo aparece uma só', (tester) async {
+      final minha = fala('3', 'Pessoa', 'minha', hojeAs(9, 2));
+      await tester.pumpWidget(
+        conversa(Future.value(const []), aoVivo: chegadas.stream, enviar: (texto) async => minha),
+      );
+      await tester.pump();
+      await tester.tap(find.byType(EditableText));
+      await tester.enterText(find.byType(EditableText), 'minha');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+
+      chegadas.add(aviso('c1', minha));
+      await tester.pump();
+
+      expect(find.text('minha'), findsOneWidget);
+    });
+
+    testWidgets('mensagens recuperadas depois de uma ao vivo ficam na ordem da hora', (tester) async {
+      await tester.pumpWidget(conversa(Future.value(const []), aoVivo: chegadas.stream));
+      await tester.pump();
+
+      chegadas
+        ..add(aviso('c1', fala('10', 'Ana', 'terceira', hojeAs(9, 10))))
+        ..add(aviso('c1', fala('8', 'Ana', 'primeira', hojeAs(9, 8))))
+        ..add(aviso('c1', fala('9', 'Ana', 'segunda', hojeAs(9, 9))));
+      await tester.pumpAndSettle();
+
+      final y = [
+        for (final texto in ['primeira', 'segunda', 'terceira']) tester.getTopLeft(find.text(texto)).dy,
+      ];
+      expect(y, orderedEquals([...y]..sort()));
+      expect(y.toSet().length, 3);
+    });
+
+    testWidgets('mensagem que chega antes da lista carregar aparece junto com ela quando a lista chegar', (
+      tester,
+    ) async {
+      final espera = Completer<List<Mensagem>>();
+      await tester.pumpWidget(conversa(espera.future, aoVivo: chegadas.stream));
+
+      chegadas.add(aviso('c1', fala('2', 'Beto', 'adiantada', hojeAs(9, 1))));
+      await tester.pumpAndSettle();
+      expect(find.text('Carregando mensagens…'), findsOneWidget);
+
+      espera.complete([fala('1', 'Ana', 'carregada', hojeAs(9, 0))]);
+      await tester.pumpAndSettle();
+
+      expect(find.text('carregada'), findsOneWidget);
+      expect(find.text('adiantada'), findsOneWidget);
+    });
+
+    testWidgets('numa conversa vazia a primeira mensagem ao vivo troca o aviso de vazia pela mensagem', (tester) async {
+      await tester.pumpWidget(conversa(Future.value(const []), aoVivo: chegadas.stream));
+      await tester.pump();
+      expect(find.text('Esta conversa ainda não tem mensagens.'), findsOneWidget);
+
+      chegadas.add(aviso('c1', fala('1', 'Ana', 'primeira de todas', hojeAs(9, 0))));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Esta conversa ainda não tem mensagens.'), findsNothing);
+      expect(find.text('primeira de todas'), findsOneWidget);
+    });
+
+    testWidgets('ao sair da tela deixa de ouvir o fluxo ao vivo', (tester) async {
+      await tester.pumpWidget(conversa(Future.value(const []), aoVivo: chegadas.stream));
+      await tester.pump();
+      expect(chegadas.hasListener, isTrue);
+
+      await tester.pumpWidget(const SizedBox());
+
+      expect(chegadas.hasListener, isFalse);
     });
   });
 

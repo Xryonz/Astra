@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:astra_app/ao_vivo.dart' show AoVivo;
 import 'package:astra_app/aplicativo.dart';
+import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo;
 import 'package:astra_app/src/rust/api/sessao.dart' show Constelacao, ErroDeAcesso, Usuario;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,6 +43,7 @@ class NucleoFalso {
     usuarioAtual: usuarioAtual,
     sessaoEncerrada: () => encerramentos.stream,
     listarConstelacoes: () => listaDeConstelacoes(),
+    aoVivo: AoVivo(iniciar: () => const Stream<MensagemAoVivo>.empty(), parar: () {}, acompanhar: ({canal}) {}),
   );
 }
 

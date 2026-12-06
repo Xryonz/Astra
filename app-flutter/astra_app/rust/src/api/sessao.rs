@@ -204,7 +204,7 @@ struct AutorRemoto {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct MensagemRemota {
+pub(crate) struct MensagemRemota {
     id: String,
     content: String,
     created_at: String,
@@ -384,7 +384,7 @@ fn abrir_sessao(usuario: Usuario, acesso: String, renovacao: String) -> Usuario 
     usuario
 }
 
-fn acesso_atual() -> Option<String> {
+pub(crate) fn acesso_atual() -> Option<String> {
     sessao().as_ref().map(|aberta| aberta.acesso.clone())
 }
 
@@ -419,7 +419,7 @@ async fn autenticada(montar: impl Fn(&str) -> RequestBuilder) -> Result<Response
     enviar(montar(&renovado)).await
 }
 
-async fn renovar(recusado: &str) -> Result<String, ErroDeAcesso> {
+pub(crate) async fn renovar(recusado: &str) -> Result<String, ErroDeAcesso> {
     let _vez = RENOVACAO.lock().await;
     let (acesso, renovacao) = {
         let guarda = sessao();
@@ -477,7 +477,7 @@ fn cliente() -> &'static Client {
     })
 }
 
-fn endereco(caminho: &str) -> String {
+pub(crate) fn endereco(caminho: &str) -> String {
     let servidor = std::env::var("ASTRA_API").unwrap_or_else(|_| SERVIDOR_PADRAO.to_string());
     format!("{}{caminho}", servidor.trim_end_matches('/'))
 }
@@ -517,7 +517,7 @@ fn erro_do_status(status: StatusCode) -> ErroDeAcesso {
 }
 
 #[cfg(test)]
-mod testes {
+pub(crate) mod testes {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::Arc;
 
@@ -565,7 +565,7 @@ mod testes {
         corpo["refreshToken"].as_str().map(str::to_string)
     }
 
-    async fn esperar_ate(condicao: impl Fn() -> bool) {
+    pub(crate) async fn esperar_ate(condicao: impl Fn() -> bool) {
         for _ in 0..CONFERENCIAS_ATE_DESISTIR {
             if condicao() {
                 return;
@@ -595,7 +595,7 @@ mod testes {
         }
     }
 
-    async fn preparar(
+    pub(crate) async fn preparar(
         rotas: impl Fn(&Recebido) -> Resposta + Send + Sync + 'static,
     ) -> (tokio::sync::MutexGuard<'static, ()>, ServidorFalso) {
         let serie = SERIE.lock().await;

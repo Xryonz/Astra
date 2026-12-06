@@ -1,7 +1,10 @@
 import 'package:astra_app/falha.dart';
-import 'package:astra_app/src/rust/api/sessao.dart' show Mensagem;
+import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso, Mensagem;
+import 'package:astra_app/tela_de_entrada.dart' show mensagemDoErro;
 import 'package:astra_ui/astra_ui.dart';
 import 'package:flutter/widgets.dart';
+
+const _larguraDaFalha = 320.0;
 
 const _meses = [
   'janeiro',
@@ -31,6 +34,18 @@ String rotuloDoDia(DateTime dia, DateTime hoje) {
   return dia.year == hoje.year ? dataSemAno : '$dataSemAno de ${dia.year}';
 }
 
+String mensagemDoErroDeEnvio(ErroDeAcesso erro) => switch (erro) {
+  ErroDeAcesso.dadosInvalidos => 'A mensagem está vazia ou passa de 4000 caracteres. Ajuste o texto e tente de novo.',
+  ErroDeAcesso.credenciais => 'A sessão terminou. Entre de novo para enviar mensagens.',
+  ErroDeAcesso.muitasTentativas => 'Muitas mensagens seguidas. Aguarde alguns segundos e tente de novo.',
+  ErroDeAcesso.semConexao || ErroDeAcesso.servidor => mensagemDoErro(erro),
+};
+
+List<Mensagem> _comEnviadas(List<Mensagem> carregadas, List<Mensagem> enviadas) {
+  final ids = {for (final mensagem in carregadas) mensagem.id};
+  return [...carregadas, ...enviadas.where((mensagem) => !ids.contains(mensagem.id))];
+}
+
 List<Widget> _linhas(List<Mensagem> mensagens, DateTime hoje) {
   final linhas = <Widget>[];
   DateTime? diaAnterior;
@@ -51,12 +66,55 @@ List<Widget> _linhas(List<Mensagem> mensagens, DateTime hoje) {
   return linhas;
 }
 
-class ColunaDaConversa extends StatelessWidget {
-  const ColunaDaConversa({super.key, required this.nome, required this.mensagens, required this.tentarDeNovo});
+class ColunaDaConversa extends StatefulWidget {
+  const ColunaDaConversa({
+    super.key,
+    required this.nome,
+    required this.mensagens,
+    required this.tentarDeNovo,
+    required this.enviar,
+  });
 
   final String nome;
   final Future<List<Mensagem>> mensagens;
   final VoidCallback tentarDeNovo;
+  final Future<Mensagem> Function(String texto) enviar;
+
+  @override
+  State<ColunaDaConversa> createState() => _ColunaDaConversaState();
+}
+
+class _ColunaDaConversaState extends State<ColunaDaConversa> {
+  final _texto = TextEditingController();
+  final _rolagem = ScrollController();
+  var _enviadas = <Mensagem>[];
+  var _enviando = false;
+  String? _erro;
+
+  @override
+  void dispose() {
+    _texto.dispose();
+    _rolagem.dispose();
+    super.dispose();
+  }
+
+  Future<void> _enviar() async {
+    setState(() {
+      _enviando = true;
+      _erro = null;
+    });
+    try {
+      final enviada = await widget.enviar(_texto.text);
+      if (!mounted) return;
+      _texto.clear();
+      setState(() => _enviadas = [..._enviadas, enviada]);
+      if (_rolagem.hasClients) _rolagem.jumpTo(0);
+    } catch (erro) {
+      if (mounted) setState(() => _erro = mensagemDoErroDeEnvio(erro is ErroDeAcesso ? erro : ErroDeAcesso.servidor));
+    } finally {
+      if (mounted) setState(() => _enviando = false);
+    }
+  }
 
   Widget _conteudo(AsyncSnapshot<List<Mensagem>> resultado) {
     if (resultado.connectionState != ConnectionState.done) {
@@ -65,14 +123,18 @@ class ColunaDaConversa extends StatelessWidget {
     if (resultado.error case final erro?) {
       return Align(
         alignment: Alignment.topLeft,
-        child: Falha(erro: erro, tentarDeNovo: tentarDeNovo),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _larguraDaFalha),
+          child: Falha(erro: erro, tentarDeNovo: widget.tentarDeNovo),
+        ),
       );
     }
-    final linhas = _linhas(resultado.requireData, DateTime.now());
+    final linhas = _linhas(_comEnviadas(resultado.requireData, _enviadas), DateTime.now());
     if (linhas.isEmpty) {
       return const Text('Esta conversa ainda não tem mensagens.', style: Tipos.apoio);
     }
     return ListView.separated(
+      controller: _rolagem,
       reverse: true,
       padding: EdgeInsets.zero,
       itemCount: linhas.length,
@@ -85,16 +147,25 @@ class ColunaDaConversa extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text('# $nome', style: Tipos.rotulo, maxLines: 1, overflow: TextOverflow.ellipsis),
+      Text('# ${widget.nome}', style: Tipos.rotulo, maxLines: 1, overflow: TextOverflow.ellipsis),
       const SizedBox(height: Espacos.rodapeDoDialogo),
       Expanded(
         child: Cartao(
           child: FutureBuilder<List<Mensagem>>(
-            future: mensagens,
+            future: widget.mensagens,
             builder: (context, resultado) => _conteudo(resultado),
           ),
         ),
       ),
+      const SizedBox(height: Espacos.rodapeDoDialogo),
+      if (_erro case final erro?) ...[
+        Semantics(
+          liveRegion: true,
+          child: Text(erro, style: Tipos.rotulo.copyWith(color: Cores.danger)),
+        ),
+        const SizedBox(height: Espacos.rodapeDoDialogo),
+      ],
+      CaixaDeMensagem(dica: 'Escreva em #${widget.nome}…', controle: _texto, aoEnviar: _enviando ? null : _enviar),
     ],
   );
 }

@@ -34,11 +34,11 @@ int aneisDeFoco(WidgetTester tester) {
       .length;
 }
 
-const dois = Column(
+final dois = Column(
   mainAxisSize: MainAxisSize.min,
   children: [
-    ItemDeLista(child: Text('Órbita')),
-    ItemDeLista(child: Text('Sala')),
+    ItemDeLista(aoToque: () {}, child: const Text('Órbita')),
+    ItemDeLista(aoToque: () {}, child: const Text('Sala')),
   ],
 );
 
@@ -87,11 +87,19 @@ void main() {
 
   testWidgets('o leitor de tela enxerga o item como focável e sabe quando ele está focado', (tester) async {
     final semantica = tester.ensureSemantics();
-    await tester.pumpWidget(app(const ItemDeLista(child: Text('Órbita'))));
+    await tester.pumpWidget(app(ItemDeLista(aoToque: () {}, child: const Text('Órbita'))));
 
     expect(
       tester.getSemantics(find.byType(ItemDeLista)),
-      matchesSemantics(label: 'Órbita', isFocusable: true, isFocused: false, hasFocusAction: true),
+      matchesSemantics(
+        label: 'Órbita',
+        isButton: true,
+        hasSelectedState: true,
+        hasTapAction: true,
+        isFocusable: true,
+        isFocused: false,
+        hasFocusAction: true,
+      ),
     );
 
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -99,8 +107,24 @@ void main() {
 
     expect(
       tester.getSemantics(find.byType(ItemDeLista)),
-      matchesSemantics(label: 'Órbita', isFocusable: true, isFocused: true, hasFocusAction: true),
+      matchesSemantics(
+        label: 'Órbita',
+        isButton: true,
+        hasSelectedState: true,
+        hasTapAction: true,
+        isFocusable: true,
+        isFocused: true,
+        hasFocusAction: true,
+      ),
     );
+    semantica.dispose();
+  });
+
+  testWidgets('o item sem ação é só texto para o leitor de tela: sem papel de botão e sem foco', (tester) async {
+    final semantica = tester.ensureSemantics();
+    await tester.pumpWidget(app(const ItemDeLista(child: Text('Sala'))));
+
+    expect(tester.getSemantics(find.byType(ItemDeLista)), matchesSemantics(label: 'Sala'));
     semantica.dispose();
   });
 
@@ -125,29 +149,43 @@ void main() {
     expect(itemComFoco(tester, 'Órbita'), isTrue);
   });
 
-  testWidgets('Enter e espaço no item focado chamam aoToque, e sem ação não fazem nada', (tester) async {
+  testWidgets('Enter e espaço no item focado chamam aoToque', (tester) async {
     var toques = 0;
+    await tester.pumpWidget(app(ItemDeLista(aoToque: () => toques++, child: const Text('Órbita'))));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+
+    expect(toques, 2);
+  });
+
+  testWidgets('o item sem ação fica fora do Tab e o clique nele não toma o foco de ninguém', (tester) async {
     await tester.pumpWidget(
       app(
         Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ItemDeLista(aoToque: () => toques++, child: const Text('Órbita')),
             const ItemDeLista(child: Text('Sala')),
+            ItemDeLista(aoToque: () {}, child: const Text('Órbita')),
+            const ItemDeLista(child: Text('Mesa')),
           ],
         ),
       ),
     );
 
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.sendKeyEvent(LogicalKeyboardKey.space);
-    expect(toques, 2);
+    await tester.pump();
+    expect(itemComFoco(tester, 'Órbita'), isTrue);
+    expect(itemComFoco(tester, 'Sala'), isFalse);
+    expect(itemComFoco(tester, 'Mesa'), isFalse);
 
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.tap(find.text('Sala'));
-    expect(toques, 2);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+
+    expect(itemComFoco(tester, 'Órbita'), isTrue);
+    expect(itemComFoco(tester, 'Sala'), isFalse);
     expect(tester.takeException(), isNull);
   });
 

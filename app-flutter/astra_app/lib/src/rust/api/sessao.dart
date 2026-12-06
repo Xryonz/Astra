@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `abrir_sessao`, `acesso_atual`, `agrupar`, `apagar_do_cofre`, `autenticada`, `avisar_encerramento`, `cliente`, `encerrar`, `endereco`, `enviar`, `erro_do_status`, `guardar_no_cofre`, `ler_dados`, `nome_para_exibir`, `pedido`, `pedir_saida`, `registrar_aviso`, `renovar`, `revogar_no_servidor`, `sessao`
+// These functions are ignored because they are not marked as `pub`: `abrir_sessao`, `acesso_atual`, `agrupar`, `apagar_do_cofre`, `autenticada`, `avisar_encerramento`, `canal_valido`, `cliente`, `encerrar`, `endereco`, `enviar`, `erro_do_status`, `guardar_no_cofre`, `ler_dados`, `nome_para_exibir`, `pedido`, `pedir_saida`, `registrar_aviso`, `renovar`, `revogar_no_servidor`, `sessao`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AutorRemoto`, `CanalRemoto`, `CategoriaRemota`, `ConstelacaoRemota`, `ContagemRemota`, `Entrada`, `Envelope`, `MensagemRemota`, `PaginaRemota`, `Perfil`, `Renovacao`, `Sessao`, `UsuarioRemoto`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`
 
@@ -24,6 +24,14 @@ Future<List<Constelacao>> listarConstelacoes() => RustLib.instance.api.crateApiS
 
 Future<List<Mensagem>> listarMensagens({required String canal}) =>
     RustLib.instance.api.crateApiSessaoListarMensagens(canal: canal);
+
+Future<Mensagem> enviarMensagem({
+  required String canal,
+  required String conteudo,
+}) => RustLib.instance.api.crateApiSessaoEnviarMensagem(
+  canal: canal,
+  conteudo: conteudo,
+);
 
 Usuario? usuarioAtual() => RustLib.instance.api.crateApiSessaoUsuarioAtual();
 

@@ -5,6 +5,7 @@ import 'package:astra_app/aplicativo.dart';
 import 'package:astra_app/src/rust/api/sessao.dart';
 import 'package:astra_app/src/rust/frb_generated.dart';
 import 'package:astra_app/tela_de_entrada.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -68,6 +69,15 @@ Future<int> renovarComEsteToken({required String servidor, required String token
 Future<ErroDeAcesso?> erroAoAtualizarOPerfil() async {
   try {
     await atualizarPerfil();
+    return null;
+  } on ErroDeAcesso catch (erro) {
+    return erro;
+  }
+}
+
+Future<ErroDeAcesso?> erroAoEnviar(String canal, String conteudo) async {
+  try {
+    await enviarMensagem(canal: canal, conteudo: conteudo);
     return null;
   } on ErroDeAcesso catch (erro) {
     return erro;
@@ -299,5 +309,57 @@ void main() {
 
     final status = await tester.runAsync(() => renovarComEsteToken(servidor: servidor, token: guardada!));
     expect(status, 401);
+  });
+
+  testWidgets('escrever na caixa e apertar Enter manda a mensagem à API real, que a devolve na leitura seguinte', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const Aplicativo());
+    await aguardar(tester, find.text('E-mail'));
+    await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
+    await aguardar(tester, find.text('# geral'));
+    await tester.tap(find.text('# geral'));
+    await aguardar(tester, find.text('tudo'));
+
+    const texto = 'olá, órbita! ✨ coração';
+    await tester.tap(find.byType(EditableText));
+    await tester.enterText(find.byType(EditableText), '  $texto  ');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await aguardar(tester, find.text(texto));
+
+    expect(tester.widget<EditableText>(find.byType(EditableText)).controller.text, '');
+    expect(tester.getTopLeft(find.text('tudo')).dy, lessThan(tester.getTopLeft(find.text(texto)).dy));
+
+    final constelacoes = await tester.runAsync(listarConstelacoes);
+    final geral = constelacoes!.first.grupos
+        .expand((grupo) => grupo.canais)
+        .firstWhere((canal) => canal.nome == 'geral');
+    final lidas = await tester.runAsync(() => listarMensagens(canal: geral.id));
+    expect((lidas!.last.autor, lidas.last.conteudo), ('Pessoa de Teste', texto));
+    expect(lidas.length, 4);
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('o núcleo recusa enviar em canal alheio e texto vazio, e aceita 4000 unidades', (tester) async {
+    await tester.pumpWidget(const Aplicativo());
+    await aguardar(tester, find.text('E-mail'));
+    await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
+    await aguardar(tester, find.text('# geral'));
+    final constelacoes = await tester.runAsync(listarConstelacoes);
+    final geral = constelacoes!.first.grupos
+        .expand((grupo) => grupo.canais)
+        .firstWhere((canal) => canal.nome == 'geral');
+
+    expect(await tester.runAsync(() => erroAoEnviar('canal-fechado', 'oi')), ErroDeAcesso.servidor);
+    expect(await tester.runAsync(() => erroAoEnviar(geral.id, '   ')), ErroDeAcesso.dadosInvalidos);
+    expect(await tester.runAsync(() => erroAoEnviar(geral.id, 'a' * 4001)), ErroDeAcesso.dadosInvalidos);
+    expect(await tester.runAsync(() => erroAoEnviar(geral.id, '😀' * 2001)), ErroDeAcesso.dadosInvalidos);
+    expect(await tester.runAsync(() => erroAoEnviar(geral.id, 'a' * 4000)), isNull);
+    expect(await tester.runAsync(() => erroAoEnviar(geral.id, '😀' * 2000)), isNull);
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
   });
 }

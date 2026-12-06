@@ -322,18 +322,42 @@ pub async fn listar_constelacoes() -> Result<Vec<Constelacao>, ErroDeAcesso> {
     Ok(remotas.into_iter().map(Constelacao::from).collect())
 }
 
-pub async fn listar_mensagens(canal: String) -> Result<Vec<Mensagem>, ErroDeAcesso> {
-    let valido = !canal.is_empty()
+const LIMITE_DA_MENSAGEM: usize = 4000;
+
+fn canal_valido(canal: &str) -> bool {
+    !canal.is_empty()
         && canal
             .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
-    if !valido {
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
+pub async fn listar_mensagens(canal: String) -> Result<Vec<Mensagem>, ErroDeAcesso> {
+    if !canal_valido(&canal) {
         return Err(ErroDeAcesso::DadosInvalidos);
     }
     let caminho = format!("/api/channels/{canal}/messages");
     let resposta = autenticada(|acesso| pedido(Method::GET, &caminho).bearer_auth(acesso)).await?;
     let pagina: PaginaRemota = ler_dados(resposta).await?;
     Ok(pagina.items.into_iter().map(Mensagem::from).collect())
+}
+
+pub async fn enviar_mensagem(canal: String, conteudo: String) -> Result<Mensagem, ErroDeAcesso> {
+    let texto = conteudo.trim();
+    if !canal_valido(&canal)
+        || texto.is_empty()
+        || texto.encode_utf16().count() > LIMITE_DA_MENSAGEM
+    {
+        return Err(ErroDeAcesso::DadosInvalidos);
+    }
+    let caminho = format!("/api/channels/{canal}/messages");
+    let resposta = autenticada(|acesso| {
+        pedido(Method::POST, &caminho)
+            .bearer_auth(acesso)
+            .json(&json!({ "content": texto }))
+    })
+    .await?;
+    let enviada: MensagemRemota = ler_dados(resposta).await?;
+    Ok(Mensagem::from(enviada))
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -986,6 +1010,163 @@ mod testes {
         let (_serie, _servidor) = preparar(|_| Resposta::com(200, r#"{"data":{}}"#)).await;
         assert_eq!(
             listar_mensagens("ch1".into()).await,
+            Err(ErroDeAcesso::Servidor)
+        );
+    }
+
+    const ENVIADA: &str = r#"{"data":{"id":"m9","content":"olá","createdAt":"2026-12-06T10:00:00.000Z",
+        "attachments":[],"reactions":[],
+        "author":{"id":"u","username":"pessoa","displayName":"Pessoa Nova","avatarUrl":null}}}"#;
+
+    fn api_de_envio(recebido: &Recebido) -> Resposta {
+        match (
+            recebido.metodo.as_str(),
+            recebido.caminho.as_str(),
+            recebido.portador(),
+        ) {
+            ("POST", "/api/channels/ch1/messages", Some("velho")) => Resposta::com(201, ENVIADA),
+            _ => Resposta::com(401, RECUSADO),
+        }
+    }
+
+    fn corpo_enviado(recebido: &Recebido) -> serde_json::Value {
+        serde_json::from_str(&recebido.corpo).unwrap()
+    }
+
+    #[tokio::test]
+    async fn mensagem_enviada_vai_em_post_sem_espacos_nas_pontas_e_volta_como_mensagem() {
+        let (_serie, servidor) = preparar(api_de_envio).await;
+        let esperada = Mensagem {
+            id: "m9".into(),
+            autor: "Pessoa Nova".into(),
+            conteudo: "olá".into(),
+            criada_em: "2026-12-06T10:00:00.000Z".into(),
+        };
+        assert_eq!(
+            enviar_mensagem("ch1".into(), "  olá \n".into()).await,
+            Ok(esperada)
+        );
+        let recebidos = servidor.recebidos();
+        assert_eq!(recebidos.len(), 1);
+        assert_eq!(
+            (recebidos[0].metodo.as_str(), recebidos[0].caminho.as_str()),
+            ("POST", "/api/channels/ch1/messages")
+        );
+        assert_eq!(corpo_enviado(&recebidos[0]), json!({ "content": "olá" }));
+        assert_eq!(
+            recebidos[0]
+                .cabecalhos
+                .get("x-device-id")
+                .map(String::as_str),
+            Some(aparelho::identificador())
+        );
+    }
+
+    #[tokio::test]
+    async fn envio_com_acesso_vencido_renova_e_repete_o_pedido_com_o_mesmo_texto() {
+        let (_serie, servidor) = preparar(|recebido| {
+            match (
+                recebido.metodo.as_str(),
+                recebido.caminho.as_str(),
+                recebido.portador(),
+            ) {
+                ("POST", "/api/channels/ch1/messages", Some("novo")) => Resposta::com(201, ENVIADA),
+                ("POST", "/api/auth/refresh", Some("renovacao-velha")) => {
+                    Resposta::com(200, RENOVADOS)
+                }
+                _ => Resposta::com(401, RECUSADO),
+            }
+        })
+        .await;
+        assert!(enviar_mensagem("ch1".into(), "olá".into()).await.is_ok());
+        assert_eq!(servidor.quantos("POST", "/api/channels/ch1/messages"), 2);
+        assert_eq!(servidor.quantos("POST", "/api/auth/refresh"), 1);
+        let envios: Vec<_> = servidor
+            .recebidos()
+            .into_iter()
+            .filter(|recebido| recebido.caminho == "/api/channels/ch1/messages")
+            .map(|recebido| corpo_enviado(&recebido))
+            .collect();
+        assert_eq!(envios, vec![json!({ "content": "olá" }); 2]);
+    }
+
+    #[tokio::test]
+    async fn envio_vazio_comprido_demais_ou_para_canal_estranho_nem_chega_ao_servidor() {
+        let (_serie, servidor) = preparar(api_de_envio).await;
+        let comprido = "a".repeat(4001);
+        let emojis = "😀".repeat(2001);
+        for (canal, texto) in [
+            ("ch1", ""),
+            ("ch1", "   \n\t "),
+            ("ch1", comprido.as_str()),
+            ("ch1", emojis.as_str()),
+            ("", "olá"),
+            ("a/b", "olá"),
+            ("../servers", "olá"),
+            ("ch1?x=1", "olá"),
+        ] {
+            assert_eq!(
+                enviar_mensagem(canal.into(), texto.into()).await,
+                Err(ErroDeAcesso::DadosInvalidos),
+                "{canal:?} com {} bytes",
+                texto.len()
+            );
+        }
+        assert!(servidor.recebidos().is_empty());
+    }
+
+    #[tokio::test]
+    async fn envio_no_limite_de_4000_unidades_vai_ao_servidor_com_letras_e_com_emojis() {
+        let (_serie, servidor) = preparar(api_de_envio).await;
+        for texto in ["a".repeat(4000), "😀".repeat(2000)] {
+            assert!(enviar_mensagem("ch1".into(), texto).await.is_ok());
+        }
+        assert_eq!(servidor.quantos("POST", "/api/channels/ch1/messages"), 2);
+    }
+
+    #[tokio::test]
+    async fn envio_aceita_id_de_canal_com_hifen_e_sublinhado() {
+        let (_serie, servidor) = preparar(|recebido| {
+            if recebido.caminho == "/api/channels/ch-1_a/messages" {
+                Resposta::com(201, ENVIADA)
+            } else {
+                Resposta::com(404, "{}")
+            }
+        })
+        .await;
+        assert!(enviar_mensagem("ch-1_a".into(), "olá".into()).await.is_ok());
+        assert_eq!(servidor.quantos("POST", "/api/channels/ch-1_a/messages"), 1);
+    }
+
+    #[tokio::test]
+    async fn envio_rapido_demais_vira_muitas_tentativas_e_mantem_a_sessao() {
+        let (_serie, servidor) =
+            preparar(|_| Resposta::com(429, r#"{"error":"rápido demais"}"#)).await;
+        assert_eq!(
+            enviar_mensagem("ch1".into(), "olá".into()).await,
+            Err(ErroDeAcesso::MuitasTentativas)
+        );
+        assert_eq!(servidor.quantos("POST", "/api/auth/refresh"), 0);
+        assert!(usuario_atual().is_some());
+    }
+
+    #[tokio::test]
+    async fn envio_em_canal_negado_vira_erro_do_servidor_e_mantem_a_sessao() {
+        let (_serie, servidor) =
+            preparar(|_| Resposta::com(403, r#"{"error":"Acesso negado"}"#)).await;
+        assert_eq!(
+            enviar_mensagem("ch1".into(), "olá".into()).await,
+            Err(ErroDeAcesso::Servidor)
+        );
+        assert_eq!(servidor.quantos("POST", "/api/auth/refresh"), 0);
+        assert!(usuario_atual().is_some());
+    }
+
+    #[tokio::test]
+    async fn envio_sem_mensagem_na_resposta_vira_erro_do_servidor() {
+        let (_serie, _servidor) = preparar(|_| Resposta::com(201, r#"{"data":{}}"#)).await;
+        assert_eq!(
+            enviar_mensagem("ch1".into(), "olá".into()).await,
             Err(ErroDeAcesso::Servidor)
         );
     }

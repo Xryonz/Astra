@@ -35,6 +35,7 @@ class Aplicativo extends StatefulWidget {
     this.sessaoEncerrada = nucleo.sessaoEncerrada,
     this.listarConstelacoes = nucleo.listarConstelacoes,
     this.listarMensagens = nucleo.listarMensagens,
+    this.enviarMensagem = nucleo.enviarMensagem,
   });
 
   final Future<Usuario?> Function() restaurar;
@@ -44,6 +45,7 @@ class Aplicativo extends StatefulWidget {
   final Stream<void> Function() sessaoEncerrada;
   final Future<List<Constelacao>> Function() listarConstelacoes;
   final Future<List<Mensagem>> Function({required String canal}) listarMensagens;
+  final Future<Mensagem> Function({required String canal, required String conteudo}) enviarMensagem;
 
   @override
   State<Aplicativo> createState() => _AplicativoState();
@@ -107,6 +109,7 @@ class _AplicativoState extends State<Aplicativo> {
             sair: _sair,
             listarConstelacoes: widget.listarConstelacoes,
             listarMensagens: widget.listarMensagens,
+            enviarMensagem: widget.enviarMensagem,
           ),
         },
       ),

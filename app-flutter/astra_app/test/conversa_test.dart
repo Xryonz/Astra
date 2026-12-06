@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:astra_app/conversa.dart';
+import 'package:astra_app/falha.dart' show Falha;
 import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso, Mensagem;
-import 'package:astra_ui/astra_ui.dart' show Cartao, CartaoDeMensagem, Espacos;
+import 'package:astra_ui/astra_ui.dart' show Cartao, CaixaDeMensagem, CartaoDeMensagem, Cores, Espacos;
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -14,20 +16,31 @@ DateTime hojeAs(int hora, int minuto) {
   return DateTime(agora.year, agora.month, agora.day, hora, minuto);
 }
 
-Widget conversa(Future<List<Mensagem>> mensagens, {VoidCallback? tentarDeNovo, Size tamanho = const Size(400, 500)}) =>
-    Directionality(
-      textDirection: TextDirection.ltr,
-      child: MediaQuery(
-        data: MediaQueryData(size: tamanho),
-        child: Align(
-          alignment: Alignment.topLeft,
-          child: SizedBox.fromSize(
-            size: tamanho,
-            child: ColunaDaConversa(nome: 'geral', mensagens: mensagens, tentarDeNovo: tentarDeNovo ?? () {}),
-          ),
+Future<Mensagem> semEnvio(String texto) => throw StateError('enviou "$texto" sem ninguém esperar');
+
+Widget conversa(
+  Future<List<Mensagem>> mensagens, {
+  VoidCallback? tentarDeNovo,
+  Future<Mensagem> Function(String texto) enviar = semEnvio,
+  Size tamanho = const Size(400, 500),
+}) => Directionality(
+  textDirection: TextDirection.ltr,
+  child: MediaQuery(
+    data: MediaQueryData(size: tamanho),
+    child: Align(
+      alignment: Alignment.topLeft,
+      child: SizedBox.fromSize(
+        size: tamanho,
+        child: ColunaDaConversa(
+          nome: 'geral',
+          mensagens: mensagens,
+          tentarDeNovo: tentarDeNovo ?? () {},
+          enviar: enviar,
         ),
       ),
-    );
+    ),
+  ),
+);
 
 void main() {
   group('horaCurta', () {
@@ -101,13 +114,13 @@ void main() {
       expect(y.toSet().length, 3);
     });
 
-    testWidgets('com poucas mensagens elas ficam coladas no fim da coluna, como num chat', (tester) async {
+    testWidgets('com poucas mensagens elas ficam coladas no fim do cartão, como num chat', (tester) async {
       await tester.pumpWidget(conversa(Future.value([fala('1', 'Ana', 'oi', hojeAs(9, 0))])));
       await tester.pump();
 
-      final coluna = tester.getRect(find.byType(ColunaDaConversa));
-      expect(tester.getRect(find.byType(CartaoDeMensagem)).bottom, lessThan(coluna.bottom));
-      expect(tester.getRect(find.byType(CartaoDeMensagem)).bottom, greaterThan(coluna.bottom - 30));
+      final cartao = tester.getRect(find.byType(Cartao).first);
+      expect(tester.getRect(find.byType(CartaoDeMensagem)).bottom, lessThan(cartao.bottom));
+      expect(tester.getRect(find.byType(CartaoDeMensagem)).bottom, greaterThan(cartao.bottom - 30));
     });
 
     testWidgets('com muitas mensagens abre no fim: a mais nova aparece e a mais antiga só rolando para cima', (
@@ -212,6 +225,7 @@ void main() {
                   nome: 'um canal com um nome que não cabe em duzentos pontos de largura',
                   mensagens: Future.value(const []),
                   tentarDeNovo: () {},
+                  enviar: semEnvio,
                 ),
               ),
             ),
@@ -251,10 +265,316 @@ void main() {
       expect(cartaoDe('segunda').top - cartaoDe('primeira').bottom, Espacos.rodapeDoDialogo);
     });
 
-    testWidgets('o cartão da conversa vai até o fim da coluna, mesmo com a conversa ainda carregando', (tester) async {
+    testWidgets('o cartão da conversa vai até a caixa de mensagem, que fica no fim da coluna, mesmo carregando', (
+      tester,
+    ) async {
       await tester.pumpWidget(conversa(Completer<List<Mensagem>>().future));
 
-      expect(tester.getRect(find.byType(Cartao).first).bottom, tester.getRect(find.byType(ColunaDaConversa)).bottom);
+      final caixa = tester.getRect(find.byType(CaixaDeMensagem));
+      expect(tester.getRect(find.byType(Cartao).first).bottom + Espacos.rodapeDoDialogo, caixa.top);
+      expect(caixa.bottom, tester.getRect(find.byType(ColunaDaConversa)).bottom);
+    });
+  });
+
+  group('enviar mensagem', () {
+    Future<void> digitar(WidgetTester tester, String texto) async {
+      await tester.tap(find.byType(EditableText));
+      await tester.enterText(find.byType(EditableText), texto);
+      await tester.pump();
+    }
+
+    String escrito(WidgetTester tester) => tester.widget<EditableText>(find.byType(EditableText)).controller.text;
+
+    Finder cartaoDe(String texto) => find.ancestor(of: find.text(texto), matching: find.byType(CartaoDeMensagem));
+
+    testWidgets('a caixa pede a mensagem com o nome do canal', (tester) async {
+      await tester.pumpWidget(conversa(Future.value(const [])));
+      await tester.pump();
+
+      expect(find.text('Escreva em #geral…'), findsOneWidget);
+    });
+
+    testWidgets('Enter manda o texto como foi digitado, limpa a caixa e a mensagem entra no fim da lista', (
+      tester,
+    ) async {
+      final recebidos = <String>[];
+      await tester.pumpWidget(
+        conversa(
+          Future.value([fala('1', 'Ana', 'oi', hojeAs(9, 0))]),
+          enviar: (texto) async {
+            recebidos.add(texto);
+            return fala('2', 'Pessoa', 'olá, tudo bem?', hojeAs(9, 1));
+          },
+        ),
+      );
+      await tester.pump();
+
+      await digitar(tester, 'olá, tudo bem?');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+
+      expect(recebidos, ['olá, tudo bem?']);
+      expect(escrito(tester), '');
+      expect(find.text('olá, tudo bem?'), findsOneWidget);
+      expect(tester.getTopLeft(cartaoDe('oi')).dy, lessThan(tester.getTopLeft(cartaoDe('olá, tudo bem?')).dy));
+    });
+
+    testWidgets('o botão Enviar faz o mesmo que o Enter', (tester) async {
+      var envios = 0;
+      await tester.pumpWidget(
+        conversa(
+          Future.value(const []),
+          enviar: (texto) async {
+            envios++;
+            return fala('2', 'Pessoa', texto, hojeAs(9, 1));
+          },
+        ),
+      );
+      await tester.pump();
+
+      await digitar(tester, 'pelo botão');
+      await tester.tap(find.text('Enviar'));
+      await tester.pumpAndSettle();
+
+      expect(envios, 1);
+      expect(find.text('pelo botão'), findsOneWidget);
+      expect(escrito(tester), '');
+    });
+
+    testWidgets('a primeira mensagem troca o aviso de conversa vazia', (tester) async {
+      await tester.pumpWidget(
+        conversa(Future.value(const []), enviar: (texto) async => fala('1', 'Pessoa', texto, hojeAs(9, 0))),
+      );
+      await tester.pump();
+      expect(find.text('Esta conversa ainda não tem mensagens.'), findsOneWidget);
+
+      await digitar(tester, 'estreia');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Esta conversa ainda não tem mensagens.'), findsNothing);
+      expect(find.text('estreia'), findsOneWidget);
+      expect(find.text('O servidor não respondeu como esperado. Tente de novo em instantes.'), findsNothing);
+    });
+
+    testWidgets('duas mensagens enviadas em seguida ficam as duas, na ordem do envio', (tester) async {
+      var proxima = 0;
+      await tester.pumpWidget(
+        conversa(
+          Future.value(const []),
+          enviar: (texto) async => fala('${proxima++}', 'Pessoa', texto, hojeAs(9, proxima)),
+        ),
+      );
+      await tester.pump();
+
+      for (final texto in ['primeira enviada', 'segunda enviada']) {
+        await digitar(tester, texto);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+      }
+
+      expect(
+        tester.getTopLeft(cartaoDe('primeira enviada')).dy,
+        lessThan(tester.getTopLeft(cartaoDe('segunda enviada')).dy),
+      );
+    });
+
+    testWidgets('durante o envio a caixa fica desligada e um segundo Enter não envia de novo', (tester) async {
+      var envios = 0;
+      final espera = Completer<Mensagem>();
+      await tester.pumpWidget(
+        conversa(
+          Future.value(const []),
+          enviar: (texto) {
+            envios++;
+            return espera.future;
+          },
+        ),
+      );
+      await tester.pump();
+
+      await digitar(tester, 'devagar');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+
+      expect(envios, 1);
+      expect(tester.widget<EditableText>(find.byType(EditableText)).readOnly, isTrue);
+      expect(escrito(tester), 'devagar');
+
+      espera.complete(fala('1', 'Pessoa', 'devagar', hojeAs(9, 0)));
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<EditableText>(find.byType(EditableText)).readOnly, isFalse);
+      expect(escrito(tester), '');
+    });
+
+    for (final (erro, texto) in [
+      (
+        ErroDeAcesso.dadosInvalidos,
+        'A mensagem está vazia ou passa de 4000 caracteres. Ajuste o texto e tente de novo.',
+      ),
+      (ErroDeAcesso.credenciais, 'A sessão terminou. Entre de novo para enviar mensagens.'),
+      (ErroDeAcesso.muitasTentativas, 'Muitas mensagens seguidas. Aguarde alguns segundos e tente de novo.'),
+      (ErroDeAcesso.semConexao, 'Não foi possível alcançar o servidor. Confira a conexão e tente de novo.'),
+      (ErroDeAcesso.servidor, 'O servidor não respondeu como esperado. Tente de novo em instantes.'),
+    ]) {
+      testWidgets('falha de envio por $erro mostra o motivo, mantém o texto e libera a caixa', (tester) async {
+        await tester.pumpWidget(conversa(Future.value(const []), enviar: (_) => Future.error(erro)));
+        await tester.pump();
+
+        await digitar(tester, 'não perder');
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+
+        expect(mensagemDoErroDeEnvio(erro), texto);
+        expect(find.text(texto), findsOneWidget);
+        expect(tester.widget<Text>(find.text(texto)).style?.color, Cores.danger);
+        expect(escrito(tester), 'não perder');
+        expect(tester.widget<EditableText>(find.byType(EditableText)).readOnly, isFalse);
+        expect(find.byType(CartaoDeMensagem), findsNothing);
+      });
+    }
+
+    testWidgets('erro de tipo desconhecido no envio cai na mensagem do servidor', (tester) async {
+      await tester.pumpWidget(conversa(Future.value(const []), enviar: (_) => Future.error(StateError('x'))));
+      await tester.pump();
+
+      await digitar(tester, 'oi');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+
+      expect(find.text('O servidor não respondeu como esperado. Tente de novo em instantes.'), findsOneWidget);
+    });
+
+    testWidgets('o erro fica entre o cartão e a caixa, é anunciado ao leitor de tela e some no próximo envio', (
+      tester,
+    ) async {
+      final semantica = tester.ensureSemantics();
+      var falha = true;
+      await tester.pumpWidget(
+        conversa(
+          Future.value(const []),
+          enviar: (texto) async {
+            if (falha) throw ErroDeAcesso.semConexao;
+            return fala('1', 'Pessoa', texto, hojeAs(9, 0));
+          },
+        ),
+      );
+      await tester.pump();
+      await digitar(tester, 'oi');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+
+      const aviso = 'Não foi possível alcançar o servidor. Confira a conexão e tente de novo.';
+      final cartao = tester.getRect(find.byType(Cartao).first);
+      final caixa = tester.getRect(find.byType(CaixaDeMensagem));
+      final erro = tester.getRect(find.text(aviso));
+      expect(erro.top, cartao.bottom + Espacos.rodapeDoDialogo);
+      expect(caixa.top, erro.bottom + Espacos.rodapeDoDialogo);
+      expect(tester.getSemantics(find.text(aviso)), matchesSemantics(label: aviso, isLiveRegion: true));
+
+      falha = false;
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+
+      expect(find.text(aviso), findsNothing);
+      expect(find.text('oi'), findsOneWidget);
+      semantica.dispose();
+    });
+
+    testWidgets('o envio de um texto que já veio na recarga da lista não aparece duas vezes', (tester) async {
+      final enviada = fala('7', 'Pessoa', 'repetida', hojeAs(9, 0));
+      await tester.pumpWidget(conversa(Future.value(const []), enviar: (_) async => enviada));
+      await tester.pump();
+      await digitar(tester, 'repetida');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text('repetida'), findsOneWidget);
+
+      await tester.pumpWidget(conversa(Future.value([enviada, fala('8', 'Ana', 'depois', hojeAs(9, 2))])));
+      await tester.pumpAndSettle();
+
+      expect(find.text('repetida'), findsOneWidget);
+      expect(find.text('depois'), findsOneWidget);
+    });
+
+    testWidgets('com a lista rolada para cima, enviar leva de volta ao fim para ver a mensagem nova', (tester) async {
+      final muitas = [for (var i = 0; i < 60; i++) fala('$i', 'Ana', 'mensagem $i', hojeAs(9, 0))];
+      await tester.pumpWidget(
+        conversa(Future.value(muitas), enviar: (texto) async => fala('99', 'Pessoa', texto, hojeAs(9, 5))),
+      );
+      await tester.pump();
+      await tester.drag(find.byType(ListView), const Offset(0, 6000));
+      await tester.pumpAndSettle();
+      expect(find.text('mensagem 59'), findsNothing);
+
+      await digitar(tester, 'a mais nova');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+
+      final cartao = tester.getRect(find.byType(Cartao).first);
+      expect(find.text('a mais nova'), findsOneWidget);
+      expect(tester.getRect(find.text('a mais nova')).bottom, lessThanOrEqualTo(cartao.bottom));
+      expect(tester.getRect(find.text('a mais nova')).top, greaterThanOrEqualTo(cartao.top));
+    });
+
+    testWidgets('sair da conversa no meio do envio não derruba nada', (tester) async {
+      final espera = Completer<Mensagem>();
+      await tester.pumpWidget(conversa(Future.value(const []), enviar: (_) => espera.future));
+      await tester.pump();
+      await digitar(tester, 'oi');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+
+      await tester.pumpWidget(const SizedBox());
+      espera.complete(fala('1', 'Pessoa', 'oi', hojeAs(9, 0)));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('sair da conversa no meio de um envio que falha não derruba nada', (tester) async {
+      final espera = Completer<Mensagem>();
+      await tester.pumpWidget(conversa(Future.value(const []), enviar: (_) => espera.future));
+      await tester.pump();
+      await digitar(tester, 'oi');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+
+      await tester.pumpWidget(const SizedBox());
+      espera.completeError(ErroDeAcesso.servidor);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('falha ao carregar numa coluna larga', () {
+    testWidgets('a falha da conversa não passa de 320 dp de largura e fica no topo à esquerda do cartão', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        conversa(Future<List<Mensagem>>.error(ErroDeAcesso.semConexao)..ignore(), tamanho: const Size(900, 500)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.getSize(find.byType(Falha)).width, 320);
+      expect(
+        tester.getTopLeft(find.byType(Falha)).dx,
+        tester.getTopLeft(find.byType(Cartao).first).dx + Espacos.cartaoX,
+      );
+    });
+
+    testWidgets('numa coluna estreita a falha ocupa o que tem, sem estourar', (tester) async {
+      await tester.pumpWidget(
+        conversa(Future<List<Mensagem>>.error(ErroDeAcesso.semConexao)..ignore(), tamanho: const Size(200, 500)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.getSize(find.byType(Falha)).width, lessThan(200));
+      expect(tester.takeException(), isNull);
     });
   });
 }

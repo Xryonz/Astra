@@ -20,12 +20,14 @@ class TelaInicial extends StatefulWidget {
     required this.sair,
     required this.listarConstelacoes,
     required this.listarMensagens,
+    required this.enviarMensagem,
   });
 
   final Usuario usuario;
   final VoidCallback sair;
   final Future<List<Constelacao>> Function() listarConstelacoes;
   final Future<List<Mensagem>> Function({required String canal}) listarMensagens;
+  final Future<Mensagem> Function({required String canal, required String conteudo}) enviarMensagem;
 
   @override
   State<TelaInicial> createState() => _TelaInicialState();
@@ -39,7 +41,7 @@ class _TelaInicialState extends State<TelaInicial> {
 
   void _recarregar() {
     setState(() {
-      _constelacoes = widget.listarConstelacoes();
+      _constelacoes = widget.listarConstelacoes()..ignore();
     });
   }
 
@@ -109,9 +111,11 @@ class _TelaInicialState extends State<TelaInicial> {
                     final conversa = canal == null || mensagens == null
                         ? null
                         : ColunaDaConversa(
+                            key: ValueKey(canal.id),
                             nome: canal.nome,
                             mensagens: mensagens,
                             tentarDeNovo: () => _recarregarMensagens(canal),
+                            enviar: (texto) => widget.enviarMensagem(canal: canal.id, conteudo: texto),
                           );
                     final espaco = conversa == null ? area.maxWidth : (area.maxWidth - Espacos.respiroDoDialogo) / 2;
                     return Row(

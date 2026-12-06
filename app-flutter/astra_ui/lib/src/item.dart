@@ -33,12 +33,13 @@ class _ItemDeListaState extends State<ItemDeLista> {
       child: Semantics(
         button: ativo,
         selected: ativo ? widget.selecionado : null,
-        focusable: true,
-        focused: _comFoco,
-        onFocus: _no.requestFocus,
+        focusable: ativo,
+        focused: ativo ? _comFoco : null,
+        onFocus: ativo ? _no.requestFocus : null,
         onTap: widget.aoToque,
         child: FocusableActionDetector(
           focusNode: _no,
+          enabled: ativo,
           onFocusChange: (valor) => setState(() => _comFoco = valor),
           onShowFocusHighlight: (valor) => setState(() => _anel = valor),
           actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => widget.aoToque?.call())},

@@ -45,6 +45,9 @@ const vazia = Constelacao(id: 'c3', nome: 'Vazia', membros: 1, online: 1, grupos
 
 Future<List<Mensagem>> semMensagens({required String canal}) async => [];
 
+Future<Mensagem> semEnvio({required String canal, required String conteudo}) =>
+    throw StateError('enviou "$conteudo" em $canal sem ninguém esperar');
+
 const dupla = Constelacao(
   id: 'c4',
   nome: 'Dupla',
@@ -73,6 +76,7 @@ Constelacao numerada(int i) => Constelacao(id: 'c$i', nome: 'Constelação $i', 
 Widget tela({
   required Future<List<Constelacao>> Function() listar,
   Future<List<Mensagem>> Function({required String canal}) mensagens = semMensagens,
+  Future<Mensagem> Function({required String canal, required String conteudo}) envio = semEnvio,
   VoidCallback? sair,
   Size tamanho = const Size(800, 600),
 }) => Directionality(
@@ -85,6 +89,7 @@ Widget tela({
         sair: sair ?? () {},
         listarConstelacoes: listar,
         listarMensagens: mensagens,
+        enviarMensagem: envio,
       ),
     ),
   ),
@@ -171,6 +176,26 @@ void main() {
     expect(tiles, findsNWidgets(3));
     expect(find.text('# papo'), findsOneWidget);
     expect(find.text('Tentar de novo'), findsNothing);
+  });
+
+  testWidgets('Tentar de novo que falha de imediato mostra o erro sem acusar erro não tratado', (tester) async {
+    var pedidos = 0;
+    await tester.pumpWidget(
+      tela(
+        listar: () {
+          pedidos++;
+          return Future.error(pedidos == 1 ? ErroDeAcesso.semConexao : ErroDeAcesso.muitasTentativas);
+        },
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.text('Tentar de novo'));
+    await tester.pumpAndSettle();
+
+    expect(pedidos, 2);
+    expect(find.text('Muitas tentativas seguidas. Aguarde 15 minutos e tente de novo.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('erro que não é do tipo conhecido cai na mensagem do servidor', (tester) async {
@@ -370,6 +395,7 @@ void main() {
           sair: () {},
           listarConstelacoes: () async => muitas,
           listarMensagens: semMensagens,
+          enviarMensagem: semEnvio,
         ),
       ),
     );
@@ -521,7 +547,7 @@ void main() {
 
     expect(
       tester.getSemantics(find.bySemanticsLabel('Canal de voz Sala de estar')),
-      matchesSemantics(label: 'Canal de voz Sala de estar', isFocusable: true, hasFocusAction: true),
+      matchesSemantics(label: 'Canal de voz Sala de estar'),
     );
 
     await tester.tap(find.text('voz · Sala de estar'));
@@ -618,6 +644,58 @@ void main() {
     expect(tituloDaConversa('prosa'), findsNothing);
     expect(find.text('texto de chB'), findsOneWidget);
     expect(find.text('texto de chA'), findsNothing);
+  });
+
+  testWidgets('enviar na conversa aberta manda o id do canal e o texto, e a mensagem aparece na conversa', (
+    tester,
+  ) async {
+    final envios = <(String, String)>[];
+    await tester.pumpWidget(
+      tela(
+        listar: () async => [dupla],
+        envio: ({required canal, required conteudo}) async {
+          envios.add((canal, conteudo));
+          return fala('nova', 'Pessoa de Teste', conteudo);
+        },
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('# avisos'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(EditableText));
+    await tester.enterText(find.byType(EditableText), 'bom dia');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+
+    expect(envios, [('chB', 'bom dia')]);
+    expect(find.text('bom dia'), findsOneWidget);
+  });
+
+  testWidgets('trocar de canal deixa a caixa vazia e não leva a mensagem enviada para o outro canal', (tester) async {
+    await tester.pumpWidget(
+      tela(
+        listar: () async => [dupla],
+        envio: ({required canal, required conteudo}) async => fala('nova', 'Pessoa de Teste', conteudo),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('# prosa'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(EditableText));
+    await tester.enterText(find.byType(EditableText), 'só na prosa');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText), 'rascunho');
+    await tester.pump();
+
+    await tester.tap(find.text('# avisos'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('só na prosa'), findsNothing);
+    expect(find.text('rascunho'), findsNothing);
+    expect(tester.widget<EditableText>(find.byType(EditableText)).controller.text, '');
+    expect(find.text('Escreva em #avisos…'), findsOneWidget);
   });
 
   testWidgets('a resposta do canal anterior que chega atrasada não substitui a do canal aberto', (tester) async {

@@ -1,0 +1,44 @@
+import 'dart:math';
+
+import 'package:flutter/widgets.dart';
+
+import 'tokens.dart';
+
+const _rampaDeAninhamento = [Cores.vazio, Cores.base, Cores.raised, Cores.overlay];
+
+class NivelDeSuperficie extends InheritedWidget {
+  const NivelDeSuperficie({super.key, required this.nivel, required super.child});
+
+  final int nivel;
+
+  static int of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<NivelDeSuperficie>()?.nivel ?? 0;
+
+  @override
+  bool updateShouldNotify(NivelDeSuperficie antigo) => nivel != antigo.nivel;
+}
+
+class Cartao extends StatelessWidget {
+  const Cartao({super.key, required this.child, this.comBorda = false});
+
+  final Widget child;
+  final bool comBorda;
+
+  @override
+  Widget build(BuildContext context) {
+    final nivel = min(NivelDeSuperficie.of(context) + 1, _rampaDeAninhamento.length - 1);
+    return NivelDeSuperficie(
+      nivel: nivel,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: _rampaDeAninhamento[nivel],
+          borderRadius: Raios.padrao,
+          border: comBorda ? Border.all(color: Cores.borderDim) : null,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Espacos.cartaoX, vertical: Espacos.cartaoY),
+          child: child,
+        ),
+      ),
+    );
+  }
+}

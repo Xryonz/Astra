@@ -1,0 +1,19 @@
+name: astra_lints
+description: A starting point for Dart libraries or applications.
+version: 1.0.0
+# repository: https://github.com/my_org/my_repo
+
+environment:
+  sdk: ^3.14.2
+
+# Add regular dependencies here.
+dependencies:
+  analysis_server_plugin: ^0.3.26
+  analyzer: ^14.7.0
+  # path: ^1.9.0
+
+dev_dependencies:
+  analyzer_testing: ^0.4.5
+  lints: ^6.0.0
+  test: ^1.33.0
+  test_reflective_loader: ^0.6.0

@@ -1,0 +1,152 @@
+import 'package:flutter/widgets.dart';
+
+import 'tokens.dart';
+
+enum VarianteDeBotao { principal, secundario, perigo }
+
+Duration _duracaoDeResposta(BuildContext context) =>
+    MediaQuery.disableAnimationsOf(context) ? Duration.zero : Duracoes.resposta;
+
+class _Alvo extends StatefulWidget {
+  const _Alvo({required this.rotulo, required this.aoToque, required this.forma, required this.construir});
+
+  final String rotulo;
+  final VoidCallback? aoToque;
+  final BorderRadius forma;
+  final Widget Function(BuildContext contexto, bool sobre) construir;
+
+  @override
+  State<_Alvo> createState() => _AlvoState();
+}
+
+class _AlvoState extends State<_Alvo> {
+  final _no = FocusNode();
+  var _sobre = false;
+  var _apertado = false;
+  var _foco = false;
+  var _comFoco = false;
+
+  @override
+  void dispose() {
+    _no.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ativo = widget.aoToque != null;
+    return Semantics(
+      button: true,
+      enabled: ativo,
+      focusable: ativo,
+      focused: ativo ? _comFoco : null,
+      label: widget.rotulo,
+      excludeSemantics: true,
+      onTap: widget.aoToque,
+      onFocus: ativo ? _no.requestFocus : null,
+      child: FocusableActionDetector(
+        focusNode: _no,
+        onFocusChange: (valor) => setState(() => _comFoco = valor),
+        enabled: ativo,
+        mouseCursor: ativo ? SystemMouseCursors.click : MouseCursor.defer,
+        onShowHoverHighlight: (valor) => setState(() => _sobre = valor),
+        onShowFocusHighlight: (valor) => setState(() => _foco = valor),
+        actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => widget.aoToque?.call())},
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.aoToque,
+          onTapDown: ativo
+              ? (_) {
+                  _no.requestFocus();
+                  setState(() => _apertado = true);
+                }
+              : null,
+          onTapUp: (_) => setState(() => _apertado = false),
+          onTapCancel: () => setState(() => _apertado = false),
+          child: AnimatedScale(
+            scale: _apertado ? Medidas.escalaDoAperto : 1,
+            duration: _duracaoDeResposta(context),
+            curve: Curvas.easeOutStd,
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                borderRadius: widget.forma,
+                border: _foco ? Border.all(color: Cores.accent, width: Medidas.anelDeFoco) : null,
+              ),
+              child: widget.construir(context, _sobre && ativo),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class Botao extends StatelessWidget {
+  const Botao({
+    super.key,
+    required this.texto,
+    required this.aoToque,
+    this.variante = VarianteDeBotao.principal,
+  });
+
+  final String texto;
+  final VoidCallback? aoToque;
+  final VarianteDeBotao variante;
+
+  @override
+  Widget build(BuildContext context) => _Alvo(
+    rotulo: texto,
+    aoToque: aoToque,
+    forma: Raios.padrao,
+    construir: (contexto, sobre) {
+      final (fundo, cor) = switch (variante) {
+        VarianteDeBotao.principal => (sobre ? Cores.active : Cores.hover, Cores.text1),
+        VarianteDeBotao.secundario => (sobre ? Cores.hover : Cores.transparente, sobre ? Cores.text1 : Cores.text2),
+        VarianteDeBotao.perigo => (sobre ? Cores.perigoFracoSobre : Cores.perigoFraco, Cores.danger),
+      };
+      return AnimatedContainer(
+        duration: _duracaoDeResposta(contexto),
+        curve: Curvas.easeOutStd,
+        height: Medidas.alturaDoBotao,
+        padding: const EdgeInsets.symmetric(horizontal: Espacos.botaoX),
+        decoration: BoxDecoration(color: fundo, borderRadius: Raios.padrao),
+        child: Center(
+          widthFactor: 1,
+          child: Text(texto, style: Tipos.corpo.copyWith(color: aoToque == null ? Cores.text3 : cor)),
+        ),
+      );
+    },
+  );
+}
+
+class BotaoIcone extends StatelessWidget {
+  const BotaoIcone({super.key, required this.rotulo, required this.icone, required this.aoToque});
+
+  final String rotulo;
+  final Widget icone;
+  final VoidCallback? aoToque;
+
+  @override
+  Widget build(BuildContext context) => _Alvo(
+    rotulo: rotulo,
+    aoToque: aoToque,
+    forma: Raios.padrao,
+    construir: (contexto, sobre) => AnimatedContainer(
+      duration: _duracaoDeResposta(contexto),
+      curve: Curvas.easeOutStd,
+      width: Medidas.alvoDoIcone,
+      height: Medidas.alvoDoIcone,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: sobre ? Cores.hover : Cores.transparente,
+        borderRadius: Raios.padrao,
+        border: Border.all(color: Cores.borderDim, width: Medidas.bordaFina),
+      ),
+      child: IconTheme(
+        data: IconThemeData(color: sobre ? Cores.text1 : Cores.text2, size: Medidas.icone),
+        child: icone,
+      ),
+    ),
+  );
+}

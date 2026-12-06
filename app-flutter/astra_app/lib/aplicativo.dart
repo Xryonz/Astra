@@ -1,0 +1,99 @@
+import 'package:astra_app/src/rust/api/sessao.dart' as nucleo;
+import 'package:astra_app/src/rust/api/sessao.dart' show Usuario;
+import 'package:astra_app/tela_de_entrada.dart';
+import 'package:astra_app/tela_inicial.dart';
+import 'package:astra_ui/astra_ui.dart';
+import 'package:flutter/widgets.dart';
+
+sealed class Acesso {
+  const Acesso();
+}
+
+final class Restaurando extends Acesso {
+  const Restaurando();
+}
+
+final class Fora extends Acesso {
+  const Fora();
+}
+
+final class Dentro extends Acesso {
+  const Dentro(this.usuario);
+
+  final Usuario usuario;
+}
+
+class Aplicativo extends StatefulWidget {
+  const Aplicativo({
+    super.key,
+    this.restaurar = nucleo.restaurar,
+    this.entrar = nucleo.entrar,
+    this.sair = nucleo.sair,
+    this.usuarioAtual = nucleo.usuarioAtual,
+  });
+
+  final Future<Usuario?> Function() restaurar;
+  final Future<void> Function({required String email, required String senha}) entrar;
+  final Future<void> Function() sair;
+  final Usuario? Function() usuarioAtual;
+
+  @override
+  State<Aplicativo> createState() => _AplicativoState();
+}
+
+class _AplicativoState extends State<Aplicativo> {
+  final _acesso = ValueNotifier<Acesso>(const Restaurando());
+
+  @override
+  void initState() {
+    super.initState();
+    _restaurar();
+  }
+
+  @override
+  void dispose() {
+    _acesso.dispose();
+    super.dispose();
+  }
+
+  Future<void> _restaurar() async {
+    await widget.restaurar();
+    _sincronizar();
+  }
+
+  Future<void> _entrar({required String email, required String senha}) async {
+    await widget.entrar(email: email, senha: senha);
+    _sincronizar();
+  }
+
+  Future<void> _sair() async {
+    await widget.sair();
+    _sincronizar();
+  }
+
+  void _sincronizar() {
+    if (!mounted) return;
+    _acesso.value = switch (widget.usuarioAtual()) {
+      final usuario? => Dentro(usuario),
+      null => const Fora(),
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) => WidgetsApp(
+    title: 'Astra',
+    color: Cores.vazio,
+    textStyle: Tipos.corpo,
+    builder: (context, _) => ColoredBox(
+      color: Cores.vazio,
+      child: ValueListenableBuilder<Acesso>(
+        valueListenable: _acesso,
+        builder: (context, acesso, _) => switch (acesso) {
+          Restaurando() => const Center(child: Text('Conectando…', style: Tipos.apoio)),
+          Fora() => TelaDeEntrada(entrar: _entrar),
+          Dentro(:final usuario) => TelaInicial(usuario: usuario, sair: _sair),
+        },
+      ),
+    ),
+  );
+}

@@ -1,0 +1,72 @@
+import 'package:flutter/animation.dart';
+import 'package:flutter/painting.dart';
+
+abstract final class Cores {
+  static const transparente = Color(0x00000000);
+  static const vazio = Color(0xFF040404);
+  static const base = Color(0xFF0B0B0B);
+  static const raised = Color(0xFF121212);
+  static const overlay = Color(0xFF1D1D1D);
+  static const hover = Color(0xFF252525);
+  static const active = Color(0xFF2D2D2D);
+  static const accent = Color(0xFFD8D8D8);
+  static const accentDim = Color(0x33D8D8D8);
+  static const borderDim = Color(0xFF393939);
+  static const borderMid = Color(0xFF4D4D4D);
+  static const text1 = Color(0xFFE4E4EB);
+  static const text2 = Color(0xFFC0C0C6);
+  static const text3 = Color(0xFF93939B);
+  static const textInv = Color(0xFF09091A);
+  static const danger = Color(0xFFE07A7A);
+  static const success = Color(0xFF6FCFA0);
+  static const warning = Color(0xFFE8B86D);
+  static const perigoFraco = Color(0x14E07A7A);
+  static const perigoFracoSobre = Color(0x1FE07A7A);
+}
+
+abstract final class Raios {
+  static const padrao = BorderRadius.all(Radius.circular(8));
+  static const painel = BorderRadius.all(Radius.circular(10));
+  static const itemDePainel = BorderRadius.all(Radius.circular(6));
+  static const dica = BorderRadius.all(Radius.circular(7));
+  static const chave = BorderRadius.all(Radius.circular(11));
+  static const pilula = BorderRadius.all(Radius.circular(999));
+}
+
+abstract final class Espacos {
+  static const respiroDoDialogo = 20.0;
+  static const margemDaJanela = 24.0;
+  static const botaoX = 14.0;
+  static const campoX = 12.0;
+  static const campoY = 10.0;
+  static const cartaoX = 12.0;
+  static const cartaoY = 10.0;
+  static const rodapeDoDialogo = 8.0;
+  static const rotuloAoCampo = 6.0;
+  static const respiroDoMenu = 4.0;
+}
+
+abstract final class Medidas {
+  static const alturaDoBotao = 32.0;
+  static const alvoDoIcone = 34.0;
+  static const icone = 16.0;
+  static const bordaFina = 1.0;
+  static const anelDeFoco = 2.0;
+  static const escalaDoAperto = 0.96;
+}
+
+abstract final class Duracoes {
+  static const resposta = Duration(milliseconds: 120);
+  static const estado = Duration(milliseconds: 160);
+  static const painel = Duration(milliseconds: 220);
+}
+
+abstract final class Curvas {
+  static const easeOutStd = Cubic(0, 0, 0.2, 1);
+}
+
+abstract final class Tipos {
+  static const corpo = TextStyle(fontFamily: 'DM Sans', fontSize: 13, color: Cores.text1);
+  static const rotulo = TextStyle(fontFamily: 'DM Sans', fontSize: 12, color: Cores.text2);
+  static const apoio = TextStyle(fontFamily: 'DM Sans', fontSize: 11, color: Cores.text3);
+}

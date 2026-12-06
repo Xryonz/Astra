@@ -84,6 +84,11 @@ jobs:
           cargo +"$RUST_VERSAO" clippy --all-targets --locked -- -D warnings
           cargo +"$RUST_VERSAO" test --locked
 
+      - name: Cofre do Windows (astra_nucleo)
+        if: runner.os == 'Windows'
+        working-directory: app-flutter/astra_app/rust
+        run: cargo +"$RUST_VERSAO" test --locked cofre -- --ignored
+
       - name: Aplicativo (astra_app)
         working-directory: app-flutter/astra_app
         run: |

@@ -20,6 +20,14 @@ pub struct Usuario {
     pub nome_de_exibicao: String,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct Constelacao {
+    pub id: String,
+    pub nome: String,
+    pub membros: u32,
+    pub online: u32,
+}
+
 #[derive(Debug, PartialEq)]
 pub enum ErroDeAcesso {
     DadosInvalidos,
@@ -70,6 +78,31 @@ struct Renovacao {
 #[derive(Deserialize)]
 struct Perfil {
     user: UsuarioRemoto,
+}
+
+#[derive(Deserialize)]
+struct ContagemRemota {
+    members: u32,
+    online: u32,
+}
+
+#[derive(Deserialize)]
+struct ConstelacaoRemota {
+    id: String,
+    name: String,
+    #[serde(rename = "_count")]
+    contagem: ContagemRemota,
+}
+
+impl From<ConstelacaoRemota> for Constelacao {
+    fn from(remota: ConstelacaoRemota) -> Self {
+        Self {
+            id: remota.id,
+            nome: remota.name,
+            membros: remota.contagem.members,
+            online: remota.contagem.online,
+        }
+    }
 }
 
 impl From<UsuarioRemoto> for Usuario {
@@ -172,6 +205,13 @@ pub async fn atualizar_perfil() -> Result<Usuario, ErroDeAcesso> {
         aberta.usuario = usuario.clone();
     }
     Ok(usuario)
+}
+
+pub async fn listar_constelacoes() -> Result<Vec<Constelacao>, ErroDeAcesso> {
+    let resposta =
+        autenticada(|acesso| pedido(Method::GET, "/api/servers").bearer_auth(acesso)).await?;
+    let remotas: Vec<ConstelacaoRemota> = ler_dados(resposta).await?;
+    Ok(remotas.into_iter().map(Constelacao::from).collect())
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -345,6 +385,12 @@ mod testes {
     const RENOVADOS: &str = r#"{"data":{"accessToken":"novo","refreshToken":"renovacao-nova"}}"#;
     const RECUSADO: &str = r#"{"error":"recusado"}"#;
     const SAIDA_FEITA: &str = r#"{"message":"Logout realizado"}"#;
+    const CONSTELACOES: &str = r#"{"data":[
+        {"id":"c1","name":"Órbita","iconUrl":null,"ownerId":"u","isGroup":false,
+         "channels":[{"id":"ch1","name":"geral","type":"TEXT","lastMessageAt":null}],
+         "categories":[],"_count":{"members":12,"online":3}},
+        {"id":"c2","name":"Sala","iconUrl":"data:image/png;base64,AAA","ownerId":"o","isGroup":true,
+         "channels":[],"categories":[],"_count":{"members":1,"online":0}}]}"#;
     const ATRASO_DA_RENOVACAO: Duration = Duration::from_millis(150);
     const PAUSA_DE_CONFERENCIA: Duration = Duration::from_millis(100);
     const ESPERA_ENTRE_CONFERENCIAS: Duration = Duration::from_millis(20);
@@ -605,6 +651,91 @@ mod testes {
         sessao().take();
         assert_eq!(atualizar_perfil().await, Err(ErroDeAcesso::Credenciais));
         assert!(servidor.recebidos().is_empty());
+    }
+
+    fn api_de_constelacoes(recebido: &Recebido) -> Resposta {
+        match (recebido.caminho.as_str(), recebido.portador()) {
+            ("/api/servers", Some("velho")) => Resposta::com(200, CONSTELACOES),
+            _ => Resposta::com(401, RECUSADO),
+        }
+    }
+
+    #[tokio::test]
+    async fn lista_da_api_vira_constelacoes_com_nome_e_contagens() {
+        let (_serie, servidor) = preparar(api_de_constelacoes).await;
+        let esperadas = vec![
+            Constelacao {
+                id: "c1".into(),
+                nome: "Órbita".into(),
+                membros: 12,
+                online: 3,
+            },
+            Constelacao {
+                id: "c2".into(),
+                nome: "Sala".into(),
+                membros: 1,
+                online: 0,
+            },
+        ];
+        assert_eq!(listar_constelacoes().await, Ok(esperadas));
+        let recebidos = servidor.recebidos();
+        assert_eq!(recebidos.len(), 1);
+        assert_eq!(
+            (recebidos[0].metodo.as_str(), recebidos[0].caminho.as_str()),
+            ("GET", "/api/servers")
+        );
+        assert_eq!(
+            recebidos[0]
+                .cabecalhos
+                .get("x-device-id")
+                .map(String::as_str),
+            Some(aparelho::identificador())
+        );
+    }
+
+    #[tokio::test]
+    async fn lista_vazia_da_api_devolve_lista_vazia() {
+        let (_serie, _servidor) = preparar(|_| Resposta::com(200, r#"{"data":[]}"#)).await;
+        assert_eq!(listar_constelacoes().await, Ok(vec![]));
+    }
+
+    #[tokio::test]
+    async fn lista_com_acesso_vencido_renova_e_repete_o_pedido() {
+        let (_serie, servidor) =
+            preparar(
+                |recebido| match (recebido.caminho.as_str(), recebido.portador()) {
+                    ("/api/servers", Some("novo")) => Resposta::com(200, CONSTELACOES),
+                    ("/api/auth/refresh", Some("renovacao-velha")) => Resposta::com(200, RENOVADOS),
+                    _ => Resposta::com(401, RECUSADO),
+                },
+            )
+            .await;
+        assert_eq!(listar_constelacoes().await.map(|lista| lista.len()), Ok(2));
+        assert_eq!(servidor.quantos("GET", "/api/servers"), 2);
+        assert_eq!(servidor.quantos("POST", "/api/auth/refresh"), 1);
+    }
+
+    #[tokio::test]
+    async fn lista_com_erro_do_servidor_devolve_erro_e_mantem_a_sessao() {
+        let (_serie, servidor) = preparar(|_| Resposta::com(500, RECUSADO)).await;
+        assert_eq!(listar_constelacoes().await, Err(ErroDeAcesso::Servidor));
+        assert_eq!(servidor.quantos("POST", "/api/auth/refresh"), 0);
+        assert!(usuario_atual().is_some());
+    }
+
+    #[tokio::test]
+    async fn lista_sem_sessao_nem_chega_ao_servidor() {
+        let (_serie, servidor) = preparar(api_de_constelacoes).await;
+        sessao().take();
+        assert_eq!(listar_constelacoes().await, Err(ErroDeAcesso::Credenciais));
+        assert!(servidor.recebidos().is_empty());
+    }
+
+    #[tokio::test]
+    async fn resposta_sem_contagem_vira_erro_do_servidor() {
+        let (_serie, _servidor) =
+            preparar(|_| Resposta::com(200, r#"{"data":[{"id":"c1","name":"Órbita"}]}"#)).await;
+        assert_eq!(listar_constelacoes().await, Err(ErroDeAcesso::Servidor));
     }
 
     #[tokio::test]

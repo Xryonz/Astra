@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:astra_app/aplicativo.dart';
-import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso, Usuario;
+import 'package:astra_app/src/rust/api/sessao.dart' show Constelacao, ErroDeAcesso, Usuario;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -14,6 +14,7 @@ class NucleoFalso {
   Completer<void>? esperaDaRestauracao;
   final encerramentos = StreamController<void>.broadcast(sync: true);
   var saidas = 0;
+  Future<List<Constelacao>> Function() listaDeConstelacoes = () async => [];
 
   Future<Usuario?> restaurar() async {
     await esperaDaRestauracao?.future;
@@ -39,6 +40,7 @@ class NucleoFalso {
     sair: sair,
     usuarioAtual: usuarioAtual,
     sessaoEncerrada: () => encerramentos.stream,
+    listarConstelacoes: () => listaDeConstelacoes(),
   );
 }
 
@@ -137,6 +139,38 @@ void main() {
     await tester.pump();
 
     expect(nucleo.encerramentos.hasListener, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('depois de entrar a tela inicial mostra as constelações da pessoa', (tester) async {
+    final nucleo = NucleoFalso()
+      ..restauravel = pessoa
+      ..listaDeConstelacoes = () async => [const Constelacao(id: 'c1', nome: 'Órbita', membros: 4, online: 2)];
+    await tester.pumpWidget(nucleo.aplicativo());
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Órbita'), findsOneWidget);
+    expect(find.text('4 membros · 2 online'), findsOneWidget);
+  });
+
+  testWidgets('sessão encerrada com a lista ainda carregando volta para a entrada sem erro', (tester) async {
+    final espera = Completer<List<Constelacao>>();
+    final nucleo = NucleoFalso()
+      ..restauravel = pessoa
+      ..listaDeConstelacoes = () => espera.future;
+    await tester.pumpWidget(nucleo.aplicativo());
+    await tester.pump();
+    expect(find.text('Carregando constelações…'), findsOneWidget);
+
+    nucleo.aberta = null;
+    nucleo.encerramentos.add(null);
+    await tester.pump();
+    espera.completeError(ErroDeAcesso.credenciais);
+    await tester.pump();
+
+    expect(find.text('E-mail'), findsOneWidget);
+    expect(find.text('Carregando constelações…'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

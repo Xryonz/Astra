@@ -121,6 +121,25 @@ void main() {
     expect(find.text('Conectado como Pessoa de Teste'), findsNothing);
   });
 
+  testWidgets('depois de entrar a tela mostra as constelações reais da pessoa, na ordem da API', (tester) async {
+    await tester.pumpWidget(const Aplicativo());
+    await aguardar(tester, find.text('E-mail'));
+    await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
+    await aguardar(tester, find.text('Conectado como Pessoa de Teste'));
+    await aguardar(tester, find.text('2 membros · 1 online'));
+
+    expect(find.text('Carregando constelações…'), findsNothing);
+    expect(find.text('Órbita'), findsOneWidget);
+    expect(find.text('sala dos três'), findsOneWidget);
+    expect(find.text('1 membro · 0 online'), findsOneWidget);
+    expect(find.text('Ó'), findsOneWidget);
+    expect(find.text('S'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Órbita')).dy, lessThan(tester.getTopLeft(find.text('sala dos três')).dy));
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
   testWidgets('com o acesso vencido o núcleo renova sozinho e troca o token guardado no cofre', (tester) async {
     final vaga = Platform.environment['ASTRA_MULTI']!;
     await tester.pumpWidget(const Aplicativo());

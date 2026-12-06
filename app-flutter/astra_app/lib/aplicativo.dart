@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:astra_app/src/rust/api/sessao.dart' as nucleo;
-import 'package:astra_app/src/rust/api/sessao.dart' show Usuario;
+import 'package:astra_app/src/rust/api/sessao.dart' show Constelacao, Usuario;
 import 'package:astra_app/tela_de_entrada.dart';
 import 'package:astra_app/tela_inicial.dart';
 import 'package:astra_ui/astra_ui.dart';
@@ -33,6 +33,7 @@ class Aplicativo extends StatefulWidget {
     this.sair = nucleo.sair,
     this.usuarioAtual = nucleo.usuarioAtual,
     this.sessaoEncerrada = nucleo.sessaoEncerrada,
+    this.listarConstelacoes = nucleo.listarConstelacoes,
   });
 
   final Future<Usuario?> Function() restaurar;
@@ -40,6 +41,7 @@ class Aplicativo extends StatefulWidget {
   final Future<void> Function() sair;
   final Usuario? Function() usuarioAtual;
   final Stream<void> Function() sessaoEncerrada;
+  final Future<List<Constelacao>> Function() listarConstelacoes;
 
   @override
   State<Aplicativo> createState() => _AplicativoState();
@@ -98,7 +100,11 @@ class _AplicativoState extends State<Aplicativo> {
         builder: (context, acesso, _) => switch (acesso) {
           Restaurando() => const Center(child: Text('Conectando…', style: Tipos.apoio)),
           Fora() => TelaDeEntrada(entrar: _entrar),
-          Dentro(:final usuario) => TelaInicial(usuario: usuario, sair: _sair),
+          Dentro(:final usuario) => TelaInicial(
+            usuario: usuario,
+            sair: _sair,
+            listarConstelacoes: widget.listarConstelacoes,
+          ),
         },
       ),
     ),

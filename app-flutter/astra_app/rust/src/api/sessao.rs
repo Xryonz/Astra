@@ -132,15 +132,35 @@ pub async fn sair() {
         acesso, renovacao, ..
     }) = anterior
     {
-        tokio::spawn(async move {
-            let _ = enviar(
-                pedido(Method::POST, "/api/auth/logout")
-                    .bearer_auth(acesso)
-                    .json(&json!({ "refreshToken": renovacao })),
-            )
-            .await;
-        });
+        tokio::spawn(revogar_no_servidor(acesso, renovacao));
     }
+}
+
+async fn revogar_no_servidor(acesso: String, renovacao: String) {
+    let Ok(resposta) = pedir_saida(&acesso, &renovacao).await else {
+        return;
+    };
+    if resposta.status() != StatusCode::UNAUTHORIZED {
+        return;
+    }
+    let Ok(resposta) =
+        enviar(pedido(Method::POST, "/api/auth/refresh").bearer_auth(&renovacao)).await
+    else {
+        return;
+    };
+    let Ok(novos) = ler_dados::<Renovacao>(resposta).await else {
+        return;
+    };
+    let _ = pedir_saida(&novos.access_token, &novos.refresh_token).await;
+}
+
+async fn pedir_saida(acesso: &str, renovacao: &str) -> Result<Response, ErroDeAcesso> {
+    enviar(
+        pedido(Method::POST, "/api/auth/logout")
+            .bearer_auth(acesso)
+            .json(&json!({ "refreshToken": renovacao })),
+    )
+    .await
 }
 
 pub async fn atualizar_perfil() -> Result<Usuario, ErroDeAcesso> {
@@ -324,7 +344,35 @@ mod testes {
         r#"{"data":{"user":{"id":"u","username":"pessoa","displayName":"Pessoa Nova"}}}"#;
     const RENOVADOS: &str = r#"{"data":{"accessToken":"novo","refreshToken":"renovacao-nova"}}"#;
     const RECUSADO: &str = r#"{"error":"recusado"}"#;
+    const SAIDA_FEITA: &str = r#"{"message":"Logout realizado"}"#;
     const ATRASO_DA_RENOVACAO: Duration = Duration::from_millis(150);
+    const PAUSA_DE_CONFERENCIA: Duration = Duration::from_millis(100);
+    const ESPERA_ENTRE_CONFERENCIAS: Duration = Duration::from_millis(20);
+    const CONFERENCIAS_ATE_DESISTIR: u32 = 100;
+
+    fn api_de_saida(acesso_aceito: &'static str) -> impl Fn(&Recebido) -> Resposta {
+        move |recebido| match (recebido.caminho.as_str(), recebido.portador()) {
+            ("/api/auth/logout", Some(portador)) if portador == acesso_aceito => {
+                Resposta::com(200, SAIDA_FEITA)
+            }
+            ("/api/auth/refresh", Some("renovacao-velha")) => Resposta::com(200, RENOVADOS),
+            _ => Resposta::com(401, RECUSADO),
+        }
+    }
+
+    fn renovacao_no_corpo(recebido: &Recebido) -> Option<String> {
+        let corpo: serde_json::Value = serde_json::from_str(&recebido.corpo).ok()?;
+        corpo["refreshToken"].as_str().map(str::to_string)
+    }
+
+    async fn esperar_ate(condicao: impl Fn() -> bool) {
+        for _ in 0..CONFERENCIAS_ATE_DESISTIR {
+            if condicao() {
+                return;
+            }
+            tokio::time::sleep(ESPERA_ENTRE_CONFERENCIAS).await;
+        }
+    }
 
     fn api_que_aceita_so_o_acesso_novo(recebido: &Recebido) -> Resposta {
         match (
@@ -557,5 +605,46 @@ mod testes {
         sessao().take();
         assert_eq!(atualizar_perfil().await, Err(ErroDeAcesso::Credenciais));
         assert!(servidor.recebidos().is_empty());
+    }
+
+    #[tokio::test]
+    async fn sair_com_acesso_vencido_renova_e_revoga_o_token_novo() {
+        let (_serie, servidor) = preparar(api_de_saida("novo")).await;
+        sair().await;
+        assert_eq!(usuario_atual(), None);
+        esperar_ate(|| servidor.quantos("POST", "/api/auth/logout") == 2).await;
+        let recebidos = servidor.recebidos();
+        let portadores: Vec<_> = recebidos.iter().map(Recebido::portador).collect();
+        assert_eq!(
+            portadores,
+            [Some("velho"), Some("renovacao-velha"), Some("novo")]
+        );
+        assert_eq!(
+            renovacao_no_corpo(&recebidos[0]).as_deref(),
+            Some("renovacao-velha")
+        );
+        assert_eq!(
+            renovacao_no_corpo(&recebidos[2]).as_deref(),
+            Some("renovacao-nova")
+        );
+    }
+
+    #[tokio::test]
+    async fn sair_com_acesso_valido_manda_um_logout_so() {
+        let (_serie, servidor) = preparar(api_de_saida("velho")).await;
+        sair().await;
+        esperar_ate(|| servidor.quantos("POST", "/api/auth/logout") == 1).await;
+        tokio::time::sleep(PAUSA_DE_CONFERENCIA).await;
+        assert_eq!(servidor.recebidos().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn sair_com_renovacao_recusada_nao_insiste() {
+        let (_serie, servidor) = preparar(api_que_recusa_a_renovacao(401)).await;
+        sair().await;
+        esperar_ate(|| servidor.quantos("POST", "/api/auth/refresh") == 1).await;
+        tokio::time::sleep(PAUSA_DE_CONFERENCIA).await;
+        assert_eq!(servidor.quantos("POST", "/api/auth/logout"), 1);
+        assert_eq!(servidor.quantos("POST", "/api/auth/refresh"), 1);
     }
 }

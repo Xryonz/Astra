@@ -11,6 +11,7 @@ import 'package:integration_test/integration_test.dart';
 
 const _limite = Duration(seconds: 30);
 const _paraVencerOAcesso = Duration(seconds: 4);
+const _paraTerminarASaida = Duration(seconds: 2);
 
 Future<void> aguardar(WidgetTester tester, Finder procurado) async {
   final fim = DateTime.now().add(_limite);
@@ -40,14 +41,13 @@ Future<String> guardadoNoCofre(String vaga) async {
   return (resultado.stdout as String).trim();
 }
 
-Future<int> entrarDeOutroLugar({required String servidor, required String aparelho}) async {
+Future<int> postar(String url, {Map<String, String> cabecalhos = const {}, Object? corpo}) async {
   final cliente = HttpClient();
   try {
-    final pedido = await cliente.postUrl(Uri.parse('$servidor/api/auth/login'));
-    pedido.headers
-      ..contentType = ContentType.json
-      ..set('x-device-id', aparelho);
-    pedido.write(jsonEncode({'email': 'pessoa@exemplo.com', 'password': 'Senha1234'}));
+    final pedido = await cliente.postUrl(Uri.parse(url));
+    pedido.headers.contentType = ContentType.json;
+    cabecalhos.forEach(pedido.headers.set);
+    if (corpo != null) pedido.write(jsonEncode(corpo));
     final resposta = await pedido.close();
     await resposta.drain<void>();
     return resposta.statusCode;
@@ -55,6 +55,15 @@ Future<int> entrarDeOutroLugar({required String servidor, required String aparel
     cliente.close();
   }
 }
+
+Future<int> entrarDeOutroLugar({required String servidor, required String aparelho}) => postar(
+  '$servidor/api/auth/login',
+  cabecalhos: {'x-device-id': aparelho},
+  corpo: {'email': 'pessoa@exemplo.com', 'password': 'Senha1234'},
+);
+
+Future<int> renovarComEsteToken({required String servidor, required String token}) =>
+    postar('$servidor/api/auth/refresh', cabecalhos: {'authorization': 'Bearer $token'});
 
 Future<ErroDeAcesso?> erroAoAtualizarOPerfil() async {
   try {
@@ -154,5 +163,25 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(const Aplicativo());
     await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('sair com o acesso vencido revoga no servidor a renovação que o aparelho tinha', (tester) async {
+    final servidor = Platform.environment['ASTRA_API']!;
+    final vaga = Platform.environment['ASTRA_MULTI']!;
+    await tester.pumpWidget(const Aplicativo());
+    await aguardar(tester, find.text('E-mail'));
+    await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
+    await aguardar(tester, find.text('Conectado como Pessoa de Teste'));
+
+    await tester.runAsync(() => Future<void>.delayed(_paraVencerOAcesso));
+    final guardada = await tester.runAsync(() => guardadoNoCofre(vaga));
+    expect(guardada, isNotEmpty);
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+    await tester.runAsync(() => Future<void>.delayed(_paraTerminarASaida));
+
+    final status = await tester.runAsync(() => renovarComEsteToken(servidor: servidor, token: guardada!));
+    expect(status, 401);
   });
 }

@@ -50,6 +50,12 @@ pub struct Mensagem {
     pub criada_em: String,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct PaginaDeMensagens {
+    pub mensagens: Vec<Mensagem>,
+    pub proxima: Option<String>,
+}
+
 #[derive(Debug, PartialEq)]
 pub enum ErroDeAcesso {
     DadosInvalidos,
@@ -212,8 +218,10 @@ pub(crate) struct MensagemRemota {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct PaginaRemota {
     items: Vec<MensagemRemota>,
+    next_cursor: Option<String>,
 }
 
 impl From<MensagemRemota> for Mensagem {
@@ -324,26 +332,35 @@ pub async fn listar_constelacoes() -> Result<Vec<Constelacao>, ErroDeAcesso> {
 
 const LIMITE_DA_MENSAGEM: usize = 4000;
 
-fn canal_valido(canal: &str) -> bool {
-    !canal.is_empty()
-        && canal
+fn identificador_valido(texto: &str) -> bool {
+    !texto.is_empty()
+        && texto
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
-pub async fn listar_mensagens(canal: String) -> Result<Vec<Mensagem>, ErroDeAcesso> {
-    if !canal_valido(&canal) {
+pub async fn listar_mensagens(
+    canal: String,
+    antes: Option<String>,
+) -> Result<PaginaDeMensagens, ErroDeAcesso> {
+    if !identificador_valido(&canal) || !antes.as_deref().is_none_or(identificador_valido) {
         return Err(ErroDeAcesso::DadosInvalidos);
     }
-    let caminho = format!("/api/channels/{canal}/messages");
+    let caminho = match &antes {
+        Some(cursor) => format!("/api/channels/{canal}/messages?cursor={cursor}"),
+        None => format!("/api/channels/{canal}/messages"),
+    };
     let resposta = autenticada(|acesso| pedido(Method::GET, &caminho).bearer_auth(acesso)).await?;
     let pagina: PaginaRemota = ler_dados(resposta).await?;
-    Ok(pagina.items.into_iter().map(Mensagem::from).collect())
+    Ok(PaginaDeMensagens {
+        mensagens: pagina.items.into_iter().map(Mensagem::from).collect(),
+        proxima: pagina.next_cursor,
+    })
 }
 
 pub async fn enviar_mensagem(canal: String, conteudo: String) -> Result<Mensagem, ErroDeAcesso> {
     let texto = conteudo.trim();
-    if !canal_valido(&canal)
+    if !identificador_valido(&canal)
         || texto.is_empty()
         || texto.encode_utf16().count() > LIMITE_DA_MENSAGEM
     {
@@ -943,7 +960,13 @@ pub(crate) mod testes {
                 criada_em: "2026-12-06T09:01:30.000Z".into(),
             },
         ];
-        assert_eq!(listar_mensagens("ch1".into()).await, Ok(esperadas));
+        assert_eq!(
+            listar_mensagens("ch1".into(), None).await,
+            Ok(PaginaDeMensagens {
+                mensagens: esperadas,
+                proxima: None
+            })
+        );
         let recebidos = servidor.recebidos();
         assert_eq!(recebidos.len(), 1);
         assert_eq!(
@@ -971,9 +994,9 @@ pub(crate) mod testes {
             )
             .await;
         assert_eq!(
-            listar_mensagens("ch1".into())
+            listar_mensagens("ch1".into(), None)
                 .await
-                .map(|lista| lista.len()),
+                .map(|pagina| pagina.mensagens.len()),
             Ok(2)
         );
         assert_eq!(servidor.quantos("GET", "/api/channels/ch1/messages"), 2);
@@ -985,7 +1008,7 @@ pub(crate) mod testes {
         let (_serie, servidor) =
             preparar(|_| Resposta::com(403, r#"{"error":"Acesso negado"}"#)).await;
         assert_eq!(
-            listar_mensagens("ch1".into()).await,
+            listar_mensagens("ch1".into(), None).await,
             Err(ErroDeAcesso::Servidor)
         );
         assert_eq!(servidor.quantos("POST", "/api/auth/refresh"), 0);
@@ -997,7 +1020,7 @@ pub(crate) mod testes {
         let (_serie, servidor) = preparar(api_de_mensagens).await;
         for canal in ["", "a/b", "../servers", "a b", "ch1?limit=50"] {
             assert_eq!(
-                listar_mensagens(canal.into()).await,
+                listar_mensagens(canal.into(), None).await,
                 Err(ErroDeAcesso::DadosInvalidos),
                 "{canal:?}"
             );
@@ -1006,10 +1029,76 @@ pub(crate) mod testes {
     }
 
     #[tokio::test]
+    async fn mensagens_com_cursor_estranho_nem_chegam_ao_servidor() {
+        let (_serie, servidor) = preparar(api_de_mensagens).await;
+        for cursor in ["", "a/b", "a b", "a?b=1", "a&limit=50", "../x", "a=b"] {
+            assert_eq!(
+                listar_mensagens("ch1".into(), Some(cursor.into())).await,
+                Err(ErroDeAcesso::DadosInvalidos),
+                "{cursor:?}"
+            );
+        }
+        assert!(servidor.recebidos().is_empty());
+    }
+
+    #[tokio::test]
+    async fn pagina_com_mais_mensagens_devolve_o_cursor_da_resposta() {
+        let (_serie, _servidor) = preparar(|_| {
+            Resposta::com(
+                200,
+                r#"{"data":{"items":[
+                    {"id":"m1","content":"a","createdAt":"2026-12-06T09:00:00.000Z",
+                     "author":{"username":"pessoa","displayName":null}}
+                ],"nextCursor":"eyJpZCI6Im0xIn0","hasMore":true}}"#,
+            )
+        })
+        .await;
+        let pagina = listar_mensagens("ch1".into(), None).await;
+        assert_eq!(
+            pagina.map(|pagina| pagina.proxima),
+            Ok(Some("eyJpZCI6Im0xIn0".to_owned()))
+        );
+    }
+
+    #[tokio::test]
+    async fn pagina_anterior_pede_o_cursor_na_consulta_e_chega_sem_proxima_no_fim() {
+        let (_serie, servidor) =
+            preparar(
+                |recebido| match (recebido.caminho.as_str(), recebido.portador()) {
+                    ("/api/channels/ch1/messages?cursor=cur_1-x", Some("velho")) => Resposta::com(
+                        200,
+                        r#"{"data":{"items":[
+                        {"id":"m0","content":"antes","createdAt":"2026-12-05T09:00:00.000Z",
+                         "author":{"username":"pessoa","displayName":null}}
+                    ],"nextCursor":null,"hasMore":false}}"#,
+                    ),
+                    _ => Resposta::com(401, RECUSADO),
+                },
+            )
+            .await;
+        let pagina = listar_mensagens("ch1".into(), Some("cur_1-x".into()))
+            .await
+            .unwrap();
+        assert_eq!(
+            pagina
+                .mensagens
+                .iter()
+                .map(|m| m.id.as_str())
+                .collect::<Vec<_>>(),
+            ["m0"]
+        );
+        assert_eq!(pagina.proxima, None);
+        assert_eq!(
+            servidor.quantos("GET", "/api/channels/ch1/messages?cursor=cur_1-x"),
+            1
+        );
+    }
+
+    #[tokio::test]
     async fn mensagens_sem_itens_na_resposta_viram_erro_do_servidor() {
         let (_serie, _servidor) = preparar(|_| Resposta::com(200, r#"{"data":{}}"#)).await;
         assert_eq!(
-            listar_mensagens("ch1".into()).await,
+            listar_mensagens("ch1".into(), None).await,
             Err(ErroDeAcesso::Servidor)
         );
     }

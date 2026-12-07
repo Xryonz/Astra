@@ -4,7 +4,7 @@ import 'package:astra_app/ao_vivo.dart' show AoVivo;
 import 'package:astra_app/conversa.dart' show ColunaDaConversa;
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo;
 import 'package:astra_app/src/rust/api/sessao.dart'
-    show Canal, Constelacao, ErroDeAcesso, GrupoDeCanais, Mensagem, Usuario;
+    show Canal, Constelacao, ErroDeAcesso, GrupoDeCanais, Mensagem, PaginaDeMensagens, Usuario;
 import 'package:astra_app/tela_inicial.dart';
 import 'package:astra_ui/astra_ui.dart' show BarraLateral, Cartao, Espacos, ItemDaBarra, ItemDeLista;
 import 'package:flutter/gestures.dart';
@@ -102,6 +102,7 @@ Constelacao numerada(int i) => Constelacao(id: 'c$i', nome: 'Constelação $i', 
 Widget tela({
   required Future<List<Constelacao>> Function() listar,
   Future<List<Mensagem>> Function({required String canal}) mensagens = semMensagens,
+  Future<PaginaDeMensagens> Function({required String canal, String? antes})? paginas,
   Future<Mensagem> Function({required String canal, required String conteudo}) envio = semEnvio,
   VoidCallback? sair,
   AoVivo aoVivo = semAoVivo,
@@ -115,7 +116,10 @@ Widget tela({
         usuario: pessoa,
         sair: sair ?? () {},
         listarConstelacoes: listar,
-        listarMensagens: mensagens,
+        listarMensagens:
+            paginas ??
+            ({required canal, antes}) =>
+                mensagens(canal: canal).then((lista) => PaginaDeMensagens(mensagens: lista))..ignore(),
         enviarMensagem: envio,
         aoVivo: aoVivo,
       ),
@@ -422,7 +426,7 @@ void main() {
           usuario: pessoa,
           sair: () {},
           listarConstelacoes: () async => muitas,
-          listarMensagens: semMensagens,
+          listarMensagens: ({required canal, antes}) async => const PaginaDeMensagens(mensagens: []),
           enviarMensagem: semEnvio,
           aoVivo: semAoVivo,
         ),
@@ -673,6 +677,28 @@ void main() {
     expect(tituloDaConversa('prosa'), findsNothing);
     expect(find.text('texto de chB'), findsOneWidget);
     expect(find.text('texto de chA'), findsNothing);
+  });
+
+  testWidgets('a conversa pede a página anterior do próprio canal com o cursor que recebeu', (tester) async {
+    final pedidos = <(String, String?)>[];
+    await tester.pumpWidget(
+      tela(
+        listar: () async => [dupla],
+        paginas: ({required canal, antes}) async {
+          pedidos.add((canal, antes));
+          return antes == null
+              ? PaginaDeMensagens(mensagens: [fala('2', 'Ana', 'recente')], proxima: 'cursor-1')
+              : PaginaDeMensagens(mensagens: [fala('1', 'Ana', 'antiga')]);
+        },
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('# avisos'));
+    await tester.pumpAndSettle();
+
+    expect(pedidos, [('chB', null), ('chB', 'cursor-1')]);
+    expect(find.text('antiga'), findsOneWidget);
+    expect(find.text('recente'), findsOneWidget);
   });
 
   testWidgets('enviar na conversa aberta manda o id do canal e o texto, e a mensagem aparece na conversa', (

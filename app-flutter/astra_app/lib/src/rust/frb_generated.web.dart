@@ -87,6 +87,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Usuario? dco_decode_opt_box_autoadd_usuario(dynamic raw);
 
   @protected
+  PaginaDeMensagens dco_decode_pagina_de_mensagens(dynamic raw);
+
+  @protected
   int dco_decode_u_32(dynamic raw);
 
   @protected
@@ -163,6 +166,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Usuario? sse_decode_opt_box_autoadd_usuario(SseDeserializer deserializer);
+
+  @protected
+  PaginaDeMensagens sse_decode_pagina_de_mensagens(
+    SseDeserializer deserializer,
+  );
 
   @protected
   int sse_decode_u_32(SseDeserializer deserializer);
@@ -257,6 +265,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_usuario(
     Usuario? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pagina_de_mensagens(
+    PaginaDeMensagens self,
     SseSerializer serializer,
   );
 

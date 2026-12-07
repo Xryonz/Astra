@@ -322,11 +322,13 @@ fn wire__crate__api__sessao__listar_mensagens_impl(
             let mut deserializer =
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_canal = <String>::sse_decode(&mut deserializer);
+            let api_antes = <Option<String>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, crate::api::sessao::ErroDeAcesso>(
                     (move || async move {
-                        let output_ok = crate::api::sessao::listar_mensagens(api_canal).await?;
+                        let output_ok =
+                            crate::api::sessao::listar_mensagens(api_canal, api_antes).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -730,6 +732,18 @@ impl SseDecode for Option<crate::api::sessao::Usuario> {
     }
 }
 
+impl SseDecode for crate::api::sessao::PaginaDeMensagens {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_mensagens = <Vec<crate::api::sessao::Mensagem>>::sse_decode(deserializer);
+        let mut var_proxima = <Option<String>>::sse_decode(deserializer);
+        return crate::api::sessao::PaginaDeMensagens {
+            mensagens: var_mensagens,
+            proxima: var_proxima,
+        };
+    }
+}
+
 impl SseDecode for u32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -927,6 +941,27 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::ao_vivo::MensagemAoVivo>
     for crate::api::ao_vivo::MensagemAoVivo
 {
     fn into_into_dart(self) -> crate::api::ao_vivo::MensagemAoVivo {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::sessao::PaginaDeMensagens {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.mensagens.into_into_dart().into_dart(),
+            self.proxima.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::sessao::PaginaDeMensagens
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::sessao::PaginaDeMensagens>
+    for crate::api::sessao::PaginaDeMensagens
+{
+    fn into_into_dart(self) -> crate::api::sessao::PaginaDeMensagens {
         self
     }
 }
@@ -1129,6 +1164,14 @@ impl SseEncode for Option<crate::api::sessao::Usuario> {
         if let Some(value) = self {
             <crate::api::sessao::Usuario>::sse_encode(value, serializer);
         }
+    }
+}
+
+impl SseEncode for crate::api::sessao::PaginaDeMensagens {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Vec<crate::api::sessao::Mensagem>>::sse_encode(self.mensagens, serializer);
+        <Option<String>>::sse_encode(self.proxima, serializer);
     }
 }
 

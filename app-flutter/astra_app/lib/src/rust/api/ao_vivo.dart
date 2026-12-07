@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'sessao.dart';
 
-// These functions are ignored because they are not marked as `pub`: `conexao`, `endereco_do_socket`, `enviar`, `interpretar_abertura`, `interpretar_evento`, `interpretar`, `manter`, `quadro_de_conexao`, `quadro_de_evento`, `receber`, `recuperar`, `sincronizar`, `tarefa`
+// These functions are ignored because they are not marked as `pub`: `conexao`, `endereco_do_socket`, `enviar`, `interpretar_abertura`, `interpretar_evento`, `interpretar`, `manter`, `quadro_de_conexao`, `quadro_de_evento`, `receber`, `recuar`, `recuperar`, `sincronizar`, `tarefa`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AberturaRemota`, `Fim`, `Laco`, `NovaMensagemRemota`, `Quadro`, `Tempos`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`
 

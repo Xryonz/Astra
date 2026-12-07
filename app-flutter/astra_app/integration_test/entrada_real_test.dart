@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:astra_app/aplicativo.dart';
+import 'package:astra_app/conversa.dart' show ColunaDaConversa;
 import 'package:astra_app/src/rust/api/sessao.dart';
 import 'package:astra_app/src/rust/frb_generated.dart';
 import 'package:astra_app/tela_de_entrada.dart';
@@ -246,7 +247,7 @@ void main() {
     final geral = constelacoes!.first.grupos
         .expand((grupo) => grupo.canais)
         .firstWhere((canal) => canal.nome == 'geral');
-    final lidas = await tester.runAsync(() => listarMensagens(canal: geral.id));
+    final lidas = (await tester.runAsync(() => listarMensagens(canal: geral.id)))?.mensagens;
     final recusa = await tester.runAsync(() => erroAoListarMensagens('canal-fechado'));
 
     expect(lidas!.map((mensagem) => (mensagem.autor, mensagem.conteudo)), [
@@ -284,6 +285,38 @@ void main() {
     ];
     expect(alturas, orderedEquals([...alturas]..sort()));
     expect(alturas.toSet().length, 3);
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('rolando para cima a conversa traz as páginas anteriores do servidor sem repetir nem pular nenhuma', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const Aplicativo());
+    await aguardar(tester, find.text('E-mail'));
+    await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
+    await aguardar(tester, find.text('# avisos'));
+
+    await tester.tap(find.text('# avisos'));
+    await aguardar(tester, find.text('aviso 69'));
+    expect(find.text('aviso 0'), findsNothing);
+
+    final lista = find.descendant(of: find.byType(ColunaDaConversa), matching: find.byType(CustomScrollView));
+    final vistas = <String>{};
+    for (var volta = 0; volta < 80 && !vistas.contains('aviso 0'); volta++) {
+      final naTela = tester
+          .widgetList<Text>(find.byType(Text))
+          .map((texto) => texto.data ?? '')
+          .where((texto) => texto.startsWith('aviso '))
+          .toList();
+      expect(naTela.toSet().length, naTela.length, reason: 'repetida na tela: $naTela');
+      vistas.addAll(naTela);
+      await tester.drag(lista, const Offset(0, 300));
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    expect(vistas, {for (var i = 0; i < 70; i++) 'aviso $i'});
 
     await tester.tap(find.text('Sair'));
     await aguardar(tester, find.text('E-mail'));
@@ -376,7 +409,7 @@ void main() {
     final geral = constelacoes!.first.grupos
         .expand((grupo) => grupo.canais)
         .firstWhere((canal) => canal.nome == 'geral');
-    final lidas = await tester.runAsync(() => listarMensagens(canal: geral.id));
+    final lidas = (await tester.runAsync(() => listarMensagens(canal: geral.id)))?.mensagens;
     expect((lidas!.last.autor, lidas.last.conteudo), ('Pessoa de Teste', texto));
     expect(lidas.length, 4);
 

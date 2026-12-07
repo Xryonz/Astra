@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:astra_app/ao_vivo.dart';
 import 'package:astra_app/src/rust/api/sessao.dart' as nucleo;
-import 'package:astra_app/src/rust/api/sessao.dart' show Constelacao, Mensagem, Usuario;
+import 'package:astra_app/src/rust/api/sessao.dart' show Constelacao, Mensagem, PaginaDeMensagens, Usuario;
 import 'package:astra_app/tela_de_entrada.dart';
 import 'package:astra_app/tela_inicial.dart';
 import 'package:astra_ui/astra_ui.dart';
@@ -46,7 +46,7 @@ class Aplicativo extends StatefulWidget {
   final Usuario? Function() usuarioAtual;
   final Stream<void> Function() sessaoEncerrada;
   final Future<List<Constelacao>> Function() listarConstelacoes;
-  final Future<List<Mensagem>> Function({required String canal}) listarMensagens;
+  final Future<PaginaDeMensagens> Function({required String canal, String? antes}) listarMensagens;
   final Future<Mensagem> Function({required String canal, required String conteudo}) enviarMensagem;
   final AoVivo aoVivo;
 

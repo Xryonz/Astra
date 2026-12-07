@@ -5,7 +5,8 @@ import 'package:astra_app/ao_vivo.dart';
 import 'package:astra_app/conversa.dart';
 import 'package:astra_app/falha.dart';
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo;
-import 'package:astra_app/src/rust/api/sessao.dart' show Canal, Constelacao, GrupoDeCanais, Mensagem, Usuario;
+import 'package:astra_app/src/rust/api/sessao.dart'
+    show Canal, Constelacao, GrupoDeCanais, Mensagem, PaginaDeMensagens, Usuario;
 import 'package:astra_ui/astra_ui.dart';
 import 'package:flutter/widgets.dart';
 
@@ -30,7 +31,7 @@ class TelaInicial extends StatefulWidget {
   final Usuario usuario;
   final VoidCallback sair;
   final Future<List<Constelacao>> Function() listarConstelacoes;
-  final Future<List<Mensagem>> Function({required String canal}) listarMensagens;
+  final Future<PaginaDeMensagens> Function({required String canal, String? antes}) listarMensagens;
   final Future<Mensagem> Function({required String canal, required String conteudo}) enviarMensagem;
   final AoVivo aoVivo;
 
@@ -42,7 +43,7 @@ class _TelaInicialState extends State<TelaInicial> {
   late Future<List<Constelacao>> _constelacoes = widget.listarConstelacoes();
   String? _escolhida;
   Canal? _canal;
-  Future<List<Mensagem>>? _mensagens;
+  Future<PaginaDeMensagens>? _mensagens;
   final _novas = StreamController<MensagemAoVivo>.broadcast();
   late final StreamSubscription<MensagemAoVivo> _assinatura;
 
@@ -137,6 +138,7 @@ class _TelaInicialState extends State<TelaInicial> {
                             canal: canal.id,
                             nome: canal.nome,
                             mensagens: mensagens,
+                            anteriores: (cursor) => widget.listarMensagens(canal: canal.id, antes: cursor),
                             aoVivo: _novas.stream,
                             tentarDeNovo: () => _recarregarMensagens(canal),
                             enviar: (texto) => widget.enviarMensagem(canal: canal.id, conteudo: texto),

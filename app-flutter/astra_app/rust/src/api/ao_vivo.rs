@@ -258,10 +258,10 @@ impl<E: Fn(MensagemAoVivo) + Send + Sync + 'static> Laco<E> {
     fn recuperar(&self, canal: String) {
         let emitir = Arc::clone(&self.emitir);
         tokio::spawn(async move {
-            let Ok(mensagens) = listar_mensagens(canal.clone()).await else {
+            let Ok(pagina) = listar_mensagens(canal.clone(), None).await else {
                 return;
             };
-            for mensagem in mensagens {
+            for mensagem in pagina.mensagens {
                 emitir(MensagemAoVivo {
                     canal: canal.clone(),
                     mensagem,

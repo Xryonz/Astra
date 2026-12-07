@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:astra_app/conversa.dart';
 import 'package:astra_app/falha.dart' show Falha;
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo;
-import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso, Mensagem;
+import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso, Mensagem, PaginaDeMensagens;
 import 'package:astra_ui/astra_ui.dart' show Cartao, CaixaDeMensagem, CartaoDeMensagem, Cores, Espacos;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -19,8 +19,13 @@ DateTime hojeAs(int hora, int minuto) {
 
 Future<Mensagem> semEnvio(String texto) => throw StateError('enviou "$texto" sem ninguém esperar');
 
+Future<PaginaDeMensagens> semAnteriores(String cursor) =>
+    throw StateError('pediu a página depois de "$cursor" sem ninguém esperar');
+
 Widget conversa(
   Future<List<Mensagem>> mensagens, {
+  String? proxima,
+  Future<PaginaDeMensagens> Function(String cursor) anteriores = semAnteriores,
   VoidCallback? tentarDeNovo,
   Future<Mensagem> Function(String texto) enviar = semEnvio,
   Stream<MensagemAoVivo> aoVivo = const Stream.empty(),
@@ -36,7 +41,8 @@ Widget conversa(
         child: ColunaDaConversa(
           canal: 'c1',
           nome: 'geral',
-          mensagens: mensagens,
+          mensagens: mensagens.then((lista) => PaginaDeMensagens(mensagens: lista, proxima: proxima))..ignore(),
+          anteriores: anteriores,
           aoVivo: aoVivo,
           tentarDeNovo: tentarDeNovo ?? () {},
           enviar: enviar,
@@ -137,7 +143,7 @@ void main() {
       expect(find.text('mensagem 59'), findsOneWidget);
       expect(find.text('mensagem 0'), findsNothing);
 
-      await tester.drag(find.byType(ListView), const Offset(0, 6000));
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 6000));
       await tester.pumpAndSettle();
 
       expect(find.text('mensagem 0'), findsOneWidget);
@@ -228,7 +234,8 @@ void main() {
                 child: ColunaDaConversa(
                   canal: 'c1',
                   nome: 'um canal com um nome que não cabe em duzentos pontos de largura',
-                  mensagens: Future.value(const []),
+                  mensagens: Future.value(const PaginaDeMensagens(mensagens: [])),
+                  anteriores: semAnteriores,
                   aoVivo: const Stream.empty(),
                   tentarDeNovo: () {},
                   enviar: semEnvio,
@@ -433,6 +440,395 @@ void main() {
       await tester.pumpWidget(const SizedBox());
 
       expect(chegadas.hasListener, isFalse);
+    });
+  });
+
+  group('mensagens anteriores', () {
+    Finder cartaoDe(String texto) => find.ancestor(of: find.text(texto), matching: find.byType(CartaoDeMensagem));
+
+    List<Mensagem> numeradas(int quantas, {String prefixo = 'mensagem'}) => [
+      for (var i = 0; i < quantas; i++) fala('$prefixo$i', 'Ana', '$prefixo $i', hojeAs(9, 0)),
+    ];
+
+    testWidgets('com a primeira página curta e mais para trás, pede a anterior sozinha e a põe acima', (tester) async {
+      final pedidos = <String>[];
+      await tester.pumpWidget(
+        conversa(
+          Future.value([fala('5', 'Ana', 'recente', hojeAs(9, 0))]),
+          proxima: 'p1',
+          anteriores: (cursor) async {
+            pedidos.add(cursor);
+            return PaginaDeMensagens(mensagens: [fala('4', 'Beto', 'antiga', hojeAs(8, 0))]);
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(pedidos, ['p1']);
+      expect(tester.getTopLeft(cartaoDe('antiga')).dy, lessThan(tester.getTopLeft(cartaoDe('recente')).dy));
+    });
+
+    testWidgets('cada página pede o cursor da anterior e para quando o servidor não manda mais', (tester) async {
+      final pedidos = <String>[];
+      await tester.pumpWidget(
+        conversa(
+          Future.value([fala('5', 'Ana', 'terceira', hojeAs(9, 0))]),
+          proxima: 'p1',
+          anteriores: (cursor) async {
+            pedidos.add(cursor);
+            return switch (cursor) {
+              'p1' => PaginaDeMensagens(mensagens: [fala('4', 'Beto', 'segunda', hojeAs(8, 0))], proxima: 'p2'),
+              _ => PaginaDeMensagens(mensagens: [fala('3', 'Ana', 'primeira', hojeAs(7, 0))]),
+            };
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(pedidos, ['p1', 'p2']);
+      final alturas = ['primeira', 'segunda', 'terceira'].map((texto) => tester.getTopLeft(cartaoDe(texto)).dy);
+      expect(alturas, orderedEquals([...alturas]..sort()));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('sem cursor na primeira página nunca pede nada, nem rolando até o topo', (tester) async {
+      final pedidos = <String>[];
+      await tester.pumpWidget(
+        conversa(
+          Future.value(numeradas(60)),
+          anteriores: (cursor) async {
+            pedidos.add(cursor);
+            return const PaginaDeMensagens(mensagens: []);
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 9000));
+      await tester.pumpAndSettle();
+
+      expect(pedidos, isEmpty);
+      expect(find.text('Carregando mensagens anteriores…'), findsNothing);
+    });
+
+    testWidgets('numa lista longa só pede ao chegar perto do topo e avisa enquanto carrega', (tester) async {
+      final espera = Completer<PaginaDeMensagens>();
+      final pedidos = <String>[];
+      await tester.pumpWidget(
+        conversa(
+          Future.value(numeradas(60)),
+          proxima: 'p1',
+          anteriores: (cursor) {
+            pedidos.add(cursor);
+            return espera.future;
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(pedidos, isEmpty);
+
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 9000));
+      await tester.pump();
+      await tester.pump();
+
+      expect(pedidos, ['p1']);
+      expect(find.text('Carregando mensagens anteriores…'), findsOneWidget);
+
+      espera.complete(PaginaDeMensagens(mensagens: numeradas(3, prefixo: 'antiga')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Carregando mensagens anteriores…'), findsNothing);
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 9000));
+      await tester.pumpAndSettle();
+      expect(find.text('antiga 0'), findsOneWidget);
+    });
+
+    testWidgets('o pedido sai ao chegar a 400 dp do topo, antes de a mais antiga aparecer', (tester) async {
+      final pedidos = <String>[];
+      final uniformes = [
+        for (var i = 0; i < 60; i++) Mensagem(id: 'u$i', autor: 'Ana', conteudo: 'linha $i', criadaEm: 'sem data'),
+      ];
+      await tester.pumpWidget(
+        conversa(
+          Future.value(uniformes),
+          proxima: 'p1',
+          anteriores: (cursor) async {
+            pedidos.add(cursor);
+            return const PaginaDeMensagens(mensagens: []);
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      for (var passo = 0; passo < 100 && pedidos.isEmpty; passo++) {
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, 150));
+        await tester.pump();
+      }
+
+      expect(pedidos, ['p1']);
+      expect(find.text('linha 0'), findsNothing);
+    });
+
+    testWidgets('só um pedido por vez mesmo com a rolagem se mexendo', (tester) async {
+      final espera = Completer<PaginaDeMensagens>();
+      var pedidos = 0;
+      await tester.pumpWidget(
+        conversa(
+          Future.value(numeradas(60)),
+          proxima: 'p1',
+          anteriores: (cursor) {
+            pedidos++;
+            return espera.future;
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 9000));
+      await tester.pump();
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
+      await tester.pump();
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 300));
+      await tester.pump();
+
+      expect(pedidos, 1);
+    });
+
+    testWidgets('falha ao pedir mostra o motivo no topo, não insiste sozinha e Tentar de novo repete', (tester) async {
+      var pedidos = 0;
+      await tester.pumpWidget(
+        conversa(
+          Future.value([fala('5', 'Ana', 'recente', hojeAs(9, 0))]),
+          proxima: 'p1',
+          anteriores: (cursor) async {
+            pedidos++;
+            if (pedidos == 1) throw ErroDeAcesso.semConexao;
+            return PaginaDeMensagens(mensagens: [fala('4', 'Beto', 'antiga', hojeAs(8, 0))]);
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      expect(pedidos, 1);
+      expect(find.text('Não foi possível alcançar o servidor. Confira a conexão e tente de novo.'), findsOneWidget);
+      expect(find.text('recente'), findsOneWidget);
+
+      await tester.tap(find.text('Tentar de novo'));
+      await tester.pumpAndSettle();
+
+      expect(pedidos, 2);
+      expect(find.byType(Falha), findsNothing);
+      expect(find.text('antiga'), findsOneWidget);
+    });
+
+    testWidgets('sair da conversa no meio do pedido não derruba nada, com página ou com falha', (tester) async {
+      for (final falha in [false, true]) {
+        final espera = Completer<PaginaDeMensagens>();
+        await tester.pumpWidget(
+          conversa(
+            Future.value([fala('5', 'Ana', 'recente', hojeAs(9, 0))]),
+            proxima: 'p1',
+            anteriores: (cursor) => espera.future,
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        await tester.pumpWidget(const SizedBox());
+        if (falha) {
+          espera.completeError(ErroDeAcesso.semConexao);
+        } else {
+          espera.complete(const PaginaDeMensagens(mensagens: []));
+        }
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull, reason: 'falha=$falha');
+      }
+    });
+
+    testWidgets('numa lista longa a falha também não insiste sozinha', (tester) async {
+      var pedidos = 0;
+      await tester.pumpWidget(
+        conversa(
+          Future.value(numeradas(60)),
+          proxima: 'p1',
+          anteriores: (cursor) async {
+            pedidos++;
+            throw ErroDeAcesso.semConexao;
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 9000));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      expect(pedidos, 1);
+      expect(find.byType(Falha), findsOneWidget);
+    });
+
+    testWidgets('mensagem que vem de novo na página anterior não aparece duas vezes', (tester) async {
+      final repetida = fala('5', 'Ana', 'repetida', hojeAs(9, 0));
+      await tester.pumpWidget(
+        conversa(
+          Future.value([repetida]),
+          proxima: 'p1',
+          anteriores: (cursor) async =>
+              PaginaDeMensagens(mensagens: [fala('4', 'Beto', 'antiga', hojeAs(8, 0)), repetida]),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('repetida'), findsOneWidget);
+      expect(find.text('antiga'), findsOneWidget);
+    });
+
+    testWidgets('o dia só aparece uma vez mesmo que as páginas o dividam', (tester) async {
+      final ontem = DateTime.now().subtract(const Duration(days: 1));
+      await tester.pumpWidget(
+        conversa(
+          Future.value([fala('9', 'Ana', 'de hoje', hojeAs(9, 0))]),
+          proxima: 'p1',
+          anteriores: (cursor) async => PaginaDeMensagens(
+            mensagens: [
+              fala('7', 'Beto', 'ontem cedo', DateTime(ontem.year, ontem.month, ontem.day, 8)),
+              fala('8', 'Beto', 'ontem tarde', DateTime(ontem.year, ontem.month, ontem.day, 18)),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('ontem'), findsOneWidget);
+      expect(find.text('hoje'), findsOneWidget);
+    });
+  });
+
+  group('rolagem com mensagem ao vivo', () {
+    late StreamController<MensagemAoVivo> chegadas;
+
+    setUp(() => chegadas = StreamController<MensagemAoVivo>());
+    tearDown(() => chegadas.close());
+
+    List<Mensagem> muitas() => [
+      for (var i = 0; i < 60; i++) fala('$i', 'Ana', 'mensagem $i ${'linha ' * (i % 4)}', hojeAs(9, 0)),
+    ];
+
+    void chega(String id) =>
+        chegadas.add(MensagemAoVivo(canal: 'c1', mensagem: fala(id, 'Beto', 'viva $id', hojeAs(9, 5))));
+
+    final lista = find.byType(CustomScrollView);
+
+    Finder cartaoDe(String texto) => find.ancestor(of: find.text(texto), matching: find.byType(CartaoDeMensagem));
+
+    Future<void> abrirRoladaParaCima(WidgetTester tester) async {
+      await tester.pumpWidget(conversa(Future.value(muitas()), aoVivo: chegadas.stream));
+      await tester.pumpAndSettle();
+      await tester.drag(lista, const Offset(0, 1500));
+      await tester.pumpAndSettle();
+    }
+
+    Finder umVisivel() => find.byWidgetPredicate(
+      (widget) =>
+          widget is Text && (widget.data ?? '').startsWith('mensagem ') && !widget.data!.startsWith('mensagem 5'),
+    );
+
+    testWidgets('com a lista rolada para cima o que se lê não se mexe quando chega mensagem', (tester) async {
+      await abrirRoladaParaCima(tester);
+      final alvo = umVisivel().first;
+      final antes = tester.getTopLeft(alvo).dy;
+      final texto = tester.widget<Text>(alvo).data;
+
+      chega('v1');
+      chega('v2');
+      chega('v3');
+      await tester.pumpAndSettle();
+
+      expect(find.text(texto!), findsOneWidget);
+      expect(tester.getTopLeft(find.text(texto)).dy, closeTo(antes, 0.01));
+    });
+
+    testWidgets('mensagem que já está na lista não se repete ao chegar ao vivo com a lista rolada para cima', (
+      tester,
+    ) async {
+      await abrirRoladaParaCima(tester);
+      chegadas.add(MensagemAoVivo(canal: 'c1', mensagem: muitas().last));
+      chega('v1');
+      await tester.pumpAndSettle();
+
+      await tester.drag(lista, const Offset(0, -9000));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('mensagem 59'), findsOneWidget);
+      expect(find.text('viva v1'), findsOneWidget);
+    });
+
+    testWidgets('ao voltar ao fim as que chegaram estão lá, na ordem, coladas no fim', (tester) async {
+      await abrirRoladaParaCima(tester);
+      chega('v1');
+      chega('v2');
+      await tester.pumpAndSettle();
+
+      await tester.drag(lista, const Offset(0, -9000));
+      await tester.pumpAndSettle();
+
+      final caixa = tester.getRect(find.byType(Cartao).first);
+      expect(find.text('viva v1'), findsOneWidget);
+      expect(tester.getTopLeft(cartaoDe('viva v1')).dy, lessThan(tester.getTopLeft(cartaoDe('viva v2')).dy));
+      expect(tester.getRect(cartaoDe('viva v2')).bottom, lessThanOrEqualTo(caixa.bottom));
+      expect(tester.getRect(cartaoDe('viva v2')).bottom, greaterThan(caixa.bottom - 30));
+      expect(find.text('hoje'), findsNothing);
+    });
+
+    testWidgets('quem está no fim continua no fim: a mensagem que chega aparece sem rolar', (tester) async {
+      await tester.pumpWidget(conversa(Future.value(muitas()), aoVivo: chegadas.stream));
+      await tester.pumpAndSettle();
+
+      chega('v1');
+      await tester.pumpAndSettle();
+      chega('v2');
+      await tester.pumpAndSettle();
+
+      final caixa = tester.getRect(find.byType(Cartao).first);
+      expect(find.text('viva v2'), findsOneWidget);
+      expect(tester.getRect(cartaoDe('viva v2')).bottom, lessThanOrEqualTo(caixa.bottom));
+      expect(tester.getRect(cartaoDe('viva v2')).bottom, greaterThan(caixa.bottom - 30));
+    });
+
+    testWidgets('depois de ler o histórico e voltar ao fim, a próxima também aparece sem rolar', (tester) async {
+      await abrirRoladaParaCima(tester);
+      chega('v1');
+      await tester.pumpAndSettle();
+      await tester.drag(lista, const Offset(0, -9000));
+      await tester.pumpAndSettle();
+
+      chega('v2');
+      await tester.pumpAndSettle();
+
+      final caixa = tester.getRect(find.byType(Cartao).first);
+      expect(find.text('viva v2'), findsOneWidget);
+      expect(tester.getRect(cartaoDe('viva v2')).bottom, lessThanOrEqualTo(caixa.bottom));
+      expect(tester.getRect(cartaoDe('viva v2')).bottom, greaterThan(caixa.bottom - 30));
+    });
+
+    testWidgets('numa conversa curta a lista não rola e nenhuma mensagem some', (tester) async {
+      await tester.pumpWidget(
+        conversa(Future.value([fala('1', 'Ana', 'primeira', hojeAs(9, 0))]), aoVivo: chegadas.stream),
+      );
+      await tester.pumpAndSettle();
+      chega('v1');
+      chega('v2');
+      await tester.pumpAndSettle();
+
+      await tester.drag(lista, const Offset(0, 300));
+      await tester.pumpAndSettle();
+      await tester.drag(lista, const Offset(0, -300));
+      await tester.pumpAndSettle();
+
+      for (final texto in ['primeira', 'viva v1', 'viva v2']) {
+        expect(find.text(texto), findsOneWidget, reason: texto);
+      }
     });
   });
 
@@ -666,7 +1062,7 @@ void main() {
         conversa(Future.value(muitas), enviar: (texto) async => fala('99', 'Pessoa', texto, hojeAs(9, 5))),
       );
       await tester.pump();
-      await tester.drag(find.byType(ListView), const Offset(0, 6000));
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 6000));
       await tester.pumpAndSettle();
       expect(find.text('mensagem 59'), findsNothing);
 

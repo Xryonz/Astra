@@ -101,7 +101,10 @@ abstract class RustLibApi extends BaseApi {
 
   Future<List<Constelacao>> crateApiSessaoListarConstelacoes();
 
-  Future<List<Mensagem>> crateApiSessaoListarMensagens({required String canal});
+  Future<PaginaDeMensagens> crateApiSessaoListarMensagens({
+    required String canal,
+    String? antes,
+  });
 
   void crateApiAoVivoPararAoVivo();
 
@@ -337,14 +340,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
-  Future<List<Mensagem>> crateApiSessaoListarMensagens({
+  Future<PaginaDeMensagens> crateApiSessaoListarMensagens({
     required String canal,
+    String? antes,
   }) {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(canal, serializer);
+          sse_encode_opt_String(antes, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -353,11 +358,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           );
         },
         codec: SseCodec(
-          decodeSuccessData: sse_decode_list_mensagem,
+          decodeSuccessData: sse_decode_pagina_de_mensagens,
           decodeErrorData: sse_decode_erro_de_acesso,
         ),
         constMeta: kCrateApiSessaoListarMensagensConstMeta,
-        argValues: [canal],
+        argValues: [canal, antes],
         apiImpl: this,
       ),
     );
@@ -365,7 +370,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiSessaoListarMensagensConstMeta => const TaskConstMeta(
     debugName: "listar_mensagens",
-    argNames: ["canal"],
+    argNames: ["canal", "antes"],
   );
 
   @override
@@ -662,6 +667,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PaginaDeMensagens dco_decode_pagina_de_mensagens(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2) throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return PaginaDeMensagens(
+      mensagens: dco_decode_list_mensagem(arr[0]),
+      proxima: dco_decode_opt_String(arr[1]),
+    );
+  }
+
+  @protected
   int dco_decode_u_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as int;
@@ -880,6 +896,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     } else {
       return null;
     }
+  }
+
+  @protected
+  PaginaDeMensagens sse_decode_pagina_de_mensagens(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_mensagens = sse_decode_list_mensagem(deserializer);
+    var var_proxima = sse_decode_opt_String(deserializer);
+    return PaginaDeMensagens(mensagens: var_mensagens, proxima: var_proxima);
   }
 
   @protected
@@ -1105,6 +1131,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     if (self != null) {
       sse_encode_box_autoadd_usuario(self, serializer);
     }
+  }
+
+  @protected
+  void sse_encode_pagina_de_mensagens(
+    PaginaDeMensagens self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_list_mensagem(self.mensagens, serializer);
+    sse_encode_opt_String(self.proxima, serializer);
   }
 
   @protected

@@ -510,6 +510,10 @@ fun main(args: Array<String>) {
     Arranque.marcar("instância única garantida")
     startKoin { modules(appModule) }
     Arranque.marcar("Koin de pé")
+    val sessao = thread(isDaemon = true, name = "astra-sessao") {
+        GlobalContext.get().get<SessionStore>().load()
+        Arranque.marcar("sessão lida")
+    }
     thread(isDaemon = true, name = "astra-diagnostico") {
         writeDiagnostics()
         Arranque.marcar("diagnóstico escrito")
@@ -519,6 +523,7 @@ fun main(args: Array<String>) {
         Arranque.marcar("despedida registrada")
     }
     identidade.join(PRAZO_DA_IDENTIDADE_MS)
+    sessao.join()
     Arranque.marcar("entrando na composição")
     application {
         marcoDoArranque("composição iniciada")

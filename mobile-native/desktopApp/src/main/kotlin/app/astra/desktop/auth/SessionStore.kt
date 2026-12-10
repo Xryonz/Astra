@@ -8,6 +8,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.nio.file.attribute.PosixFilePermissions
 import java.util.Properties
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -25,12 +26,22 @@ data class Session(
 class SessionStore {
     private val dir: File = run {
         val appData = System.getenv("APPDATA")
-        val base = if (appData != null) File(appData, "Astra") else File(System.getProperty("user.home"), ".astra")
+        val home = System.getProperty("user.home")
+        val base = when {
+            appData != null -> File(appData, "Astra")
+            Platform.isLinux() -> {
+                val dados = System.getenv("XDG_DATA_HOME")?.takeIf { it.isNotBlank() } ?: "$home/.local/share"
+                File(dados, "astra")
+            }
+            else -> File(home, ".astra")
+        }
         val slot = Multi.slot
         if (slot != null) File("${base.path}-teste$slot") else base
     }
     private val file = File(dir, "session.bin")
     private val legacyFile = File(dir, "session.properties")
+    private val cofre: CofreDoSistema? =
+        if (Platform.isLinux()) CofreDoSistema(Multi.slot?.let { "teste$it" } ?: "principal") else null
 
     private val lock = Any()
 
@@ -69,9 +80,13 @@ class SessionStore {
                 val out = ByteArrayOutputStream()
                 p.store(out, "Astra session")
                 val plain = out.toByteArray()
+                if (cofre?.guardar(plain) == true) {
+                    file.delete()
+                    return@runCatching
+                }
                 val cipher = if (Platform.isWindows()) Crypt32Util.cryptProtectData(plain) else plain
                 val tmp = File(dir, "session.bin.tmp")
-                tmp.writeBytes(cipher)
+                gravarSomenteParaODono(tmp, cipher)
                 Files.move(
                     tmp.toPath(), file.toPath(),
                     StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE,
@@ -84,6 +99,7 @@ class SessionStore {
         synchronized(lock) {
             cache = null
             loaded = true
+            cofre?.apagar()
             file.delete()
             legacyFile.delete()
         }
@@ -96,10 +112,20 @@ class SessionStore {
         }
     }
 
+    private fun gravarSomenteParaODono(destino: File, bytes: ByteArray) {
+        if (!Platform.isWindows()) {
+            Files.deleteIfExists(destino.toPath())
+            val soDoDono = PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"))
+            Files.createFile(destino.toPath(), soDoDono)
+        }
+        destino.writeBytes(bytes)
+    }
+
     private fun readDisk(): Session? {
-        if (!file.exists()) return null
+        val doCofre = if (file.exists()) null else cofre?.ler()
+        if (doCofre == null && !file.exists()) return null
         return runCatching {
-            val raw = file.readBytes()
+            val raw = doCofre ?: file.readBytes()
             val plain = if (Platform.isWindows()) Crypt32Util.cryptUnprotectData(raw) else raw
             val p = Properties().apply { load(ByteArrayInputStream(plain)) }
             Session(

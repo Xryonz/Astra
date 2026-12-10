@@ -23,6 +23,8 @@ abstract final class Cores {
   static const perigoFraco = Color(0x14E07A7A);
   static const perigoFracoSobre = Color(0x1FE07A7A);
   static const veu = Color(0xB8040404);
+  static const camadaSobre = Color(0x14E4E4EB);
+  static const sombra = Color(0x66000000);
 }
 
 abstract final class Raios {
@@ -32,6 +34,13 @@ abstract final class Raios {
   static const dica = BorderRadius.all(Radius.circular(7));
   static const chave = BorderRadius.all(Radius.circular(11));
   static const pilula = BorderRadius.all(Radius.circular(999));
+  static const painelDeMenu = BorderRadius.all(Radius.circular(16));
+  static const itemDeMenu = Radius.circular(4);
+  static const itemDeMenuArredondado = Radius.circular(12);
+}
+
+abstract final class Sombras {
+  static const menu = [BoxShadow(color: Cores.sombra, blurRadius: 16, offset: Offset(0, 4))];
 }
 
 abstract final class Espacos {
@@ -56,6 +65,8 @@ abstract final class Medidas {
   static const bordaFina = 1.0;
   static const anelDeFoco = 2.0;
   static const escalaDoAperto = 0.96;
+  static const larguraMinimaDoMenu = 168.0;
+  static const escalaDaEntradaDoMenu = 0.96;
 }
 
 abstract final class Duracoes {
@@ -64,6 +75,8 @@ abstract final class Duracoes {
   static const painel = Duration(milliseconds: 220);
   static const bordaDoPainel = Duration(milliseconds: 300);
   static const atrasoDoBalao = Duration(milliseconds: 90);
+  static const entradaDoMenu = Duration(milliseconds: 130);
+  static const saidaDoMenu = Duration(milliseconds: 90);
 }
 
 abstract final class Curvas {

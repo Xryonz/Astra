@@ -4,7 +4,7 @@ import 'package:astra_app/conversa.dart';
 import 'package:astra_app/falha.dart' show Falha;
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, TipoDeAviso;
 import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso, Mensagem, PaginaDeMensagens;
-import 'package:astra_ui/astra_ui.dart' show Botao, Cartao, CaixaDeMensagem, CartaoDeMensagem, Cores, Espacos;
+import 'package:astra_ui/astra_ui.dart' show Botao, Cartao, CaixaDeMensagem, CartaoDeMensagem, Cores, Duracoes, Espacos;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -1228,6 +1228,7 @@ void main() {
       await tester.tap(find.text(rotulo));
       await tester.pump();
       await tester.pump();
+      await tester.pump(Duracoes.saidaDoMenu * 2);
     }
 
     FocusNode foco(WidgetTester tester) => tester.widget<EditableText>(find.byType(EditableText)).focusNode;

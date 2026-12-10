@@ -7,10 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 const alvo = Key('alvo');
 const tela = Size(400, 300);
 
-Widget app({FocusNode? anterior}) => Directionality(
+Widget app({FocusNode? anterior, bool reduzir = false}) => Directionality(
   textDirection: TextDirection.ltr,
   child: MediaQuery(
-    data: const MediaQueryData(size: tela),
+    data: MediaQueryData(size: tela, disableAnimations: reduzir),
     child: Shortcuts(
       shortcuts: WidgetsApp.defaultShortcuts,
       child: Actions(
@@ -68,13 +68,14 @@ void main() {
       await tester.pumpWidget(app());
 
       await abrir(tester, posicao: const Offset(395, 295));
+      await tester.pump(Duracoes.entradaDoMenu);
 
       final retangulo = tester.getRect(painel);
       expect(retangulo.right, tela.width - Espacos.rodapeDoDialogo);
       expect(retangulo.bottom, tela.height - Espacos.rodapeDoDialogo);
     });
 
-    testWidgets('o painel é overlay com borda border-dim e cantos de 10 dp', (tester) async {
+    testWidgets('o painel é overlay, sem borda, com cantos de 16 dp e a sombra do menu', (tester) async {
       await tester.pumpWidget(app());
 
       await abrir(tester);
@@ -82,8 +83,17 @@ void main() {
       final caixa = tester.widget<DecoratedBox>(find.descendant(of: painel, matching: find.byType(DecoratedBox)).first);
       final forma = caixa.decoration as BoxDecoration;
       expect(forma.color, Cores.overlay);
-      expect(forma.borderRadius, Raios.painel);
-      expect(forma.border, Border.all(color: Cores.borderDim, width: Medidas.bordaFina));
+      expect(forma.borderRadius, Raios.painelDeMenu);
+      expect(forma.border, isNull);
+      expect(forma.boxShadow, Sombras.menu);
+    });
+
+    testWidgets('os itens têm pelo menos 168 dp de largura', (tester) async {
+      await tester.pumpWidget(app());
+
+      await abrir(tester);
+
+      expect(tester.getSize(painel).width, Medidas.larguraMinimaDoMenu + 2 * Espacos.respiroDoMenu);
     });
 
     testWidgets('o primeiro item abre com foco, e Enter o escolhe', (tester) async {
@@ -148,7 +158,7 @@ void main() {
         itens: [
           ItemDeMenu(
             rotulo: 'Editar',
-            aoEscolher: () => menuAbertoNaAcao.add(find.text('Editar').evaluate().isNotEmpty),
+            aoEscolher: () => menuAbertoNaAcao.add(find.byType(ModalBarrier).evaluate().isNotEmpty),
           ),
         ],
       );
@@ -158,6 +168,7 @@ void main() {
       await tester.pump();
 
       expect(menuAbertoNaAcao, [false]);
+      await tester.pumpAndSettle();
       expect(find.text('Editar'), findsNothing);
     });
 
@@ -170,7 +181,7 @@ void main() {
       );
 
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pump();
+      await tester.pumpAndSettle();
 
       expect(find.text('Editar'), findsNothing);
       expect(chamadas, 0);
@@ -185,7 +196,7 @@ void main() {
       );
 
       await tester.tapAt(const Offset(380, 280));
-      await tester.pump();
+      await tester.pumpAndSettle();
 
       expect(find.text('Editar'), findsNothing);
       expect(chamadas, 0);
@@ -236,13 +247,54 @@ void main() {
       addTearDown(mouse.removePointer);
 
       await mouse.moveTo(tester.getCenter(find.text('Editar')));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(corDoTexto(tester, 'Editar'), Cores.text1);
-      expect(corFundoDe(tester, 'Editar'), Cores.hover);
+      expect(corFundoDe(tester, 'Editar'), Cores.camadaSobre);
 
       await mouse.moveTo(tester.getCenter(find.text('Apagar')));
+      await tester.pumpAndSettle();
+      expect(corFundoDe(tester, 'Apagar'), Cores.perigoFraco);
+    });
+
+    testWidgets('em repouso só os cantos que encostam no painel são de 12 dp; com o mouse o item todo vai a 12 dp', (
+      tester,
+    ) async {
+      await tester.pumpWidget(app());
+      await abrir(tester);
+      FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+
+      expect(
+        formaDe(tester, 'Editar'),
+        const BorderRadius.vertical(top: Raios.itemDeMenuArredondado, bottom: Raios.itemDeMenu),
+      );
+      expect(
+        formaDe(tester, 'Apagar'),
+        const BorderRadius.vertical(top: Raios.itemDeMenu, bottom: Raios.itemDeMenuArredondado),
+      );
+
+      await mouse.moveTo(tester.getCenter(find.text('Editar')));
+      await tester.pumpAndSettle();
+      expect(formaDe(tester, 'Editar'), const BorderRadius.all(Raios.itemDeMenuArredondado));
+    });
+
+    testWidgets('o hover do item leva 120 ms: no meio do caminho a cor ainda não chegou', (tester) async {
+      await tester.pumpWidget(app());
+      await abrir(tester);
+      FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+
+      await mouse.moveTo(tester.getCenter(find.text('Editar')));
       await tester.pump();
-      expect(corFundoDe(tester, 'Apagar'), Cores.perigoFracoSobre);
+      await tester.pump(Duracoes.resposta ~/ 2);
+
+      expect(corFundoDe(tester, 'Editar'), isNot(Cores.camadaSobre));
+      await tester.pump(Duracoes.resposta);
+      expect(corFundoDe(tester, 'Editar'), Cores.camadaSobre);
     });
 
     testWidgets('cada item é um botão com o rótulo para o leitor de tela', (tester) async {
@@ -250,7 +302,7 @@ void main() {
       await tester.pumpWidget(app());
 
       await abrir(tester);
-      await tester.pump();
+      await tester.pump(Duracoes.entradaDoMenu);
 
       expect(
         tester.getSemantics(find.bySemanticsLabel('Editar')),
@@ -266,6 +318,72 @@ void main() {
       semantica.dispose();
     });
 
+    testWidgets('entra em 130 ms: opacidade de 0 a 1 e escala de 0,96 a 1, a partir do canto de cima', (tester) async {
+      await tester.pumpWidget(app());
+
+      await abrir(tester);
+      expect(opacidadeDoMenu(tester), 0);
+      expect(tester.getTopLeft(painel), const Offset(50, 60));
+      await tester.pump(Duracoes.entradaDoMenu ~/ 2);
+      expect(opacidadeDoMenu(tester), inExclusiveRange(0, 1));
+      expect(tester.getTopLeft(painel), const Offset(50, 60));
+      await tester.pump(Duracoes.entradaDoMenu);
+
+      expect(opacidadeDoMenu(tester), 1);
+      expect(tester.getSize(painel).width, Medidas.larguraMinimaDoMenu + 2 * Espacos.respiroDoMenu);
+    });
+
+    testWidgets('sai em 90 ms só com opacidade, e a barreira e o foco saem na hora', (tester) async {
+      final anterior = FocusNode();
+      addTearDown(anterior.dispose);
+      await tester.pumpWidget(app(anterior: anterior));
+      await abrir(tester);
+      await tester.pump(Duracoes.entradaDoMenu);
+      final tamanho = tester.getSize(painel);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+
+      expect(find.byType(ModalBarrier), findsNothing);
+      expect(anterior.hasPrimaryFocus, isTrue);
+      expect(find.text('Editar'), findsOneWidget);
+      await tester.pump(Duracoes.saidaDoMenu ~/ 2);
+      expect(opacidadeDoMenu(tester), inExclusiveRange(0, 1));
+      expect(tester.getSize(painel), tamanho);
+      await tester.pump(Duracoes.saidaDoMenu);
+
+      expect(find.text('Editar'), findsNothing);
+    });
+
+    testWidgets('com o menu saindo, tocar de novo não escolhe nem repete a ação', (tester) async {
+      var chamadas = 0;
+      await tester.pumpWidget(app());
+      await abrir(
+        tester,
+        itens: [ItemDeMenu(rotulo: 'Editar', aoEscolher: () => chamadas++)],
+      );
+      await tester.pump(Duracoes.entradaDoMenu);
+
+      await tester.tap(find.text('Editar'));
+      await tester.pump();
+      await tester.tap(find.text('Editar'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+
+      expect(chamadas, 1);
+    });
+
+    testWidgets('com movimento reduzido o menu aparece e some na hora', (tester) async {
+      await tester.pumpWidget(app(reduzir: true));
+
+      await abrir(tester);
+      expect(find.byType(Opacity), findsNothing);
+      expect(tester.getTopLeft(painel), const Offset(50, 60));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+
+      expect(find.text('Editar'), findsNothing);
+    });
+
     testWidgets('cada item tem pelo menos 24 dp de altura', (tester) async {
       await tester.pumpWidget(app());
 
@@ -275,6 +393,15 @@ void main() {
       expect(tester.getSize(item).height, greaterThanOrEqualTo(24));
     });
   });
+}
+
+double opacidadeDoMenu(WidgetTester tester) => tester.widget<Opacity>(find.byType(Opacity)).opacity;
+
+BorderRadius formaDe(WidgetTester tester, String texto) {
+  final caixa = tester.widget<AnimatedContainer>(
+    find.ancestor(of: find.text(texto), matching: find.byType(AnimatedContainer)),
+  );
+  return (caixa.decoration! as BoxDecoration).borderRadius! as BorderRadius;
 }
 
 Color? corFundoDe(WidgetTester tester, String texto) {

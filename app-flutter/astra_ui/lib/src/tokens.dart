@@ -37,10 +37,12 @@ abstract final class Raios {
   static const painelDeMenu = BorderRadius.all(Radius.circular(16));
   static const itemDeMenu = Radius.circular(4);
   static const itemDeMenuArredondado = Radius.circular(12);
+  static const painelDeDialogo = painelDeMenu;
 }
 
 abstract final class Sombras {
   static const menu = [BoxShadow(color: Cores.sombra, blurRadius: 16, offset: Offset(0, 4))];
+  static const dialogo = menu;
 }
 
 abstract final class Espacos {
@@ -67,6 +69,7 @@ abstract final class Medidas {
   static const escalaDoAperto = 0.96;
   static const larguraMinimaDoMenu = 168.0;
   static const escalaDaEntradaDoMenu = 0.96;
+  static const escalaDaEntradaDoDialogo = escalaDaEntradaDoMenu;
 }
 
 abstract final class Duracoes {
@@ -77,6 +80,8 @@ abstract final class Duracoes {
   static const atrasoDoBalao = Duration(milliseconds: 90);
   static const entradaDoMenu = Duration(milliseconds: 130);
   static const saidaDoMenu = Duration(milliseconds: 90);
+  static const entradaDoDialogo = Duration(milliseconds: 160);
+  static const saidaDoDialogo = saidaDoMenu;
 }
 
 abstract final class Curvas {

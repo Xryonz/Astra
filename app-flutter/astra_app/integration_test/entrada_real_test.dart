@@ -614,8 +614,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await aguardarAusente(tester, find.text('para apagar'));
-
-    expect(find.text('Apagar mensagem'), findsNothing);
+    await aguardarAusente(tester, find.text('Apagar mensagem'));
     expect(await servidorTem('para apagar'), isFalse);
 
     await tester.tap(find.text('Sair'));

@@ -8,10 +8,10 @@ import 'package:flutter_test/flutter_test.dart';
 const alvo = Key('alvo');
 const tela = Size(800, 600);
 
-Widget app({FocusNode? anterior, Size area = tela}) => Directionality(
+Widget app({FocusNode? anterior, Size area = tela, bool reduzir = false, VoidCallback? aoTocarAtras}) => Directionality(
   textDirection: TextDirection.ltr,
   child: MediaQuery(
-    data: MediaQueryData(size: area),
+    data: MediaQueryData(size: area, disableAnimations: reduzir),
     child: Shortcuts(
       shortcuts: WidgetsApp.defaultShortcuts,
       child: Actions(
@@ -20,7 +20,11 @@ Widget app({FocusNode? anterior, Size area = tela}) => Directionality(
           child: Focus(
             focusNode: anterior,
             autofocus: true,
-            child: const SizedBox.expand(key: alvo),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: aoTocarAtras,
+              child: const SizedBox.expand(key: alvo),
+            ),
           ),
         ),
       ),
@@ -41,11 +45,19 @@ class Pedido {
   bool? resposta;
 }
 
-Future<Pedido> abrir(WidgetTester tester, {String? texto}) async {
+Future<Pedido> abrir(WidgetTester tester, {String? texto, bool esperar = true}) async {
   final pedido = texto == null ? Pedido(tester) : Pedido(tester, texto: texto);
   await tester.pump();
+  if (esperar) await tester.pump(Duracoes.entradaDoDialogo * 2);
   return pedido;
 }
+
+Future<void> acabarDeSair(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(Duracoes.saidaDoDialogo * 2);
+}
+
+double opacidadeDoDialogo(WidgetTester tester) => tester.widget<Opacity>(find.byType(Opacity).first).opacity;
 
 Finder get painel => find.ancestor(of: find.text('Apagar mensagem'), matching: find.byType(DecoratedBox)).first;
 
@@ -74,15 +86,18 @@ void main() {
       );
     });
 
-    testWidgets('o painel é overlay com borda border-dim, cantos de 8 dp e 20 dp por dentro', (tester) async {
+    testWidgets('o painel é overlay, sem borda, com cantos de 16 dp, a sombra do menu e 20 dp por dentro', (
+      tester,
+    ) async {
       await tester.pumpWidget(app());
 
       await abrir(tester);
 
       final forma = tester.widget<DecoratedBox>(painel).decoration as BoxDecoration;
       expect(forma.color, Cores.overlay);
-      expect(forma.borderRadius, Raios.padrao);
-      expect(forma.border, Border.all(color: Cores.borderDim, width: Medidas.bordaFina));
+      expect(forma.borderRadius, const BorderRadius.all(Radius.circular(16)));
+      expect(forma.border, isNull);
+      expect(forma.boxShadow, Sombras.menu);
       final retangulo = tester.getRect(painel);
       expect(tester.getTopLeft(find.text('Apagar mensagem')) - retangulo.topLeft, const Offset(20, 20));
     });
@@ -140,7 +155,7 @@ void main() {
       final pedido = await abrir(tester);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pump();
+      await acabarDeSair(tester);
 
       expect(pedido.resposta, isFalse);
       expect(find.text('Apagar mensagem'), findsNothing);
@@ -162,7 +177,7 @@ void main() {
       final pedido = await abrir(tester);
 
       await tester.tap(find.widgetWithText(Botao, 'Apagar'));
-      await tester.pump();
+      await acabarDeSair(tester);
 
       expect(pedido.resposta, isTrue);
       expect(find.text('Apagar mensagem'), findsNothing);
@@ -183,7 +198,7 @@ void main() {
       final pedido = await abrir(tester);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pump();
+      await acabarDeSair(tester);
 
       expect(pedido.resposta, isFalse);
       expect(find.text('Apagar mensagem'), findsNothing);
@@ -194,7 +209,7 @@ void main() {
       final pedido = await abrir(tester);
 
       await tester.tapAt(const Offset(10, 10));
-      await tester.pump();
+      await acabarDeSair(tester);
 
       expect(pedido.resposta, isFalse);
       expect(find.text('Apagar mensagem'), findsNothing);
@@ -233,7 +248,7 @@ void main() {
       await abrir(tester);
       expect(anterior.hasPrimaryFocus, isFalse);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pump();
+      await acabarDeSair(tester);
 
       expect(anterior.hasPrimaryFocus, isTrue);
     });
@@ -292,6 +307,123 @@ void main() {
         tester.getRect(find.textContaining('uma explicação')).right,
         lessThanOrEqualTo(tester.getRect(painel).right),
       );
+    });
+
+    testWidgets('entra em 160 ms: véu e painel de 0 a 1 de opacidade e o painel de 0,96 a 1 de escala, do centro', (
+      tester,
+    ) async {
+      await tester.pumpWidget(app());
+
+      await abrir(tester, esperar: false);
+      expect(opacidadeDoDialogo(tester), 0);
+      expect(find.descendant(of: find.byType(Opacity).first, matching: find.byType(ModalBarrier)), findsOneWidget);
+      final inicial = tester.getRect(painel);
+      expect(inicial.width, closeTo(360 * Medidas.escalaDaEntradaDoDialogo, 0.01));
+      await tester.pump(Duracoes.entradaDoDialogo ~/ 2);
+      expect(opacidadeDoDialogo(tester), inExclusiveRange(0, 1));
+      expect(tester.getRect(painel).width, inExclusiveRange(inicial.width, 360));
+      expect(tester.getRect(painel).center, inicial.center);
+      await tester.pump(Duracoes.entradaDoDialogo);
+
+      expect(opacidadeDoDialogo(tester), 1);
+      expect(tester.getRect(painel).width, 360);
+    });
+
+    testWidgets('sai em 90 ms só com opacidade e entrega a resposta na hora', (tester) async {
+      await tester.pumpWidget(app());
+      final pedido = await abrir(tester);
+      final retangulo = tester.getRect(painel);
+
+      await tester.tap(find.widgetWithText(Botao, 'Apagar'));
+      await tester.pump();
+
+      expect(pedido.resposta, isTrue);
+      expect(find.text('Apagar mensagem'), findsOneWidget);
+      await tester.pump(Duracoes.saidaDoDialogo ~/ 2);
+      expect(opacidadeDoDialogo(tester), inExclusiveRange(0, 1));
+      expect(tester.getRect(painel), retangulo);
+      await tester.pump(Duracoes.saidaDoDialogo);
+
+      expect(find.text('Apagar mensagem'), findsNothing);
+    });
+
+    testWidgets('com o diálogo saindo, tocar de novo não responde outra vez', (tester) async {
+      var respostas = 0;
+      await tester.pumpWidget(app());
+      unawaited(
+        pedirConfirmacao(
+          tester.element(find.byKey(alvo)),
+          titulo: 'Apagar mensagem',
+          texto: 't',
+          rotuloDeConfirmar: 'Apagar',
+        ).then((_) => respostas++),
+      );
+      await tester.pump(Duracoes.entradaDoDialogo * 2);
+
+      await tester.tap(find.widgetWithText(Botao, 'Apagar'));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(Botao, 'Cancelar'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+
+      expect(respostas, 1);
+    });
+
+    testWidgets('durante a saída o véu ainda segura o toque, que não chega ao que está por trás', (tester) async {
+      var toques = 0;
+      await tester.pumpWidget(app(aoTocarAtras: () => toques++));
+      await abrir(tester);
+
+      await tester.tap(find.widgetWithText(Botao, 'Cancelar'));
+      await tester.pump();
+      await tester.pump(Duracoes.saidaDoDialogo ~/ 2);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pump(Duracoes.saidaDoDialogo * 2);
+
+      expect(toques, 0);
+    });
+
+    testWidgets('fechar no meio da entrada começa a saída de onde ela estava, sem erro', (tester) async {
+      await tester.pumpWidget(app());
+      final pedido = await abrir(tester, esperar: false);
+      await tester.pump(Duracoes.entradaDoDialogo ~/ 2);
+      final noMeio = opacidadeDoDialogo(tester);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      await tester.pump(Duracoes.saidaDoDialogo ~/ 4);
+
+      expect(opacidadeDoDialogo(tester), lessThan(noMeio));
+      await tester.pump(Duracoes.saidaDoDialogo * 2);
+      expect(pedido.resposta, isFalse);
+      expect(find.text('Apagar mensagem'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('saindo, o diálogo deixa de existir para o leitor de tela', (tester) async {
+      final semantica = tester.ensureSemantics();
+      await tester.pumpWidget(app());
+      await abrir(tester);
+      expect(find.semantics.byLabel('Apagar mensagem'), findsWidgets);
+
+      await tester.tap(find.widgetWithText(Botao, 'Cancelar'));
+      await tester.pump();
+      await tester.pump(Duracoes.saidaDoDialogo ~/ 2);
+
+      expect(find.semantics.byLabel('Apagar mensagem'), findsNothing);
+      await tester.pump(Duracoes.saidaDoDialogo * 2);
+      semantica.dispose();
+    });
+
+    testWidgets('com movimento reduzido o diálogo aparece inteiro e some na hora', (tester) async {
+      await tester.pumpWidget(app(reduzir: true));
+
+      final pedido = await abrir(tester, esperar: false);
+      expect(tester.getRect(painel).width, 360);
+      await tester.tap(find.widgetWithText(Botao, 'Cancelar'));
+      await tester.pump();
+
+      expect(pedido.resposta, isFalse);
+      expect(find.text('Apagar mensagem'), findsNothing);
     });
   });
 }

@@ -39,12 +39,15 @@ Future<void> abrir(
 
 Botao botaoEnviar(WidgetTester tester) => tester.widget<Botao>(find.widgetWithText(Botao, 'Enviar'));
 
-Color? corDaBorda(WidgetTester tester) {
-  final caixa = tester
-      .widgetList<DecoratedBox>(find.byType(DecoratedBox))
-      .firstWhere((c) => c.decoration is BoxDecoration && (c.decoration as BoxDecoration).color == Cores.base);
-  return (caixa.decoration as BoxDecoration).border?.top.color;
-}
+DecoratedBox anelDoCampo(WidgetTester tester) => tester
+    .widgetList<DecoratedBox>(find.ancestor(of: find.byType(EditableText), matching: find.byType(DecoratedBox)))
+    .firstWhere((caixa) => caixa.position == DecorationPosition.foreground);
+
+DecoratedBox fundoDoCampo(WidgetTester tester) => tester
+    .widgetList<DecoratedBox>(find.ancestor(of: find.byType(EditableText), matching: find.byType(DecoratedBox)))
+    .firstWhere((caixa) => caixa.position == DecorationPosition.background);
+
+Color? corDoAnel(WidgetTester tester) => (anelDoCampo(tester).decoration as BoxDecoration).border?.top.color;
 
 void main() {
   group('Enter e Shift+Enter', () {
@@ -265,17 +268,48 @@ void main() {
       semantica.dispose();
     });
 
-    testWidgets('a borda acende no destaque com o campo em uso', (tester) async {
+    testWidgets('o campo é um cartão de 16 dp, sem borda em repouso, com um anel de 2 dp por cima', (tester) async {
       await tester.pumpWidget(app(CaixaDeMensagem(dica: 'x', controle: TextEditingController(), aoEnviar: () {})));
-      expect(corDaBorda(tester), Cores.borderDim);
+
+      final fundo = fundoDoCampo(tester).decoration as BoxDecoration;
+      final anel = anelDoCampo(tester).decoration as BoxDecoration;
+      expect(fundo.borderRadius, BorderRadius.circular(16));
+      expect(fundo.border, isNull);
+      expect(fundo.color, Cores.base);
+      expect(anel.borderRadius, BorderRadius.circular(16));
+      expect(anel.border!.top.width, 2);
+      expect(corDoAnel(tester), Cores.anelApagado);
+    });
+
+    testWidgets('o anel acende no destaque em 120 ms, com a curva de saída suave', (tester) async {
+      await tester.pumpWidget(app(CaixaDeMensagem(dica: 'x', controle: TextEditingController(), aoEnviar: () {})));
+
+      await tester.tap(find.byType(EditableText));
+      await tester.pump();
+      await tester.pump(Duracoes.resposta ~/ 2);
+
+      expect(corDoAnel(tester)!.a, allOf(greaterThan(0.6), lessThan(1)));
+      await tester.pump(Duracoes.resposta * 2);
+      expect(corDoAnel(tester), Cores.accent);
+    });
+
+    testWidgets('com movimento reduzido o anel muda de uma vez', (tester) async {
+      await tester.pumpWidget(
+        app(
+          MediaQuery(
+            data: const MediaQueryData(disableAnimations: true),
+            child: CaixaDeMensagem(dica: 'x', controle: TextEditingController(), aoEnviar: () {}),
+          ),
+        ),
+      );
 
       await tester.tap(find.byType(EditableText));
       await tester.pump();
 
-      expect(corDaBorda(tester), Cores.accent);
+      expect(corDoAnel(tester), Cores.accent);
     });
 
-    testWidgets('a borda volta ao repouso quando o foco sai, mesmo sem o texto mudar', (tester) async {
+    testWidgets('o anel volta ao repouso quando o foco sai, mesmo sem o texto mudar', (tester) async {
       final outro = FocusNode();
       addTearDown(outro.dispose);
       final controle = TextEditingController(text: 'olá');
@@ -290,13 +324,13 @@ void main() {
         ),
       );
       await tester.tap(find.byType(EditableText));
-      await tester.pump();
-      expect(corDaBorda(tester), Cores.accent);
+      await tester.pumpAndSettle();
+      expect(corDoAnel(tester), Cores.accent);
 
       outro.requestFocus();
       await tester.pumpAndSettle();
 
-      expect(corDaBorda(tester), Cores.borderDim);
+      expect(corDoAnel(tester), Cores.anelApagado);
     });
 
     testWidgets('o botão fica a 8 dp da caixa e o contador a 8 dp do botão', (tester) async {
@@ -539,6 +573,8 @@ void main() {
 
     double topoDaCaixa(WidgetTester tester) => tester.getTopLeft(find.byType(EditableText)).dy;
 
+    Finder cartaoDaFaixa() => find.ancestor(of: find.text('Editando mensagem'), matching: find.byType(Cartao));
+
     Finder opacidadeDaFaixa() => find.ancestor(of: find.text('Editando mensagem'), matching: find.byType(Opacity));
 
     testWidgets('a faixa é um cartão de 16 dp, sem borda, um degrau acima do fundo', (tester) async {
@@ -558,7 +594,7 @@ void main() {
     ) async {
       await tester.pumpWidget(cena(TextEditingController(text: 'olá'), aoCancelar: () {}));
 
-      final faixa = tester.getRect(find.byType(Cartao));
+      final faixa = tester.getRect(cartaoDaFaixa());
       final cancelar = tester.getRect(find.widgetWithText(Botao, 'Cancelar'));
       final texto = tester.getRect(find.text('Editando mensagem'));
       expect(faixa.height, 40);
@@ -588,7 +624,7 @@ void main() {
         find.ancestor(of: find.text('Editando mensagem'), matching: find.byType(ClipRect)),
         findsOneWidget,
       );
-      expect(metade - tester.getRect(find.byType(Cartao)).bottom, 18);
+      expect(metade - tester.getRect(cartaoDaFaixa()).bottom, 18);
       await tester.pump(Duracoes.entradaDaFaixa ~/ 4);
       expect(topoDaCaixa(tester), lessThan(semFaixa + 48));
       await tester.pump(Duracoes.entradaDaFaixa * 2);

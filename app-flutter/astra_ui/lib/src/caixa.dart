@@ -89,17 +89,19 @@ class _CaixaDeMensagemState extends State<CaixaDeMensagem> {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: Cores.base,
-                borderRadius: Raios.padrao,
+            child: AnimatedContainer(
+              duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Duracoes.resposta,
+              curve: Curvas.easeOutStd,
+              foregroundDecoration: BoxDecoration(
+                borderRadius: Raios.campoDeMensagem,
                 border: Border.all(
-                  color: _foco.hasFocus ? Cores.accent : Cores.borderDim,
-                  width: Medidas.bordaFina,
+                  color: _foco.hasFocus ? Cores.accent : Cores.anelApagado,
+                  width: Medidas.anelDeFoco,
                 ),
               ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Espacos.campoX, vertical: Espacos.campoY),
+              child: Cartao(
+                raio: Raios.campoDeMensagem,
+                respiro: const EdgeInsets.symmetric(horizontal: Espacos.campoX, vertical: Espacos.campoY),
                 child: Stack(
                   children: [
                     if (tamanho == 0)

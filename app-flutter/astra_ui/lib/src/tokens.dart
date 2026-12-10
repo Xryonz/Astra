@@ -11,6 +11,7 @@ abstract final class Cores {
   static const active = Color(0xFF2D2D2D);
   static const accent = Color(0xFFD8D8D8);
   static const accentDim = Color(0x33D8D8D8);
+  static const anelApagado = Color(0x00D8D8D8);
   static const borderDim = Color(0xFF393939);
   static const borderMid = Color(0xFF4D4D4D);
   static const text1 = Color(0xFFE4E4EB);
@@ -39,6 +40,7 @@ abstract final class Raios {
   static const itemDeMenuArredondado = Radius.circular(12);
   static const painelDeDialogo = painelDeMenu;
   static const faixaDeEdicao = painelDeMenu;
+  static const campoDeMensagem = painelDeMenu;
 }
 
 abstract final class Sombras {

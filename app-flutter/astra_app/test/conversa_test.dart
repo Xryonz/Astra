@@ -1401,6 +1401,7 @@ void main() {
         await editar(tester, 'desisti');
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pump();
+        await tester.pump(Duracoes.saidaDaFaixa * 2);
 
         expect(find.text('meu texto'), findsOneWidget);
         expect(find.text('editada'), findsNothing);
@@ -1416,6 +1417,7 @@ void main() {
 
         await tester.tap(find.widgetWithText(Botao, 'Cancelar'));
         await tester.pump();
+        await tester.pump(Duracoes.saidaDaFaixa * 2);
 
         expect(find.text('Editando mensagem'), findsNothing);
         expect(escrito(tester), '');

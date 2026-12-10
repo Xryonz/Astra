@@ -38,6 +38,7 @@ abstract final class Raios {
   static const itemDeMenu = Radius.circular(4);
   static const itemDeMenuArredondado = Radius.circular(12);
   static const painelDeDialogo = painelDeMenu;
+  static const faixaDeEdicao = painelDeMenu;
 }
 
 abstract final class Sombras {
@@ -82,6 +83,8 @@ abstract final class Duracoes {
   static const saidaDoMenu = Duration(milliseconds: 90);
   static const entradaDoDialogo = Duration(milliseconds: 160);
   static const saidaDoDialogo = saidaDoMenu;
+  static const entradaDaFaixa = entradaDoDialogo;
+  static const saidaDaFaixa = saidaDoMenu;
 }
 
 abstract final class Curvas {

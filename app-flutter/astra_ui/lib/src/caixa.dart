@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'botao.dart';
+import 'superficie.dart';
 import 'tokens.dart';
 
 const limiteDaMensagem = 4000;
@@ -150,12 +151,39 @@ class _CaixaDeMensagemState extends State<CaixaDeMensagem> {
           ),
         ],
       );
-      if (cancelar == null) return caixa;
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          _FaixaDeEdicao(aoCancelar: cancelar),
+          caixa,
+        ],
+      );
+    },
+  );
+}
+
+class _FaixaDeEdicao extends StatelessWidget {
+  const _FaixaDeEdicao({required this.aoCancelar});
+
+  final VoidCallback? aoCancelar;
+
+  @override
+  Widget build(BuildContext context) {
+    final visivel = aoCancelar != null;
+    final faixa = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Cartao(
+          raio: Raios.faixaDeEdicao,
+          respiro: const EdgeInsets.fromLTRB(
+            Espacos.cartaoX,
+            Espacos.respiroDoMenu,
+            Espacos.respiroDoMenu,
+            Espacos.respiroDoMenu,
+          ),
+          child: Row(
             children: [
               Expanded(
                 child: Semantics(
@@ -163,13 +191,31 @@ class _CaixaDeMensagemState extends State<CaixaDeMensagem> {
                   child: const Text('Editando mensagem', style: Tipos.rotulo),
                 ),
               ),
-              Botao(texto: 'Cancelar', aoToque: cancelar, variante: VarianteDeBotao.secundario),
+              Botao(texto: 'Cancelar', aoToque: aoCancelar, variante: VarianteDeBotao.secundario),
             ],
           ),
-          const SizedBox(height: Espacos.rodapeDoDialogo),
-          caixa,
-        ],
-      );
-    },
-  );
+        ),
+        const SizedBox(height: Espacos.rodapeDoDialogo),
+      ],
+    );
+    if (MediaQuery.disableAnimationsOf(context)) return visivel ? faixa : const SizedBox.shrink();
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: visivel ? 1 : 0),
+      duration: visivel ? Duracoes.entradaDaFaixa : Duracoes.saidaDaFaixa,
+      curve: Curvas.easeOutStd,
+      child: faixa,
+      builder: (_, avanco, filho) => avanco == 0
+          ? const SizedBox.shrink()
+          : ExcludeSemantics(
+              excluding: !visivel,
+              child: ClipRect(
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  heightFactor: avanco,
+                  child: Opacity(opacity: avanco, child: filho),
+                ),
+              ),
+            ),
+    );
+  }
 }

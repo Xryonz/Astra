@@ -425,7 +425,7 @@ void main() {
       final campo = tester.getRect(find.byType(EditableText));
       expect(tester.widget<Text>(find.text('Editando mensagem')).style, Tipos.rotulo);
       expect(cancelar.left, greaterThanOrEqualTo(faixa.right));
-      expect(cancelar.right, 400);
+      expect(cancelar.right, 396);
       expect(campo.top - cancelar.bottom, greaterThanOrEqualTo(Espacos.rodapeDoDialogo));
     });
 
@@ -528,6 +528,135 @@ void main() {
       await tester.pump();
 
       expect(outro.hasPrimaryFocus, isTrue);
+    });
+  });
+
+  group('faixa de edição, forma e movimento', () {
+    Widget cena(TextEditingController controle, {VoidCallback? aoCancelar, bool reduzir = false}) {
+      final caixa = CaixaDeMensagem(dica: 'Escreva…', controle: controle, aoEnviar: () {}, aoCancelar: aoCancelar);
+      return app(reduzir ? MediaQuery(data: const MediaQueryData(disableAnimations: true), child: caixa) : caixa);
+    }
+
+    double topoDaCaixa(WidgetTester tester) => tester.getTopLeft(find.byType(EditableText)).dy;
+
+    Finder opacidadeDaFaixa() => find.ancestor(of: find.text('Editando mensagem'), matching: find.byType(Opacity));
+
+    testWidgets('a faixa é um cartão de 16 dp, sem borda, um degrau acima do fundo', (tester) async {
+      await tester.pumpWidget(cena(TextEditingController(text: 'olá'), aoCancelar: () {}));
+
+      final cartao = tester.widget<DecoratedBox>(
+        find.ancestor(of: find.text('Editando mensagem'), matching: find.byType(DecoratedBox)).first,
+      );
+      final decoracao = cartao.decoration as BoxDecoration;
+      expect(decoracao.borderRadius, BorderRadius.circular(16));
+      expect(decoracao.border, isNull);
+      expect(decoracao.color, Cores.base);
+    });
+
+    testWidgets('a faixa tem 40 dp de altura, com Cancelar a 4 dp da borda, e fica 8 dp acima da caixa', (
+      tester,
+    ) async {
+      await tester.pumpWidget(cena(TextEditingController(text: 'olá'), aoCancelar: () {}));
+
+      final faixa = tester.getRect(find.byType(Cartao));
+      final cancelar = tester.getRect(find.widgetWithText(Botao, 'Cancelar'));
+      final texto = tester.getRect(find.text('Editando mensagem'));
+      expect(faixa.height, 40);
+      expect(faixa.right - cancelar.right, 4);
+      expect(faixa.bottom - cancelar.bottom, 4);
+      expect(texto.left - faixa.left, 12);
+      expect(topoDaCaixa(tester), 58);
+    });
+
+    testWidgets('na entrada a faixa cresce em altura e opacidade em 160 ms, sem pular a lista de uma vez', (
+      tester,
+    ) async {
+      final controle = TextEditingController(text: 'olá');
+      await tester.pumpWidget(cena(controle));
+      final semFaixa = topoDaCaixa(tester);
+      expect(find.text('Editando mensagem'), findsNothing);
+
+      await tester.pumpWidget(cena(controle, aoCancelar: () {}));
+      expect(topoDaCaixa(tester), semFaixa);
+      await tester.pump(Duracoes.entradaDaFaixa ~/ 2);
+
+      final metade = topoDaCaixa(tester);
+      expect(metade, greaterThan(semFaixa + 24));
+      expect(metade, lessThan(semFaixa + 48));
+      expect(tester.widget<Opacity>(opacidadeDaFaixa()).opacity, allOf(greaterThan(0), lessThan(1)));
+      expect(
+        find.ancestor(of: find.text('Editando mensagem'), matching: find.byType(ClipRect)),
+        findsOneWidget,
+      );
+      expect(metade - tester.getRect(find.byType(Cartao)).bottom, 18);
+      await tester.pump(Duracoes.entradaDaFaixa ~/ 4);
+      expect(topoDaCaixa(tester), lessThan(semFaixa + 48));
+      await tester.pump(Duracoes.entradaDaFaixa * 2);
+      expect(topoDaCaixa(tester), semFaixa + 48);
+      expect(tester.widget<Opacity>(opacidadeDaFaixa()).opacity, 1);
+    });
+
+    testWidgets('na saída a faixa some em 90 ms e Cancelar já não responde enquanto ela sai', (tester) async {
+      var cancelamentos = 0;
+      final controle = TextEditingController(text: 'olá');
+      await tester.pumpWidget(cena(controle, aoCancelar: () => cancelamentos++));
+      await tester.pumpWidget(cena(controle));
+      await tester.pump(Duracoes.saidaDaFaixa ~/ 2);
+
+      expect(find.text('Editando mensagem'), findsOneWidget);
+      await tester.tap(find.widgetWithText(Botao, 'Cancelar'), warnIfMissed: false);
+      expect(cancelamentos, 0);
+      await tester.pump(Duracoes.saidaDaFaixa * 2);
+      expect(find.text('Editando mensagem'), findsNothing);
+      expect(topoDaCaixa(tester), 10);
+    });
+
+    testWidgets('a saída termina logo depois de 90 ms, mais rápida que a entrada', (tester) async {
+      final controle = TextEditingController(text: 'olá');
+      await tester.pumpWidget(cena(controle, aoCancelar: () {}));
+      await tester.pumpWidget(cena(controle));
+      await tester.pump(const Duration(milliseconds: 91));
+
+      expect(find.text('Editando mensagem'), findsNothing);
+    });
+
+    testWidgets('terminar a edição no meio da entrada parte da altura em que a faixa estava', (tester) async {
+      final controle = TextEditingController(text: 'olá');
+      await tester.pumpWidget(cena(controle));
+      await tester.pumpWidget(cena(controle, aoCancelar: () {}));
+      await tester.pump(Duracoes.entradaDaFaixa ~/ 2);
+      final noMeio = topoDaCaixa(tester);
+
+      await tester.pumpWidget(cena(controle));
+
+      expect(topoDaCaixa(tester), noMeio);
+    });
+
+    testWidgets('o leitor de tela deixa de ver a faixa assim que a edição termina', (tester) async {
+      final semantica = tester.ensureSemantics();
+      final controle = TextEditingController(text: 'olá');
+      await tester.pumpWidget(cena(controle, aoCancelar: () {}));
+      expect(find.semantics.byLabel('Editando mensagem'), findsOneWidget);
+
+      await tester.pumpWidget(cena(controle));
+
+      expect(find.text('Editando mensagem'), findsOneWidget);
+      expect(find.semantics.byLabel('Editando mensagem'), findsNothing);
+      semantica.dispose();
+    });
+
+    testWidgets('com movimento reduzido a faixa aparece inteira e some na hora', (tester) async {
+      final controle = TextEditingController(text: 'olá');
+      await tester.pumpWidget(cena(controle, reduzir: true));
+      await tester.pumpWidget(cena(controle, aoCancelar: () {}, reduzir: true));
+
+      expect(find.text('Editando mensagem'), findsOneWidget);
+      expect(topoDaCaixa(tester), 58);
+
+      await tester.pumpWidget(cena(controle, reduzir: true));
+
+      expect(find.text('Editando mensagem'), findsNothing);
+      expect(topoDaCaixa(tester), 10);
     });
   });
 }

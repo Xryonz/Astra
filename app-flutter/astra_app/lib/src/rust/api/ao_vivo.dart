@@ -10,8 +10,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'sessao.dart';
 
 // These functions are ignored because they are not marked as `pub`: `conexao`, `endereco_do_socket`, `enviar`, `interpretar_abertura`, `interpretar_evento`, `interpretar`, `manter`, `quadro_de_conexao`, `quadro_de_evento`, `receber`, `recuar`, `recuperar`, `sincronizar`, `tarefa`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AberturaRemota`, `Fim`, `Laco`, `NovaMensagemRemota`, `Quadro`, `Tempos`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AberturaRemota`, `EdicaoRemota`, `Fim`, `Laco`, `NovaMensagemRemota`, `Quadro`, `RemocaoRemota`, `Tempos`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`
 
 Stream<MensagemAoVivo> iniciarAoVivo() => RustLib.instance.api.crateApiAoVivoIniciarAoVivo();
 
@@ -21,18 +21,30 @@ void acompanharCanal({String? canal}) => RustLib.instance.api.crateApiAoVivoAcom
 
 class MensagemAoVivo {
   final String canal;
+  final TipoDeAviso tipo;
   final Mensagem mensagem;
 
   const MensagemAoVivo({
     required this.canal,
+    required this.tipo,
     required this.mensagem,
   });
 
   @override
-  int get hashCode => canal.hashCode ^ mensagem.hashCode;
+  int get hashCode => canal.hashCode ^ tipo.hashCode ^ mensagem.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is MensagemAoVivo && runtimeType == other.runtimeType && canal == other.canal && mensagem == other.mensagem;
+      other is MensagemAoVivo &&
+          runtimeType == other.runtimeType &&
+          canal == other.canal &&
+          tipo == other.tipo &&
+          mensagem == other.mensagem;
+}
+
+enum TipoDeAviso {
+  nova,
+  editada,
+  apagada,
 }

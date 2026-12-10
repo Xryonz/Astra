@@ -1,0 +1,297 @@
+import 'dart:async';
+
+import 'package:astra_ui/astra_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+const alvo = Key('alvo');
+const tela = Size(800, 600);
+
+Widget app({FocusNode? anterior, Size area = tela}) => Directionality(
+  textDirection: TextDirection.ltr,
+  child: MediaQuery(
+    data: MediaQueryData(size: area),
+    child: Shortcuts(
+      shortcuts: WidgetsApp.defaultShortcuts,
+      child: Actions(
+        actions: WidgetsApp.defaultActions,
+        child: Overlay.wrap(
+          child: Focus(
+            focusNode: anterior,
+            autofocus: true,
+            child: const SizedBox.expand(key: alvo),
+          ),
+        ),
+      ),
+    ),
+  ),
+);
+
+class Pedido {
+  Pedido(WidgetTester tester, {String texto = 'Ela some da conversa para todos, e não há como desfazer.'}) {
+    pedirConfirmacao(
+      tester.element(find.byKey(alvo)),
+      titulo: 'Apagar mensagem',
+      texto: texto,
+      rotuloDeConfirmar: 'Apagar',
+    ).then((valor) => resposta = valor);
+  }
+
+  bool? resposta;
+}
+
+Future<Pedido> abrir(WidgetTester tester, {String? texto}) async {
+  final pedido = texto == null ? Pedido(tester) : Pedido(tester, texto: texto);
+  await tester.pump();
+  return pedido;
+}
+
+Finder get painel => find.ancestor(of: find.text('Apagar mensagem'), matching: find.byType(DecoratedBox)).first;
+
+void main() {
+  group('pedirConfirmacao', () {
+    testWidgets('mostra o título, o texto e os dois botões', (tester) async {
+      await tester.pumpWidget(app());
+
+      await abrir(tester);
+
+      expect(find.text('Apagar mensagem'), findsOneWidget);
+      expect(find.text('Ela some da conversa para todos, e não há como desfazer.'), findsOneWidget);
+      expect(find.widgetWithText(Botao, 'Cancelar'), findsOneWidget);
+      expect(find.widgetWithText(Botao, 'Apagar'), findsOneWidget);
+    });
+
+    testWidgets('o título usa o estilo de título de diálogo e o texto fica em text2', (tester) async {
+      await tester.pumpWidget(app());
+
+      await abrir(tester);
+
+      expect(tester.widget<Text>(find.text('Apagar mensagem')).style, Tipos.tituloDoDialogo);
+      expect(
+        tester.widget<Text>(find.text('Ela some da conversa para todos, e não há como desfazer.')).style?.color,
+        Cores.text2,
+      );
+    });
+
+    testWidgets('o painel é overlay com borda border-dim, cantos de 8 dp e 20 dp por dentro', (tester) async {
+      await tester.pumpWidget(app());
+
+      await abrir(tester);
+
+      final forma = tester.widget<DecoratedBox>(painel).decoration as BoxDecoration;
+      expect(forma.color, Cores.overlay);
+      expect(forma.borderRadius, Raios.padrao);
+      expect(forma.border, Border.all(color: Cores.borderDim, width: Medidas.bordaFina));
+      final retangulo = tester.getRect(painel);
+      expect(tester.getTopLeft(find.text('Apagar mensagem')) - retangulo.topLeft, const Offset(20, 20));
+    });
+
+    testWidgets('o painel tem 360 dp de largura e fica no centro da janela', (tester) async {
+      await tester.pumpWidget(app());
+
+      await abrir(tester);
+
+      final retangulo = tester.getRect(painel);
+      expect(retangulo.width, 360);
+      expect(retangulo.center.dx, tela.width / 2);
+      expect(retangulo.center.dy, tela.height / 2);
+    });
+
+    testWidgets('numa janela estreita o painel fica a 24 dp da borda, sem estourar', (tester) async {
+      tester.view.physicalSize = const Size(400, 500);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(app(area: const Size(400, 500)));
+
+      await abrir(tester);
+
+      final retangulo = tester.getRect(painel);
+      expect(retangulo.left, Espacos.margemDaJanela);
+      expect(retangulo.right, 400 - Espacos.margemDaJanela);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('o véu é o void a 72% sobre toda a janela', (tester) async {
+      await tester.pumpWidget(app());
+
+      await abrir(tester);
+
+      final barreira = tester.widget<ModalBarrier>(find.byType(ModalBarrier).last);
+      expect(barreira.color, Cores.veu);
+      expect(tester.getRect(find.byType(ModalBarrier).last), Offset.zero & tela);
+    });
+
+    testWidgets('os botões ficam à direita, a 8 dp um do outro e a 20 dp do texto', (tester) async {
+      await tester.pumpWidget(app());
+
+      await abrir(tester);
+
+      final cancelar = tester.getRect(find.widgetWithText(Botao, 'Cancelar'));
+      final apagar = tester.getRect(find.widgetWithText(Botao, 'Apagar'));
+      final texto = tester.getRect(find.text('Ela some da conversa para todos, e não há como desfazer.'));
+      expect(apagar.left, cancelar.right + Espacos.rodapeDoDialogo);
+      expect(tester.getRect(painel).right - apagar.right, Espacos.respiroDoDialogo);
+      expect(cancelar.top, texto.bottom + Espacos.respiroDoDialogo);
+    });
+
+    testWidgets('abre com o foco em Cancelar, e Enter responde que não', (tester) async {
+      await tester.pumpWidget(app());
+      final pedido = await abrir(tester);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+
+      expect(pedido.resposta, isFalse);
+      expect(find.text('Apagar mensagem'), findsNothing);
+    });
+
+    testWidgets('Tab leva ao botão de confirmar e Enter responde que sim', (tester) async {
+      await tester.pumpWidget(app());
+      final pedido = await abrir(tester);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+
+      expect(pedido.resposta, isTrue);
+    });
+
+    testWidgets('tocar em Apagar responde que sim e fecha o diálogo', (tester) async {
+      await tester.pumpWidget(app());
+      final pedido = await abrir(tester);
+
+      await tester.tap(find.widgetWithText(Botao, 'Apagar'));
+      await tester.pump();
+
+      expect(pedido.resposta, isTrue);
+      expect(find.text('Apagar mensagem'), findsNothing);
+    });
+
+    testWidgets('tocar em Cancelar responde que não', (tester) async {
+      await tester.pumpWidget(app());
+      final pedido = await abrir(tester);
+
+      await tester.tap(find.widgetWithText(Botao, 'Cancelar'));
+      await tester.pump();
+
+      expect(pedido.resposta, isFalse);
+    });
+
+    testWidgets('Esc responde que não e fecha', (tester) async {
+      await tester.pumpWidget(app());
+      final pedido = await abrir(tester);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+
+      expect(pedido.resposta, isFalse);
+      expect(find.text('Apagar mensagem'), findsNothing);
+    });
+
+    testWidgets('tocar no véu, fora do painel, responde que não', (tester) async {
+      await tester.pumpWidget(app());
+      final pedido = await abrir(tester);
+
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pump();
+
+      expect(pedido.resposta, isFalse);
+      expect(find.text('Apagar mensagem'), findsNothing);
+    });
+
+    testWidgets('tocar no painel, fora dos botões, não fecha', (tester) async {
+      await tester.pumpWidget(app());
+      final pedido = await abrir(tester);
+
+      await tester.tap(find.text('Apagar mensagem'));
+      await tester.pump();
+
+      expect(pedido.resposta, isNull);
+      expect(find.text('Apagar mensagem'), findsOneWidget);
+    });
+
+    testWidgets('Tab não escapa do diálogo para o que está por trás', (tester) async {
+      final anterior = FocusNode();
+      addTearDown(anterior.dispose);
+      await tester.pumpWidget(app(anterior: anterior));
+      await abrir(tester);
+
+      for (var i = 0; i < 5; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      }
+
+      expect(anterior.hasPrimaryFocus, isFalse);
+    });
+
+    testWidgets('ao fechar o foco volta para quem o tinha antes', (tester) async {
+      final anterior = FocusNode();
+      addTearDown(anterior.dispose);
+      await tester.pumpWidget(app(anterior: anterior));
+      expect(anterior.hasPrimaryFocus, isTrue);
+
+      await abrir(tester);
+      expect(anterior.hasPrimaryFocus, isFalse);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+
+      expect(anterior.hasPrimaryFocus, isTrue);
+    });
+
+    testWidgets('só a primeira resposta vale: Esc seguido de toque não responde duas vezes', (tester) async {
+      var respostas = 0;
+      await tester.pumpWidget(app());
+      unawaited(
+        pedirConfirmacao(
+          tester.element(find.byKey(alvo)),
+          titulo: 'Apagar mensagem',
+          texto: 't',
+          rotuloDeConfirmar: 'Apagar',
+        ).then((_) => respostas++),
+      );
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+
+      expect(respostas, 1);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('o leitor de tela encontra o diálogo pelo título e os botões pelos rótulos', (tester) async {
+      final semantica = tester.ensureSemantics();
+      await tester.pumpWidget(app());
+
+      await abrir(tester);
+      await tester.pump();
+
+      expect(find.bySemanticsLabel('Apagar mensagem'), findsWidgets);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Cancelar')),
+        matchesSemantics(
+          label: 'Cancelar',
+          isButton: true,
+          isFocusable: true,
+          isFocused: true,
+          hasEnabledState: true,
+          isEnabled: true,
+          hasTapAction: true,
+          hasFocusAction: true,
+        ),
+      );
+      semantica.dispose();
+    });
+
+    testWidgets('texto comprido quebra em linhas dentro do painel', (tester) async {
+      await tester.pumpWidget(app());
+
+      await abrir(tester, texto: 'uma explicação bem comprida ${'que continua ' * 12}e termina aqui');
+
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getRect(find.textContaining('uma explicação')).right,
+        lessThanOrEqualTo(tester.getRect(painel).right),
+      );
+    });
+  });
+}

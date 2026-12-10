@@ -90,6 +90,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PaginaDeMensagens dco_decode_pagina_de_mensagens(dynamic raw);
 
   @protected
+  TipoDeAviso dco_decode_tipo_de_aviso(dynamic raw);
+
+  @protected
   int dco_decode_u_32(dynamic raw);
 
   @protected
@@ -171,6 +174,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PaginaDeMensagens sse_decode_pagina_de_mensagens(
     SseDeserializer deserializer,
   );
+
+  @protected
+  TipoDeAviso sse_decode_tipo_de_aviso(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_32(SseDeserializer deserializer);
@@ -273,6 +279,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     PaginaDeMensagens self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_tipo_de_aviso(TipoDeAviso self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_32(int self, SseSerializer serializer);

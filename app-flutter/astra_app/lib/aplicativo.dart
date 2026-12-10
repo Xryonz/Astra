@@ -37,6 +37,8 @@ class Aplicativo extends StatefulWidget {
     this.listarConstelacoes = nucleo.listarConstelacoes,
     this.listarMensagens = nucleo.listarMensagens,
     this.enviarMensagem = nucleo.enviarMensagem,
+    this.editarMensagem = nucleo.editarMensagem,
+    this.apagarMensagem = nucleo.apagarMensagem,
     this.aoVivo = const AoVivo(),
   });
 
@@ -48,6 +50,9 @@ class Aplicativo extends StatefulWidget {
   final Future<List<Constelacao>> Function() listarConstelacoes;
   final Future<PaginaDeMensagens> Function({required String canal, String? antes}) listarMensagens;
   final Future<Mensagem> Function({required String canal, required String conteudo}) enviarMensagem;
+  final Future<String> Function({required String canal, required String mensagem, required String conteudo})
+  editarMensagem;
+  final Future<void> Function({required String canal, required String mensagem}) apagarMensagem;
   final AoVivo aoVivo;
 
   @override
@@ -113,6 +118,8 @@ class _AplicativoState extends State<Aplicativo> {
             listarConstelacoes: widget.listarConstelacoes,
             listarMensagens: widget.listarMensagens,
             enviarMensagem: widget.enviarMensagem,
+            editarMensagem: widget.editarMensagem,
+            apagarMensagem: widget.apagarMensagem,
             aoVivo: widget.aoVivo,
           ),
         },

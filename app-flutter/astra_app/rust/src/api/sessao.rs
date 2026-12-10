@@ -42,12 +42,14 @@ pub struct Constelacao {
     pub grupos: Vec<GrupoDeCanais>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Mensagem {
     pub id: String,
     pub autor: String,
+    pub autor_id: String,
     pub conteudo: String,
     pub criada_em: String,
+    pub editada: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -204,6 +206,8 @@ impl From<UsuarioRemoto> for Usuario {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct AutorRemoto {
+    #[serde(default)]
+    id: String,
     username: String,
     display_name: Option<String>,
 }
@@ -214,7 +218,14 @@ pub(crate) struct MensagemRemota {
     id: String,
     content: String,
     created_at: String,
+    #[serde(default)]
+    edited: bool,
     author: AutorRemoto,
+}
+
+#[derive(Deserialize)]
+struct EdicaoRemota {
+    content: String,
 }
 
 #[derive(Deserialize)]
@@ -229,8 +240,10 @@ impl From<MensagemRemota> for Mensagem {
         Self {
             id: remota.id,
             autor: nome_para_exibir(remota.author.display_name, &remota.author.username),
+            autor_id: remota.author.id,
             conteudo: remota.content,
             criada_em: remota.created_at,
+            editada: remota.edited,
         }
     }
 }
@@ -358,14 +371,15 @@ pub async fn listar_mensagens(
     })
 }
 
-pub async fn enviar_mensagem(canal: String, conteudo: String) -> Result<Mensagem, ErroDeAcesso> {
+fn texto_da_mensagem(conteudo: &str) -> Option<&str> {
     let texto = conteudo.trim();
-    if !identificador_valido(&canal)
-        || texto.is_empty()
-        || texto.encode_utf16().count() > LIMITE_DA_MENSAGEM
-    {
+    (!texto.is_empty() && texto.encode_utf16().count() <= LIMITE_DA_MENSAGEM).then_some(texto)
+}
+
+pub async fn enviar_mensagem(canal: String, conteudo: String) -> Result<Mensagem, ErroDeAcesso> {
+    let Some(texto) = texto_da_mensagem(&conteudo).filter(|_| identificador_valido(&canal)) else {
         return Err(ErroDeAcesso::DadosInvalidos);
-    }
+    };
     let caminho = format!("/api/channels/{canal}/messages");
     let resposta = autenticada(|acesso| {
         pedido(Method::POST, &caminho)
@@ -375,6 +389,40 @@ pub async fn enviar_mensagem(canal: String, conteudo: String) -> Result<Mensagem
     .await?;
     let enviada: MensagemRemota = ler_dados(resposta).await?;
     Ok(Mensagem::from(enviada))
+}
+
+pub async fn editar_mensagem(
+    canal: String,
+    mensagem: String,
+    conteudo: String,
+) -> Result<String, ErroDeAcesso> {
+    let Some(texto) = texto_da_mensagem(&conteudo)
+        .filter(|_| identificador_valido(&canal) && identificador_valido(&mensagem))
+    else {
+        return Err(ErroDeAcesso::DadosInvalidos);
+    };
+    let caminho = format!("/api/channels/{canal}/messages/{mensagem}");
+    let resposta = autenticada(|acesso| {
+        pedido(Method::PATCH, &caminho)
+            .bearer_auth(acesso)
+            .json(&json!({ "content": texto }))
+    })
+    .await?;
+    let editada: EdicaoRemota = ler_dados(resposta).await?;
+    Ok(editada.content)
+}
+
+pub async fn apagar_mensagem(canal: String, mensagem: String) -> Result<(), ErroDeAcesso> {
+    if !identificador_valido(&canal) || !identificador_valido(&mensagem) {
+        return Err(ErroDeAcesso::DadosInvalidos);
+    }
+    let caminho = format!("/api/channels/{canal}/messages/{mensagem}");
+    let resposta =
+        autenticada(|acesso| pedido(Method::DELETE, &caminho).bearer_auth(acesso)).await?;
+    match resposta.status() {
+        status if status.is_success() => Ok(()),
+        status => Err(erro_do_status(status)),
+    }
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -932,7 +980,7 @@ pub(crate) mod testes {
     const MENSAGENS: &str = r#"{"data":{"items":[
         {"id":"m1","content":"bom dia","createdAt":"2026-12-06T09:00:00.000Z","kind":null,
          "author":{"id":"u1","username":"pessoa","displayName":"Pessoa de Teste","avatarUrl":null}},
-        {"id":"m2","content":"oi","createdAt":"2026-12-06T09:01:30.000Z","attachments":[],
+        {"id":"m2","content":"oi","createdAt":"2026-12-06T09:01:30.000Z","attachments":[],"edited":true,
          "author":{"id":"u2","username":"outra","displayName":null,"avatarUrl":null}}
     ],"nextCursor":null,"hasMore":false}}"#;
 
@@ -950,14 +998,18 @@ pub(crate) mod testes {
             Mensagem {
                 id: "m1".into(),
                 autor: "Pessoa de Teste".into(),
+                autor_id: "u1".into(),
                 conteudo: "bom dia".into(),
                 criada_em: "2026-12-06T09:00:00.000Z".into(),
+                editada: false,
             },
             Mensagem {
                 id: "m2".into(),
                 autor: "outra".into(),
+                autor_id: "u2".into(),
                 conteudo: "oi".into(),
                 criada_em: "2026-12-06T09:01:30.000Z".into(),
+                editada: true,
             },
         ];
         assert_eq!(
@@ -1128,8 +1180,10 @@ pub(crate) mod testes {
         let esperada = Mensagem {
             id: "m9".into(),
             autor: "Pessoa Nova".into(),
+            autor_id: "u".into(),
             conteudo: "olá".into(),
             criada_em: "2026-12-06T10:00:00.000Z".into(),
+            editada: false,
         };
         assert_eq!(
             enviar_mensagem("ch1".into(), "  olá \n".into()).await,
@@ -1258,6 +1312,233 @@ pub(crate) mod testes {
             enviar_mensagem("ch1".into(), "olá".into()).await,
             Err(ErroDeAcesso::Servidor)
         );
+    }
+
+    const EDITADA: &str = r#"{"data":{"id":"m9","channelId":"ch1","authorId":"u","content":"novo texto",
+        "edited":true,"createdAt":"2026-12-06T10:00:00.000Z"}}"#;
+    const REMOVIDA: &str = r#"{"message":"Mensagem removida"}"#;
+
+    fn api_de_edicao(recebido: &Recebido) -> Resposta {
+        match (
+            recebido.metodo.as_str(),
+            recebido.caminho.as_str(),
+            recebido.portador(),
+        ) {
+            ("PATCH", "/api/channels/ch1/messages/m9", Some("velho")) => {
+                Resposta::com(200, EDITADA)
+            }
+            ("DELETE", "/api/channels/ch1/messages/m9", Some("velho")) => {
+                Resposta::com(200, REMOVIDA)
+            }
+            _ => Resposta::com(401, RECUSADO),
+        }
+    }
+
+    #[tokio::test]
+    async fn mensagem_editada_vai_em_patch_sem_espacos_nas_pontas_e_volta_o_texto_salvo() {
+        let (_serie, servidor) = preparar(api_de_edicao).await;
+        assert_eq!(
+            editar_mensagem("ch1".into(), "m9".into(), "  novo texto \n".into()).await,
+            Ok("novo texto".to_owned())
+        );
+        let recebidos = servidor.recebidos();
+        assert_eq!(recebidos.len(), 1);
+        assert_eq!(
+            (recebidos[0].metodo.as_str(), recebidos[0].caminho.as_str()),
+            ("PATCH", "/api/channels/ch1/messages/m9")
+        );
+        assert_eq!(
+            corpo_enviado(&recebidos[0]),
+            json!({ "content": "novo texto" })
+        );
+    }
+
+    #[tokio::test]
+    async fn edicao_com_acesso_vencido_renova_e_repete_o_pedido_com_o_mesmo_texto() {
+        let (_serie, servidor) = preparar(|recebido| {
+            match (
+                recebido.metodo.as_str(),
+                recebido.caminho.as_str(),
+                recebido.portador(),
+            ) {
+                ("PATCH", "/api/channels/ch1/messages/m9", Some("novo")) => {
+                    Resposta::com(200, EDITADA)
+                }
+                ("POST", "/api/auth/refresh", Some("renovacao-velha")) => {
+                    Resposta::com(200, RENOVADOS)
+                }
+                _ => Resposta::com(401, RECUSADO),
+            }
+        })
+        .await;
+        assert!(
+            editar_mensagem("ch1".into(), "m9".into(), "novo texto".into())
+                .await
+                .is_ok()
+        );
+        assert_eq!(
+            servidor.quantos("PATCH", "/api/channels/ch1/messages/m9"),
+            2
+        );
+        assert_eq!(servidor.quantos("POST", "/api/auth/refresh"), 1);
+        let edicoes: Vec<_> = servidor
+            .recebidos()
+            .into_iter()
+            .filter(|recebido| recebido.metodo == "PATCH")
+            .map(|recebido| corpo_enviado(&recebido))
+            .collect();
+        assert_eq!(edicoes, vec![json!({ "content": "novo texto" }); 2]);
+    }
+
+    #[tokio::test]
+    async fn edicao_vazia_comprida_ou_com_id_estranho_nem_chega_ao_servidor() {
+        let (_serie, servidor) = preparar(api_de_edicao).await;
+        let comprido = "a".repeat(4001);
+        let emojis = "😀".repeat(2001);
+        for (canal, mensagem, texto) in [
+            ("ch1", "m9", ""),
+            ("ch1", "m9", "   \n\t "),
+            ("ch1", "m9", comprido.as_str()),
+            ("ch1", "m9", emojis.as_str()),
+            ("", "m9", "olá"),
+            ("ch1", "", "olá"),
+            ("a/b", "m9", "olá"),
+            ("ch1", "../m9", "olá"),
+            ("ch1", "m9?x=1", "olá"),
+            ("ch1", "m9/pin", "olá"),
+        ] {
+            assert_eq!(
+                editar_mensagem(canal.into(), mensagem.into(), texto.into()).await,
+                Err(ErroDeAcesso::DadosInvalidos),
+                "{canal:?} {mensagem:?} com {} bytes",
+                texto.len()
+            );
+        }
+        assert!(servidor.recebidos().is_empty());
+    }
+
+    #[tokio::test]
+    async fn edicao_no_limite_de_4000_unidades_vai_ao_servidor_com_letras_e_com_emojis() {
+        let (_serie, servidor) = preparar(api_de_edicao).await;
+        for texto in ["a".repeat(4000), "😀".repeat(2000)] {
+            assert!(editar_mensagem("ch1".into(), "m9".into(), texto)
+                .await
+                .is_ok());
+        }
+        assert_eq!(
+            servidor.quantos("PATCH", "/api/channels/ch1/messages/m9"),
+            2
+        );
+    }
+
+    #[tokio::test]
+    async fn edicao_de_mensagem_alheia_vira_erro_do_servidor_e_mantem_a_sessao() {
+        let (_serie, servidor) =
+            preparar(|_| Resposta::com(403, r#"{"error":"Sem permissão"}"#)).await;
+        assert_eq!(
+            editar_mensagem("ch1".into(), "m9".into(), "olá".into()).await,
+            Err(ErroDeAcesso::Servidor)
+        );
+        assert_eq!(servidor.quantos("POST", "/api/auth/refresh"), 0);
+        assert!(usuario_atual().is_some());
+    }
+
+    #[tokio::test]
+    async fn edicao_sem_texto_na_resposta_vira_erro_do_servidor() {
+        let (_serie, _servidor) = preparar(|_| Resposta::com(200, r#"{"data":{}}"#)).await;
+        assert_eq!(
+            editar_mensagem("ch1".into(), "m9".into(), "olá".into()).await,
+            Err(ErroDeAcesso::Servidor)
+        );
+    }
+
+    #[tokio::test]
+    async fn mensagem_apagada_vai_em_delete_e_aceita_resposta_sem_data() {
+        let (_serie, servidor) = preparar(api_de_edicao).await;
+        assert_eq!(apagar_mensagem("ch1".into(), "m9".into()).await, Ok(()));
+        let recebidos = servidor.recebidos();
+        assert_eq!(recebidos.len(), 1);
+        assert_eq!(
+            (recebidos[0].metodo.as_str(), recebidos[0].caminho.as_str()),
+            ("DELETE", "/api/channels/ch1/messages/m9")
+        );
+        assert!(recebidos[0].corpo.is_empty());
+    }
+
+    #[tokio::test]
+    async fn remocao_com_acesso_vencido_renova_e_repete_o_pedido() {
+        let (_serie, servidor) = preparar(|recebido| {
+            match (
+                recebido.metodo.as_str(),
+                recebido.caminho.as_str(),
+                recebido.portador(),
+            ) {
+                ("DELETE", "/api/channels/ch1/messages/m9", Some("novo")) => {
+                    Resposta::com(200, REMOVIDA)
+                }
+                ("POST", "/api/auth/refresh", Some("renovacao-velha")) => {
+                    Resposta::com(200, RENOVADOS)
+                }
+                _ => Resposta::com(401, RECUSADO),
+            }
+        })
+        .await;
+        assert_eq!(apagar_mensagem("ch1".into(), "m9".into()).await, Ok(()));
+        assert_eq!(
+            servidor.quantos("DELETE", "/api/channels/ch1/messages/m9"),
+            2
+        );
+        assert_eq!(servidor.quantos("POST", "/api/auth/refresh"), 1);
+    }
+
+    #[tokio::test]
+    async fn remocao_com_id_estranho_nem_chega_ao_servidor() {
+        let (_serie, servidor) = preparar(api_de_edicao).await;
+        for (canal, mensagem) in [
+            ("", "m9"),
+            ("ch1", ""),
+            ("a/b", "m9"),
+            ("ch1", "../m9"),
+            ("ch1", "m9?x=1"),
+            ("ch1", "m9/pin"),
+        ] {
+            assert_eq!(
+                apagar_mensagem(canal.into(), mensagem.into()).await,
+                Err(ErroDeAcesso::DadosInvalidos),
+                "{canal:?} {mensagem:?}"
+            );
+        }
+        assert!(servidor.recebidos().is_empty());
+    }
+
+    #[tokio::test]
+    async fn remocao_negada_ou_de_mensagem_inexistente_vira_erro_do_servidor_e_mantem_a_sessao() {
+        for status in [403, 404] {
+            let (_serie, servidor) =
+                preparar(move |_| Resposta::com(status, r#"{"error":"não"}"#)).await;
+            assert_eq!(
+                apagar_mensagem("ch1".into(), "m9".into()).await,
+                Err(ErroDeAcesso::Servidor),
+                "status {status}"
+            );
+            assert_eq!(servidor.quantos("POST", "/api/auth/refresh"), 0);
+            assert!(usuario_atual().is_some());
+        }
+    }
+
+    #[tokio::test]
+    async fn mensagem_sem_id_do_autor_nem_marca_de_editada_chega_com_valores_vazios() {
+        let (_serie, _servidor) = preparar(|_| {
+            Resposta::com(
+                200,
+                r#"{"data":{"items":[{"id":"b","content":"x","createdAt":"2026-12-06T09:00:00.000Z",
+                    "author":{"username":"astra_bot","displayName":"Astra"}}],"nextCursor":null}}"#,
+            )
+        })
+        .await;
+        let pagina = listar_mensagens("ch1".into(), None).await.unwrap();
+        assert_eq!(pagina.mensagens[0].autor_id, "");
+        assert!(!pagina.mensagens[0].editada);
     }
 
     #[tokio::test]

@@ -25,6 +25,8 @@ class TelaInicial extends StatefulWidget {
     required this.listarConstelacoes,
     required this.listarMensagens,
     required this.enviarMensagem,
+    required this.editarMensagem,
+    required this.apagarMensagem,
     required this.aoVivo,
   });
 
@@ -33,6 +35,9 @@ class TelaInicial extends StatefulWidget {
   final Future<List<Constelacao>> Function() listarConstelacoes;
   final Future<PaginaDeMensagens> Function({required String canal, String? antes}) listarMensagens;
   final Future<Mensagem> Function({required String canal, required String conteudo}) enviarMensagem;
+  final Future<String> Function({required String canal, required String mensagem, required String conteudo})
+  editarMensagem;
+  final Future<void> Function({required String canal, required String mensagem}) apagarMensagem;
   final AoVivo aoVivo;
 
   @override
@@ -45,6 +50,7 @@ class _TelaInicialState extends State<TelaInicial> {
   Canal? _canal;
   Future<PaginaDeMensagens>? _mensagens;
   final _novas = StreamController<MensagemAoVivo>.broadcast();
+  final _rascunhos = <String, String>{};
   late final StreamSubscription<MensagemAoVivo> _assinatura;
 
   @override
@@ -142,6 +148,12 @@ class _TelaInicialState extends State<TelaInicial> {
                             aoVivo: _novas.stream,
                             tentarDeNovo: () => _recarregarMensagens(canal),
                             enviar: (texto) => widget.enviarMensagem(canal: canal.id, conteudo: texto),
+                            meuId: widget.usuario.id,
+                            editar: (mensagem, texto) =>
+                                widget.editarMensagem(canal: canal.id, mensagem: mensagem, conteudo: texto),
+                            apagar: (mensagem) => widget.apagarMensagem(canal: canal.id, mensagem: mensagem),
+                            rascunho: _rascunhos[canal.id] ?? '',
+                            guardarRascunho: (texto) => _rascunhos[canal.id] = texto,
                           );
                     final espaco = conversa == null ? area.maxWidth : (area.maxWidth - Espacos.respiroDoDialogo) / 2;
                     return Row(

@@ -17,10 +17,20 @@ use crate::frb_generated::StreamSink;
 const PONG: &str = "3";
 const PRESENCA: &str = r#"42["heartbeat"]"#;
 const EVENTO_DE_MENSAGEM: &str = "new_message";
+const EVENTO_DE_EDICAO: &str = "message_edited";
+const EVENTO_DE_REMOCAO: &str = "message_deleted";
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum TipoDeAviso {
+    Nova,
+    Editada,
+    Apagada,
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct MensagemAoVivo {
     pub canal: String,
+    pub tipo: TipoDeAviso,
     pub mensagem: Mensagem,
 }
 
@@ -65,6 +75,21 @@ struct NovaMensagemRemota {
     channel_id: String,
     #[serde(flatten)]
     mensagem: MensagemRemota,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct EdicaoRemota {
+    channel_id: String,
+    message_id: String,
+    content: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RemocaoRemota {
+    channel_id: String,
+    message_id: String,
 }
 
 fn interpretar(texto: &str) -> Quadro {
@@ -244,14 +269,42 @@ impl<E: Fn(MensagemAoVivo) + Send + Sync + 'static> Laco<E> {
     }
 
     fn receber(&self, nome: &str, dados: Value) {
-        if nome != EVENTO_DE_MENSAGEM {
-            return;
-        }
-        if let Ok(nova) = serde_json::from_value::<NovaMensagemRemota>(dados) {
-            (self.emitir)(MensagemAoVivo {
-                canal: nova.channel_id,
-                mensagem: nova.mensagem.into(),
-            });
+        let aviso = match nome {
+            EVENTO_DE_MENSAGEM => serde_json::from_value::<NovaMensagemRemota>(dados)
+                .ok()
+                .map(|nova| MensagemAoVivo {
+                    canal: nova.channel_id,
+                    tipo: TipoDeAviso::Nova,
+                    mensagem: nova.mensagem.into(),
+                }),
+            EVENTO_DE_EDICAO => serde_json::from_value::<EdicaoRemota>(dados)
+                .ok()
+                .map(|editada| MensagemAoVivo {
+                    canal: editada.channel_id,
+                    tipo: TipoDeAviso::Editada,
+                    mensagem: Mensagem {
+                        id: editada.message_id,
+                        conteudo: editada.content,
+                        editada: true,
+                        ..Mensagem::default()
+                    },
+                }),
+            EVENTO_DE_REMOCAO => {
+                serde_json::from_value::<RemocaoRemota>(dados)
+                    .ok()
+                    .map(|apagada| MensagemAoVivo {
+                        canal: apagada.channel_id,
+                        tipo: TipoDeAviso::Apagada,
+                        mensagem: Mensagem {
+                            id: apagada.message_id,
+                            ..Mensagem::default()
+                        },
+                    })
+            }
+            _ => None,
+        };
+        if let Some(aviso) = aviso {
+            (self.emitir)(aviso);
         }
     }
 
@@ -264,6 +317,7 @@ impl<E: Fn(MensagemAoVivo) + Send + Sync + 'static> Laco<E> {
             for mensagem in pagina.mensagens {
                 emitir(MensagemAoVivo {
                     canal: canal.clone(),
+                    tipo: TipoDeAviso::Nova,
                     mensagem,
                 });
             }
@@ -341,9 +395,13 @@ mod testes {
     const LEAVE_C1: &str = r#"42["leave_channel","c1"]"#;
     const OUTRO_EVENTO: &str = r#"42["presence_update",{"userId":"u2","status":"ONLINE"}]"#;
     const SEM_AUTOR: &str = r#"42["new_message",{"id":"m8","channelId":"c0","content":"x","createdAt":"2026-12-06T10:00:00.000Z"}]"#;
-    const MENSAGEM_EDITADA: &str = r#"42["message_edited",{"id":"m7","channelId":"c0","content":"editada",
-        "createdAt":"2026-12-06T10:00:00.000Z","edited":true,"reactions":[],"mentions":[],
-        "author":{"id":"u2","username":"outra","displayName":"Outra Pessoa","avatarUrl":null}}]"#;
+    const MENSAGEM_EDITADA: &str = r#"42["message_edited",{"messageId":"m7","content":"editada","channelId":"c0","edited":true}]"#;
+    const MENSAGEM_APAGADA: &str = r#"42["message_deleted",{"messageId":"m7","channelId":"c0"}]"#;
+    const EDICAO_SEM_ID: &str =
+        r#"42["message_edited",{"content":"x","channelId":"c0","edited":true}]"#;
+    const EDICAO_SEM_TEXTO: &str =
+        r#"42["message_edited",{"messageId":"m7","channelId":"c0","edited":true}]"#;
+    const REMOCAO_SEM_CANAL: &str = r#"42["message_deleted",{"messageId":"m7"}]"#;
     const MENSAGEM_NOVA: &str = r#"42["new_message",{"id":"m9","channelId":"c0","content":"ao vivo",
         "createdAt":"2026-12-06T10:00:00.000Z","edited":false,"reactions":[],"mentions":[],"clientNonce":null,
         "author":{"id":"u2","username":"outra","displayName":"Outra Pessoa","avatarUrl":null}}]"#;
@@ -378,11 +436,38 @@ mod testes {
     fn mensagem_nova() -> MensagemAoVivo {
         MensagemAoVivo {
             canal: "c0".into(),
+            tipo: TipoDeAviso::Nova,
             mensagem: Mensagem {
                 id: "m9".into(),
                 autor: "Outra Pessoa".into(),
+                autor_id: "u2".into(),
                 conteudo: "ao vivo".into(),
                 criada_em: "2026-12-06T10:00:00.000Z".into(),
+                editada: false,
+            },
+        }
+    }
+
+    fn mensagem_editada() -> MensagemAoVivo {
+        MensagemAoVivo {
+            canal: "c0".into(),
+            tipo: TipoDeAviso::Editada,
+            mensagem: Mensagem {
+                id: "m7".into(),
+                conteudo: "editada".into(),
+                editada: true,
+                ..Mensagem::default()
+            },
+        }
+    }
+
+    fn mensagem_apagada() -> MensagemAoVivo {
+        MensagemAoVivo {
+            canal: "c0".into(),
+            tipo: TipoDeAviso::Apagada,
+            mensagem: Mensagem {
+                id: "m7".into(),
+                ..Mensagem::default()
             },
         }
     }
@@ -607,7 +692,9 @@ mod testes {
                 ouvir(&mut soquete, &anotados).await;
                 dizer(&mut soquete, OUTRO_EVENTO).await;
                 dizer(&mut soquete, SEM_AUTOR).await;
-                dizer(&mut soquete, MENSAGEM_EDITADA).await;
+                dizer(&mut soquete, EDICAO_SEM_ID).await;
+                dizer(&mut soquete, EDICAO_SEM_TEXTO).await;
+                dizer(&mut soquete, REMOCAO_SEM_CANAL).await;
                 dizer(&mut soquete, MENSAGEM_NOVA).await;
                 ouvir_tudo(&mut soquete, &anotados).await;
             }
@@ -619,6 +706,32 @@ mod testes {
         assert_eq!(
             anotados_agora(&anotados),
             vec![quadro_de_conexao("velho"), JOIN_C0.to_owned()]
+        );
+    }
+
+    #[tokio::test]
+    async fn edicao_e_remocao_do_canal_aberto_chegam_com_o_id_e_o_texto_novo() {
+        let (_serie, _api) = preparar(api_dos_canais).await;
+        let anotados = Anotados::default();
+        let do_servidor = Arc::clone(&anotados);
+        let (url, _) = soquete_falso(move |mut soquete, _| {
+            let anotados = Arc::clone(&do_servidor);
+            async move {
+                if !receber_conexao(&mut soquete, &anotados, ABERTURA, "velho").await {
+                    return;
+                }
+                ouvir(&mut soquete, &anotados).await;
+                dizer(&mut soquete, MENSAGEM_EDITADA).await;
+                dizer(&mut soquete, MENSAGEM_APAGADA).await;
+                ouvir_tudo(&mut soquete, &anotados).await;
+            }
+        })
+        .await;
+        let execucao = executar(&url, TEMPOS_DE_TESTE, Some("c0"));
+        esperar_ate(|| execucao.emitidas().len() == 2).await;
+        assert_eq!(
+            execucao.emitidas(),
+            vec![mensagem_editada(), mensagem_apagada()]
         );
     }
 

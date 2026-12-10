@@ -22,6 +22,7 @@ abstract final class Cores {
   static const warning = Color(0xFFE8B86D);
   static const perigoFraco = Color(0x14E07A7A);
   static const perigoFracoSobre = Color(0x1FE07A7A);
+  static const veu = Color(0xB8040404);
 }
 
 abstract final class Raios {
@@ -74,4 +75,11 @@ abstract final class Tipos {
   static const corpo = TextStyle(fontFamily: 'DM Sans', package: 'astra_ui', fontSize: 13, color: Cores.text1);
   static const rotulo = TextStyle(fontFamily: 'DM Sans', package: 'astra_ui', fontSize: 12, color: Cores.text2);
   static const apoio = TextStyle(fontFamily: 'DM Sans', package: 'astra_ui', fontSize: 11, color: Cores.text3);
+  static const tituloDoDialogo = TextStyle(
+    fontFamily: 'DM Sans',
+    package: 'astra_ui',
+    fontSize: 17,
+    height: 22 / 17,
+    color: Cores.text1,
+  );
 }

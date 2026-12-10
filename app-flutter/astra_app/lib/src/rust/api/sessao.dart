@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `abrir_sessao`, `acesso_atual`, `agrupar`, `apagar_do_cofre`, `autenticada`, `avisar_encerramento`, `cliente`, `encerrar`, `endereco`, `enviar`, `erro_do_status`, `guardar_no_cofre`, `identificador_valido`, `ler_dados`, `nome_para_exibir`, `pedido`, `pedir_saida`, `registrar_aviso`, `renovar`, `revogar_no_servidor`, `sessao`
+// These functions are ignored because they are not marked as `pub`: `abrir_sessao`, `acesso_atual`, `agrupar`, `apagar_do_cofre`, `autenticada`, `avisar_encerramento`, `cliente`, `encerrar`, `endereco`, `enviar`, `erro_do_status`, `guardar_no_cofre`, `identificador_valido`, `ler_dados`, `nome_para_exibir`, `pedido`, `pedir_saida`, `registrar_aviso`, `renovar`, `revogar_no_servidor`, `sessao`, `texto_da_mensagem`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AutorRemoto`, `CanalRemoto`, `CategoriaRemota`, `ConstelacaoRemota`, `ContagemRemota`, `Entrada`, `Envelope`, `MensagemRemota`, `PaginaRemota`, `Perfil`, `Renovacao`, `Sessao`, `UsuarioRemoto`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`
 
@@ -36,6 +36,24 @@ Future<Mensagem> enviarMensagem({
 }) => RustLib.instance.api.crateApiSessaoEnviarMensagem(
   canal: canal,
   conteudo: conteudo,
+);
+
+Future<String> editarMensagem({
+  required String canal,
+  required String mensagem,
+  required String conteudo,
+}) => RustLib.instance.api.crateApiSessaoEditarMensagem(
+  canal: canal,
+  mensagem: mensagem,
+  conteudo: conteudo,
+);
+
+Future<void> apagarMensagem({
+  required String canal,
+  required String mensagem,
+}) => RustLib.instance.api.crateApiSessaoApagarMensagem(
+  canal: canal,
+  mensagem: mensagem,
 );
 
 Usuario? usuarioAtual() => RustLib.instance.api.crateApiSessaoUsuarioAtual();
@@ -124,18 +142,25 @@ class GrupoDeCanais {
 class Mensagem {
   final String id;
   final String autor;
+  final String autorId;
   final String conteudo;
   final String criadaEm;
+  final bool editada;
 
   const Mensagem({
     required this.id,
     required this.autor,
+    required this.autorId,
     required this.conteudo,
     required this.criadaEm,
+    required this.editada,
   });
 
+  static Future<Mensagem> default_() => RustLib.instance.api.crateApiSessaoMensagemDefault();
+
   @override
-  int get hashCode => id.hashCode ^ autor.hashCode ^ conteudo.hashCode ^ criadaEm.hashCode;
+  int get hashCode =>
+      id.hashCode ^ autor.hashCode ^ autorId.hashCode ^ conteudo.hashCode ^ criadaEm.hashCode ^ editada.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -144,8 +169,10 @@ class Mensagem {
           runtimeType == other.runtimeType &&
           id == other.id &&
           autor == other.autor &&
+          autorId == other.autorId &&
           conteudo == other.conteudo &&
-          criadaEm == other.criadaEm;
+          criadaEm == other.criadaEm &&
+          editada == other.editada;
 }
 
 class PaginaDeMensagens {

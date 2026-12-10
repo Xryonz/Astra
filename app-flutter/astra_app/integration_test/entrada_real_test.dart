@@ -6,6 +6,8 @@ import 'package:astra_app/conversa.dart' show ColunaDaConversa;
 import 'package:astra_app/src/rust/api/sessao.dart';
 import 'package:astra_app/src/rust/frb_generated.dart';
 import 'package:astra_app/tela_de_entrada.dart';
+import 'package:astra_ui/astra_ui.dart' show Botao;
+import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,6 +27,47 @@ Future<void> aguardar(WidgetTester tester, Finder procurado) async {
   }
   final naTela = tester.widgetList<Text>(find.byType(Text)).map((texto) => texto.data).toList();
   fail('Não apareceu em ${_limite.inSeconds} s: $procurado. Na tela: $naTela');
+}
+
+Future<void> aguardarAusente(WidgetTester tester, Finder procurado) async {
+  final fim = DateTime.now().add(_limite);
+  while (DateTime.now().isBefore(fim)) {
+    await tester.pump(const Duration(milliseconds: 100));
+    if (procurado.evaluate().isEmpty) return;
+  }
+  fail('Continuou na tela por ${_limite.inSeconds} s: $procurado');
+}
+
+Future<void> abrirMenuDaMensagem(WidgetTester tester, String texto) async {
+  await tester.tapAt(tester.getCenter(find.text(texto)), buttons: kSecondaryMouseButton);
+  await tester.pump();
+}
+
+Future<void> abrirGeral(WidgetTester tester) async {
+  await tester.pumpWidget(const Aplicativo());
+  await aguardar(tester, find.text('E-mail'));
+  await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
+  await aguardar(tester, find.text('# geral'));
+  await tester.tap(find.text('# geral'));
+  await tester.pump();
+  await aguardarAusente(tester, find.text('Carregando mensagens…'));
+}
+
+Future<void> enviarPelaCaixa(WidgetTester tester, String texto) async {
+  await tester.tap(find.byType(EditableText));
+  await tester.enterText(find.byType(EditableText), '  $texto  ');
+  await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+  await aguardar(tester, find.text(texto));
+}
+
+Future<Canal> canalGeral(WidgetTester tester) async {
+  final constelacoes = await tester.runAsync(listarConstelacoes);
+  return constelacoes!.first.grupos.expand((grupo) => grupo.canais).firstWhere((canal) => canal.nome == 'geral');
+}
+
+Future<List<Mensagem>> ultimasDoGeral(WidgetTester tester) async {
+  final geral = await canalGeral(tester);
+  return (await tester.runAsync(() => listarMensagens(canal: geral.id)))!.mensagens;
 }
 
 Future<void> preencherEEntrar(WidgetTester tester, {required String email, required String senha}) async {
@@ -75,7 +118,7 @@ Future<Object?> pedirJson(String metodo, String url, {String? token, Object? cor
   }
 }
 
-Future<void> falarComoOutra(String texto) async {
+Future<Object?> comoOutra(String metodo, {String? mensagem, Object? corpo}) async {
   final servidor = Platform.environment['ASTRA_API']!;
   final entrada = await pedirJson(
     'POST',
@@ -89,7 +132,21 @@ Future<void> falarComoOutra(String texto) async {
       for (final canal in (constelacao as Map<String, dynamic>)['channels'] as List<dynamic>)
         if ((canal as Map<String, dynamic>)['name'] == 'geral') canal['id'] as String,
   ].first;
-  await pedirJson('POST', '$servidor/api/channels/$geral/messages', token: acesso, corpo: {'content': texto});
+  final fim = mensagem == null ? '' : '/$mensagem';
+  return pedirJson(metodo, '$servidor/api/channels/$geral/messages$fim', token: acesso, corpo: corpo);
+}
+
+Future<String> falarComoOutra(String texto) async {
+  final resposta = await comoOutra('POST', corpo: {'content': texto}) as Map<String, dynamic>;
+  return (resposta['data'] as Map<String, dynamic>)['id'] as String;
+}
+
+Future<void> editarComoOutra(String mensagem, String texto) async {
+  await comoOutra('PATCH', mensagem: mensagem, corpo: {'content': texto});
+}
+
+Future<void> apagarComoOutra(String mensagem) async {
+  await comoOutra('DELETE', mensagem: mensagem);
 }
 
 Future<void> pedirParaDerrubarAsConexoes(String gatilho) async {
@@ -121,6 +178,24 @@ Future<ErroDeAcesso?> erroAoAtualizarOPerfil() async {
 Future<ErroDeAcesso?> erroAoEnviar(String canal, String conteudo) async {
   try {
     await enviarMensagem(canal: canal, conteudo: conteudo);
+    return null;
+  } on ErroDeAcesso catch (erro) {
+    return erro;
+  }
+}
+
+Future<ErroDeAcesso?> erroAoEditar(String canal, String mensagem, String conteudo) async {
+  try {
+    await editarMensagem(canal: canal, mensagem: mensagem, conteudo: conteudo);
+    return null;
+  } on ErroDeAcesso catch (erro) {
+    return erro;
+  }
+}
+
+Future<ErroDeAcesso?> erroAoApagar(String canal, String mensagem) async {
+  try {
+    await apagarMensagem(canal: canal, mensagem: mensagem);
     return null;
   } on ErroDeAcesso catch (erro) {
     return erro;
@@ -475,6 +550,141 @@ void main() {
     expect(await tester.runAsync(() => erroAoEnviar(geral.id, '😀' * 2001)), ErroDeAcesso.dadosInvalidos);
     expect(await tester.runAsync(() => erroAoEnviar(geral.id, 'a' * 4000)), isNull);
     expect(await tester.runAsync(() => erroAoEnviar(geral.id, '😀' * 2000)), isNull);
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('editar a própria mensagem pelo menu grava na API real, e Esc desiste sem gravar', (tester) async {
+    await abrirGeral(tester);
+    await enviarPelaCaixa(tester, 'para editar');
+    final caixa = find.byType(EditableText);
+    final marcasAntes = find.text('editada').evaluate().length;
+
+    await abrirMenuDaMensagem(tester, 'para editar');
+    await tester.tap(find.text('Editar'));
+    await aguardar(tester, find.text('Editando mensagem'));
+    expect(tester.widget<EditableText>(caixa).controller.text, 'para editar');
+    expect(tester.widget<EditableText>(caixa).focusNode.hasPrimaryFocus, isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await aguardarAusente(tester, find.text('Editando mensagem'));
+    expect(tester.widget<EditableText>(caixa).controller.text, '');
+    expect(find.text('editada').evaluate().length, marcasAntes);
+
+    await abrirMenuDaMensagem(tester, 'para editar');
+    await tester.tap(find.text('Editar'));
+    await aguardar(tester, find.text('Editando mensagem'));
+    await tester.enterText(caixa, 'editada pelo menu');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await aguardarAusente(tester, find.text('Editando mensagem'));
+
+    expect(find.text('editada pelo menu'), findsOneWidget);
+    expect(find.text('para editar'), findsNothing);
+    expect(find.text('editada').evaluate().length, marcasAntes + 1);
+    expect(tester.widget<EditableText>(caixa).controller.text, '');
+    final lidas = await ultimasDoGeral(tester);
+    expect(lidas.singleWhere((mensagem) => mensagem.conteudo == 'editada pelo menu').editada, isTrue);
+    expect(lidas.where((mensagem) => mensagem.conteudo == 'para editar'), isEmpty);
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('apagar a própria mensagem pede confirmação, Cancelar não apaga e Apagar a tira da API real', (
+    tester,
+  ) async {
+    await abrirGeral(tester);
+    await enviarPelaCaixa(tester, 'para apagar');
+    Future<bool> servidorTem(String texto) async =>
+        (await ultimasDoGeral(tester)).any((mensagem) => mensagem.conteudo == texto);
+
+    await abrirMenuDaMensagem(tester, 'para apagar');
+    await tester.tap(find.text('Apagar'));
+    await aguardar(tester, find.text('Apagar mensagem'));
+    await tester.tap(find.widgetWithText(Botao, 'Cancelar'));
+    await aguardarAusente(tester, find.text('Apagar mensagem'));
+    expect(find.text('para apagar'), findsOneWidget);
+    expect(await servidorTem('para apagar'), isTrue);
+
+    await abrirMenuDaMensagem(tester, 'para apagar');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await aguardar(tester, find.text('Apagar mensagem'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await aguardarAusente(tester, find.text('para apagar'));
+
+    expect(find.text('Apagar mensagem'), findsNothing);
+    expect(await servidorTem('para apagar'), isFalse);
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('edição e exclusão feitas por outra pessoa chegam à conversa aberta, sem recarregar', (tester) async {
+    await abrirGeral(tester);
+    await tester.runAsync(() => Future<void>.delayed(_paraConectarAoVivo));
+    final marcasAntes = find.text('editada').evaluate().length;
+
+    final id = await tester.runAsync(() => falarComoOutra('vai mudar ao vivo'));
+    await aguardar(tester, find.text('vai mudar ao vivo'));
+    await tester.runAsync(() => editarComoOutra(id!, 'mudou ao vivo'));
+    await aguardar(tester, find.text('mudou ao vivo'));
+
+    expect(find.text('vai mudar ao vivo'), findsNothing);
+    expect(find.text('editada').evaluate().length, marcasAntes + 1);
+
+    await tester.runAsync(() => apagarComoOutra(id!));
+    await aguardarAusente(tester, find.text('mudou ao vivo'));
+    expect(find.text('editada').evaluate().length, marcasAntes);
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('o núcleo só edita a própria mensagem e recusa texto vazio, grande, inexistente e canal alheio', (
+    tester,
+  ) async {
+    await abrirGeral(tester);
+    final geral = await canalGeral(tester);
+    final alheia = (await ultimasDoGeral(tester)).firstWhere((mensagem) => mensagem.autor == 'Outra Pessoa');
+
+    expect(await tester.runAsync(() => erroAoEditar(geral.id, alheia.id, 'não é minha')), ErroDeAcesso.servidor);
+    expect(await tester.runAsync(() => erroAoEditar(geral.id, 'inexistente', 'x')), ErroDeAcesso.servidor);
+    expect(await tester.runAsync(() => erroAoEditar('canal-fechado', alheia.id, 'x')), ErroDeAcesso.servidor);
+    expect(await tester.runAsync(() => erroAoEditar(geral.id, alheia.id, '   ')), ErroDeAcesso.dadosInvalidos);
+    expect(await tester.runAsync(() => erroAoEditar(geral.id, alheia.id, 'a' * 4001)), ErroDeAcesso.dadosInvalidos);
+    expect(await tester.runAsync(() => erroAoApagar(geral.id, 'inexistente')), ErroDeAcesso.servidor);
+    expect(await tester.runAsync(() => erroAoApagar('../fora', alheia.id)), ErroDeAcesso.dadosInvalidos);
+
+    final depois = (await ultimasDoGeral(tester)).firstWhere((mensagem) => mensagem.id == alheia.id);
+    expect((depois.conteudo, depois.editada), (alheia.conteudo, false));
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('o texto começado num canal volta ao reabri-lo, e cada canal guarda o seu', (tester) async {
+    await abrirGeral(tester);
+    final caixa = find.byType(EditableText);
+    expect(tester.widget<EditableText>(caixa).focusNode.hasPrimaryFocus, isTrue);
+
+    await tester.enterText(caixa, 'meio de uma frase');
+    await tester.tap(find.text('# avisos'));
+    await aguardar(tester, find.text('aviso 69'));
+    expect(tester.widget<EditableText>(caixa).controller.text, '');
+    expect(tester.widget<EditableText>(caixa).focusNode.hasPrimaryFocus, isTrue);
+
+    await tester.enterText(caixa, 'outro rascunho');
+    await tester.tap(find.text('# geral'));
+    await tester.pump();
+    await aguardarAusente(tester, find.text('Carregando mensagens…'));
+    expect(tester.widget<EditableText>(caixa).controller.text, 'meio de uma frase');
+
+    await tester.tap(find.text('# avisos'));
+    await aguardar(tester, find.text('aviso 69'));
+    expect(tester.widget<EditableText>(caixa).controller.text, 'outro rascunho');
 
     await tester.tap(find.text('Sair'));
     await aguardar(tester, find.text('E-mail'));

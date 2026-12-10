@@ -8,12 +8,19 @@ Duration _duracaoDeResposta(BuildContext context) =>
     MediaQuery.disableAnimationsOf(context) ? Duration.zero : Duracoes.resposta;
 
 class _Alvo extends StatefulWidget {
-  const _Alvo({required this.rotulo, required this.aoToque, required this.forma, required this.construir});
+  const _Alvo({
+    required this.rotulo,
+    required this.aoToque,
+    required this.forma,
+    required this.construir,
+    this.autofoco = false,
+  });
 
   final String rotulo;
   final VoidCallback? aoToque;
   final BorderRadius forma;
   final Widget Function(BuildContext contexto, bool sobre) construir;
+  final bool autofoco;
 
   @override
   State<_Alvo> createState() => _AlvoState();
@@ -46,6 +53,7 @@ class _AlvoState extends State<_Alvo> {
       onFocus: ativo ? _no.requestFocus : null,
       child: FocusableActionDetector(
         focusNode: _no,
+        autofocus: widget.autofoco,
         onFocusChange: (valor) => setState(() => _comFoco = valor),
         enabled: ativo,
         mouseCursor: ativo ? SystemMouseCursors.click : MouseCursor.defer,
@@ -88,17 +96,20 @@ class Botao extends StatelessWidget {
     required this.texto,
     required this.aoToque,
     this.variante = VarianteDeBotao.principal,
+    this.autofoco = false,
   });
 
   final String texto;
   final VoidCallback? aoToque;
   final VarianteDeBotao variante;
+  final bool autofoco;
 
   @override
   Widget build(BuildContext context) => _Alvo(
     rotulo: texto,
     aoToque: aoToque,
     forma: Raios.padrao,
+    autofoco: autofoco,
     construir: (contexto, sobre) {
       final (fundo, cor) = switch (variante) {
         VarianteDeBotao.principal => (sobre ? Cores.active : Cores.hover, Cores.text1),

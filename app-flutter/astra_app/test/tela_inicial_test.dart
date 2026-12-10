@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:astra_app/ao_vivo.dart' show AoVivo;
 import 'package:astra_app/conversa.dart' show ColunaDaConversa;
-import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo;
+import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, TipoDeAviso;
 import 'package:astra_app/src/rust/api/sessao.dart'
     show Canal, Constelacao, ErroDeAcesso, GrupoDeCanais, Mensagem, PaginaDeMensagens, Usuario;
 import 'package:astra_app/tela_inicial.dart';
-import 'package:astra_ui/astra_ui.dart' show BarraLateral, Cartao, Espacos, ItemDaBarra, ItemDeLista;
+import 'package:astra_ui/astra_ui.dart' show BarraLateral, Botao, Cartao, Espacos, ItemDaBarra, ItemDeLista;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -50,6 +50,12 @@ Future<List<Mensagem>> semMensagens({required String canal}) async => [];
 Future<Mensagem> semEnvio({required String canal, required String conteudo}) =>
     throw StateError('enviou "$conteudo" em $canal sem ninguém esperar');
 
+Future<String> semEdicao({required String canal, required String mensagem, required String conteudo}) =>
+    throw StateError('editou $mensagem em $canal para "$conteudo" sem ninguém esperar');
+
+Future<void> semExclusao({required String canal, required String mensagem}) =>
+    throw StateError('apagou $mensagem em $canal sem ninguém esperar');
+
 const dupla = Constelacao(
   id: 'c4',
   nome: 'Dupla',
@@ -90,8 +96,14 @@ class AoVivoFalso {
   );
 }
 
-Mensagem fala(String id, String autor, String texto) =>
-    Mensagem(id: id, autor: autor, conteudo: texto, criadaEm: DateTime.now().toUtc().toIso8601String());
+Mensagem fala(String id, String autor, String texto, {String autorId = ''}) => Mensagem(
+  id: id,
+  autor: autor,
+  autorId: autorId,
+  conteudo: texto,
+  criadaEm: DateTime.now().toUtc().toIso8601String(),
+  editada: false,
+);
 
 Finder get conversa => find.byType(ColunaDaConversa);
 
@@ -104,6 +116,9 @@ Widget tela({
   Future<List<Mensagem>> Function({required String canal}) mensagens = semMensagens,
   Future<PaginaDeMensagens> Function({required String canal, String? antes})? paginas,
   Future<Mensagem> Function({required String canal, required String conteudo}) envio = semEnvio,
+  Future<String> Function({required String canal, required String mensagem, required String conteudo}) edicao =
+      semEdicao,
+  Future<void> Function({required String canal, required String mensagem}) exclusao = semExclusao,
   VoidCallback? sair,
   AoVivo aoVivo = semAoVivo,
   Size tamanho = const Size(800, 600),
@@ -121,6 +136,8 @@ Widget tela({
             ({required canal, antes}) =>
                 mensagens(canal: canal).then((lista) => PaginaDeMensagens(mensagens: lista))..ignore(),
         enviarMensagem: envio,
+        editarMensagem: edicao,
+        apagarMensagem: exclusao,
         aoVivo: aoVivo,
       ),
     ),
@@ -428,6 +445,8 @@ void main() {
           listarConstelacoes: () async => muitas,
           listarMensagens: ({required canal, antes}) async => const PaginaDeMensagens(mensagens: []),
           enviarMensagem: semEnvio,
+          editarMensagem: semEdicao,
+          apagarMensagem: semExclusao,
           aoVivo: semAoVivo,
         ),
       ),
@@ -591,7 +610,7 @@ void main() {
     semantica.dispose();
   });
 
-  testWidgets('o canal aberto é anunciado como botão selecionado e com foco, e os outros como não selecionados', (
+  testWidgets('o canal aberto é anunciado como botão selecionado e sem foco, porque o foco vai para a caixa', (
     tester,
   ) async {
     final semantica = tester.ensureSemantics();
@@ -619,8 +638,9 @@ void main() {
 
     expect(
       tester.getSemantics(find.bySemanticsLabel('Canal de texto prosa')),
-      botao('Canal de texto prosa', selecionado: true, comFoco: true),
+      botao('Canal de texto prosa', selecionado: true),
     );
+    expect(tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasPrimaryFocus, isTrue);
     expect(
       tester.getSemantics(find.bySemanticsLabel('Canal de texto avisos')),
       botao('Canal de texto avisos', selecionado: false),
@@ -753,6 +773,178 @@ void main() {
     expect(find.text('Escreva em #avisos…'), findsOneWidget);
   });
 
+  group('editar, apagar e rascunho pela tela inicial', () {
+    Future<List<Mensagem>> duas({required String canal}) async => [
+      fala('m1', 'Pessoa de Teste', 'minha fala', autorId: 'u1'),
+      fala('m2', 'Outra', 'fala dela', autorId: 'u2'),
+    ];
+
+    Future<void> abrirCanal(WidgetTester tester, String nome) async {
+      await tester.tap(find.text('# $nome'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> botaoDireito(WidgetTester tester, String texto) async {
+      await tester.tapAt(tester.getCenter(find.text(texto)), buttons: kSecondaryButton);
+      await tester.pump();
+    }
+
+    String escrito(WidgetTester tester) => tester.widget<EditableText>(find.byType(EditableText)).controller.text;
+
+    testWidgets('editar manda o canal aberto, o id da mensagem e o texto, e a conversa mostra o texto salvo', (
+      tester,
+    ) async {
+      final edicoes = <(String, String, String)>[];
+      await tester.pumpWidget(
+        tela(
+          listar: () async => [dupla],
+          mensagens: duas,
+          edicao: ({required canal, required mensagem, required conteudo}) async {
+            edicoes.add((canal, mensagem, conteudo));
+            return conteudo;
+          },
+        ),
+      );
+      await tester.pump();
+      await abrirCanal(tester, 'avisos');
+
+      await botaoDireito(tester, 'minha fala');
+      await tester.tap(find.text('Editar'));
+      await tester.pump();
+      await tester.pump();
+      await tester.enterText(find.byType(EditableText), 'fala corrigida');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+
+      expect(edicoes, [('chB', 'm1', 'fala corrigida')]);
+      expect(find.text('fala corrigida'), findsOneWidget);
+      expect(find.text('editada'), findsOneWidget);
+    });
+
+    testWidgets('apagar manda o canal aberto e o id da mensagem só depois da confirmação', (tester) async {
+      final exclusoes = <(String, String)>[];
+      await tester.pumpWidget(
+        tela(
+          listar: () async => [dupla],
+          mensagens: duas,
+          exclusao: ({required canal, required mensagem}) async => exclusoes.add((canal, mensagem)),
+        ),
+      );
+      await tester.pump();
+      await abrirCanal(tester, 'prosa');
+
+      await botaoDireito(tester, 'minha fala');
+      await tester.tap(find.text('Apagar'));
+      await tester.pump();
+      await tester.pump();
+      expect(exclusoes, isEmpty);
+      await tester.tap(find.widgetWithText(Botao, 'Apagar'));
+      await tester.pumpAndSettle();
+
+      expect(exclusoes, [('chA', 'm1')]);
+      expect(find.text('minha fala'), findsNothing);
+      expect(find.text('fala dela'), findsOneWidget);
+    });
+
+    testWidgets('só as mensagens do usuário da sessão abrem o menu', (tester) async {
+      await tester.pumpWidget(tela(listar: () async => [dupla], mensagens: duas));
+      await tester.pump();
+      await abrirCanal(tester, 'prosa');
+
+      await botaoDireito(tester, 'fala dela');
+      expect(find.text('Editar'), findsNothing);
+      await botaoDireito(tester, 'minha fala');
+      expect(find.text('Editar'), findsOneWidget);
+    });
+
+    testWidgets('o rascunho de cada canal fica guardado enquanto se troca de canal', (tester) async {
+      await tester.pumpWidget(tela(listar: () async => [dupla], mensagens: duas));
+      await tester.pump();
+      await abrirCanal(tester, 'prosa');
+      await tester.enterText(find.byType(EditableText), 'a meio na prosa');
+      await tester.pump();
+
+      await abrirCanal(tester, 'avisos');
+      expect(escrito(tester), '');
+      await tester.enterText(find.byType(EditableText), 'a meio nos avisos');
+      await tester.pump();
+
+      await abrirCanal(tester, 'prosa');
+      expect(escrito(tester), 'a meio na prosa');
+      await abrirCanal(tester, 'avisos');
+      expect(escrito(tester), 'a meio nos avisos');
+    });
+
+    testWidgets('o rascunho sobrevive a trocar de constelação e voltar ao canal', (tester) async {
+      await tester.pumpWidget(tela(listar: () async => [dupla, numerada(7)], mensagens: duas));
+      await tester.pump();
+      await abrirCanal(tester, 'prosa');
+      await tester.enterText(find.byType(EditableText), 'guardado');
+      await tester.pump();
+
+      await tester.tap(tiles.at(1));
+      await tester.pumpAndSettle();
+      await tester.tap(tiles.at(0));
+      await tester.pumpAndSettle();
+      await abrirCanal(tester, 'prosa');
+
+      expect(escrito(tester), 'guardado');
+    });
+
+    testWidgets('mensagem enviada limpa o rascunho do canal', (tester) async {
+      await tester.pumpWidget(
+        tela(
+          listar: () async => [dupla],
+          mensagens: duas,
+          envio: ({required canal, required conteudo}) async => fala('n', 'Pessoa de Teste', conteudo, autorId: 'u1'),
+        ),
+      );
+      await tester.pump();
+      await abrirCanal(tester, 'prosa');
+      await tester.enterText(find.byType(EditableText), 'enviada');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+
+      await abrirCanal(tester, 'avisos');
+      await abrirCanal(tester, 'prosa');
+
+      expect(escrito(tester), '');
+    });
+
+    testWidgets('edição ao vivo pelo canal aberto troca o texto na conversa', (tester) async {
+      final eventos = StreamController<MensagemAoVivo>.broadcast();
+      addTearDown(eventos.close);
+      await tester.pumpWidget(
+        tela(
+          listar: () async => [dupla],
+          mensagens: duas,
+          aoVivo: AoVivo(iniciar: () => eventos.stream, parar: () {}, acompanhar: ({canal}) {}),
+        ),
+      );
+      await tester.pump();
+      await abrirCanal(tester, 'prosa');
+
+      eventos.add(
+        const MensagemAoVivo(
+          canal: 'chA',
+          tipo: TipoDeAviso.editada,
+          mensagem: Mensagem(
+            id: 'm2',
+            autor: '',
+            autorId: '',
+            conteudo: 'dela, de outro jeito',
+            criadaEm: '',
+            editada: true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('dela, de outro jeito'), findsOneWidget);
+      expect(find.text('fala dela'), findsNothing);
+    });
+  });
+
   testWidgets('a resposta do canal anterior que chega atrasada não substitui a do canal aberto', (tester) async {
     final esperas = {'chA': Completer<List<Mensagem>>(), 'chB': Completer<List<Mensagem>>()};
     await tester.pumpWidget(tela(listar: () async => [dupla], mensagens: ({required canal}) => esperas[canal]!.future));
@@ -863,7 +1055,8 @@ void main() {
     setUp(() => aoVivo = AoVivoFalso());
     tearDown(() => aoVivo.eventos.close());
 
-    MensagemAoVivo aviso(String canal, Mensagem mensagem) => MensagemAoVivo(canal: canal, mensagem: mensagem);
+    MensagemAoVivo aviso(String canal, Mensagem mensagem) =>
+        MensagemAoVivo(canal: canal, tipo: TipoDeAviso.nova, mensagem: mensagem);
 
     testWidgets('liga o fluxo uma vez ao entrar na tela e desliga e deixa de ouvir ao sair dela', (tester) async {
       await tester.pumpWidget(tela(listar: () async => [orbita], aoVivo: aoVivo.ao));

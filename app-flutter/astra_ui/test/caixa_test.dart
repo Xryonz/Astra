@@ -335,4 +335,199 @@ void main() {
       expect(botao.top, greaterThan(campo.top));
     });
   });
+
+  group('foco automático e modo de edição', () {
+    Widget caixa(
+      TextEditingController controle, {
+      bool autofoco = false,
+      VoidCallback? aoCancelar,
+      VoidCallback? aoEnviar,
+    }) => app(
+      CaixaDeMensagem(
+        dica: 'Escreva em #geral…',
+        controle: controle,
+        aoEnviar: aoEnviar ?? () {},
+        autofoco: autofoco,
+        aoCancelar: aoCancelar,
+      ),
+    );
+
+    FocusNode foco(WidgetTester tester) => tester.widget<EditableText>(find.byType(EditableText)).focusNode;
+
+    testWidgets('com autofoco a caixa já nasce com o foco, mesmo havendo outro foco na tela', (tester) async {
+      final outro = FocusNode();
+      addTearDown(outro.dispose);
+      await tester.pumpWidget(
+        app(
+          Column(
+            children: [
+              Focus(focusNode: outro, autofocus: true, child: const SizedBox(height: 10)),
+              CaixaDeMensagem(dica: 'Escreva…', controle: TextEditingController(), aoEnviar: () {}, autofoco: true),
+            ],
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(foco(tester).hasPrimaryFocus, isTrue);
+      expect(outro.hasPrimaryFocus, isFalse);
+    });
+
+    testWidgets('sem autofoco a caixa não toma o foco', (tester) async {
+      await tester.pumpWidget(caixa(TextEditingController()));
+      await tester.pump();
+
+      expect(foco(tester).hasFocus, isFalse);
+    });
+
+    testWidgets('sem aoCancelar não há faixa, o botão é Enviar e Esc passa adiante', (tester) async {
+      var escVistoPorFora = 0;
+      await tester.pumpWidget(
+        app(
+          Focus(
+            onKeyEvent: (no, evento) {
+              if (evento is KeyDownEvent && evento.logicalKey == LogicalKeyboardKey.escape) escVistoPorFora++;
+              return KeyEventResult.handled;
+            },
+            child: CaixaDeMensagem(
+              dica: 'Escreva…',
+              controle: TextEditingController(text: 'olá'),
+              aoEnviar: () {},
+              autofoco: true,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+
+      expect(find.text('Editando mensagem'), findsNothing);
+      expect(find.widgetWithText(Botao, 'Enviar'), findsOneWidget);
+      expect(find.widgetWithText(Botao, 'Cancelar'), findsNothing);
+      expect(escVistoPorFora, 1);
+    });
+
+    testWidgets('com aoCancelar aparece a faixa Editando mensagem, o botão vira Salvar e há Cancelar', (tester) async {
+      await tester.pumpWidget(caixa(TextEditingController(text: 'olá'), aoCancelar: () {}));
+
+      expect(find.text('Editando mensagem'), findsOneWidget);
+      expect(find.widgetWithText(Botao, 'Salvar'), findsOneWidget);
+      expect(find.widgetWithText(Botao, 'Enviar'), findsNothing);
+      expect(find.widgetWithText(Botao, 'Cancelar'), findsOneWidget);
+    });
+
+    testWidgets('a faixa fica 8 dp acima da caixa, em rótulo, e Cancelar fica à direita dela', (tester) async {
+      await tester.pumpWidget(caixa(TextEditingController(text: 'olá'), aoCancelar: () {}));
+
+      final faixa = tester.getRect(find.text('Editando mensagem'));
+      final cancelar = tester.getRect(find.widgetWithText(Botao, 'Cancelar'));
+      final campo = tester.getRect(find.byType(EditableText));
+      expect(tester.widget<Text>(find.text('Editando mensagem')).style, Tipos.rotulo);
+      expect(cancelar.left, greaterThanOrEqualTo(faixa.right));
+      expect(cancelar.right, 400);
+      expect(campo.top - cancelar.bottom, greaterThanOrEqualTo(Espacos.rodapeDoDialogo));
+    });
+
+    testWidgets('o leitor de tela anuncia a faixa como região viva', (tester) async {
+      final semantica = tester.ensureSemantics();
+      await tester.pumpWidget(caixa(TextEditingController(text: 'olá'), aoCancelar: () {}));
+
+      expect(
+        tester.getSemantics(find.text('Editando mensagem')),
+        matchesSemantics(label: 'Editando mensagem', isLiveRegion: true),
+      );
+      semantica.dispose();
+    });
+
+    testWidgets('Esc cancela uma vez só e a tecla é consumida', (tester) async {
+      var cancelamentos = 0;
+      await tester.pumpWidget(
+        caixa(TextEditingController(text: 'olá'), autofoco: true, aoCancelar: () => cancelamentos++),
+      );
+      await tester.pump();
+
+      final tratada = await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+
+      expect(tratada, isTrue);
+      expect(cancelamentos, 1);
+    });
+
+    testWidgets('tocar em Cancelar chama aoCancelar', (tester) async {
+      var cancelamentos = 0;
+      await tester.pumpWidget(caixa(TextEditingController(text: 'olá'), aoCancelar: () => cancelamentos++));
+
+      await tester.tap(find.widgetWithText(Botao, 'Cancelar'));
+
+      expect(cancelamentos, 1);
+    });
+
+    testWidgets('Enter e o botão Salvar chamam aoEnviar durante a edição', (tester) async {
+      var envios = 0;
+      await tester.pumpWidget(
+        caixa(
+          TextEditingController(text: 'olá'),
+          autofoco: true,
+          aoCancelar: () {},
+          aoEnviar: () => envios++,
+        ),
+      );
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.tap(find.widgetWithText(Botao, 'Salvar'));
+
+      expect(envios, 2);
+    });
+
+    testWidgets('ao entrar no modo de edição o foco vai para a caixa, e ao sair também', (tester) async {
+      final controle = TextEditingController(text: 'olá');
+      final outro = FocusNode();
+      addTearDown(outro.dispose);
+      Widget cena({VoidCallback? aoCancelar}) => app(
+        Column(
+          children: [
+            Focus(focusNode: outro, child: const SizedBox(height: 10)),
+            CaixaDeMensagem(dica: 'Escreva…', controle: controle, aoEnviar: () {}, aoCancelar: aoCancelar),
+          ],
+        ),
+      );
+      await tester.pumpWidget(cena());
+      outro.requestFocus();
+      await tester.pump();
+      expect(outro.hasPrimaryFocus, isTrue);
+
+      await tester.pumpWidget(cena(aoCancelar: () {}));
+      await tester.pump();
+      expect(foco(tester).hasPrimaryFocus, isTrue);
+
+      outro.requestFocus();
+      await tester.pump();
+      await tester.pumpWidget(cena());
+      await tester.pump();
+      expect(foco(tester).hasPrimaryFocus, isTrue);
+    });
+
+    testWidgets('re-renderizar sem mudar o modo não rouba o foco de quem o tem', (tester) async {
+      final controle = TextEditingController(text: 'olá');
+      final outro = FocusNode();
+      addTearDown(outro.dispose);
+      Widget cena() => app(
+        Column(
+          children: [
+            Focus(focusNode: outro, child: const SizedBox(height: 10)),
+            CaixaDeMensagem(dica: 'Escreva…', controle: controle, aoEnviar: () {}, aoCancelar: () {}),
+          ],
+        ),
+      );
+      await tester.pumpWidget(cena());
+      outro.requestFocus();
+      await tester.pump();
+
+      await tester.pumpWidget(cena());
+      await tester.pump();
+
+      expect(outro.hasPrimaryFocus, isTrue);
+    });
+  });
 }

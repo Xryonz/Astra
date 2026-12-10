@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:astra_app/falha.dart';
-import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo;
+import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, TipoDeAviso;
 import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso, Mensagem, PaginaDeMensagens;
 import 'package:astra_app/tela_de_entrada.dart' show mensagemDoErro;
 import 'package:astra_ui/astra_ui.dart';
@@ -46,10 +46,22 @@ String mensagemDoErroDeEnvio(ErroDeAcesso erro) => switch (erro) {
   ErroDeAcesso.semConexao || ErroDeAcesso.servidor => mensagemDoErro(erro),
 };
 
+String mensagemDoErroDeExclusao(ErroDeAcesso erro) => switch (erro) {
+  ErroDeAcesso.credenciais => 'A sessão terminou. Entre de novo para apagar mensagens.',
+  ErroDeAcesso.muitasTentativas => 'Muitas ações seguidas. Aguarde alguns segundos e tente de novo.',
+  ErroDeAcesso.semConexao => mensagemDoErro(erro),
+  ErroDeAcesso.dadosInvalidos || ErroDeAcesso.servidor => mensagemDoErro(ErroDeAcesso.servidor),
+};
+
 List<Mensagem> _porHora(List<Mensagem> mensagens) =>
     mensagens.toList()..sort((a, b) => a.criadaEm.compareTo(b.criadaEm));
 
-({List<Widget> linhas, DateTime? dia}) _linhas(List<Mensagem> mensagens, DateTime hoje, [DateTime? diaInicial]) {
+({List<Widget> linhas, DateTime? dia}) _linhas(
+  List<Mensagem> mensagens,
+  DateTime hoje,
+  Widget Function(Mensagem mensagem, String hora) cartao, [
+  DateTime? diaInicial,
+]) {
   final linhas = <Widget>[];
   DateTime? diaAnterior = diaInicial;
   for (final mensagem in mensagens) {
@@ -58,13 +70,7 @@ List<Mensagem> _porHora(List<Mensagem> mensagens) =>
       linhas.add(Center(child: Text(rotuloDoDia(instante, hoje), style: Tipos.apoio)));
       diaAnterior = instante;
     }
-    linhas.add(
-      CartaoDeMensagem(
-        autor: mensagem.autor,
-        hora: instante == null ? '' : horaCurta(instante),
-        texto: mensagem.conteudo,
-      ),
-    );
+    linhas.add(cartao(mensagem, instante == null ? '' : horaCurta(instante)));
   }
   return (linhas: linhas, dia: diaAnterior);
 }
@@ -79,6 +85,11 @@ class ColunaDaConversa extends StatefulWidget {
     required this.aoVivo,
     required this.tentarDeNovo,
     required this.enviar,
+    required this.meuId,
+    required this.editar,
+    required this.apagar,
+    required this.rascunho,
+    required this.guardarRascunho,
   });
 
   final String canal;
@@ -88,13 +99,18 @@ class ColunaDaConversa extends StatefulWidget {
   final Stream<MensagemAoVivo> aoVivo;
   final VoidCallback tentarDeNovo;
   final Future<Mensagem> Function(String texto) enviar;
+  final String meuId;
+  final Future<String> Function(String mensagem, String texto) editar;
+  final Future<void> Function(String mensagem) apagar;
+  final String rascunho;
+  final ValueChanged<String> guardarRascunho;
 
   @override
   State<ColunaDaConversa> createState() => _ColunaDaConversaState();
 }
 
 class _ColunaDaConversaState extends State<ColunaDaConversa> {
-  final _texto = TextEditingController();
+  late final _texto = TextEditingController();
   final _rolagem = ScrollController();
   final _centro = UniqueKey();
   late final StreamSubscription<MensagemAoVivo> _assinatura;
@@ -104,23 +120,53 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
   Object? _erroAntes;
   var _novas = <Mensagem>[];
   var _pendentes = <Mensagem>[];
+  final _editadas = <String, String>{};
+  final _apagadas = <String>{};
+  Mensagem? _editando;
+  var _rascunhoSalvo = '';
   var _enviando = false;
   String? _erro;
 
   @override
   void initState() {
     super.initState();
-    _assinatura = widget.aoVivo
-        .where((aviso) => aviso.canal == widget.canal)
-        .listen((aviso) => _receber(aviso.mensagem));
+    _escrever(widget.rascunho);
+    _assinatura = widget.aoVivo.where((aviso) => aviso.canal == widget.canal).listen(_aoAviso);
   }
 
   @override
   void dispose() {
     unawaited(_assinatura.cancel());
+    widget.guardarRascunho(_editando == null ? _texto.text : _rascunhoSalvo);
     _texto.dispose();
     _rolagem.dispose();
     super.dispose();
+  }
+
+  void _escrever(String texto) => _texto.value = TextEditingValue(
+    text: texto,
+    selection: TextSelection.collapsed(offset: texto.length),
+  );
+
+  void _aoAviso(MensagemAoVivo aviso) {
+    final mensagem = aviso.mensagem;
+    switch (aviso.tipo) {
+      case TipoDeAviso.nova:
+        _receber(mensagem);
+      case TipoDeAviso.editada:
+        setState(() => _editadas[mensagem.id] = mensagem.conteudo);
+      case TipoDeAviso.apagada:
+        _apagou(mensagem.id);
+    }
+  }
+
+  void _apagou(String id) {
+    final editandoEssa = _editando?.id == id;
+    setState(() {
+      _apagadas.add(id);
+      if (editandoEssa) _editando = null;
+    });
+    if (editandoEssa) _escrever(_rascunhoSalvo);
   }
 
   void _receber(Mensagem mensagem) {
@@ -175,17 +221,76 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
     }
   }
 
+  void _abrirMenu(Mensagem mensagem, Offset posicao) => abrirMenuDeContexto(
+    context,
+    posicao: posicao,
+    itens: [
+      ItemDeMenu(rotulo: 'Editar', aoEscolher: () => _comecarEdicao(mensagem)),
+      ItemDeMenu(rotulo: 'Apagar', perigo: true, aoEscolher: () => unawaited(_confirmarExclusao(mensagem))),
+    ],
+  );
+
+  void _comecarEdicao(Mensagem mensagem) {
+    if (!mounted) return;
+    if (_editando == null) _rascunhoSalvo = _texto.text;
+    setState(() {
+      _editando = mensagem;
+      _erro = null;
+    });
+    _escrever(_editadas[mensagem.id] ?? mensagem.conteudo);
+  }
+
+  void _cancelarEdicao() {
+    setState(() {
+      _editando = null;
+      _erro = null;
+    });
+    _escrever(_rascunhoSalvo);
+  }
+
+  Future<void> _confirmarExclusao(Mensagem mensagem) async {
+    if (!mounted) return;
+    final confirmou = await pedirConfirmacao(
+      context,
+      titulo: 'Apagar mensagem',
+      texto: 'Ela some da conversa para todos, e não há como desfazer.',
+      rotuloDeConfirmar: 'Apagar',
+    );
+    if (!confirmou || !mounted) return;
+    setState(() => _erro = null);
+    try {
+      await widget.apagar(mensagem.id);
+      if (mounted) _apagou(mensagem.id);
+    } catch (erro) {
+      if (mounted) {
+        setState(() => _erro = mensagemDoErroDeExclusao(erro is ErroDeAcesso ? erro : ErroDeAcesso.servidor));
+      }
+    }
+  }
+
   Future<void> _enviar() async {
+    final editando = _editando;
     setState(() {
       _enviando = true;
       _erro = null;
     });
     try {
-      final enviada = await widget.enviar(_texto.text);
-      if (!mounted) return;
-      _texto.clear();
-      _receber(enviada);
-      _irParaOFim();
+      if (editando == null) {
+        final enviada = await widget.enviar(_texto.text);
+        if (!mounted) return;
+        _texto.clear();
+        _receber(enviada);
+        _irParaOFim();
+      } else {
+        final conteudo = await widget.editar(editando.id, _texto.text);
+        if (!mounted) return;
+        final continua = _editando?.id == editando.id;
+        setState(() {
+          _editadas[editando.id] = conteudo;
+          if (continua) _editando = null;
+        });
+        if (continua) _escrever(_rascunhoSalvo);
+      }
     } catch (erro) {
       if (mounted) setState(() => _erro = mensagemDoErroDeEnvio(erro is ErroDeAcesso ? erro : ErroDeAcesso.servidor));
     } finally {
@@ -208,11 +313,34 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
     }
     final pagina = resultado.requireData;
     final vistas = <String>{};
-    final principal = [..._antigas, ...pagina.mensagens, ..._porHora(_novas)].where((m) => vistas.add(m.id)).toList();
-    final aoFim = _porHora(_pendentes).where((m) => vistas.add(m.id)).toList();
+    bool visivel(Mensagem m) => !_apagadas.contains(m.id) && vistas.add(m.id);
+    Mensagem ajustada(Mensagem m) => switch (_editadas[m.id]) {
+      final texto? => Mensagem(
+        id: m.id,
+        autor: m.autor,
+        autorId: m.autorId,
+        conteudo: texto,
+        criadaEm: m.criadaEm,
+        editada: true,
+      ),
+      null => m,
+    };
+    Widget cartao(Mensagem m, String hora) => CartaoDeMensagem(
+      autor: m.autor,
+      hora: hora,
+      texto: m.conteudo,
+      editada: m.editada,
+      aoAbrirMenu: m.autorId == widget.meuId ? (posicao) => _abrirMenu(m, posicao) : null,
+    );
+    final principal = [
+      ..._antigas,
+      ...pagina.mensagens,
+      ..._porHora(_novas),
+    ].where(visivel).map(ajustada).toList();
+    final aoFim = _porHora(_pendentes).where(visivel).map(ajustada).toList();
     final hoje = DateTime.now();
-    final base = _linhas(principal, hoje);
-    final fim = _linhas(aoFim, hoje, base.dia);
+    final base = _linhas(principal, hoje, cartao);
+    final fim = _linhas(aoFim, hoje, cartao, base.dia);
     if (base.linhas.isEmpty && fim.linhas.isEmpty) {
       return const Text('Esta conversa ainda não tem mensagens.', style: Tipos.apoio);
     }
@@ -284,7 +412,13 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
         ),
         const SizedBox(height: Espacos.rodapeDoDialogo),
       ],
-      CaixaDeMensagem(dica: 'Escreva em #${widget.nome}…', controle: _texto, aoEnviar: _enviando ? null : _enviar),
+      CaixaDeMensagem(
+        dica: 'Escreva em #${widget.nome}…',
+        controle: _texto,
+        aoEnviar: _enviando ? null : _enviar,
+        autofoco: true,
+        aoCancelar: _editando == null ? null : _cancelarEdicao,
+      ),
     ],
   );
 }

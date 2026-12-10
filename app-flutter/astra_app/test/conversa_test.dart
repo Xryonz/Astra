@@ -1554,7 +1554,7 @@ void main() {
         await escolher(tester, 'Apagar');
 
         expect(find.text('Apagar mensagem'), findsOneWidget);
-        expect(find.text('Ela some da conversa para todos, e não há como desfazer.'), findsOneWidget);
+        expect(find.text('Ela some para todos e não pode ser desfeita.'), findsOneWidget);
         expect(apagadas, 0);
         expect(find.text('meu texto'), findsOneWidget);
       });

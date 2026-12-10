@@ -253,7 +253,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
     final confirmou = await pedirConfirmacao(
       context,
       titulo: 'Apagar mensagem',
-      texto: 'Ela some da conversa para todos, e não há como desfazer.',
+      texto: 'Ela some para todos e não pode ser desfeita.',
       rotuloDeConfirmar: 'Apagar',
     );
     if (!confirmou || !mounted) return;

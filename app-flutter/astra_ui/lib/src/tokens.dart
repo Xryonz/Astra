@@ -41,6 +41,8 @@ abstract final class Raios {
   static const painelDeDialogo = painelDeMenu;
   static const faixaDeEdicao = painelDeMenu;
   static const campoDeMensagem = painelDeMenu;
+  static const listaDeMensagens = painelDeMenu;
+  static const cartaoDeMensagem = BorderRadius.all(Radius.circular(12));
 }
 
 abstract final class Sombras {
@@ -73,6 +75,7 @@ abstract final class Medidas {
   static const larguraMinimaDoMenu = 168.0;
   static const escalaDaEntradaDoMenu = 0.96;
   static const escalaDaEntradaDoDialogo = escalaDaEntradaDoMenu;
+  static const subidaDaMensagemNova = 8.0;
 }
 
 abstract final class Duracoes {
@@ -87,6 +90,7 @@ abstract final class Duracoes {
   static const saidaDoDialogo = saidaDoMenu;
   static const entradaDaFaixa = entradaDoDialogo;
   static const saidaDaFaixa = saidaDoMenu;
+  static const entradaDaMensagem = entradaDoDialogo;
 }
 
 abstract final class Curvas {

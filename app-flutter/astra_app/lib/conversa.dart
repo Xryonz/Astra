@@ -120,6 +120,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
   Object? _erroAntes;
   var _novas = <Mensagem>[];
   var _pendentes = <Mensagem>[];
+  final _entrando = <String>{};
   final _editadas = <String, String>{};
   final _apagadas = <String>{};
   Mensagem? _editando;
@@ -169,7 +170,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
     if (editandoEssa) _escrever(_rascunhoSalvo);
   }
 
-  void _receber(Mensagem mensagem) {
+  void _receber(Mensagem mensagem, {bool propria = false}) {
     if ([..._novas, ..._pendentes].any((existente) => existente.id == mensagem.id)) return;
     final posicao = _rolagem.hasClients ? _rolagem.position : null;
     final noFim = posicao == null || posicao.pixels - posicao.minScrollExtent < _folgaDoFim;
@@ -180,6 +181,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
       } else {
         _pendentes = [..._pendentes, mensagem];
       }
+      if (noFim || propria) _entrando.add(mensagem.id);
     });
     if (noFim && !aoPe) _irParaOFim();
   }
@@ -279,7 +281,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
         final enviada = await widget.enviar(_texto.text);
         if (!mounted) return;
         _texto.clear();
-        _receber(enviada);
+        _receber(enviada, propria: true);
         _irParaOFim();
       } else {
         final conteudo = await widget.editar(editando.id, _texto.text);
@@ -325,12 +327,16 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
       ),
       null => m,
     };
-    Widget cartao(Mensagem m, String hora) => CartaoDeMensagem(
-      autor: m.autor,
-      hora: hora,
-      texto: m.conteudo,
-      editada: m.editada,
-      aoAbrirMenu: m.autorId == widget.meuId ? (posicao) => _abrirMenu(m, posicao) : null,
+    Widget cartao(Mensagem m, String hora) => EntradaDaMensagem(
+      key: ValueKey(m.id),
+      consumirEntrada: () => _entrando.remove(m.id),
+      child: CartaoDeMensagem(
+        autor: m.autor,
+        hora: hora,
+        texto: m.conteudo,
+        editada: m.editada,
+        aoAbrirMenu: m.autorId == widget.meuId ? (posicao) => _abrirMenu(m, posicao) : null,
+      ),
     );
     final principal = [
       ..._antigas,
@@ -362,6 +368,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
       _ => null,
     };
     final historia = [...base.linhas.reversed, ?topo];
+    final indicePorChave = {for (final (indice, linha) in historia.indexed) ?linha.key: indice};
     return NotificationListener<ScrollMetricsNotification>(
       onNotification: (_) {
         _verificarTopo(pagina);
@@ -383,6 +390,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
             key: _centro,
             itemCount: historia.length,
             itemBuilder: (context, indice) => historia[indice],
+            findItemIndexCallback: (chave) => indicePorChave[chave],
             separatorBuilder: (context, indice) => const SizedBox(height: Espacos.rodapeDoDialogo),
           ),
         ],
@@ -398,6 +406,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
       const SizedBox(height: Espacos.rodapeDoDialogo),
       Expanded(
         child: Cartao(
+          raio: Raios.listaDeMensagens,
           child: FutureBuilder<PaginaDeMensagens>(
             future: widget.mensagens,
             builder: (context, resultado) => _conteudo(resultado),

@@ -5,6 +5,42 @@ import 'tokens.dart';
 
 String inicialDoNome(String nome) => nome.trim().characters.firstOrNull?.toUpperCase() ?? '';
 
+class EntradaDaMensagem extends StatefulWidget {
+  const EntradaDaMensagem({super.key, required this.consumirEntrada, required this.child});
+
+  final bool Function() consumirEntrada;
+  final Widget child;
+
+  @override
+  State<EntradaDaMensagem> createState() => _EntradaDaMensagemState();
+}
+
+class _EntradaDaMensagemState extends State<EntradaDaMensagem> {
+  late final bool _entrando;
+
+  @override
+  void initState() {
+    super.initState();
+    _entrando = widget.consumirEntrada();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_entrando || MediaQuery.disableAnimationsOf(context)) return widget.child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: Duracoes.entradaDaMensagem,
+      curve: Curvas.easeOutStd,
+      child: widget.child,
+      builder: (_, avanco, filho) => Opacity(
+        opacity: avanco,
+        alwaysIncludeSemantics: true,
+        child: Transform.translate(offset: Offset(0, (1 - avanco) * Medidas.subidaDaMensagemNova), child: filho),
+      ),
+    );
+  }
+}
+
 class CartaoDeMensagem extends StatefulWidget {
   const CartaoDeMensagem({
     super.key,
@@ -65,10 +101,11 @@ class _CartaoDeMensagemState extends State<CartaoDeMensagem> {
           child: DecoratedBox(
             position: DecorationPosition.foreground,
             decoration: BoxDecoration(
-              borderRadius: Raios.padrao,
+              borderRadius: Raios.cartaoDeMensagem,
               border: _anel ? Border.all(color: Cores.accent, width: Medidas.anelDeFoco) : null,
             ),
             child: Cartao(
+              raio: Raios.cartaoDeMensagem,
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

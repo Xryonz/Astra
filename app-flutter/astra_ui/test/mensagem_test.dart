@@ -119,6 +119,19 @@ void main() {
       expect(tester.getSize(circulo), const Size.square(Medidas.alvoDoIcone));
     });
 
+    testWidgets('o cartão da fala tem cantos de 12 dp, um degrau abaixo dos 16 dp do painel', (tester) async {
+      await tester.pumpWidget(app(Cartao(raio: Raios.listaDeMensagens, child: cartao())));
+
+      final externo = tester.widget<DecoratedBox>(
+        find.descendant(of: find.byType(Cartao).first, matching: find.byType(DecoratedBox)).first,
+      );
+      final interno = tester.widget<DecoratedBox>(
+        find.descendant(of: find.byType(Cartao).last, matching: find.byType(DecoratedBox)).first,
+      );
+      expect((externo.decoration as BoxDecoration).borderRadius, BorderRadius.circular(16));
+      expect((interno.decoration as BoxDecoration).borderRadius, BorderRadius.circular(12));
+    });
+
     testWidgets('com texto de várias linhas o círculo fica no topo e a 8 dp do texto', (tester) async {
       await tester.pumpWidget(
         app(cartao(texto: 'uma frase bem comprida que não cabe numa linha só nesta largura'), largura: 240),
@@ -243,6 +256,24 @@ void main() {
       expect(posicoes, [cartaoInteiro.bottomLeft]);
     });
 
+    testWidgets('o anel de foco acompanha os cantos de 12 dp do cartão', (tester) async {
+      await tester.pumpWidget(
+        appComTeclado(CartaoDeMensagem(autor: 'Ana', hora: '14:32', texto: 'oi', aoAbrirMenu: (_) {})),
+      );
+      FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+
+      final anel = Border.all(color: Cores.accent, width: Medidas.anelDeFoco);
+      final decoracao = tester
+          .widgetList<DecoratedBox>(find.byType(DecoratedBox))
+          .map((caixa) => caixa.decoration)
+          .whereType<BoxDecoration>()
+          .singleWhere((decoracao) => decoracao.border == anel);
+      expect(decoracao.borderRadius, BorderRadius.circular(12));
+    });
+
     testWidgets('o anel não aparece quando o cartão ganha foco pelo toque', (tester) async {
       await tester.pumpWidget(
         appComTeclado(CartaoDeMensagem(autor: 'Ana', hora: '14:32', texto: 'oi', aoAbrirMenu: (_) {})),
@@ -308,6 +339,118 @@ void main() {
 
       expect(posicoes.length, 1);
       semantica.dispose();
+    });
+  });
+
+  group('EntradaDaMensagem', () {
+    Widget entrada({bool Function()? consumirEntrada, bool reduzir = false}) => Directionality(
+      textDirection: TextDirection.ltr,
+      child: MediaQuery(
+        data: MediaQueryData(disableAnimations: reduzir),
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 300,
+            child: EntradaDaMensagem(consumirEntrada: consumirEntrada ?? () => true, child: cartao()),
+          ),
+        ),
+      ),
+    );
+
+    final camada = find.descendant(of: find.byType(EntradaDaMensagem), matching: find.byType(Opacity));
+
+    double opacidade(WidgetTester tester) => tester.widget<Opacity>(camada).opacity;
+
+    double topoDoCartao(WidgetTester tester) => tester.getTopLeft(find.byType(CartaoDeMensagem)).dy;
+
+    testWidgets('sem entrada a consumir o cartão está inteiro e no lugar já no primeiro quadro', (tester) async {
+      await tester.pumpWidget(entrada(consumirEntrada: () => false));
+
+      expect(camada, findsNothing);
+      expect(topoDoCartao(tester), 0);
+    });
+
+    testWidgets('com entrada a consumir começa invisível e 8 dp abaixo do lugar', (tester) async {
+      await tester.pumpWidget(entrada());
+
+      expect(opacidade(tester), 0);
+      expect(topoDoCartao(tester), 8);
+    });
+
+    testWidgets('em 160 ms chega inteiro e no lugar', (tester) async {
+      await tester.pumpWidget(entrada());
+
+      await tester.pump(Duracoes.entradaDaMensagem);
+
+      expect(opacidade(tester), 1);
+      expect(topoDoCartao(tester), 0);
+    });
+
+    testWidgets('a entrada dura 160 ms: aos 150 ainda se move e aos 160 terminou', (tester) async {
+      await tester.pumpWidget(entrada());
+
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(opacidade(tester), lessThan(1));
+      expect(topoDoCartao(tester), greaterThan(0));
+
+      await tester.pump(const Duration(milliseconds: 10));
+      expect(opacidade(tester), 1);
+      expect(topoDoCartao(tester), 0);
+    });
+
+    testWidgets('a curva é de desaceleração: na metade do tempo já passou de 60% do caminho', (tester) async {
+      await tester.pumpWidget(entrada());
+
+      await tester.pump(const Duration(milliseconds: 80));
+
+      expect(opacidade(tester), allOf(greaterThan(0.6), lessThan(1)));
+      expect(topoDoCartao(tester), allOf(greaterThan(0), lessThan(3.2)));
+    });
+
+    testWidgets('com movimento reduzido aparece de uma vez, inteiro e no lugar', (tester) async {
+      await tester.pumpWidget(entrada(reduzir: true));
+
+      expect(camada, findsNothing);
+      expect(topoDoCartao(tester), 0);
+    });
+
+    testWidgets('o leitor de tela já enxerga a mensagem no primeiro quadro, ainda invisível', (tester) async {
+      final semantica = tester.ensureSemantics();
+      await tester.pumpWidget(entrada());
+
+      expect(find.bySemanticsLabel('Ana, 14:32: oi, tudo bem?'), findsOneWidget);
+      semantica.dispose();
+    });
+
+    testWidgets('consome a entrada uma vez, ao montar, e reconstruir não consome de novo', (tester) async {
+      var consumos = 0;
+      bool consumir() => ++consumos > 0;
+      await tester.pumpWidget(entrada(consumirEntrada: consumir));
+      await tester.pumpWidget(entrada(consumirEntrada: consumir));
+      await tester.pump(Duracoes.entradaDaMensagem);
+
+      expect(consumos, 1);
+    });
+
+    testWidgets('com movimento reduzido também consome, para a entrada não ficar esperando uma tela que não vem', (
+      tester,
+    ) async {
+      var consumos = 0;
+      await tester.pumpWidget(entrada(reduzir: true, consumirEntrada: () => ++consumos > 0));
+
+      expect(consumos, 1);
+    });
+
+    testWidgets('reconstruir com outra resposta no meio da entrada não corta nem reinicia o movimento', (tester) async {
+      await tester.pumpWidget(entrada());
+      await tester.pump(const Duration(milliseconds: 80));
+      final antes = opacidade(tester);
+
+      await tester.pumpWidget(entrada(consumirEntrada: () => false));
+
+      expect(opacidade(tester), antes);
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(opacidade(tester), 1);
     });
   });
 }

@@ -4,7 +4,8 @@ import 'package:astra_app/conversa.dart';
 import 'package:astra_app/falha.dart' show Falha;
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, TipoDeAviso;
 import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso, Mensagem, PaginaDeMensagens;
-import 'package:astra_ui/astra_ui.dart' show Botao, Cartao, CaixaDeMensagem, CartaoDeMensagem, Cores, Duracoes, Espacos;
+import 'package:astra_ui/astra_ui.dart'
+    show Botao, Cartao, CaixaDeMensagem, CartaoDeMensagem, Cores, Duracoes, EntradaDaMensagem, Espacos;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -885,6 +886,177 @@ void main() {
       for (final texto in ['primeira', 'viva v1', 'viva v2']) {
         expect(find.text(texto), findsOneWidget, reason: texto);
       }
+    });
+  });
+
+  group('entrada das mensagens novas', () {
+    late StreamController<MensagemAoVivo> chegadas;
+
+    setUp(() => chegadas = StreamController<MensagemAoVivo>());
+    tearDown(() => chegadas.close());
+
+    List<Mensagem> muitas() => [
+      for (var i = 0; i < 60; i++) fala('$i', 'Ana', 'mensagem $i ${'linha ' * (i % 4)}', hojeAs(9, 0)),
+    ];
+
+    void chega(String id) => chegadas.add(
+      MensagemAoVivo(canal: 'c1', tipo: TipoDeAviso.nova, mensagem: fala(id, 'Beto', 'viva $id', hojeAs(9, 5))),
+    );
+
+    Future<void> chegar(WidgetTester tester, String id) async {
+      chega(id);
+      await tester.pump();
+      await tester.pump();
+    }
+
+    final lista = find.byType(CustomScrollView);
+
+    Finder cartaoDe(String texto) => find.ancestor(of: find.text(texto), matching: find.byType(CartaoDeMensagem));
+
+    double opacidadeDe(WidgetTester tester, String texto) {
+      final camada = find.descendant(
+        of: find.ancestor(of: find.text(texto), matching: find.byType(EntradaDaMensagem)),
+        matching: find.byType(Opacity),
+      );
+      return camada.evaluate().isEmpty ? 1 : tester.widget<Opacity>(camada).opacity;
+    }
+
+    Future<void> abrirRoladaParaCima(
+      WidgetTester tester, {
+      Future<Mensagem> Function(String texto) enviar = semEnvio,
+    }) async {
+      await tester.pumpWidget(conversa(Future.value(muitas()), aoVivo: chegadas.stream, enviar: enviar));
+      await tester.pumpAndSettle();
+      await tester.drag(lista, const Offset(0, 1500));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a mensagem que chega ao vivo entra invisível e 8 dp abaixo do lugar, e assenta em 160 ms', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        conversa(Future.value([fala('1', 'Ana', 'oi', hojeAs(9, 0))]), aoVivo: chegadas.stream),
+      );
+      await tester.pumpAndSettle();
+
+      await chegar(tester, 'v1');
+      final topoNoInicio = tester.getTopLeft(cartaoDe('viva v1')).dy;
+      expect(opacidadeDe(tester, 'viva v1'), 0);
+
+      await tester.pump(Duracoes.entradaDaMensagem);
+      expect(opacidadeDe(tester, 'viva v1'), 1);
+      expect(topoNoInicio - tester.getTopLeft(cartaoDe('viva v1')).dy, 8);
+    });
+
+    testWidgets('as mensagens que já estavam ao abrir a conversa não animam', (tester) async {
+      await tester.pumpWidget(
+        conversa(
+          Future.value([fala('1', 'Ana', 'primeira', hojeAs(9, 0)), fala('2', 'Beto', 'segunda', hojeAs(9, 1))]),
+          aoVivo: chegadas.stream,
+        ),
+      );
+      await tester.pump();
+
+      expect(opacidadeDe(tester, 'primeira'), 1);
+      expect(opacidadeDe(tester, 'segunda'), 1);
+    });
+
+    testWidgets('a que chega depois não mexe nas que já estavam', (tester) async {
+      await tester.pumpWidget(
+        conversa(Future.value([fala('1', 'Ana', 'oi', hojeAs(9, 0))]), aoVivo: chegadas.stream),
+      );
+      await tester.pumpAndSettle();
+      final antes = tester.getTopLeft(cartaoDe('oi')).dy;
+
+      await chegar(tester, 'v1');
+
+      expect(opacidadeDe(tester, 'oi'), 1);
+      expect(tester.getTopLeft(cartaoDe('oi')).dy, lessThan(antes));
+    });
+
+    testWidgets('uma segunda mensagem no meio da entrada da primeira não a recria nem a corta', (tester) async {
+      await tester.pumpWidget(conversa(Future.value(const []), aoVivo: chegadas.stream));
+      await tester.pumpAndSettle();
+      await chegar(tester, 'v1');
+      await tester.pump(const Duration(milliseconds: 80));
+      final antes = opacidadeDe(tester, 'viva v1');
+
+      await chegar(tester, 'v2');
+
+      expect(opacidadeDe(tester, 'viva v1'), allOf(greaterThanOrEqualTo(antes), lessThan(1)));
+      expect(opacidadeDe(tester, 'viva v2'), 0);
+      await tester.pump(Duracoes.entradaDaMensagem);
+      expect(opacidadeDe(tester, 'viva v1'), 1);
+      expect(opacidadeDe(tester, 'viva v2'), 1);
+    });
+
+    testWidgets('a que já terminou de entrar não entra de novo quando sai da tela e volta', (tester) async {
+      await tester.pumpWidget(conversa(Future.value(muitas()), aoVivo: chegadas.stream));
+      await tester.pumpAndSettle();
+      await chegar(tester, 'v1');
+      await tester.pumpAndSettle();
+      await tester.drag(lista, const Offset(0, 3000));
+      await tester.pumpAndSettle();
+      expect(find.text('viva v1'), findsNothing);
+
+      await tester.drag(lista, const Offset(0, -9000));
+      await tester.pump();
+
+      expect(find.text('viva v1'), findsOneWidget);
+      expect(opacidadeDe(tester, 'viva v1'), 1);
+    });
+
+    testWidgets('as que chegaram com a lista rolada para cima aparecem inteiras quando se rola até elas', (
+      tester,
+    ) async {
+      await abrirRoladaParaCima(tester);
+      chega('v1');
+      chega('v2');
+      await tester.pumpAndSettle();
+
+      await tester.drag(lista, const Offset(0, -9000));
+      await tester.pump();
+
+      expect(find.text('viva v2'), findsOneWidget);
+      expect(opacidadeDe(tester, 'viva v1'), 1);
+      expect(opacidadeDe(tester, 'viva v2'), 1);
+    });
+
+    testWidgets('a que você envia com a lista rolada para cima salta ao fim e entra animada', (tester) async {
+      await abrirRoladaParaCima(
+        tester,
+        enviar: (texto) async => fala('m1', 'Pessoa', 'minha', hojeAs(9, 9), autorId: 'eu'),
+      );
+      await tester.tap(find.byType(EditableText));
+      await tester.enterText(find.byType(EditableText), 'minha');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+
+      for (var quadro = 0; quadro < 6 && find.text('minha').evaluate().isEmpty; quadro++) {
+        await tester.pump();
+      }
+
+      expect(find.text('minha'), findsOneWidget);
+      expect(opacidadeDe(tester, 'minha'), lessThan(1));
+      await tester.pump(Duracoes.entradaDaMensagem);
+      expect(opacidadeDe(tester, 'minha'), 1);
+    });
+
+    testWidgets('o painel das mensagens tem cantos de 16 dp e cada mensagem, 12 dp', (tester) async {
+      await tester.pumpWidget(
+        conversa(Future.value([fala('1', 'Ana', 'oi', hojeAs(9, 0))]), aoVivo: chegadas.stream),
+      );
+      await tester.pump();
+
+      BorderRadiusGeometry? raioDe(Finder cartao) {
+        final caixa = tester.widget<DecoratedBox>(
+          find.descendant(of: cartao, matching: find.byType(DecoratedBox)).first,
+        );
+        return (caixa.decoration as BoxDecoration).borderRadius;
+      }
+
+      final daMensagem = find.descendant(of: find.byType(CartaoDeMensagem), matching: find.byType(Cartao));
+      expect(raioDe(find.byType(Cartao).first), BorderRadius.circular(16));
+      expect(raioDe(daMensagem), BorderRadius.circular(12));
     });
   });
 

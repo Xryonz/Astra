@@ -12,11 +12,11 @@ Widget app(Widget filho) => Directionality(
   ),
 );
 
-Color? corDaBorda(WidgetTester tester) {
-  final caixa = tester
-      .widgetList<DecoratedBox>(find.byType(DecoratedBox))
-      .firstWhere((c) => c.decoration is BoxDecoration && (c.decoration as BoxDecoration).color == Cores.base);
-  return (caixa.decoration as BoxDecoration).border?.top.color;
+Color? corDoAnel(WidgetTester tester) {
+  final anel = tester
+      .widgetList<DecoratedBox>(find.descendant(of: find.byType(Campo), matching: find.byType(DecoratedBox)))
+      .firstWhere((caixa) => caixa.position == DecorationPosition.foreground);
+  return (anel.decoration as BoxDecoration).border?.top.color;
 }
 
 void main() {
@@ -29,7 +29,15 @@ void main() {
     semantica.dispose();
   });
 
-  testWidgets('a borda acende no destaque quando o campo está em uso e volta ao repouso ao sair', (tester) async {
+  testWidgets('o campo é um cartão de campo, e o rótulo fica a 6 dp acima dele', (tester) async {
+    await tester.pumpWidget(app(Campo(rotulo: 'Mensagem', controle: TextEditingController())));
+
+    final cartao = tester.getRect(find.byType(CartaoDeCampo));
+    expect(tester.getRect(find.text('Mensagem')).bottom + 6, cartao.top);
+    expect(cartao.width, 300);
+  });
+
+  testWidgets('o anel acende no destaque quando o campo está em uso e volta ao apagado ao sair', (tester) async {
     final controle = TextEditingController();
     final outro = FocusNode();
     addTearDown(outro.dispose);
@@ -43,15 +51,15 @@ void main() {
         ),
       ),
     );
-    expect(corDaBorda(tester), Cores.borderDim);
+    expect(corDoAnel(tester), Cores.anelApagado);
 
     await tester.tap(find.byType(EditableText));
-    await tester.pump();
-    expect(corDaBorda(tester), Cores.accent);
+    await tester.pumpAndSettle();
+    expect(corDoAnel(tester), Cores.accent);
 
     outro.requestFocus();
     await tester.pumpAndSettle();
-    expect(corDaBorda(tester), Cores.borderDim);
+    expect(corDoAnel(tester), Cores.anelApagado);
   });
 
   testWidgets('o campo de senha oculta o texto e desliga correção e sugestões', (tester) async {

@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'superficie.dart';
 import 'tokens.dart';
 
 class Campo extends StatefulWidget {
@@ -42,19 +43,8 @@ class _CampoState extends State<Campo> {
       const SizedBox(height: Espacos.rotuloAoCampo),
       ListenableBuilder(
         listenable: _foco,
-        builder: (context, filho) => DecoratedBox(
-          decoration: BoxDecoration(
-            color: Cores.base,
-            borderRadius: Raios.padrao,
-            border: Border.all(
-              color: _foco.hasFocus ? Cores.accent : Cores.borderDim,
-              width: Medidas.bordaFina,
-            ),
-          ),
-          child: filho,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Espacos.campoX, vertical: Espacos.campoY),
+        builder: (context, _) => CartaoDeCampo(
+          focado: _foco.hasFocus,
           child: Semantics(
             label: widget.rotulo,
             child: EditableText(

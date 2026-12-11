@@ -89,46 +89,34 @@ class _CaixaDeMensagemState extends State<CaixaDeMensagem> {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(
-            child: AnimatedContainer(
-              duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Duracoes.resposta,
-              curve: Curvas.easeOutStd,
-              foregroundDecoration: BoxDecoration(
-                borderRadius: Raios.campoDeMensagem,
-                border: Border.all(
-                  color: _foco.hasFocus ? Cores.accent : Cores.anelApagado,
-                  width: Medidas.anelDeFoco,
-                ),
-              ),
-              child: Cartao(
-                raio: Raios.campoDeMensagem,
-                respiro: const EdgeInsets.symmetric(horizontal: Espacos.campoX, vertical: Espacos.campoY),
-                child: Stack(
-                  children: [
-                    if (tamanho == 0)
-                      ExcludeSemantics(
-                        child: Text(
-                          widget.dica,
-                          style: Tipos.corpo.copyWith(color: Cores.text3),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    Semantics(
-                      label: widget.dica,
-                      child: EditableText(
-                        controller: widget.controle,
-                        focusNode: _foco,
-                        style: Tipos.corpo,
-                        cursorColor: Cores.accent,
-                        backgroundCursorColor: Cores.active,
-                        selectionColor: Cores.accentDim,
-                        minLines: 1,
-                        maxLines: _linhasVisiveis,
-                        readOnly: widget.aoEnviar == null,
+            child: CartaoDeCampo(
+              focado: _foco.hasFocus,
+              child: Stack(
+                children: [
+                  if (tamanho == 0)
+                    ExcludeSemantics(
+                      child: Text(
+                        widget.dica,
+                        style: Tipos.corpo.copyWith(color: Cores.text3),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                  ],
-                ),
+                  Semantics(
+                    label: widget.dica,
+                    child: EditableText(
+                      controller: widget.controle,
+                      focusNode: _foco,
+                      style: Tipos.corpo,
+                      cursorColor: Cores.accent,
+                      backgroundCursorColor: Cores.active,
+                      selectionColor: Cores.accentDim,
+                      minLines: 1,
+                      maxLines: _linhasVisiveis,
+                      readOnly: widget.aoEnviar == null,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

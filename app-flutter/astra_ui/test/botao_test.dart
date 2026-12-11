@@ -1,4 +1,5 @@
 import 'package:astra_ui/astra_ui.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,6 +32,13 @@ bool temAnelDeFoco(WidgetTester tester) {
         },
       );
 }
+
+BoxDecoration camada(WidgetTester tester, Finder alvo, DecorationPosition posicao) =>
+    tester
+            .widgetList<DecoratedBox>(find.descendant(of: alvo, matching: find.byType(DecoratedBox)))
+            .firstWhere((caixa) => caixa.position == posicao)
+            .decoration
+        as BoxDecoration;
 
 double escalaDoAperto(WidgetTester tester) => tester.widget<ScaleTransition>(find.byType(ScaleTransition)).scale.value;
 
@@ -137,5 +145,48 @@ void main() {
 
     expect(escalaDoAperto(tester), Medidas.escalaDoAperto);
     await gesto.up();
+  });
+
+  for (final variante in VarianteDeBotao.values) {
+    testWidgets('o botão ${variante.name} é uma pílula: 16 dp de raio em 32 dp de altura, no fundo e no anel', (
+      tester,
+    ) async {
+      await tester.pumpWidget(app(Botao(texto: 'Enviar', aoToque: () {}, variante: variante)));
+
+      expect(tester.getSize(find.byType(Botao)).height, 32);
+      expect(camada(tester, find.byType(Botao), DecorationPosition.background).borderRadius, BorderRadius.circular(16));
+      expect(camada(tester, find.byType(Botao), DecorationPosition.foreground).borderRadius, BorderRadius.circular(16));
+    });
+  }
+
+  testWidgets('o botão de ícone tem 16 dp de raio no fundo e no anel', (tester) async {
+    await tester.pumpWidget(app(BotaoIcone(rotulo: 'Silenciar', icone: const SizedBox(), aoToque: () {})));
+
+    expect(
+      camada(tester, find.byType(BotaoIcone), DecorationPosition.background).borderRadius,
+      BorderRadius.circular(16),
+    );
+    expect(
+      camada(tester, find.byType(BotaoIcone), DecorationPosition.foreground).borderRadius,
+      BorderRadius.circular(16),
+    );
+  });
+
+  testWidgets('o botão de ícone não tem borda em repouso nem com o mouse em cima, só o fundo sobe', (tester) async {
+    await tester.pumpWidget(app(BotaoIcone(rotulo: 'Silenciar', icone: const SizedBox(), aoToque: () {})));
+    final alvo = find.byType(BotaoIcone);
+    expect(camada(tester, alvo, DecorationPosition.background).border, isNull);
+    expect(camada(tester, alvo, DecorationPosition.background).color, Cores.transparente);
+
+    FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
+    addTearDown(() => FocusManager.instance.highlightStrategy = FocusHighlightStrategy.automatic);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(alvo));
+    await tester.pumpAndSettle();
+
+    expect(camada(tester, alvo, DecorationPosition.background).border, isNull);
+    expect(camada(tester, alvo, DecorationPosition.background).color, Cores.hover);
   });
 }

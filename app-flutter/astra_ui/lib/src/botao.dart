@@ -108,7 +108,7 @@ class Botao extends StatelessWidget {
   Widget build(BuildContext context) => _Alvo(
     rotulo: texto,
     aoToque: aoToque,
-    forma: Raios.padrao,
+    forma: Raios.botao,
     autofoco: autofoco,
     construir: (contexto, sobre) {
       final (fundo, cor) = switch (variante) {
@@ -121,7 +121,7 @@ class Botao extends StatelessWidget {
         curve: Curvas.easeOutStd,
         height: Medidas.alturaDoBotao,
         padding: const EdgeInsets.symmetric(horizontal: Espacos.botaoX),
-        decoration: BoxDecoration(color: fundo, borderRadius: Raios.padrao),
+        decoration: BoxDecoration(color: fundo, borderRadius: Raios.botao),
         child: Center(
           widthFactor: 1,
           child: Text(texto, style: Tipos.corpo.copyWith(color: aoToque == null ? Cores.text3 : cor)),
@@ -142,18 +142,14 @@ class BotaoIcone extends StatelessWidget {
   Widget build(BuildContext context) => _Alvo(
     rotulo: rotulo,
     aoToque: aoToque,
-    forma: Raios.padrao,
+    forma: Raios.botao,
     construir: (contexto, sobre) => AnimatedContainer(
       duration: _duracaoDeResposta(contexto),
       curve: Curvas.easeOutStd,
       width: Medidas.alvoDoIcone,
       height: Medidas.alvoDoIcone,
       alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: sobre ? Cores.hover : Cores.transparente,
-        borderRadius: Raios.padrao,
-        border: Border.all(color: Cores.borderDim, width: Medidas.bordaFina),
-      ),
+      decoration: BoxDecoration(color: sobre ? Cores.hover : Cores.transparente, borderRadius: Raios.botao),
       child: IconTheme(
         data: IconThemeData(color: sobre ? Cores.text1 : Cores.text2, size: Medidas.icone),
         child: icone,

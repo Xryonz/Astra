@@ -47,7 +47,7 @@ Widget galeria() => Directionality(
                     const SizedBox(width: Espacos.rodapeDoDialogo),
                     BotaoIcone(
                       rotulo: 'Silenciar microfone',
-                      icone: const SizedBox.square(dimension: 10),
+                      icone: const ColoredBox(color: Cores.text2, child: SizedBox.square(dimension: 10)),
                       aoToque: () {},
                     ),
                   ],

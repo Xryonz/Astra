@@ -55,10 +55,11 @@ class _ItemDeListaState extends State<ItemDeLista> {
               child: DecoratedBox(
                 position: DecorationPosition.foreground,
                 decoration: BoxDecoration(
-                  borderRadius: Raios.padrao,
+                  borderRadius: Raios.itemDeLista,
                   border: _anel ? Border.all(color: Cores.accent, width: Medidas.anelDeFoco) : null,
                 ),
                 child: Cartao(
+                  raio: Raios.itemDeLista,
                   comBorda: widget.selecionado,
                   fundo: _sobre && ativo ? Cores.hover : null,
                   child: widget.child,

@@ -6,7 +6,7 @@ import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, TipoDe
 import 'package:astra_app/src/rust/api/sessao.dart'
     show Canal, Constelacao, ErroDeAcesso, GrupoDeCanais, Mensagem, PaginaDeMensagens, Usuario;
 import 'package:astra_app/tela_inicial.dart';
-import 'package:astra_ui/astra_ui.dart' show BarraLateral, Botao, Cartao, Espacos, ItemDaBarra, ItemDeLista;
+import 'package:astra_ui/astra_ui.dart' show BarraLateral, Botao, Cartao, Cores, Espacos, ItemDaBarra, ItemDeLista;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -516,6 +516,25 @@ void main() {
       ),
     );
     semantica.dispose();
+  });
+
+  testWidgets('a coluna de canais é um cartão de 16 dp e cada canal fica um degrau acima, com 12 dp', (tester) async {
+    await tester.pumpWidget(tela(listar: () async => [orbita]));
+    await tester.pump();
+
+    final coluna = find.ancestor(of: find.byType(ItemDeLista).first, matching: find.byType(Cartao));
+    final canal = find.descendant(of: find.byType(ItemDeLista).first, matching: find.byType(Cartao));
+    expect(coluna, findsOneWidget);
+    final fundoDaColuna = tester.widget<DecoratedBox>(
+      find.descendant(of: coluna, matching: find.byType(DecoratedBox)).first,
+    );
+    final fundoDoCanal = tester.widget<DecoratedBox>(
+      find.descendant(of: canal, matching: find.byType(DecoratedBox)).first,
+    );
+    expect((fundoDaColuna.decoration as BoxDecoration).borderRadius, BorderRadius.circular(16));
+    expect((fundoDoCanal.decoration as BoxDecoration).borderRadius, BorderRadius.circular(12));
+    expect((fundoDaColuna.decoration as BoxDecoration).color, Cores.base);
+    expect((fundoDoCanal.decoration as BoxDecoration).color, Cores.raised);
   });
 
   testWidgets('constelação sem canais diz que ainda não tem canais', (tester) async {

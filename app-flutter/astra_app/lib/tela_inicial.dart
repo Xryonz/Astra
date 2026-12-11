@@ -195,6 +195,7 @@ class _Coluna extends StatelessWidget {
       const SizedBox(height: Espacos.rodapeDoDialogo),
       Flexible(
         child: Cartao(
+          raio: Raios.colunaDeCanais,
           child: ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: filhos),
         ),
       ),

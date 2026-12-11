@@ -229,6 +229,18 @@ void main() {
     await mouse.removePointer();
   });
 
+  testWidgets('o item tem 12 dp de raio no fundo e no anel de foco', (tester) async {
+    await tester.pumpWidget(app(ItemDeLista(aoToque: () {}, child: const Text('Órbita'))));
+
+    final caixas = tester.widgetList<DecoratedBox>(
+      find.descendant(of: find.byType(ItemDeLista), matching: find.byType(DecoratedBox)),
+    );
+    final fundo = caixas.firstWhere((caixa) => caixa.position == DecorationPosition.background).decoration;
+    final anel = caixas.firstWhere((caixa) => caixa.position == DecorationPosition.foreground).decoration;
+    expect((fundo as BoxDecoration).borderRadius, BorderRadius.circular(12));
+    expect((anel as BoxDecoration).borderRadius, BorderRadius.circular(12));
+  });
+
   testWidgets('item selecionado ganha borda e o leitor de tela o anuncia como botão selecionado', (tester) async {
     final semantica = tester.ensureSemantics();
     await tester.pumpWidget(app(ItemDeLista(aoToque: () {}, selecionado: true, child: const Text('Órbita'))));

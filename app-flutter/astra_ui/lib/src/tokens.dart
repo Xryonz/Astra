@@ -42,6 +42,8 @@ abstract final class Raios {
   static const faixaDeEdicao = painelDeMenu;
   static const campoDeTexto = painelDeMenu;
   static const botao = painelDeMenu;
+  static const colunaDeCanais = painelDeMenu;
+  static const itemDeLista = cartaoDeMensagem;
   static const listaDeMensagens = painelDeMenu;
   static const cartaoDeMensagem = BorderRadius.all(Radius.circular(12));
 }

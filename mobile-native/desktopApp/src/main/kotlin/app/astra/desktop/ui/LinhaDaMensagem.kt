@@ -161,7 +161,6 @@ internal fun MessageRow(
     onClosePoll: () -> Unit,
     onRetry: () -> Unit,
     onJumpTo: (String) -> Unit,
-    onStartDm: (String, String) -> Unit,
 ) {
     msg.call?.let { c ->
         LinhaDeChamada(c, minha = msg.mine)
@@ -302,7 +301,7 @@ internal fun MessageRow(
                     ContentBlock(msg, editing, myId, onReact, onSaveEdit, onCancelEdit, onVote, onClosePoll, onRetry)
                 }
             } else {
-                ProfileAnchor(msg.authorId, isMe = msg.mine, onStartDm = onStartDm, forma = CircleShape) {
+                ProfileAnchor(msg.authorId, forma = CircleShape) {
                     DesktopAvatar(
                         msg.authorAvatar,
                         msg.authorName,

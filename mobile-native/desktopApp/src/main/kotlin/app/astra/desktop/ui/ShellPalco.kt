@@ -166,7 +166,7 @@ internal fun Stage(
                     ch?.botEnabled ?: cat?.botEnabled ?: true
                 }
                 ChatView(
-                    target, chatVm, onStartDm,
+                    target, chatVm,
                     botAqui = botAqui,
                     serverId = server?.id,
                     membros = if (target is ChatTarget.Channel) members else emptyList(),

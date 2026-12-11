@@ -9,8 +9,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -24,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -52,10 +51,10 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import app.astra.desktop.AvisosNaTela
 import app.astra.desktop.EscopoSupervisionado
@@ -346,6 +345,7 @@ fun ShellScreen(
         AcoesDoPerfil(
             chamar = vm::chamarNoSussurro,
             editarPerfil = { settingsTab = SettingsTab.PROFILE; settingsOpen = true },
+            abrirNaColuna = vm::abrirNaColuna,
         )
     }
     CompositionLocalProvider(
@@ -369,6 +369,14 @@ fun ShellScreen(
                     e.key == Key.Escape && missoesOpen -> { onCloseMissoes(); true }
                     e.key == Key.Escape && desejosOpen -> { onCloseDesejos(); true }
                     else -> false
+                }
+            }
+            .onKeyEvent { e ->
+                if (e.type == KeyEventType.KeyDown && e.key == Key.Escape && state.pessoaNaColuna != null) {
+                    vm.fecharNaColuna()
+                    true
+                } else {
+                    false
                 }
             },
     ) {
@@ -578,28 +586,37 @@ fun ShellScreen(
             leiturasAoEntrar = state.leiturasAoEntrar,
             modifier = Modifier.weight(1f),
         )
-        val reduzirMovimento = LocalReduceMotion.current
-        val deslizeDoPainel = with(LocalDensity.current) { 10.dp.roundToPx() }
-        val saiuDaConstelacao = state.selection !is Selection.Server
-        AnimatedVisibility(
-            visible = state.selection is Selection.Server && state.membersOpen,
-            enter = if (reduzirMovimento) EnterTransition.None else
-                slideInHorizontally(tween(200, easing = EaseOutStd)) { deslizeDoPainel } + fadeIn(tween(200)),
-            exit = if (reduzirMovimento || saiuDaConstelacao) ExitTransition.None else
-                slideOutHorizontally(tween(120, easing = EaseOutStd)) { deslizeDoPainel } + fadeOut(tween(120)),
-        ) {
-            MembersPanel(
-                members = state.members,
-                presence = state.memberPresence,
-                atividade = state.memberActivity,
-                myId = session.userId,
-                serverId = state.selectedServer?.id,
-                isOwner = state.selectedServer?.ownerId == session.userId,
-                onStartDm = vm::startDm,
-                onKick = { uid -> state.selectedServer?.id?.let { vm.kickMember(it, uid) } },
-                onBan = { uid -> state.selectedServer?.id?.let { vm.banMember(it, uid) } },
-            )
-        }
+        val listaAberta = state.selection is Selection.Server && state.membersOpen
+        val rolagemDosMembros = remember(state.selectedServer?.id) { LazyListState() }
+        ColunaDaDireita(
+            visivel = listaAberta || state.pessoaNaColuna != null,
+            comLista = listaAberta,
+            pessoa = state.pessoaNaColuna,
+            saiuDaConstelacao = state.selection !is Selection.Server,
+            lista = {
+                MembersPanel(
+                    members = state.members,
+                    presence = state.memberPresence,
+                    atividade = state.memberActivity,
+                    myId = session.userId,
+                    serverId = state.selectedServer?.id,
+                    isOwner = state.selectedServer?.ownerId == session.userId,
+                    onStartDm = vm::startDm,
+                    onKick = { uid -> state.selectedServer?.id?.let { vm.kickMember(it, uid) } },
+                    onBan = { uid -> state.selectedServer?.id?.let { vm.banMember(it, uid) } },
+                    rolagem = rolagemDosMembros,
+                )
+            },
+            cartao = { pessoa, comLista ->
+                PerfilNaColuna(
+                    pessoa = pessoa,
+                    isMe = pessoa.userId == session.userId,
+                    comLista = comLista,
+                    aoFechar = vm::fecharNaColuna,
+                    onStartDm = vm::startDm,
+                )
+            },
+        )
         }
         val chamadaViva = voice.call
         val caminhoDaChamada by produceState<LeituraDoCaminho?>(null, chamadaViva) {

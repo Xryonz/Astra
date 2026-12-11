@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.sp
 import app.astra.desktop.ui.theme.Obsidian
 import coil3.compose.AsyncImage
 import app.astra.desktop.net.RedeLog
+import app.astra.mobile.core.network.dto.MemberRoleDto
 import coil3.compose.AsyncImagePainter
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -267,6 +268,7 @@ val LocalMencaoClicavel = staticCompositionLocalOf { MencaoClicavel() }
 class AcoesDoPerfil(
     val chamar: (usuario: String, titulo: String) -> Unit = { _, _ -> },
     val editarPerfil: () -> Unit = {},
+    val abrirNaColuna: (userId: String, cargos: List<MemberRoleDto>) -> Unit = { _, _ -> },
 )
 val LocalAcoesDoPerfil = staticCompositionLocalOf { AcoesDoPerfil() }
 

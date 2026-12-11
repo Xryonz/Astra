@@ -48,6 +48,7 @@ import app.astra.mobile.core.network.dto.LastMessageDto
 import app.astra.mobile.core.network.dto.MembroEntrouDto
 import app.astra.mobile.core.network.dto.MembroMudouDeCargoDto
 import app.astra.mobile.core.network.dto.MembroSaiuDto
+import app.astra.mobile.core.network.dto.MemberRoleDto
 import app.astra.mobile.core.network.dto.MembrosRefeitosDto
 import app.astra.mobile.core.network.dto.MoveChannelRequest
 import app.astra.mobile.core.network.dto.NotifModeRequest
@@ -414,7 +415,10 @@ class ShellVm(
     fun select(selection: Selection) {
         if (_state.value.selection == selection) return
         _state.update {
-            it.copy(selection = selection, members = emptyList(), memberPresence = emptyMap(), myPerms = null, chat = null, friendsOpen = false)
+            it.copy(
+                selection = selection, members = emptyList(), memberPresence = emptyMap(), myPerms = null,
+                chat = null, friendsOpen = false, pessoaNaColuna = null,
+            )
         }
         store.setUiPref("lastSelection", selection.encode())
         saveLocation()
@@ -422,7 +426,7 @@ class ShellVm(
     }
 
     fun openFriends() {
-        _state.update { it.copy(friendsOpen = true, chat = null, voiceChannel = null) }
+        _state.update { it.copy(friendsOpen = true, chat = null, voiceChannel = null, pessoaNaColuna = null) }
         saveLocation()
     }
 
@@ -445,6 +449,7 @@ class ShellVm(
         _state.update {
             it.copy(
                 chat = target, voiceChannel = null, friendsOpen = false,
+                pessoaNaColuna = if (target is ChatTarget.Dm) null else it.pessoaNaColuna,
                 unread = it.unread - target.id, unreadCounts = it.unreadCounts - target.id,
                 leiturasAoEntrar =
                     if (deixado == null) it.leiturasAoEntrar else it.leiturasAoEntrar - deixado,
@@ -505,6 +510,7 @@ class ShellVm(
                     st.copy(
                         servers = st.servers.filterNot { it.id == id },
                         selection = if (leaving) Selection.Dms else st.selection,
+                        pessoaNaColuna = if (leaving) null else st.pessoaNaColuna,
                         chat = if (leaving) null else st.chat,
                         voiceChannel = if (leaving) null else st.voiceChannel,
                     )
@@ -522,6 +528,7 @@ class ShellVm(
                     st.copy(
                         servers = st.servers.filterNot { it.id == id },
                         selection = if (gone) Selection.Dms else st.selection,
+                        pessoaNaColuna = if (gone) null else st.pessoaNaColuna,
                         chat = if (gone) null else st.chat,
                         voiceChannel = if (gone) null else st.voiceChannel,
                     )
@@ -570,6 +577,7 @@ class ShellVm(
                 chat = ChatTarget.Dm(conv.conversationId, title),
                 voiceChannel = null,
                 friendsOpen = false,
+                pessoaNaColuna = null,
             )
         }
         saveLocation()
@@ -585,6 +593,7 @@ class ShellVm(
                 it.copy(
                     servers = servers,
                     selection = Selection.Server(created.id),
+                    pessoaNaColuna = null,
                     chat = null,
                     voiceChannel = null,
                     friendsOpen = false,
@@ -606,6 +615,7 @@ class ShellVm(
                 it.copy(
                     servers = servers,
                     selection = Selection.Server(serverId),
+                    pessoaNaColuna = null,
                     chat = null,
                     voiceChannel = null,
                     members = emptyList(),
@@ -987,7 +997,13 @@ class ShellVm(
         _state.update { it.copy(voiceChannel = null) }
     }
 
-    fun toggleMembers() = _state.update { it.copy(membersOpen = !it.membersOpen) }
+    fun toggleMembers() = _state.update { it.copy(membersOpen = !it.membersOpen, pessoaNaColuna = null) }
+
+    fun abrirNaColuna(userId: String, cargos: List<MemberRoleDto>) = _state.update {
+        it.copy(pessoaNaColuna = if (it.pessoaNaColuna?.userId == userId) null else PessoaNaColuna(userId, cargos))
+    }
+
+    fun fecharNaColuna() = _state.update { it.copy(pessoaNaColuna = null) }
 
     fun dispensarPenalidade() = _state.update { it.copy(penalidade = null) }
 
@@ -1247,6 +1263,7 @@ class ShellVm(
                         _state.update {
                             it.copy(
                                 selection = Selection.Dms,
+                                pessoaNaColuna = null,
                                 chat = null,
                                 members = emptyList(),
                                 friendsOpen = true,

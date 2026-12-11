@@ -1,21 +1,15 @@
 package app.astra.desktop.ui
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -23,30 +17,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
-import app.astra.desktop.ui.theme.EaseOutStd
+import app.astra.desktop.shell.PessoaNaColuna
 import app.astra.desktop.ui.theme.Obsidian
 import app.astra.mobile.core.network.UserApi
 import app.astra.mobile.core.network.dto.AtividadeDto
 import app.astra.mobile.core.network.dto.MemberRoleDto
+import app.astra.mobile.core.network.dto.ProfileUserDto
 import app.astra.mobile.core.network.dto.ProfileViewWrapper
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.X
 import org.koin.core.context.GlobalContext
 
 private const val CACHE_MS = 5 * 60_000L
-private const val ENTRADA_DO_CARTAO_MS = 180
 
-private val ALTURA_MIN_CARTAO = 420.dp
 private val profileCache = mutableMapOf<String, Pair<ProfileViewWrapper, Long>>()
 
 private fun cached(userId: String): ProfileViewWrapper? =
@@ -62,66 +49,74 @@ fun invalidateProfileCache(userId: String) {
     profileCache.remove(userId)
 }
 
-private class AoLadoDaAncora(private val folgaPx: Int, private val margemPx: Int) : PopupPositionProvider {
-    override fun calculatePosition(
-        anchorBounds: IntRect,
-        windowSize: IntSize,
-        layoutDirection: LayoutDirection,
-        popupContentSize: IntSize,
-    ): IntOffset {
-        val direita = anchorBounds.right + folgaPx
-        val x = if (direita + popupContentSize.width + margemPx <= windowSize.width) direita
-        else (anchorBounds.left - popupContentSize.width - folgaPx)
-            .coerceIn(margemPx, (windowSize.width - popupContentSize.width - margemPx).coerceAtLeast(margemPx))
-        val y = anchorBounds.top
-            .coerceIn(margemPx, (windowSize.height - popupContentSize.height - margemPx).coerceAtLeast(margemPx))
-        return IntOffset(x, y)
-    }
-}
-
 @Composable
 fun ProfileAnchor(
     userId: String,
-    isMe: Boolean,
-    onStartDm: (username: String, title: String) -> Unit,
     cargos: List<MemberRoleDto> = emptyList(),
     forma: Shape = RoundedCornerShape(8.dp),
     content: @Composable () -> Unit,
 ) {
-    var open by remember { mutableStateOf(false) }
-    var full by remember { mutableStateOf(false) }
     val toque = remember { MutableInteractionSource() }
     val acoes = LocalAcoesDoPerfil.current
-    val densidade = LocalDensity.current
-    val posicao = remember(densidade) {
-        with(densidade) { AoLadoDaAncora(folgaPx = 12.dp.roundToPx(), margemPx = 12.dp.roundToPx()) }
-    }
     Box(
         Modifier
             .veuDoAperto(toque, forma)
-            .clickable(interactionSource = toque, indication = null) { open = true },
+            .clickable(interactionSource = toque, indication = null) { acoes.abrirNaColuna(userId, cargos) },
     ) {
         content()
-        if (open) {
-            Popup(
-                popupPositionProvider = posicao,
-                onDismissRequest = { open = false },
-                properties = PopupProperties(focusable = true),
+    }
+}
+
+@Composable
+internal fun PerfilNaColuna(
+    pessoa: PessoaNaColuna,
+    isMe: Boolean,
+    comLista: Boolean,
+    aoFechar: () -> Unit,
+    onStartDm: (String, String) -> Unit,
+) {
+    val koin = GlobalContext.get()
+    val userId = pessoa.userId
+    var visao by remember(userId) { mutableStateOf(cached(userId)) }
+    var falhou by remember(userId) { mutableStateOf(false) }
+    LaunchedEffect(userId, falhou) {
+        if (visao == null && !falhou) {
+            visao = runCatching { koin.get<UserApi>().profile(userId).data }.getOrNull()
+                ?.also { lembrarPerfil(userId, it) }
+            falhou = visao == null
+        }
+    }
+    var atividade by remember(userId) { mutableStateOf<AtividadeDto?>(null) }
+    LaunchedEffect(userId) {
+        atividade = runCatching { koin.get<UserApi>().activity(userId).data?.get(userId) }.getOrNull()
+    }
+    var full by remember(userId) { mutableStateOf(false) }
+
+    Box(Modifier.fillMaxSize()) {
+        val v = visao
+        if (v == null) {
+            PerfilQueNaoChegou(falhou, aoTentarDeNovo = { falhou = false })
+        } else {
+            ProfileCard(
+                dados = v.user.paraCartao().copy(
+                    atividade = atividade?.text,
+                    atividadeDesde = atividade?.since ?: 0L,
+                    corDoNome = LocalCoresDeCargo.current[userId],
+                ),
+                variante = CardVariante.COLUNA,
+                modifier = Modifier.fillMaxSize(),
+                servidoresEmComum = v.mutualServers,
+                amigosEmComum = v.mutualFriends,
+                cargos = pessoa.cargos,
             ) {
-                ProfilePopupCard(
-                    userId = userId,
-                    isMe = isMe,
-                    cargos = cargos,
-                    onStartDm = { u, t ->
-                        open = false
-                        onStartDm(u, t)
-                    },
-                    onChamar = { u, t -> open = false; acoes.chamar(u, t) },
-                    onEditarPerfil = { open = false; acoes.editarPerfil() },
-                    onOpenFull = { open = false; full = true },
-                )
+                BotoesDoCartao(v.user, isMe, aoFechar, onStartDm, onOpenFull = { full = true })
             }
         }
+        ControleSobreOBanner(
+            comLista = comLista,
+            aoFechar = aoFechar,
+            modifier = Modifier.align(if (comLista) Alignment.TopStart else Alignment.TopEnd).padding(8.dp),
+        )
     }
     if (full) {
         ProfilePage(
@@ -134,127 +129,64 @@ fun ProfileAnchor(
 }
 
 @Composable
-fun ProfileCardNoPonto(
-    userId: String,
-    at: IntOffset,
-    isMe: Boolean,
-    onStartDm: (username: String, title: String) -> Unit,
-    onClose: () -> Unit,
-) {
-    var full by remember(userId) { mutableStateOf(false) }
-    val acoes = LocalAcoesDoPerfil.current
-    if (!full) {
-        Popup(
-            popupPositionProvider = remember(at) { AtPointer(at) },
-            onDismissRequest = onClose,
-            properties = PopupProperties(focusable = true),
-        ) {
-            ProfilePopupCard(
-                userId = userId,
-                isMe = isMe,
-                cargos = emptyList(),
-                onStartDm = { u, t -> onStartDm(u, t) },
-                onChamar = { u, t -> onClose(); acoes.chamar(u, t) },
-                onEditarPerfil = { onClose(); acoes.editarPerfil() },
-                onOpenFull = { full = true },
-            )
+private fun PerfilQueNaoChegou(falhou: Boolean, aoTentarDeNovo: () -> Unit) {
+    Box(Modifier.fillMaxSize().profileCardBackdrop(null)) {
+        if (falhou) {
+            PalcoQueFalhou("não foi possível carregar o perfil.", podeTentar = true, onRetry = aoTentarDeNovo)
+        } else {
+            EsperaNoTopo(true)
         }
-    } else {
-        ProfilePage(
-            userId = userId,
-            isMe = isMe,
-            onStartDm = { u, t -> onStartDm(u, t) },
-            onClose = onClose,
-        )
     }
 }
 
 @Composable
-private fun ProfilePopupCard(
-    userId: String,
+private fun ControleSobreOBanner(comLista: Boolean, aoFechar: () -> Unit, modifier: Modifier) {
+    Box(modifier.background(Obsidian.void.copy(alpha = 0.55f), RoundedCornerShape(8.dp))) {
+        if (comLista) BotaoDeVoltar(aoFechar, sobreImagem = true)
+        else BotaoIcone(Lucide.X, "fechar", onClick = aoFechar)
+    }
+}
+
+@Composable
+private fun BotoesDoCartao(
+    p: ProfileUserDto,
     isMe: Boolean,
-    cargos: List<MemberRoleDto>,
+    aoFechar: () -> Unit,
     onStartDm: (String, String) -> Unit,
-    onChamar: (String, String) -> Unit,
-    onEditarPerfil: () -> Unit,
     onOpenFull: () -> Unit,
 ) {
-    val koin = GlobalContext.get()
-    var visao by remember(userId) { mutableStateOf(cached(userId)) }
-    LaunchedEffect(userId) {
-        if (visao == null) {
-            visao = runCatching { koin.get<UserApi>().profile(userId).data }.getOrNull()
-                ?.also { lembrarPerfil(userId, it) }
-        }
-    }
-    var atividade by remember(userId) { mutableStateOf<AtividadeDto?>(null) }
-    LaunchedEffect(userId) {
-        atividade = runCatching { koin.get<UserApi>().activity(userId).data?.get(userId) }.getOrNull()
-    }
-
-    val entered = remember { MutableTransitionState(false).apply { targetState = true } }
-    val entrada =
-        if (LocalReduceMotion.current) EnterTransition.None
-        else fadeIn(tween(ENTRADA_DO_CARTAO_MS, easing = EaseOutStd))
-    AnimatedVisibility(visibleState = entered, enter = entrada) {
-        val v = visao
-        if (v == null) {
-            Column(
-                Modifier.width(320.dp).height(ALTURA_MIN_CARTAO)
-                    .clip(RoundedCornerShape(12.dp))
-                    .profileCardBackdrop(null)
-                    .border(1.dp, Obsidian.borderDim, RoundedCornerShape(12.dp)),
-            ) { EsperaNoTopo(true) }
+    val acoes = LocalAcoesDoPerfil.current
+    val nome = p.displayName ?: p.username
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (isMe) {
+            BotaoDeDialogo(
+                "editar perfil",
+                TipoDeBotao.PRINCIPAL,
+                onClick = { aoFechar(); acoes.editarPerfil() },
+                modifier = Modifier.weight(1f),
+            )
         } else {
-            val p = v.user
-            ProfileCard(
-                dados = p.paraCartao().copy(
-                    atividade = atividade?.text,
-                    atividadeDesde = atividade?.since ?: 0L,
-                    corDoNome = LocalCoresDeCargo.current[userId],
-                ),
-                variante = CardVariante.NORMAL,
-                modifier = Modifier.width(320.dp).heightIn(min = ALTURA_MIN_CARTAO),
-                servidoresEmComum = v.mutualServers,
-                amigosEmComum = v.mutualFriends,
-                cargos = cargos,
-            ) {
-                val nome = p.displayName ?: p.username
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (isMe) {
-                        BotaoDeDialogo(
-                            "editar perfil",
-                            TipoDeBotao.PRINCIPAL,
-                            onClick = onEditarPerfil,
-                            modifier = Modifier.weight(1f),
-                        )
-                    } else {
-                        BotaoDeDialogo(
-                            "sussurrar",
-                            TipoDeBotao.PRINCIPAL,
-                            onClick = { onStartDm(p.username, nome) },
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (p.username != USUARIO_DA_BOT) {
-                            BotaoDeDialogo(
-                                "chamar",
-                                TipoDeBotao.SECUNDARIO,
-                                onClick = { onChamar(p.username, nome) },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
+            BotaoDeDialogo(
+                "sussurrar",
+                TipoDeBotao.PRINCIPAL,
+                onClick = { aoFechar(); onStartDm(p.username, nome) },
+                modifier = Modifier.weight(1f),
+            )
+            if (p.username != USUARIO_DA_BOT) {
                 BotaoDeDialogo(
-                    "ver perfil completo",
+                    "chamar",
                     TipoDeBotao.SECUNDARIO,
-                    onClick = onOpenFull,
-                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { aoFechar(); acoes.chamar(p.username, nome) },
+                    modifier = Modifier.weight(1f),
                 )
             }
         }
     }
+    Spacer(Modifier.height(8.dp))
+    BotaoDeDialogo(
+        "ver perfil completo",
+        TipoDeBotao.SECUNDARIO,
+        onClick = onOpenFull,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
-
-

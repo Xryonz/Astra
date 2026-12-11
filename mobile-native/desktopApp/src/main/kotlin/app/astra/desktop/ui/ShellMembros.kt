@@ -10,13 +10,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -62,33 +62,28 @@ internal fun MembersPanel(
     onStartDm: (String, String) -> Unit,
     onKick: (String) -> Unit,
     onBan: (String) -> Unit,
+    rolagem: LazyListState,
 ) {
     val rows = remember(members, presence, myId) { buildMemberRows(members, presence, myId) }
-    val forma = RoundedCornerShape(topStart = 10.dp, bottomStart = 10.dp, topEnd = 0.dp, bottomEnd = 0.dp)
-    Column(
-        Modifier
-            .width(240.dp)
-            .fillMaxHeight()
-            .clip(forma)
-            .panelSurface(Obsidian.base, 0.62f)
-            .bordaNoAltoContraste(forma),
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        state = rolagem,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 8.dp),
     ) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 8.dp)) {
-            items(rows, key = { row -> row.key }) { row ->
-                when (row) {
-                    is MemberPanelRow.Header -> MemberSectionHeader(row.label, row.count, row.iconUrl)
-                    is MemberPanelRow.Person -> MemberRow(
-                        m = row.m,
-                        online = row.online,
-                        atividade = atividade[row.m.userId],
-                        isMe = row.m.userId == myId,
-                        serverId = serverId,
-                        isOwner = isOwner,
-                        onStartDm = onStartDm,
-                        onKick = onKick,
-                        onBan = onBan,
-                    )
-                }
+        items(rows, key = { row -> row.key }) { row ->
+            when (row) {
+                is MemberPanelRow.Header -> MemberSectionHeader(row.label, row.count, row.iconUrl)
+                is MemberPanelRow.Person -> MemberRow(
+                    m = row.m,
+                    online = row.online,
+                    atividade = atividade[row.m.userId],
+                    isMe = row.m.userId == myId,
+                    serverId = serverId,
+                    isOwner = isOwner,
+                    onStartDm = onStartDm,
+                    onKick = onKick,
+                    onBan = onBan,
+                )
             }
         }
     }
@@ -196,7 +191,7 @@ private fun MemberRow(
                 aoFechar = { confirmMember = null },
             )
         }
-        ProfileAnchor(m.userId, isMe = isMe, onStartDm = onStartDm, cargos = m.roles) {
+        ProfileAnchor(m.userId, cargos = m.roles) {
             val linha = remember { MutableInteractionSource() }
             val linhaComOMouse by linha.collectIsHoveredAsState()
             Row(

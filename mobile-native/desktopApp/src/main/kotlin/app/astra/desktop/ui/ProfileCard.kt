@@ -21,8 +21,11 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,6 +72,8 @@ enum class CardVariante {
     NORMAL,
 
     COMPLETO,
+
+    COLUNA,
 }
 
 val LARGURA_CARTAO_COMPLETO = 330.dp
@@ -123,6 +128,10 @@ fun ProfileCard(
     acoesDoBanner: (() -> List<MenuEntry>)? = null,
     rodape: @Composable (() -> Unit)? = null,
 ) {
+    if (variante == CardVariante.COLUNA) {
+        CartaoDaColuna(dados, modifier, amigosEmComum, servidoresEmComum, cargos, rodape)
+        return
+    }
     val completo = variante == CardVariante.COMPLETO
     val recuoH = if (completo) 20.dp else 16.dp
     val aspectoBanner = ProfileBannerAspect
@@ -171,6 +180,35 @@ fun ProfileCard(
                 Spacer(Modifier.height(if (completo) 20.dp else 14.dp))
             }
         }
+    }
+}
+
+@Composable
+private fun CartaoDaColuna(
+    dados: DadosDoCartao,
+    modifier: Modifier,
+    amigosEmComum: Int,
+    servidoresEmComum: List<MutualServerDto>,
+    cargos: List<MemberRoleDto>,
+    rodape: @Composable (() -> Unit)?,
+) {
+    Column(modifier.profileCardBackdrop(dados.bannerColor, ProfileBannerAspect)) {
+        ProfileBanner(
+            css = null,
+            imageUrl = dados.bannerUrl,
+            positionY = dados.bannerPositionY,
+            scale = dados.bannerScale,
+            fallback = bannerBackdrop(dados.bannerUrl),
+            modifier = Modifier.fillMaxWidth().aspectRatio(ProfileBannerAspect),
+        )
+        Box(Modifier.padding(horizontal = 16.dp).height(30.dp).wrapContentHeight(Alignment.Top, unbounded = true)) {
+            AvatarDoCartao(dados, completo = false)
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+            CorpoCompacto(dados, amigosEmComum, servidoresEmComum, cargos)
+            Spacer(Modifier.height(14.dp))
+        }
+        rodape?.let { Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) { it() } }
     }
 }
 

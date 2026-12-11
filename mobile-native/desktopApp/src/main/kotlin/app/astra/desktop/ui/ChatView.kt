@@ -60,8 +60,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -81,7 +79,6 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -110,7 +107,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.math.roundToInt
 import app.astra.desktop.ui.theme.Tipo
 
 private val HHMM = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault())
@@ -212,7 +208,6 @@ private fun SegurarAPosicaoQuandoEntramAnteriores(lista: LazyListState, linhas: 
 fun ChatView(
     target: ChatTarget,
     vm: ChatVm,
-    onStartDm: (String, String) -> Unit,
     botAqui: Boolean = true,
     serverId: String? = null,
     membros: List<ServerMemberDto> = emptyList(),
@@ -346,12 +341,11 @@ fun ChatView(
     }
 
     val mencao = remember { MencaoClicavel() }
-    var perfilDaMencao by remember(target.id) { mutableStateOf<Pair<String, IntOffset>?>(null) }
-    val ponteiro = remember { intArrayOf(0, 0) }
+    val acoesDoPerfil = LocalAcoesDoPerfil.current
     SideEffect {
         mencao.abrir = { usuario ->
             membros.firstOrNull { it.user.username.equals(usuario, ignoreCase = true) }?.let { m ->
-                perfilDaMencao = m.userId to IntOffset(ponteiro[0], ponteiro[1])
+                acoesDoPerfil.abrirNaColuna(m.userId, m.roles)
             }
         }
     }
@@ -368,27 +362,8 @@ fun ChatView(
     Box(
         Modifier
             .fillMaxSize()
-            .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val p = awaitPointerEvent(PointerEventPass.Initial)
-                            .changes.firstOrNull()?.position ?: continue
-                        ponteiro[0] = p.x.roundToInt()
-                        ponteiro[1] = p.y.roundToInt()
-                    }
-                }
-            }
             .dragAndDropTarget(shouldStartDragAndDrop = { true }, target = dndTarget),
     ) {
-        perfilDaMencao?.let { (uid, onde) ->
-            ProfileCardNoPonto(
-                userId = uid,
-                at = onde,
-                isMe = uid == vm.myId,
-                onStartDm = { u, t -> perfilDaMencao = null; onStartDm(u, t) },
-                onClose = { perfilDaMencao = null },
-            )
-        }
     val meuId = LocalMinhaConta.current.id
     val falas = remember(linhas, primeiraNaoLida, meuId) { falasPorMensagem(linhas, primeiraNaoLida, meuId) }
     val larguras = remember(target.id) { mutableStateMapOf<String, Int>() }
@@ -453,7 +428,6 @@ fun ChatView(
                                 onClosePoll = { vm.closePoll(msg.id) },
                                 onRetry = { vm.retry(msg) },
                                 onJumpTo = { id -> jumpTo(id) },
-                                onStartDm = onStartDm,
                             )
                         }
                         }

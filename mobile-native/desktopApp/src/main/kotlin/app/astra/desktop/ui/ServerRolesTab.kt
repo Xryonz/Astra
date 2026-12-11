@@ -257,6 +257,27 @@ private fun RoleIconField(iconUrl: String?, onChange: (String?) -> Unit) {
 }
 
 @Composable
+internal fun BotaoDeVoltar(onClick: () -> Unit, sobreImagem: Boolean = false) {
+    val src = remember { MutableInteractionSource() }
+    val hov by src.collectIsHoveredAsState()
+    val corEmRepouso = if (sobreImagem) Obsidian.text1 else Obsidian.text3
+    val corDoVoltar = if (hov) Obsidian.text1 else corEmRepouso
+    Row(
+        Modifier
+            .clickScale(src, formaDoFoco = RoundedCornerShape(7.dp))
+            .clip(RoundedCornerShape(7.dp))
+            .hoverable(src)
+            .clickable(interactionSource = src, indication = null, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LIcon(Lucide.ChevronLeft, tint = corDoVoltar, size = 12.dp)
+        Spacer(Modifier.width(4.dp))
+        Text("voltar", style = TextStyle(color = corDoVoltar, fontSize = 12.sp))
+    }
+}
+
+@Composable
 private fun RoleEditor(
     role: RoleDto?,
     members: List<ServerMemberDto>,
@@ -276,22 +297,7 @@ private fun RoleEditor(
     var msg by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
 
-    val src = remember { MutableInteractionSource() }
-    val hov by src.collectIsHoveredAsState()
-    val corDoVoltar = if (hov) Obsidian.text1 else Obsidian.text3
-    Row(
-        Modifier
-            .clickScale(src, formaDoFoco = RoundedCornerShape(7.dp))
-            .clip(RoundedCornerShape(7.dp))
-            .hoverable(src)
-            .clickable(interactionSource = src, indication = null, onClick = onBack)
-            .padding(horizontal = 8.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        LIcon(Lucide.ChevronLeft, tint = corDoVoltar, size = 12.dp)
-        Spacer(Modifier.width(4.dp))
-        Text("voltar", style = TextStyle(color = corDoVoltar, fontSize = 12.sp))
-    }
+    BotaoDeVoltar(onBack)
     Spacer(Modifier.height(14.dp))
 
     FieldLabel("nome do cargo")

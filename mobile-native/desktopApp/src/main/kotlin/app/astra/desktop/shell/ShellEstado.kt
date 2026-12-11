@@ -2,6 +2,7 @@ package app.astra.desktop.shell
 
 import app.astra.mobile.core.network.dto.ChannelDto
 import app.astra.mobile.core.network.dto.ConversationDto
+import app.astra.mobile.core.network.dto.MemberRoleDto
 import app.astra.mobile.core.network.dto.MyPermsDto
 import app.astra.mobile.core.network.dto.ProfileUserDto
 import app.astra.mobile.core.network.dto.ServerDto
@@ -33,6 +34,11 @@ data class Penalidade(
     val motivo: String?,
 )
 
+data class PessoaNaColuna(
+    val userId: String,
+    val cargos: List<MemberRoleDto>,
+)
+
 data class ShellUiState(
     val loading: Boolean = true,
     val error: String? = null,
@@ -45,6 +51,7 @@ data class ShellUiState(
     val memberActivity: Map<String, String> = emptyMap(),
     val dmPresence: Map<String, String> = emptyMap(),
     val membersOpen: Boolean = true,
+    val pessoaNaColuna: PessoaNaColuna? = null,
     val chat: ChatTarget? = null,
     val friendsOpen: Boolean = false,
     val voiceChannel: ChannelDto? = null,

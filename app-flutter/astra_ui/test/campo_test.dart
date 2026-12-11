@@ -62,6 +62,17 @@ void main() {
     expect(corDoAnel(tester), Cores.anelApagado);
   });
 
+  testWidgets('tocar no respiro do cartão, longe do texto, dá o foco ao campo', (tester) async {
+    await tester.pumpWidget(app(Campo(rotulo: 'Mensagem', controle: TextEditingController())));
+    final cartao = tester.getRect(find.byType(CartaoDeCampo));
+    expect(tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus, isFalse);
+
+    await tester.tapAt(Offset(cartao.center.dx, cartao.top + 3));
+    await tester.pump();
+
+    expect(tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus, isTrue);
+  });
+
   testWidgets('o campo de senha oculta o texto e desliga correção e sugestões', (tester) async {
     await tester.pumpWidget(app(Campo(rotulo: 'Senha', controle: TextEditingController(), senha: true)));
 

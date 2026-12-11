@@ -91,6 +91,7 @@ class _CaixaDeMensagemState extends State<CaixaDeMensagem> {
           Expanded(
             child: CartaoDeCampo(
               focado: _foco.hasFocus,
+              aoToque: _foco.requestFocus,
               child: Stack(
                 children: [
                   if (tamanho == 0)

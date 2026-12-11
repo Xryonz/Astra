@@ -45,6 +45,7 @@ class _CampoState extends State<Campo> {
         listenable: _foco,
         builder: (context, _) => CartaoDeCampo(
           focado: _foco.hasFocus,
+          aoToque: _foco.requestFocus,
           child: Semantics(
             label: widget.rotulo,
             child: EditableText(

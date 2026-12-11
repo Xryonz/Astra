@@ -388,6 +388,17 @@ void main() {
 
     FocusNode foco(WidgetTester tester) => tester.widget<EditableText>(find.byType(EditableText)).focusNode;
 
+    testWidgets('tocar no respiro do cartão, longe do texto, dá o foco à caixa', (tester) async {
+      await tester.pumpWidget(caixa(TextEditingController()));
+      expect(foco(tester).hasFocus, isFalse);
+      final cartao = tester.getRect(find.byType(CartaoDeCampo));
+
+      await tester.tapAt(Offset(cartao.center.dx, cartao.top + 3));
+      await tester.pump();
+
+      expect(foco(tester).hasFocus, isTrue);
+    });
+
     testWidgets('com autofoco a caixa já nasce com o foco, mesmo havendo outro foco na tela', (tester) async {
       final outro = FocusNode();
       addTearDown(outro.dispose);

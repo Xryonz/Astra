@@ -1,4 +1,5 @@
 import 'package:astra_ui/astra_ui.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -31,13 +32,19 @@ void main() {
   });
 
   group('CartaoDeCampo', () {
-    Widget campo({required bool focado, bool reduzir = false, Widget? dentro}) => Directionality(
+    Widget campo({required bool focado, bool reduzir = false, Widget? dentro, VoidCallback? aoToque}) => Directionality(
       textDirection: TextDirection.ltr,
       child: MediaQuery(
         data: MediaQueryData(disableAnimations: reduzir),
         child: Align(
           alignment: Alignment.topLeft,
-          child: dentro ?? CartaoDeCampo(focado: focado, child: const SizedBox(width: 100, height: 16)),
+          child:
+              dentro ??
+              CartaoDeCampo(
+                focado: focado,
+                aoToque: aoToque ?? () {},
+                child: const SizedBox(width: 100, height: 16),
+              ),
         ),
       ),
     );
@@ -72,7 +79,9 @@ void main() {
       await tester.pumpWidget(
         campo(
           focado: false,
-          dentro: const Cartao(child: CartaoDeCampo(focado: false, child: SizedBox(width: 100, height: 16))),
+          dentro: Cartao(
+            child: CartaoDeCampo(focado: false, aoToque: () {}, child: const SizedBox(width: 100, height: 16)),
+          ),
         ),
       );
       expect(camada(tester, DecorationPosition.background).color, Cores.raised);
@@ -119,6 +128,39 @@ void main() {
       await tester.pumpWidget(campo(focado: true, reduzir: true));
 
       expect(corDoAnel(tester), Cores.accent);
+    });
+
+    testWidgets('tocar no respiro de cima e no da esquerda chama aoToque, uma vez cada', (tester) async {
+      var toques = 0;
+      await tester.pumpWidget(campo(focado: false, aoToque: () => toques++));
+      final cartao = tester.getRect(find.byType(CartaoDeCampo));
+
+      await tester.tapAt(cartao.topLeft + const Offset(62, 3));
+      expect(toques, 1);
+
+      await tester.tapAt(cartao.topLeft + const Offset(4, 17));
+      expect(toques, 2);
+    });
+
+    testWidgets('tocar fora do cartão, ou no canto arredondado que ele não pinta, não chama aoToque', (tester) async {
+      var toques = 0;
+      await tester.pumpWidget(campo(focado: false, aoToque: () => toques++));
+      final cartao = tester.getRect(find.byType(CartaoDeCampo));
+
+      await tester.tapAt(cartao.topLeft + const Offset(-4, 17));
+      await tester.tapAt(cartao.topRight + const Offset(4, 17));
+      await tester.tapAt(cartao.bottomLeft + const Offset(62, 4));
+      await tester.tapAt(cartao.topLeft + const Offset(2, 2));
+
+      expect(toques, 0);
+    });
+
+    testWidgets('o toque no cartão não vira ação de toque para o leitor de tela', (tester) async {
+      final semantica = tester.ensureSemantics();
+      await tester.pumpWidget(campo(focado: false));
+
+      expect(find.semantics.byAction(SemanticsAction.tap), findsNothing);
+      semantica.dispose();
     });
   });
 }

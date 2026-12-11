@@ -54,23 +54,28 @@ class Cartao extends StatelessWidget {
 }
 
 class CartaoDeCampo extends StatelessWidget {
-  const CartaoDeCampo({super.key, required this.focado, required this.child});
+  const CartaoDeCampo({super.key, required this.focado, required this.aoToque, required this.child});
 
   final bool focado;
+  final VoidCallback aoToque;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => AnimatedContainer(
-    duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Duracoes.resposta,
-    curve: Curvas.easeOutStd,
-    foregroundDecoration: BoxDecoration(
-      borderRadius: Raios.campoDeTexto,
-      border: Border.all(color: focado ? Cores.accent : Cores.anelApagado, width: Medidas.anelDeFoco),
-    ),
-    child: Cartao(
-      raio: Raios.campoDeTexto,
-      respiro: const EdgeInsets.symmetric(horizontal: Espacos.campoX, vertical: Espacos.campoY),
-      child: child,
+  Widget build(BuildContext context) => GestureDetector(
+    onTap: aoToque,
+    excludeFromSemantics: true,
+    child: AnimatedContainer(
+      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Duracoes.resposta,
+      curve: Curvas.easeOutStd,
+      foregroundDecoration: BoxDecoration(
+        borderRadius: Raios.campoDeTexto,
+        border: Border.all(color: focado ? Cores.accent : Cores.anelApagado, width: Medidas.anelDeFoco),
+      ),
+      child: Cartao(
+        raio: Raios.campoDeTexto,
+        respiro: const EdgeInsets.symmetric(horizontal: Espacos.campoX, vertical: Espacos.campoY),
+        child: child,
+      ),
     ),
   );
 }

@@ -13,6 +13,8 @@ import 'package:flutter/widgets.dart';
 const _larguraDaColuna = 320.0;
 const _larguraDaColunaDeMembros = 280.0;
 const _larguraDaJanelaComMembros = 1280.0;
+const _dicaParaVerMembros = 'Toque de novo para ver os membros';
+const _dicaParaVerCanais = 'Toque de novo para ver os canais';
 
 typedef AplicarPresenca = List<GrupoDeMembros> Function({
   required List<GrupoDeMembros> grupos,
@@ -59,6 +61,7 @@ class TelaInicial extends StatefulWidget {
 class _TelaInicialState extends State<TelaInicial> {
   late Future<List<Constelacao>> _constelacoes = widget.listarConstelacoes();
   String? _escolhida;
+  bool _membrosNoLugarDosCanais = false;
   Canal? _canal;
   Future<PaginaDeMensagens>? _mensagens;
   final _novas = StreamController<MensagemAoVivo>.broadcast();
@@ -93,6 +96,7 @@ class _TelaInicialState extends State<TelaInicial> {
     widget.aoVivo.acompanhar();
     setState(() {
       _escolhida = id;
+      _membrosNoLugarDosCanais = false;
       _canal = null;
       _mensagens = null;
     });
@@ -126,6 +130,13 @@ class _TelaInicialState extends State<TelaInicial> {
     return _ColunaDeCanais(grupos: escolhida.grupos, aberto: _canal?.id, aoAbrir: _abrir);
   }
 
+  Widget _membros(Constelacao constelacao) => _ColunaDeMembros(
+    key: ValueKey(constelacao.id),
+    carregar: () => widget.listarMembros(constelacao: constelacao.id),
+    presencas: _presencas.stream,
+    aplicarPresenca: widget.aplicarPresenca,
+  );
+
   @override
   Widget build(BuildContext context) => Overlay.wrap(
     child: Padding(
@@ -138,6 +149,8 @@ class _TelaInicialState extends State<TelaInicial> {
           final escolhida = lista.where((item) => item.id == _escolhida).firstOrNull ?? lista.firstOrNull;
           final canal = _canal;
           final mensagens = _mensagens;
+          final larga = MediaQuery.sizeOf(context).width >= _larguraDaJanelaComMembros;
+          final membrosAbertos = escolhida != null && !larga && _membrosNoLugarDosCanais;
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -146,8 +159,17 @@ class _TelaInicialState extends State<TelaInicial> {
                 sair: widget.sair,
                 lista: lista,
                 escolhida: escolhida,
+                dica: escolhida == null || larga
+                    ? null
+                    : membrosAbertos
+                    ? _dicaParaVerCanais
+                    : _dicaParaVerMembros,
                 aoEscolher: (id) {
-                  if (id != escolhida?.id) _escolher(id);
+                  if (id != escolhida?.id) {
+                    _escolher(id);
+                  } else if (!larga) {
+                    setState(() => _membrosNoLugarDosCanais = !_membrosNoLugarDosCanais);
+                  }
                 },
               ),
               const SizedBox(width: Espacos.respiroDoDialogo),
@@ -173,14 +195,16 @@ class _TelaInicialState extends State<TelaInicial> {
                             guardarRascunho: (texto) => _rascunhos[canal.id] = texto,
                           );
                     final espaco = conversa == null ? area.maxWidth : (area.maxWidth - Espacos.respiroDoDialogo) / 2;
-                    final comMembros =
-                        escolhida != null && MediaQuery.sizeOf(context).width >= _larguraDaJanelaComMembros;
+                    final comMembros = escolhida != null && larga;
                     return Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         SizedBox(
                           width: min(_larguraDaColuna, espaco),
-                          child: Align(alignment: Alignment.topLeft, child: _corpo(resultado, escolhida)),
+                          child: Align(
+                            alignment: Alignment.topLeft,
+                            child: membrosAbertos ? _membros(escolhida) : _corpo(resultado, escolhida),
+                          ),
                         ),
                         if (conversa != null) ...[
                           const SizedBox(width: Espacos.respiroDoDialogo),
@@ -191,15 +215,7 @@ class _TelaInicialState extends State<TelaInicial> {
                           const SizedBox(width: Espacos.respiroDoDialogo),
                           SizedBox(
                             width: _larguraDaColunaDeMembros,
-                            child: Align(
-                              alignment: Alignment.topLeft,
-                              child: _ColunaDeMembros(
-                                key: ValueKey(escolhida.id),
-                                carregar: () => widget.listarMembros(constelacao: escolhida.id),
-                                presencas: _presencas.stream,
-                                aplicarPresenca: widget.aplicarPresenca,
-                              ),
-                            ),
+                            child: Align(alignment: Alignment.topLeft, child: _membros(escolhida)),
                           ),
                         ],
                       ],
@@ -244,6 +260,7 @@ class _Barra extends StatelessWidget {
     required this.sair,
     required this.lista,
     required this.escolhida,
+    required this.dica,
     required this.aoEscolher,
   });
 
@@ -251,7 +268,31 @@ class _Barra extends StatelessWidget {
   final VoidCallback sair;
   final List<Constelacao> lista;
   final Constelacao? escolhida;
+  final String? dica;
   final ValueChanged<String> aoEscolher;
+
+  ItemDaBarra _item(Constelacao constelacao) {
+    final aviso = constelacao.id == escolhida?.id ? dica : null;
+    return ItemDaBarra(
+      rotulo: [
+        constelacao.nome,
+        _contagem(constelacao),
+        if (aviso != null) aviso.toLowerCase(),
+      ].join(', '),
+      selecionado: constelacao.id == escolhida?.id,
+      aoToque: () => aoEscolher(constelacao.id),
+      balao: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(constelacao.nome, style: Tipos.corpo, maxLines: 1, overflow: TextOverflow.ellipsis),
+          Text(_contagem(constelacao), style: Tipos.apoio),
+          if (aviso != null) Text(aviso, style: Tipos.apoio),
+        ],
+      ),
+      child: Text(inicialDoNome(constelacao.nome), style: Tipos.corpo),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Column(
@@ -263,23 +304,7 @@ class _Barra extends StatelessWidget {
               ? null
               : BarraLateral(
                   selecionado: lista.indexWhere((item) => item.id == escolhida?.id),
-                  filhos: [
-                    for (final constelacao in lista)
-                      ItemDaBarra(
-                        rotulo: '${constelacao.nome}, ${_contagem(constelacao)}',
-                        selecionado: constelacao.id == escolhida?.id,
-                        aoToque: () => aoEscolher(constelacao.id),
-                        balao: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(constelacao.nome, style: Tipos.corpo, maxLines: 1, overflow: TextOverflow.ellipsis),
-                            Text(_contagem(constelacao), style: Tipos.apoio),
-                          ],
-                        ),
-                        child: Text(inicialDoNome(constelacao.nome), style: Tipos.corpo),
-                      ),
-                  ],
+                  filhos: [for (final constelacao in lista) _item(constelacao)],
                 ),
         ),
       ),

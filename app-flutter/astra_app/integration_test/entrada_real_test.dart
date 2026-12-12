@@ -796,4 +796,35 @@ void main() {
     await aguardar(tester, find.text('E-mail'));
     semantica.dispose();
   });
+
+  testWidgets('em janela estreita o toque na constelação escolhida troca os canais pelos membros e o Enter devolve', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1000, 800) * tester.view.devicePixelRatio;
+    addTearDown(tester.view.reset);
+    final semantica = tester.ensureSemantics();
+    await tester.pumpWidget(const Aplicativo());
+    await aguardar(tester, find.text('E-mail'));
+    await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
+    await aguardar(tester, find.bySemanticsLabel('Órbita, 3 membros · 1 online, toque de novo para ver os membros'));
+    expect(find.text('# geral'), findsOneWidget);
+    expect(find.text('Terceira Pessoa'), findsNothing);
+
+    await tester.tap(find.text('Ó'));
+    await aguardar(tester, find.bySemanticsLabel('Outra Pessoa, online'));
+    expect(ordemDosMembros(tester), ['Outra Pessoa', 'Pessoa de Teste', 'Terceira Pessoa']);
+    expect(find.text('# geral'), findsNothing);
+    expect(
+      find.bySemanticsLabel('Órbita, 3 membros · 1 online, toque de novo para ver os canais'),
+      findsOneWidget,
+    );
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await aguardar(tester, find.text('# geral'));
+    expect(find.text('Terceira Pessoa'), findsNothing);
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+    semantica.dispose();
+  });
 }

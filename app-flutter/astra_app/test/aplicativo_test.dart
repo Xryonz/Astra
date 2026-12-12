@@ -163,7 +163,10 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.bySemanticsLabel('Órbita, 4 membros · 2 online'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Órbita, 4 membros · 2 online, toque de novo para ver os membros'),
+      findsOneWidget,
+    );
     semantica.dispose();
   });
 

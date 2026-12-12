@@ -446,7 +446,10 @@ void main() {
     await tester.pumpWidget(tela(listar: () async => [orbita]));
     await tester.pump();
 
-    expect(find.bySemanticsLabel('órbita, 12 membros · 3 online'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('órbita, 12 membros · 3 online, toque de novo para ver os membros'),
+      findsOneWidget,
+    );
     expect(find.bySemanticsLabel('Ó'), findsNothing);
     semantica.dispose();
   });
@@ -574,7 +577,7 @@ void main() {
     expect(
       tester.getSemantics(find.bySemanticsLabel(RegExp('^Sala'))),
       matchesSemantics(
-        label: 'Sala, 1 membro · 0 online',
+        label: 'Sala, 1 membro · 0 online, toque de novo para ver os membros',
         isButton: true,
         isFocusable: true,
         isFocused: true,
@@ -1388,6 +1391,210 @@ void main() {
       expect(pedidas, ['c1', 'c2']);
       expect(find.text('Trickster · 2'), findsNothing);
       expect(find.text('Convidados · 1'), findsOneWidget);
+    });
+  });
+
+  group('membros no lugar dos canais em janela estreita', () {
+    Future<void> tocarNaEscolhida(WidgetTester tester) async {
+      await tester.tap(tiles.first);
+      await tester.pump();
+      await tester.pump();
+    }
+
+    testWidgets('tocar na constelação escolhida troca os canais pelos membros e tocar de novo devolve os canais', (
+      tester,
+    ) async {
+      await abrirLarga(tester, largura: 800);
+      expect(find.text('Canais'), findsOneWidget);
+      expect(find.text('Membros'), findsNothing);
+
+      await tocarNaEscolhida(tester);
+
+      expect(find.text('Canais'), findsNothing);
+      expect(find.text('# geral'), findsNothing);
+      expect(find.text('Membros'), findsOneWidget);
+      expect(find.text('Trickster · 2'), findsOneWidget);
+
+      await tocarNaEscolhida(tester);
+
+      expect(find.text('Canais'), findsOneWidget);
+      expect(find.text('# geral'), findsOneWidget);
+      expect(find.text('Membros'), findsNothing);
+    });
+
+    testWidgets('a coluna de membros ocupa o retângulo dos canais e a conversa não se mexe', (tester) async {
+      await abrirLarga(tester, largura: 800);
+      await tester.tap(find.text('# geral'));
+      await tester.pumpAndSettle();
+      final canais = tester.getRect(find.byType(Cartao).first);
+      final area = tester.getRect(conversa);
+
+      await tocarNaEscolhida(tester);
+
+      final membros = tester.getRect(cartaoDosMembros);
+      expect((membros.left, membros.top, membros.width), (canais.left, canais.top, 320));
+      expect(tester.getRect(conversa), area);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('cada abertura da coluna relê a lista da constelação escolhida', (tester) async {
+      final pedidas = <String>[];
+      await abrirLarga(
+        tester,
+        largura: 800,
+        constelacoes: const [orbita, sala],
+        membros: ({required constelacao}) {
+          pedidas.add(constelacao);
+          return comMembros(constelacao: constelacao);
+        },
+      );
+      expect(pedidas, isEmpty);
+
+      await tocarNaEscolhida(tester);
+      await tocarNaEscolhida(tester);
+      await tocarNaEscolhida(tester);
+
+      expect(pedidas, ['c1', 'c1']);
+    });
+
+    testWidgets('escolher outra constelação com os membros abertos volta para os canais dela', (tester) async {
+      final pedidas = <String>[];
+      await abrirLarga(
+        tester,
+        largura: 800,
+        constelacoes: const [orbita, sala],
+        membros: ({required constelacao}) {
+          pedidas.add(constelacao);
+          return comMembros(constelacao: constelacao);
+        },
+      );
+      await tocarNaEscolhida(tester);
+      expect(find.text('Membros'), findsOneWidget);
+
+      await tester.tap(tiles.at(1));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Canais'), findsOneWidget);
+      expect(find.text('# papo'), findsOneWidget);
+      expect(find.text('Membros'), findsNothing);
+
+      await tester.tap(tiles.at(1));
+      await tester.pump();
+      await tester.pump();
+
+      expect(pedidas, ['c1', 'c2']);
+      expect(find.text('Membros'), findsOneWidget);
+    });
+
+    testWidgets('a 1280 dp o toque na constelação escolhida não faz nada e a coluna segue ao lado dos canais', (
+      tester,
+    ) async {
+      var pedidas = 0;
+      await abrirLarga(
+        tester,
+        membros: ({required constelacao}) {
+          pedidas++;
+          return comMembros(constelacao: constelacao);
+        },
+      );
+
+      await tocarNaEscolhida(tester);
+
+      expect(find.text('Canais'), findsOneWidget);
+      expect(find.text('Membros'), findsOneWidget);
+      expect(pedidas, 1);
+    });
+
+    testWidgets('o toque a 1280 dp não deixa os membros abertos para quando a janela estreitar', (tester) async {
+      await abrirLarga(tester);
+      await tocarNaEscolhida(tester);
+
+      tester.view.physicalSize = const Size(800, 720);
+      await tester.pumpWidget(tela(listar: () async => [orbita], membros: comMembros, tamanho: const Size(800, 720)));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Canais'), findsOneWidget);
+      expect(find.text('Membros'), findsNothing);
+    });
+
+    testWidgets('alargar a janela com os membros abertos devolve os canais e mantém a coluna da direita', (
+      tester,
+    ) async {
+      await abrirLarga(tester, largura: 800);
+      await tocarNaEscolhida(tester);
+      expect(find.text('Canais'), findsNothing);
+
+      tester.view.physicalSize = const Size(1280, 720);
+      await tester.pumpWidget(tela(listar: () async => [orbita], membros: comMembros, tamanho: const Size(1280, 720)));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Canais'), findsOneWidget);
+      expect(find.text('Membros'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('o balão da escolhida diz o que o próximo toque faz e a dica cabe em 220 dp', (tester) async {
+      await abrirLarga(tester, largura: 800, constelacoes: const [orbita, sala]);
+
+      await passarMouse(tester, tiles.first);
+
+      final dica = find.text('Toque de novo para ver os membros');
+      expect(dica, findsOneWidget);
+      expect(tester.getSize(dica).width, lessThanOrEqualTo(220));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('o balão de outra constelação não traz a dica', (tester) async {
+      await abrirLarga(tester, largura: 800, constelacoes: const [orbita, sala]);
+
+      await passarMouse(tester, tiles.at(1));
+
+      expect(find.text('1 membro · 0 online'), findsOneWidget);
+      expect(find.textContaining('Toque de novo'), findsNothing);
+    });
+
+    testWidgets('com os membros abertos o balão oferece voltar aos canais', (tester) async {
+      await abrirLarga(tester, largura: 800);
+      await tocarNaEscolhida(tester);
+
+      await passarMouse(tester, tiles.first);
+
+      expect(find.text('Toque de novo para ver os canais'), findsOneWidget);
+      expect(find.text('Toque de novo para ver os membros'), findsNothing);
+    });
+
+    testWidgets('a 1280 dp o balão não traz dica', (tester) async {
+      await abrirLarga(tester);
+
+      await passarMouse(tester, tiles.first);
+
+      expect(find.text('12 membros · 3 online'), findsOneWidget);
+      expect(find.textContaining('Toque de novo'), findsNothing);
+    });
+
+    testWidgets('o leitor de tela lê a dica da escolhida, muda com a coluna aberta e a 1280 dp não lê dica', (
+      tester,
+    ) async {
+      final semantica = tester.ensureSemantics();
+      await abrirLarga(tester, largura: 800);
+      expect(
+        find.bySemanticsLabel('órbita, 12 membros · 3 online, toque de novo para ver os membros'),
+        findsOneWidget,
+      );
+
+      await tocarNaEscolhida(tester);
+      expect(
+        find.bySemanticsLabel('órbita, 12 membros · 3 online, toque de novo para ver os canais'),
+        findsOneWidget,
+      );
+
+      tester.view.physicalSize = const Size(1280, 720);
+      await tester.pumpWidget(tela(listar: () async => [orbita], membros: comMembros, tamanho: const Size(1280, 720)));
+      await tester.pump();
+      expect(find.bySemanticsLabel('órbita, 12 membros · 3 online'), findsOneWidget);
+      semantica.dispose();
     });
   });
 

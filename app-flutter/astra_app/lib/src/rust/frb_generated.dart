@@ -70,7 +70,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 1193954417;
+  int get rustContentHash => 339690251;
 
   static const kDefaultExternalLibraryLoaderConfig = ExternalLibraryLoaderConfig(
     stem: 'astra_nucleo',
@@ -130,6 +130,8 @@ abstract class RustLibApi extends BaseApi {
   });
 
   Future<Mensagem> crateApiSessaoMensagemDefault();
+
+  Future<PerfilDaPessoa> crateApiSessaoObterPerfil({required String pessoa});
 
   void crateApiAoVivoPararAoVivo();
 
@@ -595,12 +597,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<PerfilDaPessoa> crateApiSessaoObterPerfil({required String pessoa}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(pessoa, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 15,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_perfil_da_pessoa,
+          decodeErrorData: sse_decode_erro_de_acesso,
+        ),
+        constMeta: kCrateApiSessaoObterPerfilConstMeta,
+        argValues: [pessoa],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSessaoObterPerfilConstMeta => const TaskConstMeta(
+    debugName: "obter_perfil",
+    argNames: ["pessoa"],
+  );
+
+  @override
   void crateApiAoVivoPararAoVivo() {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 15)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 16)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -627,7 +659,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 16,
+            funcId: 17,
             port: port_,
           );
         },
@@ -656,7 +688,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 17,
+            funcId: 18,
             port: port_,
           );
         },
@@ -688,7 +720,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 18,
+              funcId: 19,
               port: port_,
             );
           },
@@ -716,7 +748,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 19)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 20)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_box_autoadd_usuario,
@@ -813,6 +845,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  EstadoDePresenca dco_decode_estado_de_presenca(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return EstadoDePresenca.values[raw as int];
+  }
+
+  @protected
   GrupoDeCanais dco_decode_grupo_de_canais(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -838,6 +876,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   int dco_decode_i_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as int;
+  }
+
+  @protected
+  List<String> dco_decode_list_String(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_String).toList();
   }
 
   @protected
@@ -886,11 +930,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Membro dco_decode_membro(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 3) throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    if (arr.length != 4) throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
     return Membro(
       id: dco_decode_String(arr[0]),
       nome: dco_decode_String(arr[1]),
       online: dco_decode_bool(arr[2]),
+      cargos: dco_decode_list_String(arr[3]),
     );
   }
 
@@ -941,6 +986,25 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     return PaginaDeMensagens(
       mensagens: dco_decode_list_mensagem(arr[0]),
       proxima: dco_decode_opt_String(arr[1]),
+    );
+  }
+
+  @protected
+  PerfilDaPessoa dco_decode_perfil_da_pessoa(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 10) throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
+    return PerfilDaPessoa(
+      nome: dco_decode_String(arr[0]),
+      usuario: dco_decode_String(arr[1]),
+      pronomes: dco_decode_opt_String(arr[2]),
+      emojiDoRecado: dco_decode_opt_String(arr[3]),
+      recado: dco_decode_opt_String(arr[4]),
+      bio: dco_decode_opt_String(arr[5]),
+      estado: dco_decode_estado_de_presenca(arr[6]),
+      criadoEm: dco_decode_String(arr[7]),
+      amigosEmComum: dco_decode_u_32(arr[8]),
+      constelacoesEmComum: dco_decode_u_32(arr[9]),
     );
   }
 
@@ -1082,6 +1146,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  EstadoDePresenca sse_decode_estado_de_presenca(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return EstadoDePresenca.values[inner];
+  }
+
+  @protected
   GrupoDeCanais sse_decode_grupo_de_canais(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_categoria = sse_decode_opt_String(deserializer);
@@ -1101,6 +1172,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   int sse_decode_i_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getInt32();
+  }
+
+  @protected
+  List<String> sse_decode_list_String(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <String>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_String(deserializer));
+    }
+    return ans_;
   }
 
   @protected
@@ -1192,7 +1275,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_id = sse_decode_String(deserializer);
     var var_nome = sse_decode_String(deserializer);
     var var_online = sse_decode_bool(deserializer);
-    return Membro(id: var_id, nome: var_nome, online: var_online);
+    var var_cargos = sse_decode_list_String(deserializer);
+    return Membro(
+      id: var_id,
+      nome: var_nome,
+      online: var_online,
+      cargos: var_cargos,
+    );
   }
 
   @protected
@@ -1257,6 +1346,33 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_mensagens = sse_decode_list_mensagem(deserializer);
     var var_proxima = sse_decode_opt_String(deserializer);
     return PaginaDeMensagens(mensagens: var_mensagens, proxima: var_proxima);
+  }
+
+  @protected
+  PerfilDaPessoa sse_decode_perfil_da_pessoa(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_nome = sse_decode_String(deserializer);
+    var var_usuario = sse_decode_String(deserializer);
+    var var_pronomes = sse_decode_opt_String(deserializer);
+    var var_emojiDoRecado = sse_decode_opt_String(deserializer);
+    var var_recado = sse_decode_opt_String(deserializer);
+    var var_bio = sse_decode_opt_String(deserializer);
+    var var_estado = sse_decode_estado_de_presenca(deserializer);
+    var var_criadoEm = sse_decode_String(deserializer);
+    var var_amigosEmComum = sse_decode_u_32(deserializer);
+    var var_constelacoesEmComum = sse_decode_u_32(deserializer);
+    return PerfilDaPessoa(
+      nome: var_nome,
+      usuario: var_usuario,
+      pronomes: var_pronomes,
+      emojiDoRecado: var_emojiDoRecado,
+      recado: var_recado,
+      bio: var_bio,
+      estado: var_estado,
+      criadoEm: var_criadoEm,
+      amigosEmComum: var_amigosEmComum,
+      constelacoesEmComum: var_constelacoesEmComum,
+    );
   }
 
   @protected
@@ -1419,6 +1535,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_estado_de_presenca(
+    EstadoDePresenca self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
   void sse_encode_grupo_de_canais(
     GrupoDeCanais self,
     SseSerializer serializer,
@@ -1442,6 +1567,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_i_32(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putInt32(self);
+  }
+
+  @protected
+  void sse_encode_list_String(List<String> self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_String(item, serializer);
+    }
   }
 
   @protected
@@ -1523,6 +1657,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.id, serializer);
     sse_encode_String(self.nome, serializer);
     sse_encode_bool(self.online, serializer);
+    sse_encode_list_String(self.cargos, serializer);
   }
 
   @protected
@@ -1578,6 +1713,24 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_list_mensagem(self.mensagens, serializer);
     sse_encode_opt_String(self.proxima, serializer);
+  }
+
+  @protected
+  void sse_encode_perfil_da_pessoa(
+    PerfilDaPessoa self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.nome, serializer);
+    sse_encode_String(self.usuario, serializer);
+    sse_encode_opt_String(self.pronomes, serializer);
+    sse_encode_opt_String(self.emojiDoRecado, serializer);
+    sse_encode_opt_String(self.recado, serializer);
+    sse_encode_opt_String(self.bio, serializer);
+    sse_encode_estado_de_presenca(self.estado, serializer);
+    sse_encode_String(self.criadoEm, serializer);
+    sse_encode_u_32(self.amigosEmComum, serializer);
+    sse_encode_u_32(self.constelacoesEmComum, serializer);
   }
 
   @protected

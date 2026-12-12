@@ -7,9 +7,9 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `abrir_sessao`, `acesso_atual`, `agrupar_membros`, `agrupar`, `apagar_do_cofre`, `autenticada`, `avisar_encerramento`, `cargo_de_destaque`, `cliente`, `com_presenca`, `encerrar`, `endereco`, `enviar`, `erro_do_status`, `guardar_no_cofre`, `identificador_valido`, `ler_dados`, `ler_presenca`, `nome_para_exibir`, `ordenar_membros`, `pedido`, `pedir_saida`, `registrar_aviso`, `renovar`, `revogar_no_servidor`, `sessao`, `texto_da_mensagem`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AutorRemoto`, `Balde`, `CanalRemoto`, `CargoRemoto`, `CategoriaRemota`, `ConstelacaoRemota`, `ContagemRemota`, `Entrada`, `Envelope`, `MembroRemoto`, `MensagemRemota`, `PaginaRemota`, `Perfil`, `Renovacao`, `Sessao`, `UsuarioDeMembroRemoto`, `UsuarioRemoto`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`
+// These functions are ignored because they are not marked as `pub`: `abrir_sessao`, `acesso_atual`, `agrupar_membros`, `agrupar`, `apagar_do_cofre`, `autenticada`, `avisar_encerramento`, `cargo_de_destaque`, `cliente`, `com_presenca`, `encerrar`, `endereco`, `enviar`, `erro_do_status`, `estado_de_presenca`, `guardar_no_cofre`, `identificador_valido`, `ler_dados`, `ler_presenca`, `nao_vazio`, `nome_para_exibir`, `nomes_dos_cargos`, `ordenar_membros`, `pedido`, `pedir_saida`, `perfil_da_api`, `registrar_aviso`, `renovar`, `revogar_no_servidor`, `sessao`, `texto_da_mensagem`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AutorRemoto`, `Balde`, `CanalRemoto`, `CargoRemoto`, `CategoriaRemota`, `ConstelacaoEmComumRemota`, `ConstelacaoRemota`, `ContagemRemota`, `Entrada`, `Envelope`, `MembroRemoto`, `MensagemRemota`, `PaginaRemota`, `PerfilRemoto`, `Perfil`, `Renovacao`, `Sessao`, `UsuarioDeMembroRemoto`, `UsuarioDePerfilRemoto`, `UsuarioRemoto`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`
 
 Future<Usuario> entrar({required String email, required String senha}) =>
     RustLib.instance.api.crateApiSessaoEntrar(email: email, senha: senha);
@@ -34,6 +34,9 @@ List<GrupoDeMembros> aplicarPresenca({
 
 Future<List<GrupoDeMembros>> listarMembros({required String constelacao}) =>
     RustLib.instance.api.crateApiSessaoListarMembros(constelacao: constelacao);
+
+Future<PerfilDaPessoa> obterPerfil({required String pessoa}) =>
+    RustLib.instance.api.crateApiSessaoObterPerfil(pessoa: pessoa);
 
 Future<PaginaDeMensagens> listarMensagens({
   required String canal,
@@ -131,6 +134,13 @@ enum ErroDeAcesso {
   servidor,
 }
 
+enum EstadoDePresenca {
+  online,
+  ausente,
+  naoPerturbe,
+  offline,
+}
+
 class GrupoDeCanais {
   final String? categoria;
   final List<Canal> canais;
@@ -174,15 +184,17 @@ class Membro {
   final String id;
   final String nome;
   final bool online;
+  final List<String> cargos;
 
   const Membro({
     required this.id,
     required this.nome,
     required this.online,
+    required this.cargos,
   });
 
   @override
-  int get hashCode => id.hashCode ^ nome.hashCode ^ online.hashCode;
+  int get hashCode => id.hashCode ^ nome.hashCode ^ online.hashCode ^ cargos.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -191,7 +203,8 @@ class Membro {
           runtimeType == other.runtimeType &&
           id == other.id &&
           nome == other.nome &&
-          online == other.online;
+          online == other.online &&
+          cargos == other.cargos;
 }
 
 class Mensagem {
@@ -249,6 +262,61 @@ class PaginaDeMensagens {
           runtimeType == other.runtimeType &&
           mensagens == other.mensagens &&
           proxima == other.proxima;
+}
+
+class PerfilDaPessoa {
+  final String nome;
+  final String usuario;
+  final String? pronomes;
+  final String? emojiDoRecado;
+  final String? recado;
+  final String? bio;
+  final EstadoDePresenca estado;
+  final String criadoEm;
+  final int amigosEmComum;
+  final int constelacoesEmComum;
+
+  const PerfilDaPessoa({
+    required this.nome,
+    required this.usuario,
+    this.pronomes,
+    this.emojiDoRecado,
+    this.recado,
+    this.bio,
+    required this.estado,
+    required this.criadoEm,
+    required this.amigosEmComum,
+    required this.constelacoesEmComum,
+  });
+
+  @override
+  int get hashCode =>
+      nome.hashCode ^
+      usuario.hashCode ^
+      pronomes.hashCode ^
+      emojiDoRecado.hashCode ^
+      recado.hashCode ^
+      bio.hashCode ^
+      estado.hashCode ^
+      criadoEm.hashCode ^
+      amigosEmComum.hashCode ^
+      constelacoesEmComum.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PerfilDaPessoa &&
+          runtimeType == other.runtimeType &&
+          nome == other.nome &&
+          usuario == other.usuario &&
+          pronomes == other.pronomes &&
+          emojiDoRecado == other.emojiDoRecado &&
+          recado == other.recado &&
+          bio == other.bio &&
+          estado == other.estado &&
+          criadoEm == other.criadoEm &&
+          amigosEmComum == other.amigosEmComum &&
+          constelacoesEmComum == other.constelacoesEmComum;
 }
 
 class Usuario {

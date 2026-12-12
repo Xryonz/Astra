@@ -59,6 +59,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ErroDeAcesso dco_decode_erro_de_acesso(dynamic raw);
 
   @protected
+  EstadoDePresenca dco_decode_estado_de_presenca(dynamic raw);
+
+  @protected
   GrupoDeCanais dco_decode_grupo_de_canais(dynamic raw);
 
   @protected
@@ -66,6 +69,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int dco_decode_i_32(dynamic raw);
+
+  @protected
+  List<String> dco_decode_list_String(dynamic raw);
 
   @protected
   List<Canal> dco_decode_list_canal(dynamic raw);
@@ -105,6 +111,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PaginaDeMensagens dco_decode_pagina_de_mensagens(dynamic raw);
+
+  @protected
+  PerfilDaPessoa dco_decode_perfil_da_pessoa(dynamic raw);
 
   @protected
   PresencaAoVivo dco_decode_presenca_ao_vivo(dynamic raw);
@@ -164,6 +173,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ErroDeAcesso sse_decode_erro_de_acesso(SseDeserializer deserializer);
 
   @protected
+  EstadoDePresenca sse_decode_estado_de_presenca(SseDeserializer deserializer);
+
+  @protected
   GrupoDeCanais sse_decode_grupo_de_canais(SseDeserializer deserializer);
 
   @protected
@@ -171,6 +183,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int sse_decode_i_32(SseDeserializer deserializer);
+
+  @protected
+  List<String> sse_decode_list_String(SseDeserializer deserializer);
 
   @protected
   List<Canal> sse_decode_list_canal(SseDeserializer deserializer);
@@ -216,6 +231,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PaginaDeMensagens sse_decode_pagina_de_mensagens(
     SseDeserializer deserializer,
   );
+
+  @protected
+  PerfilDaPessoa sse_decode_perfil_da_pessoa(SseDeserializer deserializer);
 
   @protected
   PresencaAoVivo sse_decode_presenca_ao_vivo(SseDeserializer deserializer);
@@ -281,6 +299,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_erro_de_acesso(ErroDeAcesso self, SseSerializer serializer);
 
   @protected
+  void sse_encode_estado_de_presenca(
+    EstadoDePresenca self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_grupo_de_canais(GrupoDeCanais self, SseSerializer serializer);
 
   @protected
@@ -291,6 +315,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_i_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_String(List<String> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_canal(List<Canal> self, SseSerializer serializer);
@@ -349,6 +376,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_pagina_de_mensagens(
     PaginaDeMensagens self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_perfil_da_pessoa(
+    PerfilDaPessoa self,
     SseSerializer serializer,
   );
 

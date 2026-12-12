@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:astra_app/ao_vivo.dart';
 import 'package:astra_app/src/rust/api/sessao.dart' as nucleo;
 import 'package:astra_app/src/rust/api/sessao.dart'
-    show Constelacao, GrupoDeMembros, Mensagem, PaginaDeMensagens, Usuario;
+    show Constelacao, GrupoDeMembros, Mensagem, PaginaDeMensagens, PerfilDaPessoa, Usuario;
 import 'package:astra_app/tela_de_entrada.dart';
 import 'package:astra_app/tela_inicial.dart';
 import 'package:astra_ui/astra_ui.dart';
@@ -37,6 +37,7 @@ class Aplicativo extends StatefulWidget {
     this.sessaoEncerrada = nucleo.sessaoEncerrada,
     this.listarConstelacoes = nucleo.listarConstelacoes,
     this.listarMembros = nucleo.listarMembros,
+    this.obterPerfil = nucleo.obterPerfil,
     this.aplicarPresenca = nucleo.aplicarPresenca,
     this.listarMensagens = nucleo.listarMensagens,
     this.enviarMensagem = nucleo.enviarMensagem,
@@ -52,6 +53,7 @@ class Aplicativo extends StatefulWidget {
   final Stream<void> Function() sessaoEncerrada;
   final Future<List<Constelacao>> Function() listarConstelacoes;
   final Future<List<GrupoDeMembros>> Function({required String constelacao}) listarMembros;
+  final Future<PerfilDaPessoa> Function({required String pessoa}) obterPerfil;
   final AplicarPresenca aplicarPresenca;
   final Future<PaginaDeMensagens> Function({required String canal, String? antes}) listarMensagens;
   final Future<Mensagem> Function({required String canal, required String conteudo}) enviarMensagem;
@@ -122,6 +124,7 @@ class _AplicativoState extends State<Aplicativo> {
             sair: _sair,
             listarConstelacoes: widget.listarConstelacoes,
             listarMembros: widget.listarMembros,
+            obterPerfil: widget.obterPerfil,
             aplicarPresenca: widget.aplicarPresenca,
             listarMensagens: widget.listarMensagens,
             enviarMensagem: widget.enviarMensagem,

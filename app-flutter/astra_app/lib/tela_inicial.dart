@@ -4,10 +4,21 @@ import 'dart:math';
 import 'package:astra_app/ao_vivo.dart';
 import 'package:astra_app/conversa.dart';
 import 'package:astra_app/falha.dart';
+import 'package:astra_app/perfil.dart';
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, PresencaAoVivo, TipoDePresenca;
 import 'package:astra_app/src/rust/api/sessao.dart'
-    show Canal, Constelacao, GrupoDeCanais, GrupoDeMembros, Membro, Mensagem, PaginaDeMensagens, Usuario;
+    show
+        Canal,
+        Constelacao,
+        GrupoDeCanais,
+        GrupoDeMembros,
+        Membro,
+        Mensagem,
+        PaginaDeMensagens,
+        PerfilDaPessoa,
+        Usuario;
 import 'package:astra_ui/astra_ui.dart';
+import 'package:flutter/services.dart' show KeyDownEvent, LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 
 const _larguraDaColuna = 320.0;
@@ -34,6 +45,7 @@ class TelaInicial extends StatefulWidget {
     required this.sair,
     required this.listarConstelacoes,
     required this.listarMembros,
+    required this.obterPerfil,
     required this.aplicarPresenca,
     required this.listarMensagens,
     required this.enviarMensagem,
@@ -46,6 +58,7 @@ class TelaInicial extends StatefulWidget {
   final VoidCallback sair;
   final Future<List<Constelacao>> Function() listarConstelacoes;
   final Future<List<GrupoDeMembros>> Function({required String constelacao}) listarMembros;
+  final Future<PerfilDaPessoa> Function({required String pessoa}) obterPerfil;
   final AplicarPresenca aplicarPresenca;
   final Future<PaginaDeMensagens> Function({required String canal, String? antes}) listarMensagens;
   final Future<Mensagem> Function({required String canal, required String conteudo}) enviarMensagem;
@@ -133,6 +146,7 @@ class _TelaInicialState extends State<TelaInicial> {
   Widget _membros(Constelacao constelacao) => _ColunaDeMembros(
     key: ValueKey(constelacao.id),
     carregar: () => widget.listarMembros(constelacao: constelacao.id),
+    carregarPerfil: (pessoa) => widget.obterPerfil(pessoa: pessoa),
     presencas: _presencas.stream,
     aplicarPresenca: widget.aplicarPresenca,
   );
@@ -232,17 +246,24 @@ class _TelaInicialState extends State<TelaInicial> {
 }
 
 class _Coluna extends StatelessWidget {
-  const _Coluna({required this.titulo, required this.filhos});
+  const _Coluna({required this.titulo, required this.filhos, this.aoVoltar});
 
   final String titulo;
   final List<Widget> filhos;
+  final VoidCallback? aoVoltar;
 
   @override
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text(titulo, style: Tipos.rotulo),
+      if (aoVoltar case final voltar?)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: BotaoDeVoltar(destino: titulo, aoToque: voltar, autofoco: true),
+        )
+      else
+        Text(titulo, style: Tipos.rotulo),
       const SizedBox(height: Espacos.rodapeDoDialogo),
       Flexible(
         child: Cartao(
@@ -389,11 +410,13 @@ class _ColunaDeMembros extends StatefulWidget {
   const _ColunaDeMembros({
     super.key,
     required this.carregar,
+    required this.carregarPerfil,
     required this.presencas,
     required this.aplicarPresenca,
   });
 
   final Future<List<GrupoDeMembros>> Function() carregar;
+  final Future<PerfilDaPessoa> Function(String pessoa) carregarPerfil;
   final Stream<PresencaAoVivo> presencas;
   final AplicarPresenca aplicarPresenca;
 
@@ -408,6 +431,8 @@ class _ColunaDeMembrosState extends State<_ColunaDeMembros> {
   var _lendo = false;
   final _chegadas = <PresencaAoVivo>[];
   late final StreamSubscription<PresencaAoVivo> _assinatura;
+  Membro? _aberto;
+  String? _voltouDe;
 
   @override
   void initState() {
@@ -420,6 +445,23 @@ class _ColunaDeMembrosState extends State<_ColunaDeMembros> {
   void dispose() {
     unawaited(_assinatura.cancel());
     super.dispose();
+  }
+
+  void _abrir(Membro membro) {
+    setState(() => _aberto = membro);
+  }
+
+  void _fechar() {
+    setState(() {
+      _voltouDe = _aberto?.id;
+      _aberto = null;
+    });
+  }
+
+  KeyEventResult _aoTeclar(FocusNode no, KeyEvent evento) {
+    if (evento is! KeyDownEvent || evento.logicalKey != LogicalKeyboardKey.escape) return KeyEventResult.ignored;
+    _fechar();
+    return KeyEventResult.handled;
   }
 
   List<GrupoDeMembros> _aplicar(List<GrupoDeMembros> grupos, PresencaAoVivo aviso) =>
@@ -468,6 +510,19 @@ class _ColunaDeMembrosState extends State<_ColunaDeMembros> {
     }
     final grupos = _grupos;
     if (grupos == null) return const Text('Carregando membros…', style: Tipos.apoio);
+    if (_aberto case final aberto?) {
+      return Focus(
+        canRequestFocus: false,
+        onKeyEvent: _aoTeclar,
+        child: _Coluna(
+          titulo: 'Membros',
+          aoVoltar: _fechar,
+          filhos: [
+            PerfilDoMembro(membro: aberto, carregar: () => widget.carregarPerfil(aberto.id)),
+          ],
+        ),
+      );
+    }
     return _Coluna(
       titulo: 'Membros',
       filhos: [
@@ -479,7 +534,7 @@ class _ColunaDeMembrosState extends State<_ColunaDeMembros> {
           ],
           for (final (indice, membro) in grupo.membros.indexed) ...[
             if (indice > 0) const SizedBox(height: Espacos.rodapeDoDialogo),
-            _LinhaDeMembro(membro),
+            _LinhaDeMembro(membro, aoAbrir: () => _abrir(membro), autofoco: membro.id == _voltouDe),
           ],
         ],
       ],
@@ -488,13 +543,17 @@ class _ColunaDeMembrosState extends State<_ColunaDeMembros> {
 }
 
 class _LinhaDeMembro extends StatelessWidget {
-  const _LinhaDeMembro(this.membro);
+  const _LinhaDeMembro(this.membro, {required this.aoAbrir, required this.autofoco});
 
   final Membro membro;
+  final VoidCallback aoAbrir;
+  final bool autofoco;
 
   @override
   Widget build(BuildContext context) => ItemDeLista(
     compacto: true,
+    autofoco: autofoco,
+    aoToque: aoAbrir,
     child: Semantics(
       label: '${membro.nome}, ${membro.online ? 'online' : 'offline'}',
       excludeSemantics: true,

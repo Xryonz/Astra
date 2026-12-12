@@ -65,12 +65,35 @@ pub struct Membro {
     pub id: String,
     pub nome: String,
     pub online: bool,
+    pub cargos: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct GrupoDeMembros {
     pub titulo: String,
     pub membros: Vec<Membro>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum EstadoDePresenca {
+    Online,
+    Ausente,
+    NaoPerturbe,
+    Offline,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct PerfilDaPessoa {
+    pub nome: String,
+    pub usuario: String,
+    pub pronomes: Option<String>,
+    pub emoji_do_recado: Option<String>,
+    pub recado: Option<String>,
+    pub bio: Option<String>,
+    pub estado: EstadoDePresenca,
+    pub criado_em: String,
+    pub amigos_em_comum: u32,
+    pub constelacoes_em_comum: u32,
 }
 
 #[derive(Debug, PartialEq)]
@@ -388,6 +411,15 @@ struct MembroRemoto {
     roles: Vec<CargoRemoto>,
 }
 
+fn nomes_dos_cargos(cargos: &[CargoRemoto]) -> Vec<String> {
+    let mut ordenados: Vec<&CargoRemoto> = cargos.iter().collect();
+    ordenados.sort_by_key(|cargo| Reverse(cargo.position));
+    ordenados
+        .into_iter()
+        .map(|cargo| cargo.name.clone())
+        .collect()
+}
+
 fn cargo_de_destaque(cargos: Vec<CargoRemoto>) -> Option<CargoRemoto> {
     cargos
         .into_iter()
@@ -416,6 +448,7 @@ fn agrupar_membros(
             nome: nome_para_exibir(remoto.user.display_name, &remoto.user.username),
             id: remoto.user_id,
             online,
+            cargos: nomes_dos_cargos(&remoto.roles),
         };
         let cargo = cargo_de_destaque(remoto.roles);
         let id_do_cargo = cargo.as_ref().map(|cargo| &cargo.id);
@@ -504,6 +537,83 @@ pub async fn listar_membros(constelacao: String) -> Result<Vec<GrupoDeMembros>, 
     let presenca = ler_presenca(&ids).await?;
     let meu_id = sessao().as_ref().map(|aberta| aberta.usuario.id.clone());
     Ok(agrupar_membros(membros, &presenca, meu_id.as_deref()))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct UsuarioDePerfilRemoto {
+    username: String,
+    display_name: Option<String>,
+    pronouns: Option<String>,
+    status_emoji: Option<String>,
+    custom_status: Option<String>,
+    bio: Option<String>,
+    effective_status: Option<String>,
+    created_at: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ConstelacaoEmComumRemota {
+    #[serde(default)]
+    is_group: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PerfilRemoto {
+    user: UsuarioDePerfilRemoto,
+    #[serde(default)]
+    mutual_servers: Vec<ConstelacaoEmComumRemota>,
+    #[serde(default)]
+    mutual_friends: u32,
+}
+
+fn nao_vazio(texto: Option<String>) -> Option<String> {
+    texto.filter(|valor| !valor.trim().is_empty())
+}
+
+fn estado_de_presenca(efetivo: Option<&str>, propria_pessoa: bool) -> EstadoDePresenca {
+    match efetivo {
+        Some("ONLINE") => EstadoDePresenca::Online,
+        Some("IDLE") => EstadoDePresenca::Ausente,
+        Some("DND") => EstadoDePresenca::NaoPerturbe,
+        Some(PRESENCA_OFFLINE) | None if propria_pessoa => EstadoDePresenca::Online,
+        _ => EstadoDePresenca::Offline,
+    }
+}
+
+fn perfil_da_api(remoto: PerfilRemoto, propria_pessoa: bool) -> PerfilDaPessoa {
+    let usuario = remoto.user;
+    PerfilDaPessoa {
+        nome: nome_para_exibir(usuario.display_name, &usuario.username),
+        pronomes: nao_vazio(usuario.pronouns),
+        emoji_do_recado: nao_vazio(usuario.status_emoji),
+        recado: nao_vazio(usuario.custom_status),
+        bio: nao_vazio(usuario.bio),
+        estado: estado_de_presenca(usuario.effective_status.as_deref(), propria_pessoa),
+        criado_em: usuario.created_at,
+        amigos_em_comum: remoto.mutual_friends,
+        constelacoes_em_comum: remoto
+            .mutual_servers
+            .iter()
+            .filter(|constelacao| !constelacao.is_group)
+            .count() as u32,
+        usuario: usuario.username,
+    }
+}
+
+pub async fn obter_perfil(pessoa: String) -> Result<PerfilDaPessoa, ErroDeAcesso> {
+    if !identificador_valido(&pessoa) {
+        return Err(ErroDeAcesso::DadosInvalidos);
+    }
+    let caminho = format!("/api/profile/{pessoa}");
+    let resposta = autenticada(|acesso| pedido(Method::GET, &caminho).bearer_auth(acesso)).await?;
+    let remoto: PerfilRemoto = ler_dados(resposta).await?;
+    let propria_pessoa = sessao()
+        .as_ref()
+        .is_some_and(|aberta| aberta.usuario.id == pessoa);
+    Ok(perfil_da_api(remoto, propria_pessoa))
 }
 
 const LIMITE_DA_MENSAGEM: usize = 4000;
@@ -1790,7 +1900,13 @@ pub(crate) mod testes {
             id: id.into(),
             nome: nome.into(),
             online,
+            cargos: vec![],
         }
+    }
+
+    fn com_cargos(mut membro: Membro, cargos: &[&str]) -> Membro {
+        membro.cargos = cargos.iter().map(|cargo| (*cargo).to_string()).collect();
+        membro
     }
 
     fn remoto(id: &str, usuario: &str, cargos: &[(&str, &str, i32, bool)]) -> MembroRemoto {
@@ -1818,11 +1934,17 @@ pub(crate) mod testes {
         let esperados = vec![
             GrupoDeMembros {
                 titulo: "Bot".into(),
-                membros: vec![membro("u5", "Astra", true)],
+                membros: vec![com_cargos(
+                    membro("u5", "Astra", true),
+                    &["Bot", "Trickster"],
+                )],
             },
             GrupoDeMembros {
                 titulo: "Trickster".into(),
-                membros: vec![membro("u4", "Beto", true), membro("u2", "ana", false)],
+                membros: vec![
+                    com_cargos(membro("u4", "Beto", true), &["Trickster"]),
+                    com_cargos(membro("u2", "ana", false), &["Trickster"]),
+                ],
             },
             GrupoDeMembros {
                 titulo: "Membros".into(),
@@ -2187,5 +2309,171 @@ pub(crate) mod testes {
             listar_membros("c1".into()).await,
             Err(ErroDeAcesso::Servidor)
         );
+    }
+
+    #[test]
+    fn os_cargos_do_membro_vao_do_de_maior_posicao_ao_de_menor_inclusive_os_sem_destaque() {
+        let grupos = agrupar_membros(
+            vec![remoto(
+                "a",
+                "ana",
+                &[
+                    ("r1", "Baixo", 2, true),
+                    ("r2", "Discreto", 9, false),
+                    ("r3", "Alto", 8, true),
+                ],
+            )],
+            &HashMap::new(),
+            None,
+        );
+        assert_eq!(grupos[0].membros[0].cargos, ["Discreto", "Alto", "Baixo"]);
+    }
+
+    #[test]
+    fn membro_sem_cargo_fica_com_a_lista_de_cargos_vazia() {
+        let grupos = agrupar_membros(vec![remoto("a", "ana", &[])], &HashMap::new(), None);
+        assert!(grupos[0].membros[0].cargos.is_empty());
+    }
+
+    const PERFIL_DE_OUTRA_PESSOA: &str = r##"{"data":{
+        "user":{"id":"u2","username":"ana","displayName":"Ana Souza","avatarUrl":null,"bio":"Gosto de café.",
+                "bannerUrl":null,"pronouns":"ela/dela","statusEmoji":"☕","customStatus":"em foco",
+                "displayFont":null,"isBot":false,"status":"IDLE","effectiveStatus":"IDLE",
+                "createdAt":"2026-03-15T12:00:00.000Z"},
+        "mutualServers":[
+            {"id":"c1","name":"Órbita","iconUrl":null,"isGroup":false,"role":"MEMBER"},
+            {"id":"c2","name":"Cais","iconUrl":null,"isGroup":false,"role":"MEMBER"},
+            {"id":"g1","name":"Grupo","iconUrl":null,"isGroup":true,"role":"MEMBER"}],
+        "mutualFriends":4,"mutualFriendsList":[]}}"##;
+
+    fn api_de_perfil(corpo: &'static str) -> impl Fn(&Recebido) -> Resposta {
+        move |recebido| match (recebido.caminho.as_str(), recebido.portador()) {
+            ("/api/profile/u2", Some("velho")) => Resposta::com(200, corpo),
+            _ => Resposta::com(401, RECUSADO),
+        }
+    }
+
+    #[tokio::test]
+    async fn perfil_da_api_vira_perfil_com_estado_recado_e_contagens() {
+        let (_serie, servidor) = preparar(api_de_perfil(PERFIL_DE_OUTRA_PESSOA)).await;
+        let esperado = PerfilDaPessoa {
+            nome: "Ana Souza".into(),
+            usuario: "ana".into(),
+            pronomes: Some("ela/dela".into()),
+            emoji_do_recado: Some("☕".into()),
+            recado: Some("em foco".into()),
+            bio: Some("Gosto de café.".into()),
+            estado: EstadoDePresenca::Ausente,
+            criado_em: "2026-03-15T12:00:00.000Z".into(),
+            amigos_em_comum: 4,
+            constelacoes_em_comum: 2,
+        };
+        assert_eq!(obter_perfil("u2".into()).await, Ok(esperado));
+        let recebidos = servidor.recebidos();
+        assert_eq!(recebidos.len(), 1);
+        assert_eq!(
+            (recebidos[0].metodo.as_str(), recebidos[0].caminho.as_str()),
+            ("GET", "/api/profile/u2")
+        );
+    }
+
+    #[tokio::test]
+    async fn perfil_sem_nome_de_exibicao_nem_campos_opcionais_usa_o_usuario_e_deixa_o_resto_vazio()
+    {
+        let corpo = r#"{"data":{"user":{"id":"u2","username":"ana","displayName":null,"bio":"  ",
+            "pronouns":"","statusEmoji":null,"customStatus":" ","effectiveStatus":"OFFLINE",
+            "createdAt":"2026-03-15T12:00:00.000Z"}}}"#;
+        let (_serie, _servidor) = preparar(api_de_perfil(corpo)).await;
+        let esperado = PerfilDaPessoa {
+            nome: "ana".into(),
+            usuario: "ana".into(),
+            pronomes: None,
+            emoji_do_recado: None,
+            recado: None,
+            bio: None,
+            estado: EstadoDePresenca::Offline,
+            criado_em: "2026-03-15T12:00:00.000Z".into(),
+            amigos_em_comum: 0,
+            constelacoes_em_comum: 0,
+        };
+        assert_eq!(obter_perfil("u2".into()).await, Ok(esperado));
+    }
+
+    #[test]
+    fn cada_estado_efetivo_da_api_vira_o_estado_do_perfil() {
+        let casos = [
+            (Some("ONLINE"), EstadoDePresenca::Online),
+            (Some("IDLE"), EstadoDePresenca::Ausente),
+            (Some("DND"), EstadoDePresenca::NaoPerturbe),
+            (Some("INVISIBLE"), EstadoDePresenca::Offline),
+            (Some("OFFLINE"), EstadoDePresenca::Offline),
+            (Some("OUTRO"), EstadoDePresenca::Offline),
+            (None, EstadoDePresenca::Offline),
+        ];
+        for (efetivo, esperado) in casos {
+            assert_eq!(estado_de_presenca(efetivo, false), esperado, "{efetivo:?}");
+        }
+    }
+
+    #[test]
+    fn a_propria_pessoa_sem_presenca_conta_como_online_mas_invisivel_segue_offline() {
+        assert_eq!(
+            estado_de_presenca(Some("OFFLINE"), true),
+            EstadoDePresenca::Online
+        );
+        assert_eq!(estado_de_presenca(None, true), EstadoDePresenca::Online);
+        assert_eq!(
+            estado_de_presenca(Some("INVISIBLE"), true),
+            EstadoDePresenca::Offline
+        );
+        assert_eq!(
+            estado_de_presenca(Some("DND"), true),
+            EstadoDePresenca::NaoPerturbe
+        );
+    }
+
+    #[tokio::test]
+    async fn identificador_invalido_no_perfil_nem_chega_a_pedir() {
+        let (_serie, servidor) = preparar(api_de_perfil(PERFIL_DE_OUTRA_PESSOA)).await;
+        for invalido in ["", "../u2", "u2?x=1", "u 2"] {
+            assert_eq!(
+                obter_perfil(invalido.into()).await,
+                Err(ErroDeAcesso::DadosInvalidos),
+                "{invalido:?}"
+            );
+        }
+        assert!(servidor.recebidos().is_empty());
+    }
+
+    #[tokio::test]
+    async fn perfil_que_o_servidor_nao_acha_vira_erro_do_servidor() {
+        let (_serie, _servidor) =
+            preparar(|_| Resposta::com(404, r#"{"error":"Usuário não encontrado"}"#)).await;
+        assert_eq!(obter_perfil("u2".into()).await, Err(ErroDeAcesso::Servidor));
+    }
+
+    #[tokio::test]
+    async fn perfil_com_acesso_vencido_renova_e_repete_o_pedido() {
+        let (_serie, servidor) =
+            preparar(
+                |recebido| match (recebido.caminho.as_str(), recebido.portador()) {
+                    ("/api/profile/u2", Some("novo")) => Resposta::com(200, PERFIL_DE_OUTRA_PESSOA),
+                    ("/api/auth/refresh", Some("renovacao-velha")) => Resposta::com(200, RENOVADOS),
+                    _ => Resposta::com(401, RECUSADO),
+                },
+            )
+            .await;
+        assert_eq!(
+            obter_perfil("u2".into()).await.map(|perfil| perfil.nome),
+            Ok("Ana Souza".to_string())
+        );
+        assert_eq!(servidor.quantos("GET", "/api/profile/u2"), 2);
+        assert_eq!(servidor.quantos("POST", "/api/auth/refresh"), 1);
+    }
+
+    #[tokio::test]
+    async fn resposta_de_perfil_sem_o_usuario_vira_erro_do_servidor() {
+        let (_serie, _servidor) = preparar(api_de_perfil(r#"{"data":{"mutualFriends":1}}"#)).await;
+        assert_eq!(obter_perfil("u2".into()).await, Err(ErroDeAcesso::Servidor));
     }
 }

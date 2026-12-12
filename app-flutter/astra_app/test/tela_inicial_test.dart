@@ -5,10 +5,33 @@ import 'package:astra_app/conversa.dart' show ColunaDaConversa;
 import 'package:astra_app/falha.dart' show Falha;
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, PresencaAoVivo, TipoDeAviso, TipoDePresenca;
 import 'package:astra_app/src/rust/api/sessao.dart'
-    show Canal, Constelacao, ErroDeAcesso, GrupoDeCanais, GrupoDeMembros, Membro, Mensagem, PaginaDeMensagens, Usuario;
+    show
+        Canal,
+        Constelacao,
+        ErroDeAcesso,
+        EstadoDePresenca,
+        GrupoDeCanais,
+        GrupoDeMembros,
+        Membro,
+        Mensagem,
+        PaginaDeMensagens,
+        PerfilDaPessoa,
+        Usuario;
 import 'package:astra_app/tela_inicial.dart';
 import 'package:astra_ui/astra_ui.dart'
-    show AvatarDeInicial, BarraLateral, Botao, Cartao, Cores, Espacos, ItemDaBarra, ItemDeLista;
+    show
+        AvatarDeInicial,
+        BarraLateral,
+        Botao,
+        BotaoDeVoltar,
+        Cartao,
+        Cores,
+        Espacos,
+        Etiqueta,
+        ItemDaBarra,
+        ItemDeLista,
+        Presenca,
+        SinalDePresenca;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -50,6 +73,9 @@ const vazia = Constelacao(id: 'c3', nome: 'Vazia', membros: 1, online: 1, grupos
 Future<List<Mensagem>> semMensagens({required String canal}) async => [];
 
 Future<List<GrupoDeMembros>> semMembros({required String constelacao}) async => [];
+
+Future<PerfilDaPessoa> semPerfil({required String pessoa}) =>
+    throw StateError('pediu o perfil de $pessoa sem ninguém esperar');
 
 Future<Mensagem> semEnvio({required String canal, required String conteudo}) =>
     throw StateError('enviou "$conteudo" em $canal sem ninguém esperar');
@@ -102,7 +128,12 @@ List<GrupoDeMembros> presencaDeTeste({
       titulo: grupo.titulo,
       membros: [
         for (final membro in grupo.membros)
-          Membro(id: membro.id, nome: membro.nome, online: membro.id == pessoa ? online : membro.online),
+          Membro(
+            id: membro.id,
+            nome: membro.nome,
+            online: membro.id == pessoa ? online : membro.online,
+            cargos: membro.cargos,
+          ),
       ]..sort(_ordemDaLista),
     ),
 ];
@@ -148,6 +179,7 @@ Widget tela({
   required Future<List<Constelacao>> Function() listar,
   Future<List<Mensagem>> Function({required String canal}) mensagens = semMensagens,
   Future<List<GrupoDeMembros>> Function({required String constelacao}) membros = semMembros,
+  Future<PerfilDaPessoa> Function({required String pessoa}) perfil = semPerfil,
   AplicarPresenca aplicarPresenca = presencaDeTeste,
   Future<PaginaDeMensagens> Function({required String canal, String? antes})? paginas,
   Future<Mensagem> Function({required String canal, required String conteudo}) envio = semEnvio,
@@ -167,6 +199,7 @@ Widget tela({
         sair: sair ?? () {},
         listarConstelacoes: listar,
         listarMembros: membros,
+        obterPerfil: perfil,
         aplicarPresenca: aplicarPresenca,
         listarMensagens:
             paginas ??
@@ -196,13 +229,13 @@ const gruposDeMembros = [
   GrupoDeMembros(
     titulo: 'Trickster',
     membros: [
-      Membro(id: 'u2', nome: 'Beto', online: true),
-      Membro(id: 'u3', nome: 'ana', online: false),
+      Membro(id: 'u2', nome: 'Beto', online: true, cargos: []),
+      Membro(id: 'u3', nome: 'ana', online: false, cargos: []),
     ],
   ),
   GrupoDeMembros(
     titulo: 'Membros',
-    membros: [Membro(id: 'u1', nome: 'Pessoa de Teste', online: true)],
+    membros: [Membro(id: 'u1', nome: 'Pessoa de Teste', online: true, cargos: [])],
   ),
 ];
 
@@ -213,6 +246,7 @@ Future<void> abrirLarga(
   double largura = 1280,
   List<Constelacao> constelacoes = const [orbita],
   Future<List<GrupoDeMembros>> Function({required String constelacao}) membros = comMembros,
+  Future<PerfilDaPessoa> Function({required String pessoa}) perfil = semPerfil,
   AoVivo aoVivo = semAoVivo,
   AplicarPresenca aplicarPresenca = presencaDeTeste,
 }) async {
@@ -223,6 +257,7 @@ Future<void> abrirLarga(
     tela(
       listar: () async => constelacoes,
       membros: membros,
+      perfil: perfil,
       aoVivo: aoVivo,
       aplicarPresenca: aplicarPresenca,
       tamanho: Size(largura, 720),
@@ -231,6 +266,43 @@ Future<void> abrirLarga(
   await tester.pump();
   await tester.pump();
 }
+
+PerfilDaPessoa perfilCom({
+  String nome = 'Beto Souza',
+  String usuario = 'beto',
+  String? pronomes,
+  String? emojiDoRecado,
+  String? recado,
+  String? bio,
+  EstadoDePresenca estado = EstadoDePresenca.online,
+  String criadoEm = '2026-03-15T12:00:00.000Z',
+  int amigos = 0,
+  int constelacoes = 0,
+}) => PerfilDaPessoa(
+  nome: nome,
+  usuario: usuario,
+  pronomes: pronomes,
+  emojiDoRecado: emojiDoRecado,
+  recado: recado,
+  bio: bio,
+  estado: estado,
+  criadoEm: criadoEm,
+  amigosEmComum: amigos,
+  constelacoesEmComum: constelacoes,
+);
+
+Future<PerfilDaPessoa> Function({required String pessoa}) perfilFixo(PerfilDaPessoa perfil) =>
+    ({required pessoa}) async => perfil;
+
+final perfilCompleto = perfilCom(
+  pronomes: 'ele/dele',
+  emojiDoRecado: '☕',
+  recado: 'em foco',
+  bio: 'Gosto de café e de mapas antigos.',
+  estado: EstadoDePresenca.ausente,
+  amigos: 4,
+  constelacoes: 2,
+);
 
 Finder get cartaoDosMembros => find.ancestor(of: find.text('Trickster · 2'), matching: find.byType(Cartao)).first;
 
@@ -526,6 +598,7 @@ void main() {
           sair: () {},
           listarConstelacoes: () async => muitas,
           listarMembros: semMembros,
+          obterPerfil: semPerfil,
           aplicarPresenca: presencaDeTeste,
           listarMensagens: ({required canal, antes}) async => const PaginaDeMensagens(mensagens: []),
           enviarMensagem: semEnvio,
@@ -1257,14 +1330,14 @@ void main() {
       semantica.dispose();
     });
 
-    testWidgets('as linhas não são clicáveis: sem toque, sem foco, sem cursor de clique', (tester) async {
+    testWidgets('as linhas são clicáveis: cada uma tem ação de toque', (tester) async {
       await abrirLarga(tester);
 
       final linhas = tester.widgetList<ItemDeLista>(
         find.descendant(of: cartaoDosMembros, matching: find.byType(ItemDeLista)),
       );
       expect(linhas, hasLength(3));
-      expect(linhas.every((linha) => linha.aoToque == null), isTrue);
+      expect(linhas.every((linha) => linha.aoToque != null), isTrue);
     });
 
     testWidgets('a coluna tem 280 dp, fica 20 dp à direita da conversa e alinha o título com o dos canais', (
@@ -1307,8 +1380,8 @@ void main() {
           GrupoDeMembros(
             titulo: 'Membros',
             membros: [
-              Membro(id: 'u1', nome: 'Pessoa com um nome muito comprido ' * 5, online: true),
-              const Membro(id: 'u2', nome: 'Ana', online: true),
+              Membro(id: 'u1', nome: 'Pessoa com um nome muito comprido ' * 5, online: true, cargos: []),
+              const Membro(id: 'u2', nome: 'Ana', online: true, cargos: []),
             ],
           ),
         ],
@@ -1351,8 +1424,8 @@ void main() {
           GrupoDeMembros(
             titulo: 'Membros',
             membros: [
-              Membro(id: 'u1', nome: 'Beto', online: true),
-              Membro(id: 'u2', nome: 'Ana', online: false),
+              Membro(id: 'u1', nome: 'Beto', online: true, cargos: []),
+              Membro(id: 'u2', nome: 'Ana', online: false, cargos: []),
             ],
           ),
         ],
@@ -1370,7 +1443,7 @@ void main() {
         membros: ({required constelacao}) async => const [
           GrupoDeMembros(
             titulo: 'Trickster',
-            membros: [Membro(id: 'u1', nome: 'Beto', online: true)],
+            membros: [Membro(id: 'u1', nome: 'Beto', online: true, cargos: [])],
           ),
         ],
       );
@@ -1385,7 +1458,7 @@ void main() {
         membros: ({required constelacao}) async => const [
           GrupoDeMembros(
             titulo: 'Membros',
-            membros: [Membro(id: 'u1', nome: 'Beto', online: true)],
+            membros: [Membro(id: 'u1', nome: 'Beto', online: true, cargos: [])],
           ),
         ],
       );
@@ -1459,7 +1532,7 @@ void main() {
               : const [
                   GrupoDeMembros(
                     titulo: 'Convidados',
-                    membros: [Membro(id: 'u9', nome: 'Caio', online: false)],
+                    membros: [Membro(id: 'u9', nome: 'Caio', online: false, cargos: [])],
                   ),
                 ];
         },
@@ -1799,13 +1872,13 @@ void main() {
         GrupoDeMembros(
           titulo: 'Trickster',
           membros: [
-            Membro(id: 'u3', nome: 'ana', online: true),
-            Membro(id: 'u2', nome: 'Beto', online: false),
+            Membro(id: 'u3', nome: 'ana', online: true, cargos: []),
+            Membro(id: 'u2', nome: 'Beto', online: false, cargos: []),
           ],
         ),
         GrupoDeMembros(
           titulo: 'Membros',
-          membros: [Membro(id: 'u1', nome: 'Pessoa de Teste', online: true)],
+          membros: [Membro(id: 'u1', nome: 'Pessoa de Teste', online: true, cargos: [])],
         ),
       ]);
       await tester.pump();
@@ -1871,7 +1944,7 @@ void main() {
       primeira.complete(const [
         GrupoDeMembros(
           titulo: 'Velha',
-          membros: [Membro(id: 'u9', nome: 'Caio', online: true)],
+          membros: [Membro(id: 'u9', nome: 'Caio', online: true, cargos: [])],
         ),
       ]);
       await tester.pump();
@@ -1981,8 +2054,8 @@ void main() {
                 GrupoDeMembros(
                   titulo: 'Convidados',
                   membros: [
-                    Membro(id: 'u9', nome: 'Caio', online: true),
-                    Membro(id: 'u3', nome: 'Duda', online: true),
+                    Membro(id: 'u9', nome: 'Caio', online: true, cargos: []),
+                    Membro(id: 'u3', nome: 'Duda', online: true, cargos: []),
                   ],
                 ),
               ],
@@ -2006,6 +2079,382 @@ void main() {
       await tester.pumpWidget(const SizedBox());
 
       expect(aoVivo.presencas.hasListener, isFalse);
+    });
+  });
+
+  group('perfil do membro na coluna', () {
+    Finder linhaDe(String nome) => find.ancestor(of: find.text(nome), matching: find.byType(ItemDeLista));
+
+    Finder cartaoDaColuna(String texto) => find.ancestor(of: find.text(texto), matching: find.byType(Cartao)).first;
+
+    Future<void> abrirOPerfil(
+      WidgetTester tester, {
+      String nome = 'Beto',
+      Future<PerfilDaPessoa> Function({required String pessoa})? perfil,
+      Future<List<GrupoDeMembros>> Function({required String constelacao}) membros = comMembros,
+      List<Constelacao> constelacoes = const [orbita],
+      double largura = 1280,
+    }) async {
+      await abrirLarga(
+        tester,
+        largura: largura,
+        membros: membros,
+        constelacoes: constelacoes,
+        perfil: perfil ?? perfilFixo(perfilCompleto),
+      );
+      if (largura < 1280) {
+        await tester.tap(tiles.first);
+        await tester.pump();
+        await tester.pump();
+      }
+      await tester.tap(linhaDe(nome));
+      await tester.pump();
+      await tester.pump();
+    }
+
+    SinalDePresenca sinal(WidgetTester tester) => tester.widget<SinalDePresenca>(find.byType(SinalDePresenca));
+
+    testWidgets('tocar num membro troca a lista pelo cartão e o título vira ← Membros', (tester) async {
+      await abrirOPerfil(tester);
+
+      expect(find.text('← Membros'), findsOneWidget);
+      expect(find.text('Membros'), findsNothing);
+      expect(find.text('Trickster · 2'), findsNothing);
+      expect(find.text('ana'), findsNothing);
+      expect(find.text('Beto Souza'), findsOneWidget);
+    });
+
+    testWidgets('o perfil pedido é o do id do membro tocado', (tester) async {
+      final pedidos = <String>[];
+      await abrirOPerfil(
+        tester,
+        nome: 'ana',
+        perfil: ({required pessoa}) async {
+          pedidos.add(pessoa);
+          return perfilCompleto;
+        },
+      );
+
+      expect(pedidos, ['u3']);
+    });
+
+    testWidgets('a linha de membro é um botão com o nome e a presença e ação de toque', (tester) async {
+      final semantica = tester.ensureSemantics();
+      await abrirLarga(tester);
+
+      expect(
+        tester.getSemantics(linhaDe('Beto')),
+        matchesSemantics(
+          label: 'Beto, online',
+          isButton: true,
+          isFocusable: true,
+          hasSelectedState: true,
+          hasTapAction: true,
+          hasFocusAction: true,
+        ),
+      );
+      semantica.dispose();
+    });
+
+    testWidgets('enquanto o perfil não chega aparece Carregando perfil…', (tester) async {
+      final espera = Completer<PerfilDaPessoa>();
+      await abrirOPerfil(tester, perfil: ({required pessoa}) => espera.future);
+
+      expect(find.text('Carregando perfil…'), findsOneWidget);
+      expect(find.text('Beto Souza'), findsNothing);
+
+      espera.complete(perfilCompleto);
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Carregando perfil…'), findsNothing);
+      expect(find.text('Beto Souza'), findsOneWidget);
+    });
+
+    testWidgets('perfil que falha mostra o erro e Tentar de novo repete o pedido', (tester) async {
+      var pedidos = 0;
+      await abrirOPerfil(
+        tester,
+        perfil: ({required pessoa}) {
+          pedidos++;
+          return pedidos == 1 ? Future.error(ErroDeAcesso.semConexao) : Future.value(perfilCompleto);
+        },
+      );
+
+      expect(find.byType(Falha), findsOneWidget);
+      expect(find.text('Beto Souza'), findsNothing);
+      expect(find.text('← Membros'), findsOneWidget);
+
+      await tester.tap(find.text('Tentar de novo'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(pedidos, 2);
+      expect(find.byType(Falha), findsNothing);
+      expect(find.text('Beto Souza'), findsOneWidget);
+    });
+
+    testWidgets('o cartão mostra nome, usuário com pronomes, vínculos, recado, bio e desde', (tester) async {
+      await abrirOPerfil(tester);
+
+      expect(find.text('Beto Souza'), findsOneWidget);
+      expect(find.text('@beto · ele/dele'), findsOneWidget);
+      expect(find.text('4 amigos em comum · 2 constelações em comum'), findsOneWidget);
+      expect(find.text('☕ em foco'), findsOneWidget);
+      expect(find.text('Gosto de café e de mapas antigos.'), findsOneWidget);
+      expect(find.text('nas estrelas desde março de 2026'), findsOneWidget);
+    });
+
+    testWidgets('no singular os vínculos dizem 1 amigo e 1 constelação', (tester) async {
+      await abrirOPerfil(tester, perfil: perfilFixo(perfilCom(amigos: 1, constelacoes: 1)));
+
+      expect(find.text('1 amigo em comum · 1 constelação em comum'), findsOneWidget);
+    });
+
+    testWidgets('com só um tipo de vínculo a linha mostra só ele', (tester) async {
+      await abrirOPerfil(tester, perfil: perfilFixo(perfilCom(constelacoes: 3)));
+
+      expect(find.text('3 constelações em comum'), findsOneWidget);
+      expect(find.textContaining('amigo'), findsNothing);
+    });
+
+    testWidgets('o que o perfil não tem some: pronomes, vínculos, recado, bio e cargos', (tester) async {
+      await abrirOPerfil(tester, perfil: perfilFixo(perfilCom()));
+
+      expect(find.text('@beto'), findsOneWidget);
+      expect(find.textContaining('em comum'), findsNothing);
+      expect(find.text('Cargos'), findsNothing);
+      expect(find.byType(Etiqueta), findsNothing);
+      expect(find.textContaining('nas estrelas desde'), findsOneWidget);
+      expect(find.descendant(of: cartaoDaColuna('@beto'), matching: find.byType(Cartao)), findsNothing);
+    });
+
+    testWidgets('só o recado aparece sem espaço na frente', (tester) async {
+      await abrirOPerfil(tester, perfil: perfilFixo(perfilCom(recado: 'em foco')));
+
+      expect(find.text('em foco'), findsOneWidget);
+    });
+
+    testWidgets('só o emoji do recado aparece sozinho', (tester) async {
+      await abrirOPerfil(tester, perfil: perfilFixo(perfilCom(emojiDoRecado: '☕')));
+
+      expect(find.text('☕'), findsOneWidget);
+    });
+
+    testWidgets('data de criação ilegível esconde a linha de desde', (tester) async {
+      await abrirOPerfil(tester, perfil: perfilFixo(perfilCom(criadoEm: 'ontem')));
+
+      expect(find.text('Beto Souza'), findsOneWidget);
+      expect(find.textContaining('nas estrelas desde'), findsNothing);
+    });
+
+    for (final (estado, presenca) in [
+      (EstadoDePresenca.online, Presenca.online),
+      (EstadoDePresenca.ausente, Presenca.ausente),
+      (EstadoDePresenca.naoPerturbe, Presenca.naoPerturbe),
+      (EstadoDePresenca.offline, Presenca.offline),
+    ]) {
+      testWidgets('o estado ${estado.name} do perfil vira o sinal ${presenca.rotulo}', (tester) async {
+        await abrirOPerfil(tester, perfil: perfilFixo(perfilCom(estado: estado)));
+
+        expect(sinal(tester).presenca, presenca);
+      });
+    }
+
+    testWidgets('o sinal de presença fica logo depois do nome, a 8 dp, centrado na linha dele', (tester) async {
+      await abrirOPerfil(tester);
+
+      final nome = tester.getRect(find.text('Beto Souza'));
+      final marca = tester.getRect(find.byType(SinalDePresenca));
+      expect(marca.size, const Size.square(10));
+      expect(marca.left - nome.right, Espacos.rodapeDoDialogo);
+      expect(marca.center.dy, closeTo(nome.center.dy, 1));
+    });
+
+    testWidgets('o avatar de 64 dp abre o cartão, a 12 dp da esquerda e 10 dp do alto', (tester) async {
+      await abrirOPerfil(tester);
+
+      final coluna = tester.getRect(cartaoDaColuna('Beto Souza'));
+      final avatar = tester.getRect(find.byType(AvatarDeInicial));
+      expect(avatar.size, const Size.square(64));
+      expect(avatar.left - coluna.left, Espacos.cartaoX);
+      expect(avatar.top - coluna.top, Espacos.cartaoY);
+      expect(find.descendant(of: find.byType(AvatarDeInicial), matching: find.text('B')), findsOneWidget);
+    });
+
+    testWidgets('os cargos do membro viram etiquetas sob o título Cargos, na ordem recebida', (tester) async {
+      await abrirOPerfil(
+        tester,
+        membros: ({required constelacao}) async => const [
+          GrupoDeMembros(
+            titulo: 'Trickster',
+            membros: [
+              Membro(id: 'u2', nome: 'Beto', online: true, cargos: ['Trickster', 'Bot']),
+            ],
+          ),
+        ],
+      );
+
+      expect(find.text('Cargos'), findsOneWidget);
+      expect(find.byType(Etiqueta), findsNWidgets(2));
+      expect(
+        tester.widgetList<Etiqueta>(find.byType(Etiqueta)).map((etiqueta) => etiqueta.texto),
+        ['Trickster', 'Bot'],
+      );
+    });
+
+    testWidgets('nome comprido no cartão é cortado em uma linha, sem estourar a coluna', (tester) async {
+      await abrirOPerfil(tester, perfil: perfilFixo(perfilCom(nome: 'Beto Souza com um nome comprido ' * 4)));
+
+      final nome = tester.widget<Text>(find.textContaining('Beto Souza com um'));
+      expect(nome.maxLines, 1);
+      expect(nome.overflow, TextOverflow.ellipsis);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a bio longa é cortada em 3 linhas', (tester) async {
+      await abrirOPerfil(tester, perfil: perfilFixo(perfilCom(bio: 'palavra ' * 80)));
+
+      final bio = tester.widget<Text>(find.textContaining('palavra palavra'));
+      expect(bio.maxLines, 3);
+      expect(bio.overflow, TextOverflow.ellipsis);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('tocar em ← Membros devolve a lista com todos os membros', (tester) async {
+      await abrirOPerfil(tester);
+
+      await tester.tap(find.text('← Membros'));
+      await tester.pump();
+
+      expect(find.text('Membros'), findsOneWidget);
+      expect(find.text('← Membros'), findsNothing);
+      expect(find.text('Trickster · 2'), findsOneWidget);
+      expect(find.text('Beto Souza'), findsNothing);
+      expect(find.text('Beto'), findsOneWidget);
+    });
+
+    testWidgets('o Esc devolve a lista', (tester) async {
+      await abrirOPerfil(tester);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+
+      expect(find.text('Membros'), findsOneWidget);
+      expect(find.text('Trickster · 2'), findsOneWidget);
+      expect(find.text('Beto Souza'), findsNothing);
+    });
+
+    testWidgets('o Esc com a lista aberta não faz nada e não quebra', (tester) async {
+      await abrirLarga(tester, perfil: perfilFixo(perfilCompleto));
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+
+      expect(find.text('Trickster · 2'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('o botão de voltar se apresenta ao leitor de tela como Voltar para Membros', (tester) async {
+      final semantica = tester.ensureSemantics();
+      await abrirOPerfil(tester);
+
+      expect(find.bySemanticsLabel('Voltar para Membros'), findsOneWidget);
+      semantica.dispose();
+    });
+
+    testWidgets('o cartão abre com o foco no botão de voltar e a lista devolve o foco ao membro aberto', (
+      tester,
+    ) async {
+      FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
+      addTearDown(() => FocusManager.instance.highlightStrategy = FocusHighlightStrategy.automatic);
+      await abrirOPerfil(tester);
+
+      final foco = FocusManager.instance.primaryFocus!;
+      expect(
+        find.descendant(of: find.byType(BotaoDeVoltar), matching: find.byElementPredicate((e) => e == foco.context)),
+        findsOneWidget,
+      );
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      await tester.pump();
+
+      final devolvido = FocusManager.instance.primaryFocus!;
+      expect(
+        find.descendant(of: linhaDe('Beto'), matching: find.byElementPredicate((e) => e == devolvido.context)),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('trocar de constelação fecha o cartão e mostra a lista da nova', (tester) async {
+      await abrirOPerfil(tester, constelacoes: const [orbita, sala]);
+      expect(find.text('Beto Souza'), findsOneWidget);
+
+      await tester.tap(tiles.at(1));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Beto Souza'), findsNothing);
+      expect(find.text('← Membros'), findsNothing);
+      expect(find.text('Trickster · 2'), findsOneWidget);
+    });
+
+    testWidgets('em janela estreita o cartão ocupa o retângulo dos canais, de 320 dp', (tester) async {
+      await abrirLarga(tester, largura: 800, perfil: perfilFixo(perfilCompleto));
+      final canais = tester.getRect(find.byType(Cartao).first);
+
+      await tester.tap(tiles.first);
+      await tester.pump();
+      await tester.pump();
+      await tester.tap(linhaDe('Beto'));
+      await tester.pump();
+      await tester.pump();
+
+      final cartao = tester.getRect(find.byType(Cartao).first);
+      expect(find.text('Beto Souza'), findsOneWidget);
+      expect(cartao.left, canais.left);
+      expect(cartao.width, 320);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+      'em janela estreita tocar na constelação com o cartão aberto devolve os canais e reabrir mostra a lista',
+      (
+        tester,
+      ) async {
+        await abrirOPerfil(tester, largura: 800);
+
+        await tester.tap(tiles.first);
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('Canais'), findsOneWidget);
+        expect(find.text('Beto Souza'), findsNothing);
+
+        await tester.tap(tiles.first);
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('Trickster · 2'), findsOneWidget);
+        expect(find.text('← Membros'), findsNothing);
+      },
+    );
+
+    testWidgets('a presença que chega com o cartão aberto não o fecha nem o altera', (tester) async {
+      final aoVivo = AoVivoFalso();
+      await abrirLarga(tester, aoVivo: aoVivo.ao, perfil: perfilFixo(perfilCompleto));
+      await tester.tap(linhaDe('Beto'));
+      await tester.pump();
+      await tester.pump();
+
+      aoVivo.presencas.add(const PresencaAoVivo(tipo: TipoDePresenca.mudou, pessoa: 'u2', online: false));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Beto Souza'), findsOneWidget);
+      expect(sinal(tester).presenca, Presenca.ausente);
+      await tester.tap(find.text('← Membros'));
+      await tester.pump();
+      expect(find.text('Beto'), findsOneWidget);
     });
   });
 

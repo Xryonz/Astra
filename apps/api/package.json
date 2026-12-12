@@ -15,6 +15,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
+    "e2e:servidor": "vitest run --config vitest.e2e.config.ts",
     "lint": "biome ci src",
     "format": "biome check --write src"
   },

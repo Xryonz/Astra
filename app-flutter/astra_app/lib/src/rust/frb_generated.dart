@@ -6,6 +6,7 @@
 import 'api/ao_vivo.dart';
 import 'api/membros.dart';
 import 'api/mensagens.dart';
+import 'api/perfil.dart';
 import 'api/sessao.dart';
 
 import 'dart:async';
@@ -72,7 +73,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -236404809;
+  int get rustContentHash => 703212478;
 
   static const kDefaultExternalLibraryLoaderConfig = ExternalLibraryLoaderConfig(
     stem: 'astra_nucleo',
@@ -133,7 +134,7 @@ abstract class RustLibApi extends BaseApi {
 
   Future<Mensagem> crateApiMensagensMensagemDefault();
 
-  Future<PerfilDaPessoa> crateApiSessaoObterPerfil({required String pessoa});
+  Future<PerfilDaPessoa> crateApiPerfilObterPerfil({required String pessoa});
 
   void crateApiAoVivoPararAoVivo();
 
@@ -599,7 +600,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
-  Future<PerfilDaPessoa> crateApiSessaoObterPerfil({required String pessoa}) {
+  Future<PerfilDaPessoa> crateApiPerfilObterPerfil({required String pessoa}) {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
@@ -616,14 +617,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_perfil_da_pessoa,
           decodeErrorData: sse_decode_erro_de_acesso,
         ),
-        constMeta: kCrateApiSessaoObterPerfilConstMeta,
+        constMeta: kCrateApiPerfilObterPerfilConstMeta,
         argValues: [pessoa],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiSessaoObterPerfilConstMeta => const TaskConstMeta(
+  TaskConstMeta get kCrateApiPerfilObterPerfilConstMeta => const TaskConstMeta(
     debugName: "obter_perfil",
     argNames: ["pessoa"],
   );

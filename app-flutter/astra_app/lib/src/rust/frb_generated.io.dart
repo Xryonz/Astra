@@ -6,6 +6,7 @@
 import 'api/ao_vivo.dart';
 import 'api/membros.dart';
 import 'api/mensagens.dart';
+import 'api/perfil.dart';
 import 'api/sessao.dart';
 
 import 'dart:async';

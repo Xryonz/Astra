@@ -6,8 +6,8 @@ import 'package:astra_app/falha.dart' show Falha;
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, PresencaAoVivo, TipoDeAviso, TipoDePresenca;
 import 'package:astra_app/src/rust/api/membros.dart' show GrupoDeMembros, Membro;
 import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, PaginaDeMensagens;
-import 'package:astra_app/src/rust/api/sessao.dart'
-    show Canal, Constelacao, ErroDeAcesso, EstadoDePresenca, GrupoDeCanais, PerfilDaPessoa, Usuario;
+import 'package:astra_app/src/rust/api/perfil.dart' show EstadoDePresenca, PerfilDaPessoa;
+import 'package:astra_app/src/rust/api/sessao.dart' show Canal, Constelacao, ErroDeAcesso, GrupoDeCanais, Usuario;
 import 'package:astra_app/tela_inicial.dart';
 import 'package:astra_ui/astra_ui.dart'
     show

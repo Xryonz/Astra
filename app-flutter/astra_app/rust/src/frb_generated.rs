@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -236404809;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 703212478;
 
 // Section: executor
 
@@ -560,7 +560,7 @@ fn wire__crate__api__mensagens__mensagem_default_impl(
         },
     )
 }
-fn wire__crate__api__sessao__obter_perfil_impl(
+fn wire__crate__api__perfil__obter_perfil_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -587,7 +587,7 @@ fn wire__crate__api__sessao__obter_perfil_impl(
             move |context| async move {
                 transform_result_sse::<_, crate::api::sessao::ErroDeAcesso>(
                     (move || async move {
-                        let output_ok = crate::api::sessao::obter_perfil(api_pessoa).await?;
+                        let output_ok = crate::api::perfil::obter_perfil(api_pessoa).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -873,15 +873,15 @@ impl SseDecode for crate::api::sessao::ErroDeAcesso {
     }
 }
 
-impl SseDecode for crate::api::sessao::EstadoDePresenca {
+impl SseDecode for crate::api::perfil::EstadoDePresenca {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut inner = <i32>::sse_decode(deserializer);
         return match inner {
-            0 => crate::api::sessao::EstadoDePresenca::Online,
-            1 => crate::api::sessao::EstadoDePresenca::Ausente,
-            2 => crate::api::sessao::EstadoDePresenca::NaoPerturbe,
-            3 => crate::api::sessao::EstadoDePresenca::Offline,
+            0 => crate::api::perfil::EstadoDePresenca::Online,
+            1 => crate::api::perfil::EstadoDePresenca::Ausente,
+            2 => crate::api::perfil::EstadoDePresenca::NaoPerturbe,
+            3 => crate::api::perfil::EstadoDePresenca::Offline,
             _ => unreachable!("Invalid variant for EstadoDePresenca: {}", inner),
         };
     }
@@ -1102,7 +1102,7 @@ impl SseDecode for crate::api::mensagens::PaginaDeMensagens {
     }
 }
 
-impl SseDecode for crate::api::sessao::PerfilDaPessoa {
+impl SseDecode for crate::api::perfil::PerfilDaPessoa {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_nome = <String>::sse_decode(deserializer);
@@ -1111,11 +1111,11 @@ impl SseDecode for crate::api::sessao::PerfilDaPessoa {
         let mut var_emojiDoRecado = <Option<String>>::sse_decode(deserializer);
         let mut var_recado = <Option<String>>::sse_decode(deserializer);
         let mut var_bio = <Option<String>>::sse_decode(deserializer);
-        let mut var_estado = <crate::api::sessao::EstadoDePresenca>::sse_decode(deserializer);
+        let mut var_estado = <crate::api::perfil::EstadoDePresenca>::sse_decode(deserializer);
         let mut var_criadoEm = <String>::sse_decode(deserializer);
         let mut var_amigosEmComum = <u32>::sse_decode(deserializer);
         let mut var_constelacoesEmComum = <u32>::sse_decode(deserializer);
-        return crate::api::sessao::PerfilDaPessoa {
+        return crate::api::perfil::PerfilDaPessoa {
             nome: var_nome,
             usuario: var_usuario,
             pronomes: var_pronomes,
@@ -1223,7 +1223,7 @@ fn pde_ffi_dispatcher_primary_impl(
         12 => wire__crate__api__membros__listar_membros_impl(port, ptr, rust_vec_len, data_len),
         13 => wire__crate__api__mensagens__listar_mensagens_impl(port, ptr, rust_vec_len, data_len),
         14 => wire__crate__api__mensagens__mensagem_default_impl(port, ptr, rust_vec_len, data_len),
-        15 => wire__crate__api__sessao__obter_perfil_impl(port, ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__perfil__obter_perfil_impl(port, ptr, rust_vec_len, data_len),
         17 => wire__crate__api__sessao__restaurar_impl(port, ptr, rust_vec_len, data_len),
         18 => wire__crate__api__sessao__sair_impl(port, ptr, rust_vec_len, data_len),
         19 => wire__crate__api__sessao__sessao_encerrada_impl(port, ptr, rust_vec_len, data_len),
@@ -1315,7 +1315,7 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::sessao::ErroDeAcesso>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
-impl flutter_rust_bridge::IntoDart for crate::api::sessao::EstadoDePresenca {
+impl flutter_rust_bridge::IntoDart for crate::api::perfil::EstadoDePresenca {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self {
             Self::Online => 0.into_dart(),
@@ -1327,13 +1327,13 @@ impl flutter_rust_bridge::IntoDart for crate::api::sessao::EstadoDePresenca {
     }
 }
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
-    for crate::api::sessao::EstadoDePresenca
+    for crate::api::perfil::EstadoDePresenca
 {
 }
-impl flutter_rust_bridge::IntoIntoDart<crate::api::sessao::EstadoDePresenca>
-    for crate::api::sessao::EstadoDePresenca
+impl flutter_rust_bridge::IntoIntoDart<crate::api::perfil::EstadoDePresenca>
+    for crate::api::perfil::EstadoDePresenca
 {
-    fn into_into_dart(self) -> crate::api::sessao::EstadoDePresenca {
+    fn into_into_dart(self) -> crate::api::perfil::EstadoDePresenca {
         self
     }
 }
@@ -1468,7 +1468,7 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::mensagens::PaginaDeMensagens>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
-impl flutter_rust_bridge::IntoDart for crate::api::sessao::PerfilDaPessoa {
+impl flutter_rust_bridge::IntoDart for crate::api::perfil::PerfilDaPessoa {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
             self.nome.into_into_dart().into_dart(),
@@ -1486,13 +1486,13 @@ impl flutter_rust_bridge::IntoDart for crate::api::sessao::PerfilDaPessoa {
     }
 }
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
-    for crate::api::sessao::PerfilDaPessoa
+    for crate::api::perfil::PerfilDaPessoa
 {
 }
-impl flutter_rust_bridge::IntoIntoDart<crate::api::sessao::PerfilDaPessoa>
-    for crate::api::sessao::PerfilDaPessoa
+impl flutter_rust_bridge::IntoIntoDart<crate::api::perfil::PerfilDaPessoa>
+    for crate::api::perfil::PerfilDaPessoa
 {
-    fn into_into_dart(self) -> crate::api::sessao::PerfilDaPessoa {
+    fn into_into_dart(self) -> crate::api::perfil::PerfilDaPessoa {
         self
     }
 }
@@ -1672,15 +1672,15 @@ impl SseEncode for crate::api::sessao::ErroDeAcesso {
     }
 }
 
-impl SseEncode for crate::api::sessao::EstadoDePresenca {
+impl SseEncode for crate::api::perfil::EstadoDePresenca {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <i32>::sse_encode(
             match self {
-                crate::api::sessao::EstadoDePresenca::Online => 0,
-                crate::api::sessao::EstadoDePresenca::Ausente => 1,
-                crate::api::sessao::EstadoDePresenca::NaoPerturbe => 2,
-                crate::api::sessao::EstadoDePresenca::Offline => 3,
+                crate::api::perfil::EstadoDePresenca::Online => 0,
+                crate::api::perfil::EstadoDePresenca::Ausente => 1,
+                crate::api::perfil::EstadoDePresenca::NaoPerturbe => 2,
+                crate::api::perfil::EstadoDePresenca::Offline => 3,
                 _ => {
                     unimplemented!("");
                 }
@@ -1852,7 +1852,7 @@ impl SseEncode for crate::api::mensagens::PaginaDeMensagens {
     }
 }
 
-impl SseEncode for crate::api::sessao::PerfilDaPessoa {
+impl SseEncode for crate::api::perfil::PerfilDaPessoa {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.nome, serializer);
@@ -1861,7 +1861,7 @@ impl SseEncode for crate::api::sessao::PerfilDaPessoa {
         <Option<String>>::sse_encode(self.emoji_do_recado, serializer);
         <Option<String>>::sse_encode(self.recado, serializer);
         <Option<String>>::sse_encode(self.bio, serializer);
-        <crate::api::sessao::EstadoDePresenca>::sse_encode(self.estado, serializer);
+        <crate::api::perfil::EstadoDePresenca>::sse_encode(self.estado, serializer);
         <String>::sse_encode(self.criado_em, serializer);
         <u32>::sse_encode(self.amigos_em_comum, serializer);
         <u32>::sse_encode(self.constelacoes_em_comum, serializer);

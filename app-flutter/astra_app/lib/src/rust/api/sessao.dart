@@ -7,9 +7,9 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `agrupar`, `estado_de_presenca`, `nao_vazio`, `nome_para_exibir`, `pedir_saida`, `perfil_da_api`, `revogar_no_servidor`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `CanalRemoto`, `CategoriaRemota`, `ConstelacaoEmComumRemota`, `ConstelacaoRemota`, `ContagemRemota`, `Entrada`, `PerfilRemoto`, `Perfil`, `UsuarioDePerfilRemoto`, `UsuarioRemoto`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`
+// These functions are ignored because they are not marked as `pub`: `agrupar`, `nome_para_exibir`, `pedir_saida`, `revogar_no_servidor`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `CanalRemoto`, `CategoriaRemota`, `ConstelacaoRemota`, `ContagemRemota`, `Entrada`, `Perfil`, `UsuarioRemoto`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`
 
 Future<Usuario> entrar({required String email, required String senha}) =>
     RustLib.instance.api.crateApiSessaoEntrar(email: email, senha: senha);
@@ -21,9 +21,6 @@ Future<void> sair() => RustLib.instance.api.crateApiSessaoSair();
 Future<Usuario> atualizarPerfil() => RustLib.instance.api.crateApiSessaoAtualizarPerfil();
 
 Future<List<Constelacao>> listarConstelacoes() => RustLib.instance.api.crateApiSessaoListarConstelacoes();
-
-Future<PerfilDaPessoa> obterPerfil({required String pessoa}) =>
-    RustLib.instance.api.crateApiSessaoObterPerfil(pessoa: pessoa);
 
 Usuario? usuarioAtual() => RustLib.instance.api.crateApiSessaoUsuarioAtual();
 
@@ -87,13 +84,6 @@ enum ErroDeAcesso {
   servidor,
 }
 
-enum EstadoDePresenca {
-  online,
-  ausente,
-  naoPerturbe,
-  offline,
-}
-
 class GrupoDeCanais {
   final String? categoria;
   final List<Canal> canais;
@@ -113,61 +103,6 @@ class GrupoDeCanais {
           runtimeType == other.runtimeType &&
           categoria == other.categoria &&
           canais == other.canais;
-}
-
-class PerfilDaPessoa {
-  final String nome;
-  final String usuario;
-  final String? pronomes;
-  final String? emojiDoRecado;
-  final String? recado;
-  final String? bio;
-  final EstadoDePresenca estado;
-  final String criadoEm;
-  final int amigosEmComum;
-  final int constelacoesEmComum;
-
-  const PerfilDaPessoa({
-    required this.nome,
-    required this.usuario,
-    this.pronomes,
-    this.emojiDoRecado,
-    this.recado,
-    this.bio,
-    required this.estado,
-    required this.criadoEm,
-    required this.amigosEmComum,
-    required this.constelacoesEmComum,
-  });
-
-  @override
-  int get hashCode =>
-      nome.hashCode ^
-      usuario.hashCode ^
-      pronomes.hashCode ^
-      emojiDoRecado.hashCode ^
-      recado.hashCode ^
-      bio.hashCode ^
-      estado.hashCode ^
-      criadoEm.hashCode ^
-      amigosEmComum.hashCode ^
-      constelacoesEmComum.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is PerfilDaPessoa &&
-          runtimeType == other.runtimeType &&
-          nome == other.nome &&
-          usuario == other.usuario &&
-          pronomes == other.pronomes &&
-          emojiDoRecado == other.emojiDoRecado &&
-          recado == other.recado &&
-          bio == other.bio &&
-          estado == other.estado &&
-          criadoEm == other.criadoEm &&
-          amigosEmComum == other.amigosEmComum &&
-          constelacoesEmComum == other.constelacoesEmComum;
 }
 
 class Usuario {

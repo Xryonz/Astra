@@ -1,6 +1,6 @@
 import 'package:astra_app/falha.dart';
 import 'package:astra_app/src/rust/api/membros.dart' show Membro;
-import 'package:astra_app/src/rust/api/sessao.dart' show EstadoDePresenca, PerfilDaPessoa;
+import 'package:astra_app/src/rust/api/perfil.dart' show EstadoDePresenca, PerfilDaPessoa;
 import 'package:astra_ui/astra_ui.dart';
 import 'package:flutter/widgets.dart';
 

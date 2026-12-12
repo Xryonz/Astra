@@ -1,3 +1,4 @@
+import 'package:astra_app/l10n/textos.dart';
 import 'package:astra_ui/astra_ui.dart';
 import 'package:flutter/widgets.dart';
 
@@ -16,7 +17,12 @@ class Coluna extends StatelessWidget {
       if (aoVoltar case final voltar?)
         Align(
           alignment: Alignment.centerLeft,
-          child: BotaoDeVoltar(destino: titulo, aoToque: voltar, autofoco: true),
+          child: BotaoDeVoltar(
+            destino: titulo,
+            rotulo: Textos.of(context).colunaVoltarPara(titulo),
+            aoToque: voltar,
+            autofoco: true,
+          ),
         )
       else
         Text(titulo, style: Tipos.rotulo),

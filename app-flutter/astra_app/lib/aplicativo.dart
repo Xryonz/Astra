@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:astra_app/ao_vivo.dart';
+import 'package:astra_app/l10n/textos.dart';
 import 'package:astra_app/src/rust/api/constelacoes.dart' as nucleo;
 import 'package:astra_app/src/rust/api/constelacoes.dart' show Constelacao;
 import 'package:astra_app/src/rust/api/membros.dart' as nucleo;
@@ -116,7 +117,9 @@ class _AplicativoState extends State<Aplicativo> {
 
   @override
   Widget build(BuildContext context) => WidgetsApp(
-    title: 'Astra',
+    onGenerateTitle: (context) => Textos.of(context).aplicativoTitulo,
+    localizationsDelegates: Textos.localizationsDelegates,
+    supportedLocales: Textos.supportedLocales,
     color: Cores.vazio,
     textStyle: Tipos.corpo,
     builder: (context, _) => ColoredBox(
@@ -124,7 +127,7 @@ class _AplicativoState extends State<Aplicativo> {
       child: ValueListenableBuilder<Acesso>(
         valueListenable: _acesso,
         builder: (context, acesso, _) => switch (acesso) {
-          Restaurando() => const Center(child: Text('Conectando…', style: Tipos.apoio)),
+          Restaurando() => Center(child: Text(Textos.of(context).aplicativoConectando, style: Tipos.apoio)),
           Fora() => TelaDeEntrada(entrar: _entrar),
           Dentro(:final usuario) => TelaInicial(
             usuario: usuario,

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:astra_app/conversa/erros_da_conversa.dart';
 import 'package:astra_app/conversa/linhas_do_dia.dart';
 import 'package:astra_app/falha.dart';
+import 'package:astra_app/l10n/textos.dart';
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, TipoDeAviso;
 import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, PaginaDeMensagens;
 import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso;
@@ -161,14 +162,21 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
     }
   }
 
-  void _abrirMenu(Mensagem mensagem, Offset posicao) => abrirMenuDeContexto(
-    context,
-    posicao: posicao,
-    itens: [
-      ItemDeMenu(rotulo: 'Editar', aoEscolher: () => _comecarEdicao(mensagem)),
-      ItemDeMenu(rotulo: 'Apagar', perigo: true, aoEscolher: () => unawaited(_confirmarExclusao(mensagem))),
-    ],
-  );
+  void _abrirMenu(Mensagem mensagem, Offset posicao) {
+    final textos = Textos.of(context);
+    abrirMenuDeContexto(
+      context,
+      posicao: posicao,
+      itens: [
+        ItemDeMenu(rotulo: textos.conversaEditar, aoEscolher: () => _comecarEdicao(mensagem)),
+        ItemDeMenu(
+          rotulo: textos.conversaApagar,
+          perigo: true,
+          aoEscolher: () => unawaited(_confirmarExclusao(mensagem)),
+        ),
+      ],
+    );
+  }
 
   void _comecarEdicao(Mensagem mensagem) {
     if (!mounted) return;
@@ -190,11 +198,13 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
 
   Future<void> _confirmarExclusao(Mensagem mensagem) async {
     if (!mounted) return;
+    final textos = Textos.of(context);
     final confirmou = await pedirConfirmacao(
       context,
-      titulo: 'Apagar mensagem',
-      texto: 'Ela some para todos e não pode ser desfeita.',
-      rotuloDeConfirmar: 'Apagar',
+      titulo: textos.conversaApagarTitulo,
+      texto: textos.conversaApagarTexto,
+      rotuloDeConfirmar: textos.conversaApagar,
+      rotuloDeCancelar: textos.conversaCancelar,
     );
     if (!confirmou || !mounted) return;
     setState(() => _erro = null);
@@ -203,12 +213,13 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
       if (mounted) _apagou(mensagem.id);
     } catch (erro) {
       if (mounted) {
-        setState(() => _erro = mensagemDoErroDeExclusao(erro is ErroDeAcesso ? erro : ErroDeAcesso.servidor));
+        setState(() => _erro = mensagemDoErroDeExclusao(textos, erro is ErroDeAcesso ? erro : ErroDeAcesso.servidor));
       }
     }
   }
 
   Future<void> _enviar() async {
+    final textos = Textos.of(context);
     final editando = _editando;
     setState(() {
       _enviando = true;
@@ -232,15 +243,18 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
         if (continua) _escrever(_rascunhoSalvo);
       }
     } catch (erro) {
-      if (mounted) setState(() => _erro = mensagemDoErroDeEnvio(erro is ErroDeAcesso ? erro : ErroDeAcesso.servidor));
+      if (mounted) {
+        setState(() => _erro = mensagemDoErroDeEnvio(textos, erro is ErroDeAcesso ? erro : ErroDeAcesso.servidor));
+      }
     } finally {
       if (mounted) setState(() => _enviando = false);
     }
   }
 
   Widget _conteudo(AsyncSnapshot<PaginaDeMensagens> resultado) {
+    final textos = Textos.of(context);
     if (resultado.connectionState != ConnectionState.done) {
-      return const Text('Carregando mensagens…', style: Tipos.apoio);
+      return Text(textos.conversaCarregando, style: Tipos.apoio);
     }
     if (resultado.error case final erro?) {
       return Align(
@@ -273,6 +287,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
         hora: hora,
         texto: m.conteudo,
         editada: m.editada,
+        rotuloDeEditada: textos.conversaEditada,
         aoAbrirMenu: m.autorId == widget.meuId ? (posicao) => _abrirMenu(m, posicao) : null,
       ),
     );
@@ -283,10 +298,10 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
     ].where(visivel).map(ajustada).toList();
     final aoFim = porHora(_pendentes).where(visivel).map(ajustada).toList();
     final hoje = DateTime.now();
-    final base = linhasPorDia(principal, hoje, cartao);
-    final fim = linhasPorDia(aoFim, hoje, cartao, base.dia);
+    final base = linhasPorDia(textos, principal, hoje, cartao);
+    final fim = linhasPorDia(textos, aoFim, hoje, cartao, base.dia);
     if (base.linhas.isEmpty && fim.linhas.isEmpty) {
-      return const Text('Esta conversa ainda não tem mensagens.', style: Tipos.apoio);
+      return Text(textos.conversaVazia, style: Tipos.apoio);
     }
     final Widget? topo = switch (_erroAntes) {
       final erro? => Align(
@@ -302,7 +317,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
           ),
         ),
       ),
-      _ when _carregandoAntes => const Text('Carregando mensagens anteriores…', style: Tipos.apoio),
+      _ when _carregandoAntes => Text(textos.conversaCarregandoAnteriores, style: Tipos.apoio),
       _ => null,
     };
     final historia = [...base.linhas.reversed, ?topo];
@@ -337,35 +352,44 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text('# ${widget.nome}', style: Tipos.rotulo, maxLines: 1, overflow: TextOverflow.ellipsis),
-      const SizedBox(height: Espacos.rodapeDoDialogo),
-      Expanded(
-        child: Cartao(
-          raio: Raios.listaDeMensagens,
-          child: FutureBuilder<PaginaDeMensagens>(
-            future: widget.mensagens,
-            builder: (context, resultado) => _conteudo(resultado),
+  Widget build(BuildContext context) {
+    final textos = Textos.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('# ${widget.nome}', style: Tipos.rotulo, maxLines: 1, overflow: TextOverflow.ellipsis),
+        const SizedBox(height: Espacos.rodapeDoDialogo),
+        Expanded(
+          child: Cartao(
+            raio: Raios.listaDeMensagens,
+            child: FutureBuilder<PaginaDeMensagens>(
+              future: widget.mensagens,
+              builder: (context, resultado) => _conteudo(resultado),
+            ),
           ),
         ),
-      ),
-      const SizedBox(height: Espacos.rodapeDoDialogo),
-      if (_erro case final erro?) ...[
-        Semantics(
-          liveRegion: true,
-          child: Text(erro, style: Tipos.rotulo.copyWith(color: Cores.danger)),
-        ),
         const SizedBox(height: Espacos.rodapeDoDialogo),
+        if (_erro case final erro?) ...[
+          Semantics(
+            liveRegion: true,
+            child: Text(erro, style: Tipos.rotulo.copyWith(color: Cores.danger)),
+          ),
+          const SizedBox(height: Espacos.rodapeDoDialogo),
+        ],
+        CaixaDeMensagem(
+          dica: textos.conversaDica(widget.nome),
+          rotuloDeEnviar: textos.conversaEnviar,
+          rotuloDeSalvar: textos.conversaSalvar,
+          rotuloDaEdicao: textos.conversaEditando,
+          rotuloDeCancelar: textos.conversaCancelar,
+          rotuloDoContador: (restante) =>
+              restante < 0 ? textos.conversaExcede(-restante) : textos.conversaRestam(restante),
+          controle: _texto,
+          aoEnviar: _enviando ? null : _enviar,
+          autofoco: true,
+          aoCancelar: _editando == null ? null : _cancelarEdicao,
+        ),
       ],
-      CaixaDeMensagem(
-        dica: 'Escreva em #${widget.nome}…',
-        controle: _texto,
-        aoEnviar: _enviando ? null : _enviar,
-        autofoco: true,
-        aoCancelar: _editando == null ? null : _cancelarEdicao,
-      ),
-    ],
-  );
+    );
+  }
 }

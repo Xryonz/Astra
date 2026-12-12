@@ -15,6 +15,11 @@ class CaixaDeMensagem extends StatefulWidget {
     required this.dica,
     required this.controle,
     required this.aoEnviar,
+    required this.rotuloDeEnviar,
+    required this.rotuloDeSalvar,
+    required this.rotuloDaEdicao,
+    required this.rotuloDeCancelar,
+    required this.rotuloDoContador,
     this.autofoco = false,
     this.aoCancelar,
   });
@@ -22,6 +27,11 @@ class CaixaDeMensagem extends StatefulWidget {
   final String dica;
   final TextEditingController controle;
   final VoidCallback? aoEnviar;
+  final String rotuloDeEnviar;
+  final String rotuloDeSalvar;
+  final String rotuloDaEdicao;
+  final String rotuloDeCancelar;
+  final String Function(int restante) rotuloDoContador;
   final bool autofoco;
   final VoidCallback? aoCancelar;
 
@@ -128,7 +138,7 @@ class _CaixaDeMensagemState extends State<CaixaDeMensagem> {
             children: [
               if (tamanho > _contadorAPartirDe) ...[
                 Semantics(
-                  label: restante < 0 ? 'Excede o limite em ${-restante} caracteres' : 'Restam $restante caracteres',
+                  label: widget.rotuloDoContador(restante),
                   excludeSemantics: true,
                   child: Text(
                     '$restante',
@@ -137,7 +147,10 @@ class _CaixaDeMensagemState extends State<CaixaDeMensagem> {
                 ),
                 const SizedBox(height: Espacos.rodapeDoDialogo),
               ],
-              Botao(texto: cancelar == null ? 'Enviar' : 'Salvar', aoToque: _podeEnviar ? _enviar : null),
+              Botao(
+                texto: cancelar == null ? widget.rotuloDeEnviar : widget.rotuloDeSalvar,
+                aoToque: _podeEnviar ? _enviar : null,
+              ),
             ],
           ),
         ],
@@ -146,7 +159,11 @@ class _CaixaDeMensagemState extends State<CaixaDeMensagem> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _FaixaDeEdicao(aoCancelar: cancelar),
+          _FaixaDeEdicao(
+            rotulo: widget.rotuloDaEdicao,
+            rotuloDeCancelar: widget.rotuloDeCancelar,
+            aoCancelar: cancelar,
+          ),
           caixa,
         ],
       );
@@ -155,8 +172,10 @@ class _CaixaDeMensagemState extends State<CaixaDeMensagem> {
 }
 
 class _FaixaDeEdicao extends StatelessWidget {
-  const _FaixaDeEdicao({required this.aoCancelar});
+  const _FaixaDeEdicao({required this.rotulo, required this.rotuloDeCancelar, required this.aoCancelar});
 
+  final String rotulo;
+  final String rotuloDeCancelar;
   final VoidCallback? aoCancelar;
 
   @override
@@ -179,10 +198,10 @@ class _FaixaDeEdicao extends StatelessWidget {
               Expanded(
                 child: Semantics(
                   liveRegion: true,
-                  child: const Text('Editando mensagem', style: Tipos.rotulo),
+                  child: Text(rotulo, style: Tipos.rotulo),
                 ),
               ),
-              Botao(texto: 'Cancelar', aoToque: aoCancelar, variante: VarianteDeBotao.secundario),
+              Botao(texto: rotuloDeCancelar, aoToque: aoCancelar, variante: VarianteDeBotao.secundario),
             ],
           ),
         ),

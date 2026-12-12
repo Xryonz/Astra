@@ -159,15 +159,22 @@ class BotaoIcone extends StatelessWidget {
 }
 
 class BotaoDeVoltar extends StatelessWidget {
-  const BotaoDeVoltar({super.key, required this.destino, required this.aoToque, this.autofoco = false});
+  const BotaoDeVoltar({
+    super.key,
+    required this.destino,
+    required this.rotulo,
+    required this.aoToque,
+    this.autofoco = false,
+  });
 
   final String destino;
+  final String rotulo;
   final VoidCallback aoToque;
   final bool autofoco;
 
   @override
   Widget build(BuildContext context) => _Alvo(
-    rotulo: 'Voltar para $destino',
+    rotulo: rotulo,
     aoToque: aoToque,
     forma: Raios.padrao,
     autofoco: autofoco,

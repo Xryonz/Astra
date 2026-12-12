@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:astra_app/falha.dart';
+import 'package:astra_app/l10n/textos.dart';
 import 'package:astra_app/perfil.dart';
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show PresencaAoVivo, TipoDePresenca;
 import 'package:astra_app/src/rust/api/membros.dart' show GrupoDeMembros, Membro;
@@ -115,17 +116,18 @@ class _ColunaDeMembrosState extends State<ColunaDeMembros> {
 
   @override
   Widget build(BuildContext context) {
+    final textos = Textos.of(context);
     if (_erro case final erro?) {
       return Falha(erro: erro, tentarDeNovo: () => setState(_ler));
     }
     final grupos = _grupos;
-    if (grupos == null) return const Text('Carregando membros…', style: Tipos.apoio);
+    if (grupos == null) return Text(textos.membrosCarregando, style: Tipos.apoio);
     if (_aberto case final aberto?) {
       return Focus(
         canRequestFocus: false,
         onKeyEvent: _aoTeclar,
         child: Coluna(
-          titulo: 'Membros',
+          titulo: textos.membrosTitulo,
           aoVoltar: _fechar,
           filhos: [
             PerfilDoMembro(membro: aberto, carregar: () => widget.carregarPerfil(aberto.id)),
@@ -134,7 +136,7 @@ class _ColunaDeMembrosState extends State<ColunaDeMembros> {
       );
     }
     return Coluna(
-      titulo: 'Membros',
+      titulo: textos.membrosTitulo,
       filhos: [
         for (final (posicao, grupo) in grupos.indexed) ...[
           if (posicao > 0) const SizedBox(height: Espacos.respiroDoDialogo),
@@ -160,30 +162,33 @@ class _LinhaDeMembro extends StatelessWidget {
   final bool autofoco;
 
   @override
-  Widget build(BuildContext context) => ItemDeLista(
-    compacto: true,
-    autofoco: autofoco,
-    aoToque: aoAbrir,
-    child: Semantics(
-      label: '${membro.nome}, ${membro.online ? 'online' : 'offline'}',
-      excludeSemantics: true,
-      child: Row(
-        children: [
-          Opacity(
-            opacity: membro.online ? 1 : Medidas.opacidadeDoOffline,
-            child: AvatarDeInicial(nome: membro.nome),
-          ),
-          const SizedBox(width: Espacos.rodapeDoDialogo),
-          Expanded(
-            child: Text(
-              membro.nome,
-              style: membro.online ? Tipos.corpo : Tipos.corpo.copyWith(color: Cores.text3),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+  Widget build(BuildContext context) {
+    final textos = Textos.of(context);
+    return ItemDeLista(
+      compacto: true,
+      autofoco: autofoco,
+      aoToque: aoAbrir,
+      child: Semantics(
+        label: membro.online ? textos.membrosRotuloOnline(membro.nome) : textos.membrosRotuloOffline(membro.nome),
+        excludeSemantics: true,
+        child: Row(
+          children: [
+            Opacity(
+              opacity: membro.online ? 1 : Medidas.opacidadeDoOffline,
+              child: AvatarDeInicial(nome: membro.nome),
             ),
-          ),
-        ],
+            const SizedBox(width: Espacos.rodapeDoDialogo),
+            Expanded(
+              child: Text(
+                membro.nome,
+                style: membro.online ? Tipos.corpo : Tipos.corpo.copyWith(color: Cores.text3),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

@@ -1,15 +1,16 @@
+import 'package:astra_app/l10n/textos.dart';
 import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso;
 import 'package:astra_ui/astra_ui.dart';
 import 'package:flutter/widgets.dart';
 
 const _larguraDoFormulario = 320.0;
 
-String mensagemDoErro(ErroDeAcesso erro) => switch (erro) {
-  ErroDeAcesso.dadosInvalidos => 'O e-mail informado não é válido. Confira e tente de novo.',
-  ErroDeAcesso.credenciais => 'E-mail ou senha incorretos. Confira os dados e tente de novo.',
-  ErroDeAcesso.muitasTentativas => 'Muitas tentativas seguidas. Aguarde 15 minutos e tente de novo.',
-  ErroDeAcesso.semConexao => 'Não foi possível alcançar o servidor. Confira a conexão e tente de novo.',
-  ErroDeAcesso.servidor => 'O servidor não respondeu como esperado. Tente de novo em instantes.',
+String mensagemDoErro(Textos textos, ErroDeAcesso erro) => switch (erro) {
+  ErroDeAcesso.dadosInvalidos => textos.entradaErroDadosInvalidos,
+  ErroDeAcesso.credenciais => textos.entradaErroCredenciais,
+  ErroDeAcesso.muitasTentativas => textos.entradaErroMuitasTentativas,
+  ErroDeAcesso.semConexao => textos.entradaErroSemConexao,
+  ErroDeAcesso.servidor => textos.entradaErroServidor,
 };
 
 class TelaDeEntrada extends StatefulWidget {
@@ -25,7 +26,7 @@ class _TelaDeEntradaState extends State<TelaDeEntrada> {
   final _email = TextEditingController();
   final _senha = TextEditingController();
   var _enviando = false;
-  String? _erro;
+  ErroDeAcesso? _erro;
 
   bool get _podeEnviar => !_enviando && _email.text.trim().isNotEmpty && _senha.text.isNotEmpty;
 
@@ -45,42 +46,54 @@ class _TelaDeEntradaState extends State<TelaDeEntrada> {
     try {
       await widget.entrar(email: _email.text.trim(), senha: _senha.text);
     } on ErroDeAcesso catch (erro) {
-      if (mounted) setState(() => _erro = mensagemDoErro(erro));
+      if (mounted) setState(() => _erro = erro);
     } on Exception {
-      if (mounted) setState(() => _erro = mensagemDoErro(ErroDeAcesso.servidor));
+      if (mounted) setState(() => _erro = ErroDeAcesso.servidor);
     } finally {
       if (mounted) setState(() => _enviando = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: SizedBox(
-      width: _larguraDoFormulario,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Campo(
-            rotulo: 'E-mail',
-            controle: _email,
-            autofoco: true,
-            aoMudar: (_) => setState(() {}),
-            aoEnviar: () => FocusScope.of(context).nextFocus(),
-          ),
-          const SizedBox(height: Espacos.respiroDoDialogo),
-          Campo(rotulo: 'Senha', controle: _senha, senha: true, aoMudar: (_) => setState(() {}), aoEnviar: _enviar),
-          if (_erro case final erro?) ...[
-            const SizedBox(height: Espacos.rodapeDoDialogo),
-            Semantics(
-              liveRegion: true,
-              child: Text(erro, style: Tipos.rotulo.copyWith(color: Cores.danger)),
+  Widget build(BuildContext context) {
+    final textos = Textos.of(context);
+    return Center(
+      child: SizedBox(
+        width: _larguraDoFormulario,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Campo(
+              rotulo: textos.entradaEmail,
+              controle: _email,
+              autofoco: true,
+              aoMudar: (_) => setState(() {}),
+              aoEnviar: () => FocusScope.of(context).nextFocus(),
+            ),
+            const SizedBox(height: Espacos.respiroDoDialogo),
+            Campo(
+              rotulo: textos.entradaSenha,
+              controle: _senha,
+              senha: true,
+              aoMudar: (_) => setState(() {}),
+              aoEnviar: _enviar,
+            ),
+            if (_erro case final erro?) ...[
+              const SizedBox(height: Espacos.rodapeDoDialogo),
+              Semantics(
+                liveRegion: true,
+                child: Text(mensagemDoErro(textos, erro), style: Tipos.rotulo.copyWith(color: Cores.danger)),
+              ),
+            ],
+            const SizedBox(height: Espacos.respiroDoDialogo),
+            Botao(
+              texto: _enviando ? textos.entradaEntrando : textos.entradaEntrar,
+              aoToque: _podeEnviar ? _enviar : null,
             ),
           ],
-          const SizedBox(height: Espacos.respiroDoDialogo),
-          Botao(texto: _enviando ? 'Entrando…' : 'Entrar', aoToque: _podeEnviar ? _enviar : null),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

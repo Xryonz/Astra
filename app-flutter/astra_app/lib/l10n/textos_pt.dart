@@ -1,0 +1,260 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'textos.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Portuguese (`pt`).
+class TextosPt extends Textos {
+  TextosPt([String locale = 'pt']) : super(locale);
+
+  @override
+  String get aplicativoTitulo => 'Astra';
+
+  @override
+  String get aplicativoConectando => 'Conectando…';
+
+  @override
+  String get entradaEmail => 'E-mail';
+
+  @override
+  String get entradaSenha => 'Senha';
+
+  @override
+  String get entradaEntrar => 'Entrar';
+
+  @override
+  String get entradaEntrando => 'Entrando…';
+
+  @override
+  String get entradaErroDadosInvalidos => 'O e-mail informado não é válido. Confira e tente de novo.';
+
+  @override
+  String get entradaErroCredenciais => 'E-mail ou senha incorretos. Confira os dados e tente de novo.';
+
+  @override
+  String get entradaErroMuitasTentativas => 'Muitas tentativas seguidas. Aguarde 15 minutos e tente de novo.';
+
+  @override
+  String get entradaErroSemConexao => 'Não foi possível alcançar o servidor. Confira a conexão e tente de novo.';
+
+  @override
+  String get entradaErroServidor => 'O servidor não respondeu como esperado. Tente de novo em instantes.';
+
+  @override
+  String get falhaTentarDeNovo => 'Tentar de novo';
+
+  @override
+  String get telaInicialDicaMembros => 'Toque de novo para ver os membros';
+
+  @override
+  String get telaInicialDicaCanais => 'Toque de novo para ver os canais';
+
+  @override
+  String get telaInicialCarregando => 'Carregando constelações…';
+
+  @override
+  String get telaInicialVazia => 'Você ainda não participa de nenhuma constelação.';
+
+  @override
+  String barraMembros(int membros, int online) {
+    String _temp0 = intl.Intl.pluralLogic(
+      membros,
+      locale: localeName,
+      other: '$membros membros',
+      one: '1 membro',
+    );
+    return '$_temp0 · $online online';
+  }
+
+  @override
+  String barraConectadoComo(String nome) {
+    return 'Conectado como $nome';
+  }
+
+  @override
+  String get barraConectado => 'Conectado';
+
+  @override
+  String get barraSair => 'Sair';
+
+  @override
+  String get canaisTitulo => 'Canais';
+
+  @override
+  String get canaisVazio => 'Esta constelação ainda não tem canais.';
+
+  @override
+  String canaisRotuloDeVoz(String nome) {
+    return 'Canal de voz $nome';
+  }
+
+  @override
+  String canaisRotuloDeTexto(String nome) {
+    return 'Canal de texto $nome';
+  }
+
+  @override
+  String canaisItemDeVoz(String nome) {
+    return 'voz · $nome';
+  }
+
+  @override
+  String get membrosTitulo => 'Membros';
+
+  @override
+  String get membrosCarregando => 'Carregando membros…';
+
+  @override
+  String membrosRotuloOnline(String nome) {
+    return '$nome, online';
+  }
+
+  @override
+  String membrosRotuloOffline(String nome) {
+    return '$nome, offline';
+  }
+
+  @override
+  String colunaVoltarPara(String destino) {
+    return 'Voltar para $destino';
+  }
+
+  @override
+  String get presencaOnline => 'online';
+
+  @override
+  String get presencaAusente => 'ausente';
+
+  @override
+  String get presencaNaoPerturbe => 'não perturbe';
+
+  @override
+  String get presencaOffline => 'offline';
+
+  @override
+  String get perfilCarregando => 'Carregando perfil…';
+
+  @override
+  String get perfilCargos => 'Cargos';
+
+  @override
+  String perfilAmigosEmComum(int quantidade) {
+    String _temp0 = intl.Intl.pluralLogic(
+      quantidade,
+      locale: localeName,
+      other: '$quantidade amigos em comum',
+      one: '1 amigo em comum',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String perfilConstelacoesEmComum(int quantidade) {
+    String _temp0 = intl.Intl.pluralLogic(
+      quantidade,
+      locale: localeName,
+      other: '$quantidade constelações em comum',
+      one: '1 constelação em comum',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String perfilDesde(DateTime data) {
+    final intl.DateFormat dataDateFormat = intl.DateFormat('MMMM \'de\' y', localeName);
+    final String dataString = dataDateFormat.format(data);
+
+    return 'nas estrelas desde $dataString';
+  }
+
+  @override
+  String get conversaEditar => 'Editar';
+
+  @override
+  String get conversaApagar => 'Apagar';
+
+  @override
+  String get conversaApagarTitulo => 'Apagar mensagem';
+
+  @override
+  String get conversaApagarTexto => 'Ela some para todos e não pode ser desfeita.';
+
+  @override
+  String get conversaCarregando => 'Carregando mensagens…';
+
+  @override
+  String get conversaCarregandoAnteriores => 'Carregando mensagens anteriores…';
+
+  @override
+  String get conversaVazia => 'Esta conversa ainda não tem mensagens.';
+
+  @override
+  String conversaDica(String nome) {
+    return 'Escreva em #$nome…';
+  }
+
+  @override
+  String get conversaEnviar => 'Enviar';
+
+  @override
+  String get conversaSalvar => 'Salvar';
+
+  @override
+  String get conversaEditando => 'Editando mensagem';
+
+  @override
+  String get conversaCancelar => 'Cancelar';
+
+  @override
+  String get conversaEditada => 'editada';
+
+  @override
+  String conversaRestam(int quantidade) {
+    return 'Restam $quantidade caracteres';
+  }
+
+  @override
+  String conversaExcede(int quantidade) {
+    return 'Excede o limite em $quantidade caracteres';
+  }
+
+  @override
+  String get conversaHoje => 'hoje';
+
+  @override
+  String get conversaOntem => 'ontem';
+
+  @override
+  String conversaDia(DateTime dia) {
+    final intl.DateFormat diaDateFormat = intl.DateFormat('d \'de\' MMMM', localeName);
+    final String diaString = diaDateFormat.format(dia);
+
+    return '$diaString';
+  }
+
+  @override
+  String conversaDiaComAno(DateTime dia) {
+    final intl.DateFormat diaDateFormat = intl.DateFormat('d \'de\' MMMM \'de\' y', localeName);
+    final String diaString = diaDateFormat.format(dia);
+
+    return '$diaString';
+  }
+
+  @override
+  String get conversaErroEnvioDadosInvalidos =>
+      'A mensagem está vazia ou passa de 4000 caracteres. Ajuste o texto e tente de novo.';
+
+  @override
+  String get conversaErroEnvioSessao => 'A sessão terminou. Entre de novo para enviar mensagens.';
+
+  @override
+  String get conversaErroEnvioMuitas => 'Muitas mensagens seguidas. Aguarde alguns segundos e tente de novo.';
+
+  @override
+  String get conversaErroExclusaoSessao => 'A sessão terminou. Entre de novo para apagar mensagens.';
+
+  @override
+  String get conversaErroExclusaoMuitas => 'Muitas ações seguidas. Aguarde alguns segundos e tente de novo.';
+}

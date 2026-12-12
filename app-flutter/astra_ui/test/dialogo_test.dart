@@ -39,6 +39,7 @@ class Pedido {
       titulo: 'Apagar mensagem',
       texto: texto,
       rotuloDeConfirmar: 'Apagar',
+      rotuloDeCancelar: 'Cancelar',
     ).then((valor) => resposta = valor);
   }
 
@@ -262,6 +263,7 @@ void main() {
           titulo: 'Apagar mensagem',
           texto: 't',
           rotuloDeConfirmar: 'Apagar',
+          rotuloDeCancelar: 'Cancelar',
         ).then((_) => respostas++),
       );
       await tester.pump();
@@ -356,6 +358,7 @@ void main() {
           titulo: 'Apagar mensagem',
           texto: 't',
           rotuloDeConfirmar: 'Apagar',
+          rotuloDeCancelar: 'Cancelar',
         ).then((_) => respostas++),
       );
       await tester.pump(Duracoes.entradaDoDialogo * 2);

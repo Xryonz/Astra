@@ -22,6 +22,28 @@ Widget app(Widget filho) => Directionality(
   ),
 );
 
+String contadorDeTeste(int restante) =>
+    restante < 0 ? 'Excede o limite em ${-restante} caracteres' : 'Restam $restante caracteres';
+
+CaixaDeMensagem caixaDeMensagem({
+  required String dica,
+  required TextEditingController controle,
+  required VoidCallback? aoEnviar,
+  bool autofoco = false,
+  VoidCallback? aoCancelar,
+}) => CaixaDeMensagem(
+  dica: dica,
+  controle: controle,
+  aoEnviar: aoEnviar,
+  rotuloDeEnviar: 'Enviar',
+  rotuloDeSalvar: 'Salvar',
+  rotuloDaEdicao: 'Editando mensagem',
+  rotuloDeCancelar: 'Cancelar',
+  rotuloDoContador: contadorDeTeste,
+  autofoco: autofoco,
+  aoCancelar: aoCancelar,
+);
+
 Future<void> abrir(
   WidgetTester tester,
   TextEditingController controle, {
@@ -30,7 +52,7 @@ Future<void> abrir(
 }) async {
   await tester.pumpWidget(
     app(
-      CaixaDeMensagem(dica: 'Escreva em #geral…', controle: controle, aoEnviar: desligada ? null : (aoEnviar ?? () {})),
+      caixaDeMensagem(dica: 'Escreva em #geral…', controle: controle, aoEnviar: desligada ? null : (aoEnviar ?? () {})),
     ),
   );
   await tester.tap(find.byType(EditableText));
@@ -247,7 +269,7 @@ void main() {
     testWidgets('uma dica comprida fica numa linha só e não engorda a caixa', (tester) async {
       await tester.pumpWidget(
         app(
-          CaixaDeMensagem(
+          caixaDeMensagem(
             dica:
                 'Escreva em #um canal com um nome que não cabe em quatrocentos pontos de largura nem em dois mil ${'x' * 200}',
             controle: TextEditingController(),
@@ -269,7 +291,7 @@ void main() {
     });
 
     testWidgets('o campo é um cartão de 16 dp, sem borda em repouso, com um anel de 2 dp por cima', (tester) async {
-      await tester.pumpWidget(app(CaixaDeMensagem(dica: 'x', controle: TextEditingController(), aoEnviar: () {})));
+      await tester.pumpWidget(app(caixaDeMensagem(dica: 'x', controle: TextEditingController(), aoEnviar: () {})));
 
       final fundo = fundoDoCampo(tester).decoration as BoxDecoration;
       final anel = anelDoCampo(tester).decoration as BoxDecoration;
@@ -282,7 +304,7 @@ void main() {
     });
 
     testWidgets('o anel acende no destaque em 120 ms, com a curva de saída suave', (tester) async {
-      await tester.pumpWidget(app(CaixaDeMensagem(dica: 'x', controle: TextEditingController(), aoEnviar: () {})));
+      await tester.pumpWidget(app(caixaDeMensagem(dica: 'x', controle: TextEditingController(), aoEnviar: () {})));
 
       await tester.tap(find.byType(EditableText));
       await tester.pump();
@@ -298,7 +320,7 @@ void main() {
         app(
           MediaQuery(
             data: const MediaQueryData(disableAnimations: true),
-            child: CaixaDeMensagem(dica: 'x', controle: TextEditingController(), aoEnviar: () {}),
+            child: caixaDeMensagem(dica: 'x', controle: TextEditingController(), aoEnviar: () {}),
           ),
         ),
       );
@@ -317,7 +339,7 @@ void main() {
         app(
           Column(
             children: [
-              CaixaDeMensagem(dica: 'x', controle: controle, aoEnviar: () {}),
+              caixaDeMensagem(dica: 'x', controle: controle, aoEnviar: () {}),
               Focus(focusNode: outro, child: const SizedBox(height: 10)),
             ],
           ),
@@ -377,7 +399,7 @@ void main() {
       VoidCallback? aoCancelar,
       VoidCallback? aoEnviar,
     }) => app(
-      CaixaDeMensagem(
+      caixaDeMensagem(
         dica: 'Escreva em #geral…',
         controle: controle,
         aoEnviar: aoEnviar ?? () {},
@@ -407,7 +429,7 @@ void main() {
           Column(
             children: [
               Focus(focusNode: outro, autofocus: true, child: const SizedBox(height: 10)),
-              CaixaDeMensagem(dica: 'Escreva…', controle: TextEditingController(), aoEnviar: () {}, autofoco: true),
+              caixaDeMensagem(dica: 'Escreva…', controle: TextEditingController(), aoEnviar: () {}, autofoco: true),
             ],
           ),
         ),
@@ -434,7 +456,7 @@ void main() {
               if (evento is KeyDownEvent && evento.logicalKey == LogicalKeyboardKey.escape) escVistoPorFora++;
               return KeyEventResult.handled;
             },
-            child: CaixaDeMensagem(
+            child: caixaDeMensagem(
               dica: 'Escreva…',
               controle: TextEditingController(text: 'olá'),
               aoEnviar: () {},
@@ -533,7 +555,7 @@ void main() {
         Column(
           children: [
             Focus(focusNode: outro, child: const SizedBox(height: 10)),
-            CaixaDeMensagem(dica: 'Escreva…', controle: controle, aoEnviar: () {}, aoCancelar: aoCancelar),
+            caixaDeMensagem(dica: 'Escreva…', controle: controle, aoEnviar: () {}, aoCancelar: aoCancelar),
           ],
         ),
       );
@@ -561,7 +583,7 @@ void main() {
         Column(
           children: [
             Focus(focusNode: outro, child: const SizedBox(height: 10)),
-            CaixaDeMensagem(dica: 'Escreva…', controle: controle, aoEnviar: () {}, aoCancelar: () {}),
+            caixaDeMensagem(dica: 'Escreva…', controle: controle, aoEnviar: () {}, aoCancelar: () {}),
           ],
         ),
       );
@@ -578,7 +600,7 @@ void main() {
 
   group('faixa de edição, forma e movimento', () {
     Widget cena(TextEditingController controle, {VoidCallback? aoCancelar, bool reduzir = false}) {
-      final caixa = CaixaDeMensagem(dica: 'Escreva…', controle: controle, aoEnviar: () {}, aoCancelar: aoCancelar);
+      final caixa = caixaDeMensagem(dica: 'Escreva…', controle: controle, aoEnviar: () {}, aoCancelar: aoCancelar);
       return app(reduzir ? MediaQuery(data: const MediaQueryData(disableAnimations: true), child: caixa) : caixa);
     }
 

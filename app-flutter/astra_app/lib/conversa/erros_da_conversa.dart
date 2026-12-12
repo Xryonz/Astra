@@ -1,16 +1,17 @@
+import 'package:astra_app/l10n/textos.dart';
 import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso;
 import 'package:astra_app/tela_de_entrada.dart' show mensagemDoErro;
 
-String mensagemDoErroDeEnvio(ErroDeAcesso erro) => switch (erro) {
-  ErroDeAcesso.dadosInvalidos => 'A mensagem está vazia ou passa de 4000 caracteres. Ajuste o texto e tente de novo.',
-  ErroDeAcesso.credenciais => 'A sessão terminou. Entre de novo para enviar mensagens.',
-  ErroDeAcesso.muitasTentativas => 'Muitas mensagens seguidas. Aguarde alguns segundos e tente de novo.',
-  ErroDeAcesso.semConexao || ErroDeAcesso.servidor => mensagemDoErro(erro),
+String mensagemDoErroDeEnvio(Textos textos, ErroDeAcesso erro) => switch (erro) {
+  ErroDeAcesso.dadosInvalidos => textos.conversaErroEnvioDadosInvalidos,
+  ErroDeAcesso.credenciais => textos.conversaErroEnvioSessao,
+  ErroDeAcesso.muitasTentativas => textos.conversaErroEnvioMuitas,
+  ErroDeAcesso.semConexao || ErroDeAcesso.servidor => mensagemDoErro(textos, erro),
 };
 
-String mensagemDoErroDeExclusao(ErroDeAcesso erro) => switch (erro) {
-  ErroDeAcesso.credenciais => 'A sessão terminou. Entre de novo para apagar mensagens.',
-  ErroDeAcesso.muitasTentativas => 'Muitas ações seguidas. Aguarde alguns segundos e tente de novo.',
-  ErroDeAcesso.semConexao => mensagemDoErro(erro),
-  ErroDeAcesso.dadosInvalidos || ErroDeAcesso.servidor => mensagemDoErro(ErroDeAcesso.servidor),
+String mensagemDoErroDeExclusao(Textos textos, ErroDeAcesso erro) => switch (erro) {
+  ErroDeAcesso.credenciais => textos.conversaErroExclusaoSessao,
+  ErroDeAcesso.muitasTentativas => textos.conversaErroExclusaoMuitas,
+  ErroDeAcesso.semConexao => mensagemDoErro(textos, erro),
+  ErroDeAcesso.dadosInvalidos || ErroDeAcesso.servidor => mensagemDoErro(textos, ErroDeAcesso.servidor),
 };

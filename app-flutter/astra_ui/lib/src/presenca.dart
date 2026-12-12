@@ -2,16 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import 'tokens.dart';
 
-enum Presenca {
-  online('online'),
-  ausente('ausente'),
-  naoPerturbe('não perturbe'),
-  offline('offline');
-
-  const Presenca(this.rotulo);
-
-  final String rotulo;
-}
+enum Presenca { online, ausente, naoPerturbe, offline }
 
 const _recuoDaMordida = 0.35;
 const _raioDaMordida = 0.9;
@@ -20,13 +11,14 @@ const _alturaDoTraco = 0.3;
 const _espessuraDoAnel = 0.3;
 
 class SinalDePresenca extends StatelessWidget {
-  const SinalDePresenca({super.key, required this.presenca});
+  const SinalDePresenca({super.key, required this.presenca, required this.rotulo});
 
   final Presenca presenca;
+  final String rotulo;
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: presenca.rotulo,
+    label: rotulo,
     child: CustomPaint(size: const Size.square(Medidas.sinalDePresenca), painter: _Pintor(presenca)),
   );
 }

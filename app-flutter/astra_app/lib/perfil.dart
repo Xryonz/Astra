@@ -1,23 +1,10 @@
 import 'package:astra_app/falha.dart';
+import 'package:astra_app/l10n/textos.dart';
 import 'package:astra_app/src/rust/api/membros.dart' show Membro;
 import 'package:astra_app/src/rust/api/perfil.dart' show EstadoDePresenca, PerfilDaPessoa;
 import 'package:astra_ui/astra_ui.dart';
 import 'package:flutter/widgets.dart';
 
-const _meses = [
-  'janeiro',
-  'fevereiro',
-  'março',
-  'abril',
-  'maio',
-  'junho',
-  'julho',
-  'agosto',
-  'setembro',
-  'outubro',
-  'novembro',
-  'dezembro',
-];
 const _linhasDaBio = 3;
 
 Presenca _presenca(EstadoDePresenca estado) => switch (estado) {
@@ -27,17 +14,24 @@ Presenca _presenca(EstadoDePresenca estado) => switch (estado) {
   EstadoDePresenca.offline => Presenca.offline,
 };
 
-String? _desde(String criadoEm) {
+String _rotuloDaPresenca(Textos textos, EstadoDePresenca estado) => switch (estado) {
+  EstadoDePresenca.online => textos.presencaOnline,
+  EstadoDePresenca.ausente => textos.presencaAusente,
+  EstadoDePresenca.naoPerturbe => textos.presencaNaoPerturbe,
+  EstadoDePresenca.offline => textos.presencaOffline,
+};
+
+String? _desde(Textos textos, String criadoEm) {
   final data = DateTime.tryParse(criadoEm)?.toLocal();
-  return data == null ? null : '${_meses[data.month - 1]} de ${data.year}';
+  return data == null ? null : textos.perfilDesde(data);
 }
 
-String? _vinculos(PerfilDaPessoa perfil) {
+String? _vinculos(Textos textos, PerfilDaPessoa perfil) {
   final amigos = perfil.amigosEmComum;
   final constelacoes = perfil.constelacoesEmComum;
   final partes = [
-    if (amigos > 0) amigos == 1 ? '1 amigo em comum' : '$amigos amigos em comum',
-    if (constelacoes > 0) constelacoes == 1 ? '1 constelação em comum' : '$constelacoes constelações em comum',
+    if (amigos > 0) textos.perfilAmigosEmComum(amigos),
+    if (constelacoes > 0) textos.perfilConstelacoesEmComum(constelacoes),
   ];
   return partes.isEmpty ? null : partes.join(' · ');
 }
@@ -71,7 +65,7 @@ class _PerfilDoMembroState extends State<PerfilDoMembro> {
     future: _perfil,
     builder: (context, resultado) {
       if (resultado.connectionState != ConnectionState.done) {
-        return const Text('Carregando perfil…', style: Tipos.apoio);
+        return Text(Textos.of(context).perfilCarregando, style: Tipos.apoio);
       }
       if (resultado.error case final erro?) {
         return Falha(erro: erro, tentarDeNovo: _tentarDeNovo);
@@ -89,10 +83,11 @@ class _Corpo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final vinculos = _vinculos(perfil);
+    final textos = Textos.of(context);
+    final vinculos = _vinculos(textos, perfil);
     final recado = _recado(perfil);
     final bio = perfil.bio;
-    final desde = _desde(perfil.criadoEm);
+    final desde = _desde(textos, perfil.criadoEm);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -104,7 +99,7 @@ class _Corpo extends StatelessWidget {
               child: Text(perfil.nome, style: Tipos.tituloDoDialogo, maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
             const SizedBox(width: Espacos.rodapeDoDialogo),
-            SinalDePresenca(presenca: _presenca(perfil.estado)),
+            SinalDePresenca(presenca: _presenca(perfil.estado), rotulo: _rotuloDaPresenca(textos, perfil.estado)),
           ],
         ),
         const SizedBox(height: Espacos.respiroDoMenu),
@@ -128,7 +123,7 @@ class _Corpo extends StatelessWidget {
           const SizedBox(height: Espacos.rodapeDoDialogo),
         ],
         if (cargos.isNotEmpty) ...[
-          const Text('Cargos', style: Tipos.apoio),
+          Text(textos.perfilCargos, style: Tipos.apoio),
           const SizedBox(height: Espacos.respiroDoMenu),
           Wrap(
             spacing: Espacos.rodapeDoDialogo,
@@ -137,7 +132,7 @@ class _Corpo extends StatelessWidget {
           ),
           const SizedBox(height: Espacos.rodapeDoDialogo),
         ],
-        if (desde != null) Text('nas estrelas desde $desde', style: Tipos.apoio),
+        if (desde != null) Text(desde, style: Tipos.apoio),
       ],
     );
   }

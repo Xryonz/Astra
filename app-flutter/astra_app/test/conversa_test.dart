@@ -14,6 +14,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'apoio/textos_de_teste.dart';
+
 Mensagem fala(String id, String autor, String texto, DateTime quando, {String autorId = '', bool editada = false}) =>
     Mensagem(
       id: id,
@@ -65,29 +67,31 @@ Widget conversa(
   String rascunho = '',
   ValueChanged<String> guardarRascunho = semRascunho,
   bool comOverlay = false,
-}) => Directionality(
-  textDirection: TextDirection.ltr,
-  child: MediaQuery(
-    data: MediaQueryData(size: tamanho),
-    child: comMenu(
-      comOverlay,
-      Align(
-        alignment: Alignment.topLeft,
-        child: SizedBox.fromSize(
-          size: tamanho,
-          child: ColunaDaConversa(
-            canal: 'c1',
-            nome: 'geral',
-            mensagens: mensagens.then((lista) => PaginaDeMensagens(mensagens: lista, proxima: proxima))..ignore(),
-            anteriores: anteriores,
-            aoVivo: aoVivo,
-            tentarDeNovo: tentarDeNovo ?? () {},
-            enviar: enviar,
-            meuId: meuId,
-            editar: editar,
-            apagar: apagar,
-            rascunho: rascunho,
-            guardarRascunho: guardarRascunho,
+}) => comTextos(
+  Directionality(
+    textDirection: TextDirection.ltr,
+    child: MediaQuery(
+      data: MediaQueryData(size: tamanho),
+      child: comMenu(
+        comOverlay,
+        Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox.fromSize(
+            size: tamanho,
+            child: ColunaDaConversa(
+              canal: 'c1',
+              nome: 'geral',
+              mensagens: mensagens.then((lista) => PaginaDeMensagens(mensagens: lista, proxima: proxima))..ignore(),
+              anteriores: anteriores,
+              aoVivo: aoVivo,
+              tentarDeNovo: tentarDeNovo ?? () {},
+              enviar: enviar,
+              meuId: meuId,
+              editar: editar,
+              apagar: apagar,
+              rascunho: rascunho,
+              guardarRascunho: guardarRascunho,
+            ),
           ),
         ),
       ),
@@ -96,6 +100,8 @@ Widget conversa(
 );
 
 void main() {
+  setUpAll(prepararDatas);
+
   group('horaCurta', () {
     test('completa hora e minuto com zero à esquerda', () {
       expect(horaCurta(DateTime(2026, 12, 6, 9, 5)), '09:05');
@@ -111,31 +117,31 @@ void main() {
     final hoje = DateTime(2026, 12, 6, 15);
 
     test('o mesmo dia é hoje, mesmo em outra hora', () {
-      expect(rotuloDoDia(DateTime(2026, 12, 6, 0, 1), hoje), 'hoje');
-      expect(rotuloDoDia(DateTime(2026, 12, 6, 23, 59), hoje), 'hoje');
+      expect(rotuloDoDia(textosPt, DateTime(2026, 12, 6, 0, 1), hoje), 'hoje');
+      expect(rotuloDoDia(textosPt, DateTime(2026, 12, 6, 23, 59), hoje), 'hoje');
     });
 
     test('o dia anterior é ontem', () {
-      expect(rotuloDoDia(DateTime(2026, 12, 5, 23, 59), hoje), 'ontem');
+      expect(rotuloDoDia(textosPt, DateTime(2026, 12, 5, 23, 59), hoje), 'ontem');
     });
 
     test('ontem atravessa a virada de mês e de ano', () {
-      expect(rotuloDoDia(DateTime(2026, 2, 28), DateTime(2026, 3, 1)), 'ontem');
-      expect(rotuloDoDia(DateTime(2025, 12, 31), DateTime(2026, 1, 1)), 'ontem');
+      expect(rotuloDoDia(textosPt, DateTime(2026, 2, 28), DateTime(2026, 3, 1)), 'ontem');
+      expect(rotuloDoDia(textosPt, DateTime(2025, 12, 31), DateTime(2026, 1, 1)), 'ontem');
     });
 
     test('dois dias atrás no mesmo ano vem por extenso, sem o ano', () {
-      expect(rotuloDoDia(DateTime(2026, 12, 4), hoje), '4 de dezembro');
-      expect(rotuloDoDia(DateTime(2026, 3, 1), hoje), '1 de março');
+      expect(rotuloDoDia(textosPt, DateTime(2026, 12, 4), hoje), '4 de dezembro');
+      expect(rotuloDoDia(textosPt, DateTime(2026, 3, 1), hoje), '1 de março');
     });
 
     test('de outro ano vem com o ano', () {
-      expect(rotuloDoDia(DateTime(2025, 12, 6), hoje), '6 de dezembro de 2025');
+      expect(rotuloDoDia(textosPt, DateTime(2025, 12, 6), hoje), '6 de dezembro de 2025');
     });
 
     test('o mesmo dia do mês em outro mês não é hoje nem ontem', () {
-      expect(rotuloDoDia(DateTime(2026, 11, 6), hoje), '6 de novembro');
-      expect(rotuloDoDia(DateTime(2026, 11, 5), hoje), '5 de novembro');
+      expect(rotuloDoDia(textosPt, DateTime(2026, 11, 6), hoje), '6 de novembro');
+      expect(rotuloDoDia(textosPt, DateTime(2026, 11, 5), hoje), '5 de novembro');
     });
   });
 
@@ -274,28 +280,30 @@ void main() {
 
     testWidgets('nome de canal muito comprido fica numa linha só em cima da conversa', (tester) async {
       await tester.pumpWidget(
-        Directionality(
-          textDirection: TextDirection.ltr,
-          child: MediaQuery(
-            data: const MediaQueryData(),
-            child: Align(
-              alignment: Alignment.topLeft,
-              child: SizedBox(
-                width: 200,
-                height: 300,
-                child: ColunaDaConversa(
-                  canal: 'c1',
-                  nome: 'um canal com um nome que não cabe em duzentos pontos de largura',
-                  mensagens: Future.value(const PaginaDeMensagens(mensagens: [])),
-                  anteriores: semAnteriores,
-                  aoVivo: const Stream.empty(),
-                  tentarDeNovo: () {},
-                  enviar: semEnvio,
-                  meuId: 'eu',
-                  editar: semEdicao,
-                  apagar: semExclusao,
-                  rascunho: '',
-                  guardarRascunho: semRascunho,
+        comTextos(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: MediaQuery(
+              data: const MediaQueryData(),
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: 200,
+                  height: 300,
+                  child: ColunaDaConversa(
+                    canal: 'c1',
+                    nome: 'um canal com um nome que não cabe em duzentos pontos de largura',
+                    mensagens: Future.value(const PaginaDeMensagens(mensagens: [])),
+                    anteriores: semAnteriores,
+                    aoVivo: const Stream.empty(),
+                    tentarDeNovo: () {},
+                    enviar: semEnvio,
+                    meuId: 'eu',
+                    editar: semEdicao,
+                    apagar: semExclusao,
+                    rascunho: '',
+                    guardarRascunho: semRascunho,
+                  ),
                 ),
               ),
             ),
@@ -1215,7 +1223,7 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         await tester.pumpAndSettle();
 
-        expect(mensagemDoErroDeEnvio(erro), texto);
+        expect(mensagemDoErroDeEnvio(textosPt, erro), texto);
         expect(find.text(texto), findsOneWidget);
         expect(tester.widget<Text>(find.text(texto)).style?.color, Cores.danger);
         expect(escrito(tester), 'não perder');
@@ -1368,25 +1376,28 @@ void main() {
   group('mensagemDoErroDeExclusao', () {
     test('cada falha tem um texto que diz o que houve e o que fazer', () {
       expect(
-        mensagemDoErroDeExclusao(ErroDeAcesso.credenciais),
+        mensagemDoErroDeExclusao(textosPt, ErroDeAcesso.credenciais),
         'A sessão terminou. Entre de novo para apagar mensagens.',
       );
       expect(
-        mensagemDoErroDeExclusao(ErroDeAcesso.muitasTentativas),
+        mensagemDoErroDeExclusao(textosPt, ErroDeAcesso.muitasTentativas),
         'Muitas ações seguidas. Aguarde alguns segundos e tente de novo.',
       );
       expect(
-        mensagemDoErroDeExclusao(ErroDeAcesso.semConexao),
+        mensagemDoErroDeExclusao(textosPt, ErroDeAcesso.semConexao),
         'Não foi possível alcançar o servidor. Confira a conexão e tente de novo.',
       );
       expect(
-        mensagemDoErroDeExclusao(ErroDeAcesso.servidor),
+        mensagemDoErroDeExclusao(textosPt, ErroDeAcesso.servidor),
         'O servidor não respondeu como esperado. Tente de novo em instantes.',
       );
     });
 
     test('dados inválidos não fala de e-mail: usa o texto do servidor', () {
-      expect(mensagemDoErroDeExclusao(ErroDeAcesso.dadosInvalidos), mensagemDoErroDeExclusao(ErroDeAcesso.servidor));
+      expect(
+        mensagemDoErroDeExclusao(textosPt, ErroDeAcesso.dadosInvalidos),
+        mensagemDoErroDeExclusao(textosPt, ErroDeAcesso.servidor),
+      );
     });
   });
 
@@ -1647,7 +1658,7 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         await tester.pumpAndSettle();
 
-        expect(find.text(mensagemDoErroDeEnvio(ErroDeAcesso.semConexao)), findsOneWidget);
+        expect(find.text(mensagemDoErroDeEnvio(textosPt, ErroDeAcesso.semConexao)), findsOneWidget);
         expect(escrito(tester), 'tentativa');
         expect(find.text('Editando mensagem'), findsOneWidget);
         expect(find.text('meu texto'), findsOneWidget);
@@ -1657,7 +1668,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('tentativa'), findsOneWidget);
-        expect(find.text(mensagemDoErroDeEnvio(ErroDeAcesso.semConexao)), findsNothing);
+        expect(find.text(mensagemDoErroDeEnvio(textosPt, ErroDeAcesso.semConexao)), findsNothing);
       });
 
       testWidgets('editar de novo parte do texto já salvo, não do original', (tester) async {
@@ -1784,7 +1795,7 @@ void main() {
         await tester.tap(find.widgetWithText(Botao, 'Apagar'));
         await tester.pumpAndSettle();
 
-        expect(find.text(mensagemDoErroDeExclusao(ErroDeAcesso.credenciais)), findsOneWidget);
+        expect(find.text(mensagemDoErroDeExclusao(textosPt, ErroDeAcesso.credenciais)), findsOneWidget);
         expect(find.text('meu texto'), findsOneWidget);
       });
 
@@ -1799,7 +1810,7 @@ void main() {
         await tester.tap(find.widgetWithText(Botao, 'Apagar'));
         await tester.pumpAndSettle();
 
-        expect(find.text(mensagemDoErroDeExclusao(ErroDeAcesso.servidor)), findsOneWidget);
+        expect(find.text(mensagemDoErroDeExclusao(textosPt, ErroDeAcesso.servidor)), findsOneWidget);
       });
 
       testWidgets('o erro de exclusão some quando o próximo envio começa', (tester) async {
@@ -1816,13 +1827,13 @@ void main() {
         await escolher(tester, 'Apagar');
         await tester.tap(find.widgetWithText(Botao, 'Apagar'));
         await tester.pumpAndSettle();
-        expect(find.text(mensagemDoErroDeExclusao(ErroDeAcesso.semConexao)), findsOneWidget);
+        expect(find.text(mensagemDoErroDeExclusao(textosPt, ErroDeAcesso.semConexao)), findsOneWidget);
 
         await tester.enterText(find.byType(EditableText), 'outra');
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         await tester.pumpAndSettle();
 
-        expect(find.text(mensagemDoErroDeExclusao(ErroDeAcesso.semConexao)), findsNothing);
+        expect(find.text(mensagemDoErroDeExclusao(textosPt, ErroDeAcesso.semConexao)), findsNothing);
       });
 
       testWidgets('o foco volta à caixa de mensagem depois de cancelar', (tester) async {

@@ -46,6 +46,7 @@ class CartaoDeMensagem extends StatefulWidget {
     required this.autor,
     required this.hora,
     required this.texto,
+    required this.rotuloDeEditada,
     this.editada = false,
     this.aoAbrirMenu,
   });
@@ -53,6 +54,7 @@ class CartaoDeMensagem extends StatefulWidget {
   final String autor;
   final String hora;
   final String texto;
+  final String rotuloDeEditada;
   final bool editada;
   final ValueChanged<Offset>? aoAbrirMenu;
 
@@ -83,7 +85,7 @@ class _CartaoDeMensagemState extends State<CartaoDeMensagem> {
     final ativo = abrirMenu != null;
     final quem = widget.hora.isEmpty ? widget.autor : '${widget.autor}, ${widget.hora}';
     return Semantics(
-      label: '${widget.editada ? '$quem, editada' : quem}: ${widget.texto}',
+      label: '${widget.editada ? '$quem, ${widget.rotuloDeEditada}' : quem}: ${widget.texto}',
       excludeSemantics: true,
       focused: ativo ? _comFoco : null,
       onFocus: ativo ? _no.requestFocus : null,
@@ -130,7 +132,7 @@ class _CartaoDeMensagemState extends State<CartaoDeMensagem> {
                             ],
                             if (widget.editada) ...[
                               const SizedBox(width: Espacos.rodapeDoDialogo),
-                              const Text('editada', style: Tipos.apoio),
+                              Text(widget.rotuloDeEditada, style: Tipos.apoio),
                             ],
                           ],
                         ),

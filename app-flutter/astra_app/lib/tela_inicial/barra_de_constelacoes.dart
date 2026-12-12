@@ -1,12 +1,8 @@
+import 'package:astra_app/l10n/textos.dart';
 import 'package:astra_app/src/rust/api/constelacoes.dart' show Constelacao;
 import 'package:astra_app/src/rust/api/sessao.dart' show Usuario;
 import 'package:astra_ui/astra_ui.dart';
 import 'package:flutter/widgets.dart';
-
-String _contagem(Constelacao constelacao) {
-  final membros = constelacao.membros;
-  return '$membros ${membros == 1 ? 'membro' : 'membros'} · ${constelacao.online} online';
-}
 
 class BarraDeConstelacoes extends StatelessWidget {
   const BarraDeConstelacoes({
@@ -26,12 +22,13 @@ class BarraDeConstelacoes extends StatelessWidget {
   final String? dica;
   final ValueChanged<String> aoEscolher;
 
-  ItemDaBarra _item(Constelacao constelacao) {
+  ItemDaBarra _item(Textos textos, Constelacao constelacao) {
+    final contagem = textos.barraMembros(constelacao.membros, constelacao.online);
     final aviso = constelacao.id == escolhida?.id ? dica : null;
     return ItemDaBarra(
       rotulo: [
         constelacao.nome,
-        _contagem(constelacao),
+        contagem,
         if (aviso != null) aviso.toLowerCase(),
       ].join(', '),
       selecionado: constelacao.id == escolhida?.id,
@@ -41,7 +38,7 @@ class BarraDeConstelacoes extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(constelacao.nome, style: Tipos.corpo, maxLines: 1, overflow: TextOverflow.ellipsis),
-          Text(_contagem(constelacao), style: Tipos.apoio),
+          Text(contagem, style: Tipos.apoio),
           if (aviso != null) Text(aviso, style: Tipos.apoio),
         ],
       ),
@@ -50,41 +47,44 @@ class BarraDeConstelacoes extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      Expanded(
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: lista.isEmpty
-              ? null
-              : BarraLateral(
-                  selecionado: lista.indexWhere((item) => item.id == escolhida?.id),
-                  filhos: [for (final constelacao in lista) _item(constelacao)],
-                ),
+  Widget build(BuildContext context) {
+    final textos = Textos.of(context);
+    return Column(
+      children: [
+        Expanded(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: lista.isEmpty
+                ? null
+                : BarraLateral(
+                    selecionado: lista.indexWhere((item) => item.id == escolhida?.id),
+                    filhos: [for (final constelacao in lista) _item(textos, constelacao)],
+                  ),
+          ),
         ),
-      ),
-      const SizedBox(height: Espacos.rodapeDoDialogo),
-      BarraLateral(
-        filhos: [
-          ItemDaBarra(
-            rotulo: 'Conectado como ${usuario.nomeDeExibicao}',
-            balao: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(usuario.nomeDeExibicao, style: Tipos.corpo, maxLines: 1, overflow: TextOverflow.ellipsis),
-                const Text('Conectado', style: Tipos.apoio),
-              ],
+        const SizedBox(height: Espacos.rodapeDoDialogo),
+        BarraLateral(
+          filhos: [
+            ItemDaBarra(
+              rotulo: textos.barraConectadoComo(usuario.nomeDeExibicao),
+              balao: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(usuario.nomeDeExibicao, style: Tipos.corpo, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(textos.barraConectado, style: Tipos.apoio),
+                ],
+              ),
+              child: Text(inicialDoNome(usuario.nomeDeExibicao), style: Tipos.corpo),
             ),
-            child: Text(inicialDoNome(usuario.nomeDeExibicao), style: Tipos.corpo),
-          ),
-          ItemDaBarra(
-            rotulo: 'Sair',
-            aoToque: sair,
-            child: Text('Sair', style: Tipos.apoio.copyWith(color: Cores.danger)),
-          ),
-        ],
-      ),
-    ],
-  );
+            ItemDaBarra(
+              rotulo: textos.barraSair,
+              aoToque: sair,
+              child: Text(textos.barraSair, style: Tipos.apoio.copyWith(color: Cores.danger)),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 }

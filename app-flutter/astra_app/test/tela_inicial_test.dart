@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:astra_app/ao_vivo.dart' show AoVivo;
 import 'package:astra_app/conversa.dart' show ColunaDaConversa;
 import 'package:astra_app/falha.dart' show Falha;
+import 'package:astra_app/l10n/textos.dart' show Textos;
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, PresencaAoVivo, TipoDeAviso, TipoDePresenca;
 import 'package:astra_app/src/rust/api/constelacoes.dart' show Canal, Constelacao, GrupoDeCanais;
 import 'package:astra_app/src/rust/api/membros.dart' show GrupoDeMembros, Membro;
@@ -29,6 +30,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'apoio/textos_de_teste.dart';
 
 const pessoa = Usuario(id: 'u1', username: 'pessoa', nomeDeExibicao: 'Pessoa de Teste');
 
@@ -181,26 +184,28 @@ Widget tela({
   VoidCallback? sair,
   AoVivo aoVivo = semAoVivo,
   Size tamanho = const Size(800, 600),
-}) => Directionality(
-  textDirection: TextDirection.ltr,
-  child: MediaQuery(
-    data: MediaQueryData(size: tamanho),
-    child: FocusScope(
-      child: TelaInicial(
-        usuario: pessoa,
-        sair: sair ?? () {},
-        listarConstelacoes: listar,
-        listarMembros: membros,
-        obterPerfil: perfil,
-        aplicarPresenca: aplicarPresenca,
-        listarMensagens:
-            paginas ??
-            ({required canal, antes}) =>
-                mensagens(canal: canal).then((lista) => PaginaDeMensagens(mensagens: lista))..ignore(),
-        enviarMensagem: envio,
-        editarMensagem: edicao,
-        apagarMensagem: exclusao,
-        aoVivo: aoVivo,
+}) => comTextos(
+  Directionality(
+    textDirection: TextDirection.ltr,
+    child: MediaQuery(
+      data: MediaQueryData(size: tamanho),
+      child: FocusScope(
+        child: TelaInicial(
+          usuario: pessoa,
+          sair: sair ?? () {},
+          listarConstelacoes: listar,
+          listarMembros: membros,
+          obterPerfil: perfil,
+          aplicarPresenca: aplicarPresenca,
+          listarMensagens:
+              paginas ??
+              ({required canal, antes}) =>
+                  mensagens(canal: canal).then((lista) => PaginaDeMensagens(mensagens: lista))..ignore(),
+          enviarMensagem: envio,
+          editarMensagem: edicao,
+          apagarMensagem: exclusao,
+          aoVivo: aoVivo,
+        ),
       ),
     ),
   ),
@@ -299,6 +304,8 @@ final perfilCompleto = perfilCom(
 Finder get cartaoDosMembros => find.ancestor(of: find.text('Trickster · 2'), matching: find.byType(Cartao)).first;
 
 void main() {
+  setUpAll(prepararDatas);
+
   testWidgets('enquanto a lista não chega mostra Carregando e depois uma peça na barra por constelação', (
     tester,
   ) async {
@@ -585,6 +592,8 @@ void main() {
     await tester.pumpWidget(
       WidgetsApp(
         color: const Color(0xFF040404),
+        localizationsDelegates: Textos.localizationsDelegates,
+        supportedLocales: Textos.supportedLocales,
         builder: (context, _) => TelaInicial(
           usuario: pessoa,
           sair: () {},
@@ -2246,7 +2255,7 @@ void main() {
       (EstadoDePresenca.naoPerturbe, Presenca.naoPerturbe),
       (EstadoDePresenca.offline, Presenca.offline),
     ]) {
-      testWidgets('o estado ${estado.name} do perfil vira o sinal ${presenca.rotulo}', (tester) async {
+      testWidgets('o estado ${estado.name} do perfil vira o sinal ${presenca.name}', (tester) async {
         await abrirOPerfil(tester, perfil: perfilFixo(perfilCom(estado: estado)));
 
         expect(sinal(tester).presenca, presenca);

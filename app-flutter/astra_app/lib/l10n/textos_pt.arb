@@ -1,0 +1,147 @@
+{
+  "@@locale": "pt",
+  "aplicativoTitulo": "Astra",
+  "aplicativoConectando": "Conectando…",
+  "entradaEmail": "E-mail",
+  "entradaSenha": "Senha",
+  "entradaEntrar": "Entrar",
+  "entradaEntrando": "Entrando…",
+  "entradaErroDadosInvalidos": "O e-mail informado não é válido. Confira e tente de novo.",
+  "entradaErroCredenciais": "E-mail ou senha incorretos. Confira os dados e tente de novo.",
+  "entradaErroMuitasTentativas": "Muitas tentativas seguidas. Aguarde 15 minutos e tente de novo.",
+  "entradaErroSemConexao": "Não foi possível alcançar o servidor. Confira a conexão e tente de novo.",
+  "entradaErroServidor": "O servidor não respondeu como esperado. Tente de novo em instantes.",
+  "falhaTentarDeNovo": "Tentar de novo",
+  "telaInicialDicaMembros": "Toque de novo para ver os membros",
+  "telaInicialDicaCanais": "Toque de novo para ver os canais",
+  "telaInicialCarregando": "Carregando constelações…",
+  "telaInicialVazia": "Você ainda não participa de nenhuma constelação.",
+  "barraMembros": "{membros, plural, =1{1 membro} other{{membros} membros}} · {online} online",
+  "@barraMembros": {
+    "placeholders": {
+      "membros": {"type": "int"},
+      "online": {"type": "int"}
+    }
+  },
+  "barraConectadoComo": "Conectado como {nome}",
+  "@barraConectadoComo": {
+    "placeholders": {
+      "nome": {"type": "String"}
+    }
+  },
+  "barraConectado": "Conectado",
+  "barraSair": "Sair",
+  "canaisTitulo": "Canais",
+  "canaisVazio": "Esta constelação ainda não tem canais.",
+  "canaisRotuloDeVoz": "Canal de voz {nome}",
+  "@canaisRotuloDeVoz": {
+    "placeholders": {
+      "nome": {"type": "String"}
+    }
+  },
+  "canaisRotuloDeTexto": "Canal de texto {nome}",
+  "@canaisRotuloDeTexto": {
+    "placeholders": {
+      "nome": {"type": "String"}
+    }
+  },
+  "canaisItemDeVoz": "voz · {nome}",
+  "@canaisItemDeVoz": {
+    "placeholders": {
+      "nome": {"type": "String"}
+    }
+  },
+  "membrosTitulo": "Membros",
+  "membrosCarregando": "Carregando membros…",
+  "membrosRotuloOnline": "{nome}, online",
+  "@membrosRotuloOnline": {
+    "placeholders": {
+      "nome": {"type": "String"}
+    }
+  },
+  "membrosRotuloOffline": "{nome}, offline",
+  "@membrosRotuloOffline": {
+    "placeholders": {
+      "nome": {"type": "String"}
+    }
+  },
+  "colunaVoltarPara": "Voltar para {destino}",
+  "@colunaVoltarPara": {
+    "placeholders": {
+      "destino": {"type": "String"}
+    }
+  },
+  "presencaOnline": "online",
+  "presencaAusente": "ausente",
+  "presencaNaoPerturbe": "não perturbe",
+  "presencaOffline": "offline",
+  "perfilCarregando": "Carregando perfil…",
+  "perfilCargos": "Cargos",
+  "perfilAmigosEmComum": "{quantidade, plural, =1{1 amigo em comum} other{{quantidade} amigos em comum}}",
+  "@perfilAmigosEmComum": {
+    "placeholders": {
+      "quantidade": {"type": "int"}
+    }
+  },
+  "perfilConstelacoesEmComum": "{quantidade, plural, =1{1 constelação em comum} other{{quantidade} constelações em comum}}",
+  "@perfilConstelacoesEmComum": {
+    "placeholders": {
+      "quantidade": {"type": "int"}
+    }
+  },
+  "perfilDesde": "nas estrelas desde {data}",
+  "@perfilDesde": {
+    "placeholders": {
+      "data": {"type": "DateTime", "format": "MMMM 'de' y", "isCustomDateFormat": "true"}
+    }
+  },
+  "conversaEditar": "Editar",
+  "conversaApagar": "Apagar",
+  "conversaApagarTitulo": "Apagar mensagem",
+  "conversaApagarTexto": "Ela some para todos e não pode ser desfeita.",
+  "conversaCarregando": "Carregando mensagens…",
+  "conversaCarregandoAnteriores": "Carregando mensagens anteriores…",
+  "conversaVazia": "Esta conversa ainda não tem mensagens.",
+  "conversaDica": "Escreva em #{nome}…",
+  "@conversaDica": {
+    "placeholders": {
+      "nome": {"type": "String"}
+    }
+  },
+  "conversaEnviar": "Enviar",
+  "conversaSalvar": "Salvar",
+  "conversaEditando": "Editando mensagem",
+  "conversaCancelar": "Cancelar",
+  "conversaEditada": "editada",
+  "conversaRestam": "Restam {quantidade} caracteres",
+  "@conversaRestam": {
+    "placeholders": {
+      "quantidade": {"type": "int"}
+    }
+  },
+  "conversaExcede": "Excede o limite em {quantidade} caracteres",
+  "@conversaExcede": {
+    "placeholders": {
+      "quantidade": {"type": "int"}
+    }
+  },
+  "conversaHoje": "hoje",
+  "conversaOntem": "ontem",
+  "conversaDia": "{dia}",
+  "@conversaDia": {
+    "placeholders": {
+      "dia": {"type": "DateTime", "format": "d 'de' MMMM", "isCustomDateFormat": "true"}
+    }
+  },
+  "conversaDiaComAno": "{dia}",
+  "@conversaDiaComAno": {
+    "placeholders": {
+      "dia": {"type": "DateTime", "format": "d 'de' MMMM 'de' y", "isCustomDateFormat": "true"}
+    }
+  },
+  "conversaErroEnvioDadosInvalidos": "A mensagem está vazia ou passa de 4000 caracteres. Ajuste o texto e tente de novo.",
+  "conversaErroEnvioSessao": "A sessão terminou. Entre de novo para enviar mensagens.",
+  "conversaErroEnvioMuitas": "Muitas mensagens seguidas. Aguarde alguns segundos e tente de novo.",
+  "conversaErroExclusaoSessao": "A sessão terminou. Entre de novo para apagar mensagens.",
+  "conversaErroExclusaoMuitas": "Muitas ações seguidas. Aguarde alguns segundos e tente de novo."
+}

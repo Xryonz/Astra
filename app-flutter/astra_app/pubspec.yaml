@@ -14,6 +14,9 @@ dependencies:
   astra_ui:
     path: ../astra_ui
   flutter_rust_bridge: 2.13.0
+  flutter_localizations:
+    sdk: flutter
+  intl: ^0.20.3
 
 dev_dependencies:
   flutter_test:
@@ -21,3 +24,6 @@ dev_dependencies:
   integration_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+
+flutter:
+  generate: true

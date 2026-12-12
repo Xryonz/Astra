@@ -192,7 +192,7 @@ void main() {
 
   testWidgets('o botão de voltar se apresenta com o destino no nome, papel de botão e ação', (tester) async {
     final semantica = tester.ensureSemantics();
-    await tester.pumpWidget(app(BotaoDeVoltar(destino: 'Membros', aoToque: () {})));
+    await tester.pumpWidget(app(BotaoDeVoltar(destino: 'Membros', rotulo: 'Voltar para Membros', aoToque: () {})));
 
     expect(
       tester.getSemantics(find.byType(BotaoDeVoltar)),
@@ -211,7 +211,9 @@ void main() {
 
   testWidgets('o botão de voltar mostra a seta e o destino, em rótulo, e o toque dispara a ação', (tester) async {
     var toques = 0;
-    await tester.pumpWidget(app(BotaoDeVoltar(destino: 'Membros', aoToque: () => toques++)));
+    await tester.pumpWidget(
+      app(BotaoDeVoltar(destino: 'Membros', rotulo: 'Voltar para Membros', aoToque: () => toques++)),
+    );
 
     expect(tester.widget<Text>(find.text('← Membros')).data, '← Membros');
     expect(find.byType(AnimatedDefaultTextStyle), findsOneWidget);
@@ -227,7 +229,7 @@ void main() {
           width: 280,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [BotaoDeVoltar(destino: 'Membros', aoToque: () {})],
+            children: [BotaoDeVoltar(destino: 'Membros', rotulo: 'Voltar para Membros', aoToque: () {})],
           ),
         ),
       ),
@@ -242,7 +244,9 @@ void main() {
     var toques = 0;
     FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
     addTearDown(() => FocusManager.instance.highlightStrategy = FocusHighlightStrategy.automatic);
-    await tester.pumpWidget(app(BotaoDeVoltar(destino: 'Membros', autofoco: true, aoToque: () => toques++)));
+    await tester.pumpWidget(
+      app(BotaoDeVoltar(destino: 'Membros', rotulo: 'Voltar para Membros', autofoco: true, aoToque: () => toques++)),
+    );
     await tester.pump();
 
     expect(temAnelDeFoco(tester), isTrue);
@@ -253,14 +257,14 @@ void main() {
   testWidgets('o botão de voltar sem autofoco não tem anel ao nascer', (tester) async {
     FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
     addTearDown(() => FocusManager.instance.highlightStrategy = FocusHighlightStrategy.automatic);
-    await tester.pumpWidget(app(BotaoDeVoltar(destino: 'Membros', aoToque: () {})));
+    await tester.pumpWidget(app(BotaoDeVoltar(destino: 'Membros', rotulo: 'Voltar para Membros', aoToque: () {})));
     await tester.pump();
 
     expect(temAnelDeFoco(tester), isFalse);
   });
 
   testWidgets('o botão de voltar clareia o texto com o mouse em cima', (tester) async {
-    await tester.pumpWidget(app(BotaoDeVoltar(destino: 'Membros', aoToque: () {})));
+    await tester.pumpWidget(app(BotaoDeVoltar(destino: 'Membros', rotulo: 'Voltar para Membros', aoToque: () {})));
     TextStyle estilo() => tester.widget<AnimatedDefaultTextStyle>(find.byType(AnimatedDefaultTextStyle)).style;
     expect(estilo().color, Cores.text2);
 

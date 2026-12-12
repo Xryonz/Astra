@@ -8,6 +8,8 @@ import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso, Usuario;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'apoio/textos_de_teste.dart';
+
 const pessoa = Usuario(id: 'u1', username: 'pessoa', nomeDeExibicao: 'Pessoa de Teste');
 
 class NucleoFalso {
@@ -54,6 +56,8 @@ class NucleoFalso {
 }
 
 void main() {
+  setUpAll(prepararDatas);
+
   testWidgets('enquanto o núcleo restaura mostra Conectando…, e sem sessão cai na entrada', (tester) async {
     final nucleo = NucleoFalso()..esperaDaRestauracao = Completer<void>();
     await tester.pumpWidget(nucleo.aplicativo());

@@ -17,7 +17,7 @@ Widget app(Widget filho, {double largura = 300}) => Directionality(
 );
 
 Widget cartao({String autor = 'Ana', String hora = '14:32', String texto = 'oi, tudo bem?'}) =>
-    CartaoDeMensagem(autor: autor, hora: hora, texto: texto);
+    CartaoDeMensagem(rotuloDeEditada: 'editada', autor: autor, hora: hora, texto: texto);
 
 Color? fundoDe(WidgetTester tester, Finder alvo) {
   final caixa = tester.widget<DecoratedBox>(
@@ -188,7 +188,11 @@ void main() {
     }
 
     testWidgets('editada mostra a palavra ao lado da hora, a 8 dp, em apoio', (tester) async {
-      await tester.pumpWidget(app(const CartaoDeMensagem(autor: 'Ana', hora: '14:32', texto: 'oi', editada: true)));
+      await tester.pumpWidget(
+        app(
+          const CartaoDeMensagem(rotuloDeEditada: 'editada', autor: 'Ana', hora: '14:32', texto: 'oi', editada: true),
+        ),
+      );
 
       final hora = tester.getRect(find.text('14:32'));
       final marca = tester.getRect(find.text('editada'));
@@ -205,10 +209,16 @@ void main() {
 
     testWidgets('o leitor de tela lê que a mensagem foi editada, com hora ou sem', (tester) async {
       final semantica = tester.ensureSemantics();
-      await tester.pumpWidget(app(const CartaoDeMensagem(autor: 'Ana', hora: '14:32', texto: 'oi', editada: true)));
+      await tester.pumpWidget(
+        app(
+          const CartaoDeMensagem(rotuloDeEditada: 'editada', autor: 'Ana', hora: '14:32', texto: 'oi', editada: true),
+        ),
+      );
       expect(find.bySemanticsLabel('Ana, 14:32, editada: oi'), findsOneWidget);
 
-      await tester.pumpWidget(app(const CartaoDeMensagem(autor: 'Ana', hora: '', texto: 'oi', editada: true)));
+      await tester.pumpWidget(
+        app(const CartaoDeMensagem(rotuloDeEditada: 'editada', autor: 'Ana', hora: '', texto: 'oi', editada: true)),
+      );
       expect(find.bySemanticsLabel('Ana, editada: oi'), findsOneWidget);
       semantica.dispose();
     });
@@ -216,7 +226,15 @@ void main() {
     testWidgets('botão direito entrega a posição do toque, e o esquerdo não abre nada', (tester) async {
       final posicoes = <Offset>[];
       await tester.pumpWidget(
-        appComTeclado(CartaoDeMensagem(autor: 'Ana', hora: '14:32', texto: 'oi', aoAbrirMenu: posicoes.add)),
+        appComTeclado(
+          CartaoDeMensagem(
+            rotuloDeEditada: 'editada',
+            autor: 'Ana',
+            hora: '14:32',
+            texto: 'oi',
+            aoAbrirMenu: posicoes.add,
+          ),
+        ),
       );
       final alvo = tester.getCenter(find.text('oi'));
 
@@ -242,7 +260,15 @@ void main() {
     testWidgets('Tab foca o cartão com anel, e Enter abre o menu no canto de baixo à esquerda', (tester) async {
       final posicoes = <Offset>[];
       await tester.pumpWidget(
-        appComTeclado(CartaoDeMensagem(autor: 'Ana', hora: '14:32', texto: 'oi', aoAbrirMenu: posicoes.add)),
+        appComTeclado(
+          CartaoDeMensagem(
+            rotuloDeEditada: 'editada',
+            autor: 'Ana',
+            hora: '14:32',
+            texto: 'oi',
+            aoAbrirMenu: posicoes.add,
+          ),
+        ),
       );
       FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
       expect(temAnel(tester), isFalse);
@@ -258,7 +284,9 @@ void main() {
 
     testWidgets('o anel de foco acompanha os cantos de 12 dp do cartão', (tester) async {
       await tester.pumpWidget(
-        appComTeclado(CartaoDeMensagem(autor: 'Ana', hora: '14:32', texto: 'oi', aoAbrirMenu: (_) {})),
+        appComTeclado(
+          CartaoDeMensagem(rotuloDeEditada: 'editada', autor: 'Ana', hora: '14:32', texto: 'oi', aoAbrirMenu: (_) {}),
+        ),
       );
       FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
 
@@ -276,7 +304,9 @@ void main() {
 
     testWidgets('o anel não aparece quando o cartão ganha foco pelo toque', (tester) async {
       await tester.pumpWidget(
-        appComTeclado(CartaoDeMensagem(autor: 'Ana', hora: '14:32', texto: 'oi', aoAbrirMenu: (_) {})),
+        appComTeclado(
+          CartaoDeMensagem(rotuloDeEditada: 'editada', autor: 'Ana', hora: '14:32', texto: 'oi', aoAbrirMenu: (_) {}),
+        ),
       );
       FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTouch;
 
@@ -289,7 +319,9 @@ void main() {
     testWidgets('com menu o leitor de tela o anuncia como focável e com ação de toque; sem menu, não', (tester) async {
       final semantica = tester.ensureSemantics();
       await tester.pumpWidget(
-        appComTeclado(CartaoDeMensagem(autor: 'Ana', hora: '14:32', texto: 'oi', aoAbrirMenu: (_) {})),
+        appComTeclado(
+          CartaoDeMensagem(rotuloDeEditada: 'editada', autor: 'Ana', hora: '14:32', texto: 'oi', aoAbrirMenu: (_) {}),
+        ),
       );
       expect(
         tester.getSemantics(find.bySemanticsLabel('Ana, 14:32: oi')),
@@ -307,7 +339,9 @@ void main() {
     testWidgets('com o foco do teclado no cartão o leitor de tela o anuncia como focado', (tester) async {
       final semantica = tester.ensureSemantics();
       await tester.pumpWidget(
-        appComTeclado(CartaoDeMensagem(autor: 'Ana', hora: '14:32', texto: 'oi', aoAbrirMenu: (_) {})),
+        appComTeclado(
+          CartaoDeMensagem(rotuloDeEditada: 'editada', autor: 'Ana', hora: '14:32', texto: 'oi', aoAbrirMenu: (_) {}),
+        ),
       );
 
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -331,7 +365,15 @@ void main() {
       final semantica = tester.ensureSemantics();
       final posicoes = <Offset>[];
       await tester.pumpWidget(
-        appComTeclado(CartaoDeMensagem(autor: 'Ana', hora: '14:32', texto: 'oi', aoAbrirMenu: posicoes.add)),
+        appComTeclado(
+          CartaoDeMensagem(
+            rotuloDeEditada: 'editada',
+            autor: 'Ana',
+            hora: '14:32',
+            texto: 'oi',
+            aoAbrirMenu: posicoes.add,
+          ),
+        ),
       );
 
       tester.semantics.tap(find.semantics.byLabel('Ana, 14:32: oi'));

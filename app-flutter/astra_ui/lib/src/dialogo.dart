@@ -13,6 +13,7 @@ Future<bool> pedirConfirmacao(
   required String titulo,
   required String texto,
   required String rotuloDeConfirmar,
+  required String rotuloDeCancelar,
 }) {
   final resposta = Completer<bool>();
   late final OverlayEntry entrada;
@@ -34,6 +35,7 @@ Future<bool> pedirConfirmacao(
       titulo: titulo,
       texto: texto,
       rotuloDeConfirmar: rotuloDeConfirmar,
+      rotuloDeCancelar: rotuloDeCancelar,
       aoResponder: responder,
       aoRemover: remover,
     ),
@@ -47,6 +49,7 @@ class _Dialogo extends StatefulWidget {
     required this.titulo,
     required this.texto,
     required this.rotuloDeConfirmar,
+    required this.rotuloDeCancelar,
     required this.aoResponder,
     required this.aoRemover,
   });
@@ -54,6 +57,7 @@ class _Dialogo extends StatefulWidget {
   final String titulo;
   final String texto;
   final String rotuloDeConfirmar;
+  final String rotuloDeCancelar;
   final ValueChanged<bool> aoResponder;
   final VoidCallback aoRemover;
 
@@ -120,7 +124,7 @@ class _DialogoState extends State<_Dialogo> {
                               mainAxisAlignment: MainAxisAlignment.end,
                               children: [
                                 Botao(
-                                  texto: 'Cancelar',
+                                  texto: widget.rotuloDeCancelar,
                                   aoToque: () => _responder(false),
                                   variante: VarianteDeBotao.secundario,
                                   autofoco: true,

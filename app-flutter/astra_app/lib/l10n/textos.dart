@@ -1,0 +1,498 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/intl.dart' as intl;
+
+import 'textos_pt.dart';
+
+// ignore_for_file: type=lint
+
+/// Callers can lookup localized strings with an instance of Textos
+/// returned by `Textos.of(context)`.
+///
+/// Applications need to include `Textos.delegate()` in their app's
+/// `localizationDelegates` list, and the locales they support in the app's
+/// `supportedLocales` list. For example:
+///
+/// ```dart
+/// import 'l10n/textos.dart';
+///
+/// return MaterialApp(
+///   localizationsDelegates: Textos.localizationsDelegates,
+///   supportedLocales: Textos.supportedLocales,
+///   home: MyApplicationHome(),
+/// );
+/// ```
+///
+/// ## Update pubspec.yaml
+///
+/// Please make sure to update your pubspec.yaml to include the following
+/// packages:
+///
+/// ```yaml
+/// dependencies:
+///   # Internationalization support.
+///   flutter_localizations:
+///     sdk: flutter
+///   intl: any # Use the pinned version from flutter_localizations
+///
+///   # Rest of dependencies
+/// ```
+///
+/// ## iOS Applications
+///
+/// iOS applications define key application metadata, including supported
+/// locales, in an Info.plist file that is built into the application bundle.
+/// To configure the locales supported by your app, you’ll need to edit this
+/// file.
+///
+/// First, open your project’s ios/Runner.xcworkspace Xcode workspace file.
+/// Then, in the Project Navigator, open the Info.plist file under the Runner
+/// project’s Runner folder.
+///
+/// Next, select the Information Property List item, select Add Item from the
+/// Editor menu, then select Localizations from the pop-up menu.
+///
+/// Select and expand the newly-created Localizations item then, for each
+/// locale your application supports, add a new item and select the locale
+/// you wish to add from the pop-up menu in the Value field. This list should
+/// be consistent with the languages listed in the Textos.supportedLocales
+/// property.
+abstract class Textos {
+  Textos(String locale) : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+
+  final String localeName;
+
+  static Textos of(BuildContext context) {
+    return Localizations.of<Textos>(context, Textos)!;
+  }
+
+  static const LocalizationsDelegate<Textos> delegate = _TextosDelegate();
+
+  /// A list of this localizations delegate along with the default localizations
+  /// delegates.
+  ///
+  /// Returns a list of localizations delegates containing this delegate along with
+  /// GlobalMaterialLocalizations.delegates.
+  ///
+  /// Additional delegates can be added by appending to this list in
+  /// MaterialApp. This list does not have to be used at all if a custom list
+  /// of delegates is preferred or required.
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
+    delegate,
+    ...GlobalMaterialLocalizations.delegates,
+  ];
+
+  /// A list of this localizations delegate's supported locales.
+  static const List<Locale> supportedLocales = <Locale>[Locale('pt')];
+
+  /// No description provided for @aplicativoTitulo.
+  ///
+  /// In pt, this message translates to:
+  /// **'Astra'**
+  String get aplicativoTitulo;
+
+  /// No description provided for @aplicativoConectando.
+  ///
+  /// In pt, this message translates to:
+  /// **'Conectando…'**
+  String get aplicativoConectando;
+
+  /// No description provided for @entradaEmail.
+  ///
+  /// In pt, this message translates to:
+  /// **'E-mail'**
+  String get entradaEmail;
+
+  /// No description provided for @entradaSenha.
+  ///
+  /// In pt, this message translates to:
+  /// **'Senha'**
+  String get entradaSenha;
+
+  /// No description provided for @entradaEntrar.
+  ///
+  /// In pt, this message translates to:
+  /// **'Entrar'**
+  String get entradaEntrar;
+
+  /// No description provided for @entradaEntrando.
+  ///
+  /// In pt, this message translates to:
+  /// **'Entrando…'**
+  String get entradaEntrando;
+
+  /// No description provided for @entradaErroDadosInvalidos.
+  ///
+  /// In pt, this message translates to:
+  /// **'O e-mail informado não é válido. Confira e tente de novo.'**
+  String get entradaErroDadosInvalidos;
+
+  /// No description provided for @entradaErroCredenciais.
+  ///
+  /// In pt, this message translates to:
+  /// **'E-mail ou senha incorretos. Confira os dados e tente de novo.'**
+  String get entradaErroCredenciais;
+
+  /// No description provided for @entradaErroMuitasTentativas.
+  ///
+  /// In pt, this message translates to:
+  /// **'Muitas tentativas seguidas. Aguarde 15 minutos e tente de novo.'**
+  String get entradaErroMuitasTentativas;
+
+  /// No description provided for @entradaErroSemConexao.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não foi possível alcançar o servidor. Confira a conexão e tente de novo.'**
+  String get entradaErroSemConexao;
+
+  /// No description provided for @entradaErroServidor.
+  ///
+  /// In pt, this message translates to:
+  /// **'O servidor não respondeu como esperado. Tente de novo em instantes.'**
+  String get entradaErroServidor;
+
+  /// No description provided for @falhaTentarDeNovo.
+  ///
+  /// In pt, this message translates to:
+  /// **'Tentar de novo'**
+  String get falhaTentarDeNovo;
+
+  /// No description provided for @telaInicialDicaMembros.
+  ///
+  /// In pt, this message translates to:
+  /// **'Toque de novo para ver os membros'**
+  String get telaInicialDicaMembros;
+
+  /// No description provided for @telaInicialDicaCanais.
+  ///
+  /// In pt, this message translates to:
+  /// **'Toque de novo para ver os canais'**
+  String get telaInicialDicaCanais;
+
+  /// No description provided for @telaInicialCarregando.
+  ///
+  /// In pt, this message translates to:
+  /// **'Carregando constelações…'**
+  String get telaInicialCarregando;
+
+  /// No description provided for @telaInicialVazia.
+  ///
+  /// In pt, this message translates to:
+  /// **'Você ainda não participa de nenhuma constelação.'**
+  String get telaInicialVazia;
+
+  /// No description provided for @barraMembros.
+  ///
+  /// In pt, this message translates to:
+  /// **'{membros, plural, =1{1 membro} other{{membros} membros}} · {online} online'**
+  String barraMembros(int membros, int online);
+
+  /// No description provided for @barraConectadoComo.
+  ///
+  /// In pt, this message translates to:
+  /// **'Conectado como {nome}'**
+  String barraConectadoComo(String nome);
+
+  /// No description provided for @barraConectado.
+  ///
+  /// In pt, this message translates to:
+  /// **'Conectado'**
+  String get barraConectado;
+
+  /// No description provided for @barraSair.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sair'**
+  String get barraSair;
+
+  /// No description provided for @canaisTitulo.
+  ///
+  /// In pt, this message translates to:
+  /// **'Canais'**
+  String get canaisTitulo;
+
+  /// No description provided for @canaisVazio.
+  ///
+  /// In pt, this message translates to:
+  /// **'Esta constelação ainda não tem canais.'**
+  String get canaisVazio;
+
+  /// No description provided for @canaisRotuloDeVoz.
+  ///
+  /// In pt, this message translates to:
+  /// **'Canal de voz {nome}'**
+  String canaisRotuloDeVoz(String nome);
+
+  /// No description provided for @canaisRotuloDeTexto.
+  ///
+  /// In pt, this message translates to:
+  /// **'Canal de texto {nome}'**
+  String canaisRotuloDeTexto(String nome);
+
+  /// No description provided for @canaisItemDeVoz.
+  ///
+  /// In pt, this message translates to:
+  /// **'voz · {nome}'**
+  String canaisItemDeVoz(String nome);
+
+  /// No description provided for @membrosTitulo.
+  ///
+  /// In pt, this message translates to:
+  /// **'Membros'**
+  String get membrosTitulo;
+
+  /// No description provided for @membrosCarregando.
+  ///
+  /// In pt, this message translates to:
+  /// **'Carregando membros…'**
+  String get membrosCarregando;
+
+  /// No description provided for @membrosRotuloOnline.
+  ///
+  /// In pt, this message translates to:
+  /// **'{nome}, online'**
+  String membrosRotuloOnline(String nome);
+
+  /// No description provided for @membrosRotuloOffline.
+  ///
+  /// In pt, this message translates to:
+  /// **'{nome}, offline'**
+  String membrosRotuloOffline(String nome);
+
+  /// No description provided for @colunaVoltarPara.
+  ///
+  /// In pt, this message translates to:
+  /// **'Voltar para {destino}'**
+  String colunaVoltarPara(String destino);
+
+  /// No description provided for @presencaOnline.
+  ///
+  /// In pt, this message translates to:
+  /// **'online'**
+  String get presencaOnline;
+
+  /// No description provided for @presencaAusente.
+  ///
+  /// In pt, this message translates to:
+  /// **'ausente'**
+  String get presencaAusente;
+
+  /// No description provided for @presencaNaoPerturbe.
+  ///
+  /// In pt, this message translates to:
+  /// **'não perturbe'**
+  String get presencaNaoPerturbe;
+
+  /// No description provided for @presencaOffline.
+  ///
+  /// In pt, this message translates to:
+  /// **'offline'**
+  String get presencaOffline;
+
+  /// No description provided for @perfilCarregando.
+  ///
+  /// In pt, this message translates to:
+  /// **'Carregando perfil…'**
+  String get perfilCarregando;
+
+  /// No description provided for @perfilCargos.
+  ///
+  /// In pt, this message translates to:
+  /// **'Cargos'**
+  String get perfilCargos;
+
+  /// No description provided for @perfilAmigosEmComum.
+  ///
+  /// In pt, this message translates to:
+  /// **'{quantidade, plural, =1{1 amigo em comum} other{{quantidade} amigos em comum}}'**
+  String perfilAmigosEmComum(int quantidade);
+
+  /// No description provided for @perfilConstelacoesEmComum.
+  ///
+  /// In pt, this message translates to:
+  /// **'{quantidade, plural, =1{1 constelação em comum} other{{quantidade} constelações em comum}}'**
+  String perfilConstelacoesEmComum(int quantidade);
+
+  /// No description provided for @perfilDesde.
+  ///
+  /// In pt, this message translates to:
+  /// **'nas estrelas desde {data}'**
+  String perfilDesde(DateTime data);
+
+  /// No description provided for @conversaEditar.
+  ///
+  /// In pt, this message translates to:
+  /// **'Editar'**
+  String get conversaEditar;
+
+  /// No description provided for @conversaApagar.
+  ///
+  /// In pt, this message translates to:
+  /// **'Apagar'**
+  String get conversaApagar;
+
+  /// No description provided for @conversaApagarTitulo.
+  ///
+  /// In pt, this message translates to:
+  /// **'Apagar mensagem'**
+  String get conversaApagarTitulo;
+
+  /// No description provided for @conversaApagarTexto.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ela some para todos e não pode ser desfeita.'**
+  String get conversaApagarTexto;
+
+  /// No description provided for @conversaCarregando.
+  ///
+  /// In pt, this message translates to:
+  /// **'Carregando mensagens…'**
+  String get conversaCarregando;
+
+  /// No description provided for @conversaCarregandoAnteriores.
+  ///
+  /// In pt, this message translates to:
+  /// **'Carregando mensagens anteriores…'**
+  String get conversaCarregandoAnteriores;
+
+  /// No description provided for @conversaVazia.
+  ///
+  /// In pt, this message translates to:
+  /// **'Esta conversa ainda não tem mensagens.'**
+  String get conversaVazia;
+
+  /// No description provided for @conversaDica.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escreva em #{nome}…'**
+  String conversaDica(String nome);
+
+  /// No description provided for @conversaEnviar.
+  ///
+  /// In pt, this message translates to:
+  /// **'Enviar'**
+  String get conversaEnviar;
+
+  /// No description provided for @conversaSalvar.
+  ///
+  /// In pt, this message translates to:
+  /// **'Salvar'**
+  String get conversaSalvar;
+
+  /// No description provided for @conversaEditando.
+  ///
+  /// In pt, this message translates to:
+  /// **'Editando mensagem'**
+  String get conversaEditando;
+
+  /// No description provided for @conversaCancelar.
+  ///
+  /// In pt, this message translates to:
+  /// **'Cancelar'**
+  String get conversaCancelar;
+
+  /// No description provided for @conversaEditada.
+  ///
+  /// In pt, this message translates to:
+  /// **'editada'**
+  String get conversaEditada;
+
+  /// No description provided for @conversaRestam.
+  ///
+  /// In pt, this message translates to:
+  /// **'Restam {quantidade} caracteres'**
+  String conversaRestam(int quantidade);
+
+  /// No description provided for @conversaExcede.
+  ///
+  /// In pt, this message translates to:
+  /// **'Excede o limite em {quantidade} caracteres'**
+  String conversaExcede(int quantidade);
+
+  /// No description provided for @conversaHoje.
+  ///
+  /// In pt, this message translates to:
+  /// **'hoje'**
+  String get conversaHoje;
+
+  /// No description provided for @conversaOntem.
+  ///
+  /// In pt, this message translates to:
+  /// **'ontem'**
+  String get conversaOntem;
+
+  /// No description provided for @conversaDia.
+  ///
+  /// In pt, this message translates to:
+  /// **'{dia}'**
+  String conversaDia(DateTime dia);
+
+  /// No description provided for @conversaDiaComAno.
+  ///
+  /// In pt, this message translates to:
+  /// **'{dia}'**
+  String conversaDiaComAno(DateTime dia);
+
+  /// No description provided for @conversaErroEnvioDadosInvalidos.
+  ///
+  /// In pt, this message translates to:
+  /// **'A mensagem está vazia ou passa de 4000 caracteres. Ajuste o texto e tente de novo.'**
+  String get conversaErroEnvioDadosInvalidos;
+
+  /// No description provided for @conversaErroEnvioSessao.
+  ///
+  /// In pt, this message translates to:
+  /// **'A sessão terminou. Entre de novo para enviar mensagens.'**
+  String get conversaErroEnvioSessao;
+
+  /// No description provided for @conversaErroEnvioMuitas.
+  ///
+  /// In pt, this message translates to:
+  /// **'Muitas mensagens seguidas. Aguarde alguns segundos e tente de novo.'**
+  String get conversaErroEnvioMuitas;
+
+  /// No description provided for @conversaErroExclusaoSessao.
+  ///
+  /// In pt, this message translates to:
+  /// **'A sessão terminou. Entre de novo para apagar mensagens.'**
+  String get conversaErroExclusaoSessao;
+
+  /// No description provided for @conversaErroExclusaoMuitas.
+  ///
+  /// In pt, this message translates to:
+  /// **'Muitas ações seguidas. Aguarde alguns segundos e tente de novo.'**
+  String get conversaErroExclusaoMuitas;
+}
+
+class _TextosDelegate extends LocalizationsDelegate<Textos> {
+  const _TextosDelegate();
+
+  @override
+  Future<Textos> load(Locale locale) {
+    return SynchronousFuture<Textos>(lookupTextos(locale));
+  }
+
+  @override
+  bool isSupported(Locale locale) => <String>['pt'].contains(locale.languageCode);
+
+  @override
+  bool shouldReload(_TextosDelegate old) => false;
+}
+
+Textos lookupTextos(Locale locale) {
+  // Lookup logic when only language code is specified.
+  switch (locale.languageCode) {
+    case 'pt':
+      return TextosPt();
+  }
+
+  throw FlutterError(
+    'Textos.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
+}

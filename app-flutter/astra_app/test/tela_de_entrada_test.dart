@@ -5,13 +5,17 @@ import 'package:astra_app/tela_de_entrada.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'apoio/textos_de_teste.dart';
+
 typedef Chamada = ({String email, String senha});
 
-Widget tela(Future<void> Function({required String email, required String senha}) entrar) => Directionality(
-  textDirection: TextDirection.ltr,
-  child: MediaQuery(
-    data: const MediaQueryData(),
-    child: FocusScope(child: TelaDeEntrada(entrar: entrar)),
+Widget tela(Future<void> Function({required String email, required String senha}) entrar) => comTextos(
+  Directionality(
+    textDirection: TextDirection.ltr,
+    child: MediaQuery(
+      data: const MediaQueryData(),
+      child: FocusScope(child: TelaDeEntrada(entrar: entrar)),
+    ),
   ),
 );
 
@@ -67,7 +71,7 @@ void main() {
       await tester.tap(find.text('Entrar'));
       await tester.pump();
 
-      expect(find.text(mensagemDoErro(erro)), findsOneWidget);
+      expect(find.text(mensagemDoErro(textosPt, erro)), findsOneWidget);
       expect(find.text('Entrando…'), findsNothing);
       expect(find.text('Entrar'), findsOneWidget);
     });
@@ -80,7 +84,7 @@ void main() {
     await tester.tap(find.text('Entrar'));
     await tester.pump();
 
-    expect(find.text(mensagemDoErro(ErroDeAcesso.servidor)), findsOneWidget);
+    expect(find.text(mensagemDoErro(textosPt, ErroDeAcesso.servidor)), findsOneWidget);
   });
 
   testWidgets('a mensagem de erro é anunciada ao leitor de tela', (tester) async {
@@ -91,8 +95,8 @@ void main() {
     await tester.tap(find.text('Entrar'));
     await tester.pump();
 
-    final no = tester.getSemantics(find.text(mensagemDoErro(ErroDeAcesso.credenciais)));
-    expect(no.label, mensagemDoErro(ErroDeAcesso.credenciais));
+    final no = tester.getSemantics(find.text(mensagemDoErro(textosPt, ErroDeAcesso.credenciais)));
+    expect(no.label, mensagemDoErro(textosPt, ErroDeAcesso.credenciais));
     expect(no.flagsCollection.isLiveRegion, isTrue);
     semantica.dispose();
   });
@@ -111,13 +115,13 @@ void main() {
     await digitar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
     await tester.tap(find.text('Entrar'));
     await tester.pump();
-    expect(find.text(mensagemDoErro(ErroDeAcesso.credenciais)), findsOneWidget);
+    expect(find.text(mensagemDoErro(textosPt, ErroDeAcesso.credenciais)), findsOneWidget);
 
     falhar = false;
     await tester.tap(find.text('Entrar'));
     await tester.pump();
     expect(find.text('Entrando…'), findsOneWidget);
-    expect(find.text(mensagemDoErro(ErroDeAcesso.credenciais)), findsNothing);
+    expect(find.text(mensagemDoErro(textosPt, ErroDeAcesso.credenciais)), findsNothing);
 
     await tester.tap(find.text('Entrando…'));
     await tester.showKeyboard(find.byType(EditableText).last);
@@ -156,7 +160,7 @@ void main() {
 
   test('toda mensagem de erro é uma frase completa, em português adulto', () {
     for (final erro in ErroDeAcesso.values) {
-      final mensagem = mensagemDoErro(erro);
+      final mensagem = mensagemDoErro(textosPt, erro);
       expect(mensagem, endsWith('.'), reason: erro.name);
       expect(mensagem, isNot(contains('!')), reason: erro.name);
       expect(mensagem, isNot(contains(' pra ')), reason: erro.name);

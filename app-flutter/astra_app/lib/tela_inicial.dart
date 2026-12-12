@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:astra_app/ao_vivo.dart';
 import 'package:astra_app/conversa.dart';
 import 'package:astra_app/falha.dart';
+import 'package:astra_app/l10n/textos.dart';
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, PresencaAoVivo;
 import 'package:astra_app/src/rust/api/constelacoes.dart' show Canal, Constelacao;
 import 'package:astra_app/src/rust/api/membros.dart' show GrupoDeMembros;
@@ -21,8 +22,6 @@ export 'package:astra_app/tela_inicial/coluna_de_membros.dart' show AplicarPrese
 const _larguraDaColuna = 320.0;
 const _larguraDaColunaDeMembros = 280.0;
 const _larguraDaJanelaComMembros = 1280.0;
-const _dicaParaVerMembros = 'Toque de novo para ver os membros';
-const _dicaParaVerCanais = 'Toque de novo para ver os canais';
 
 class TelaInicial extends StatefulWidget {
   const TelaInicial({
@@ -117,14 +116,15 @@ class _TelaInicialState extends State<TelaInicial> {
   }
 
   Widget _corpo(AsyncSnapshot<List<Constelacao>> resultado, Constelacao? escolhida) {
+    final textos = Textos.of(context);
     if (resultado.connectionState != ConnectionState.done) {
-      return const Text('Carregando constelações…', style: Tipos.apoio);
+      return Text(textos.telaInicialCarregando, style: Tipos.apoio);
     }
     if (resultado.error case final erro?) {
       return Falha(erro: erro, tentarDeNovo: _recarregar);
     }
     if (escolhida == null) {
-      return const Text('Você ainda não participa de nenhuma constelação.', style: Tipos.apoio);
+      return Text(textos.telaInicialVazia, style: Tipos.apoio);
     }
     return ColunaDeCanais(grupos: escolhida.grupos, aberto: _canal?.id, aoAbrir: _abrir);
   }
@@ -165,6 +165,7 @@ class _TelaInicialState extends State<TelaInicial> {
       child: FutureBuilder<List<Constelacao>>(
         future: _constelacoes,
         builder: (context, resultado) {
+          final textos = Textos.of(context);
           final pronta = resultado.connectionState == ConnectionState.done && resultado.error == null;
           final lista = pronta ? resultado.requireData : const <Constelacao>[];
           final escolhida = lista.where((item) => item.id == _escolhida).firstOrNull ?? lista.firstOrNull;
@@ -181,8 +182,8 @@ class _TelaInicialState extends State<TelaInicial> {
                 dica: escolhida == null || larga
                     ? null
                     : membrosAbertos
-                    ? _dicaParaVerCanais
-                    : _dicaParaVerMembros,
+                    ? textos.telaInicialDicaCanais
+                    : textos.telaInicialDicaMembros,
                 aoEscolher: (id) {
                   if (id != escolhida?.id) {
                     _escolher(id);

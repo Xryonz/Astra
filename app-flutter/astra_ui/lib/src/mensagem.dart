@@ -1,9 +1,8 @@
 import 'package:flutter/widgets.dart';
 
+import 'avatar.dart';
 import 'superficie.dart';
 import 'tokens.dart';
-
-String inicialDoNome(String nome) => nome.trim().characters.firstOrNull?.toUpperCase() ?? '';
 
 class EntradaDaMensagem extends StatefulWidget {
   const EntradaDaMensagem({super.key, required this.consumirEntrada, required this.child});
@@ -109,13 +108,7 @@ class _CartaoDeMensagemState extends State<CartaoDeMensagem> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  DecoratedBox(
-                    decoration: const BoxDecoration(color: Cores.overlay, shape: BoxShape.circle),
-                    child: SizedBox.square(
-                      dimension: Medidas.alvoDoIcone,
-                      child: Center(child: Text(inicialDoNome(widget.autor), style: Tipos.corpo)),
-                    ),
-                  ),
+                  AvatarDeInicial(nome: widget.autor),
                   const SizedBox(width: Espacos.rodapeDoDialogo),
                   Expanded(
                     child: Column(

@@ -79,6 +79,7 @@ abstract final class Medidas {
   static const escalaDaEntradaDoMenu = 0.96;
   static const escalaDaEntradaDoDialogo = escalaDaEntradaDoMenu;
   static const subidaDaMensagemNova = 8.0;
+  static const opacidadeDoOffline = 0.4;
 }
 
 abstract final class Duracoes {

@@ -1,3 +1,4 @@
+export 'src/avatar.dart';
 export 'src/barra.dart';
 export 'src/botao.dart';
 export 'src/caixa.dart';

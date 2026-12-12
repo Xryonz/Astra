@@ -55,6 +55,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   GrupoDeCanais dco_decode_grupo_de_canais(dynamic raw);
 
   @protected
+  GrupoDeMembros dco_decode_grupo_de_membros(dynamic raw);
+
+  @protected
   int dco_decode_i_32(dynamic raw);
 
   @protected
@@ -67,10 +70,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<GrupoDeCanais> dco_decode_list_grupo_de_canais(dynamic raw);
 
   @protected
+  List<GrupoDeMembros> dco_decode_list_grupo_de_membros(dynamic raw);
+
+  @protected
+  List<Membro> dco_decode_list_membro(dynamic raw);
+
+  @protected
   List<Mensagem> dco_decode_list_mensagem(dynamic raw);
 
   @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
+
+  @protected
+  Membro dco_decode_membro(dynamic raw);
 
   @protected
   Mensagem dco_decode_mensagem(dynamic raw);
@@ -137,6 +149,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   GrupoDeCanais sse_decode_grupo_de_canais(SseDeserializer deserializer);
 
   @protected
+  GrupoDeMembros sse_decode_grupo_de_membros(SseDeserializer deserializer);
+
+  @protected
   int sse_decode_i_32(SseDeserializer deserializer);
 
   @protected
@@ -151,10 +166,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<GrupoDeMembros> sse_decode_list_grupo_de_membros(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<Membro> sse_decode_list_membro(SseDeserializer deserializer);
+
+  @protected
   List<Mensagem> sse_decode_list_mensagem(SseDeserializer deserializer);
 
   @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
+  Membro sse_decode_membro(SseDeserializer deserializer);
 
   @protected
   Mensagem sse_decode_mensagem(SseDeserializer deserializer);
@@ -228,6 +254,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_grupo_de_canais(GrupoDeCanais self, SseSerializer serializer);
 
   @protected
+  void sse_encode_grupo_de_membros(
+    GrupoDeMembros self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_i_32(int self, SseSerializer serializer);
 
   @protected
@@ -246,6 +278,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_grupo_de_membros(
+    List<GrupoDeMembros> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_membro(List<Membro> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_mensagem(List<Mensagem> self, SseSerializer serializer);
 
   @protected
@@ -253,6 +294,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     Uint8List self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_membro(Membro self, SseSerializer serializer);
 
   @protected
   void sse_encode_mensagem(Mensagem self, SseSerializer serializer);

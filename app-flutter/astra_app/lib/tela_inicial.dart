@@ -6,11 +6,13 @@ import 'package:astra_app/conversa.dart';
 import 'package:astra_app/falha.dart';
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo;
 import 'package:astra_app/src/rust/api/sessao.dart'
-    show Canal, Constelacao, GrupoDeCanais, Mensagem, PaginaDeMensagens, Usuario;
+    show Canal, Constelacao, GrupoDeCanais, GrupoDeMembros, Membro, Mensagem, PaginaDeMensagens, Usuario;
 import 'package:astra_ui/astra_ui.dart';
 import 'package:flutter/widgets.dart';
 
 const _larguraDaColuna = 320.0;
+const _larguraDaColunaDeMembros = 280.0;
+const _larguraDaJanelaComMembros = 1280.0;
 
 String _contagem(Constelacao constelacao) {
   final membros = constelacao.membros;
@@ -23,6 +25,7 @@ class TelaInicial extends StatefulWidget {
     required this.usuario,
     required this.sair,
     required this.listarConstelacoes,
+    required this.listarMembros,
     required this.listarMensagens,
     required this.enviarMensagem,
     required this.editarMensagem,
@@ -33,6 +36,7 @@ class TelaInicial extends StatefulWidget {
   final Usuario usuario;
   final VoidCallback sair;
   final Future<List<Constelacao>> Function() listarConstelacoes;
+  final Future<List<GrupoDeMembros>> Function({required String constelacao}) listarMembros;
   final Future<PaginaDeMensagens> Function({required String canal, String? antes}) listarMensagens;
   final Future<Mensagem> Function({required String canal, required String conteudo}) enviarMensagem;
   final Future<String> Function({required String canal, required String mensagem, required String conteudo})
@@ -156,6 +160,8 @@ class _TelaInicialState extends State<TelaInicial> {
                             guardarRascunho: (texto) => _rascunhos[canal.id] = texto,
                           );
                     final espaco = conversa == null ? area.maxWidth : (area.maxWidth - Espacos.respiroDoDialogo) / 2;
+                    final comMembros =
+                        escolhida != null && MediaQuery.sizeOf(context).width >= _larguraDaJanelaComMembros;
                     return Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -166,6 +172,20 @@ class _TelaInicialState extends State<TelaInicial> {
                         if (conversa != null) ...[
                           const SizedBox(width: Espacos.respiroDoDialogo),
                           Expanded(child: conversa),
+                        ] else if (comMembros)
+                          const Spacer(),
+                        if (comMembros) ...[
+                          const SizedBox(width: Espacos.respiroDoDialogo),
+                          SizedBox(
+                            width: _larguraDaColunaDeMembros,
+                            child: Align(
+                              alignment: Alignment.topLeft,
+                              child: _ColunaDeMembros(
+                                key: ValueKey(escolhida.id),
+                                carregar: () => widget.listarMembros(constelacao: escolhida.id),
+                              ),
+                            ),
+                          ),
                         ],
                       ],
                     );
@@ -320,6 +340,83 @@ class _ItemDeCanal extends StatelessWidget {
         style: Tipos.corpo,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
+      ),
+    ),
+  );
+}
+
+class _ColunaDeMembros extends StatefulWidget {
+  const _ColunaDeMembros({super.key, required this.carregar});
+
+  final Future<List<GrupoDeMembros>> Function() carregar;
+
+  @override
+  State<_ColunaDeMembros> createState() => _ColunaDeMembrosState();
+}
+
+class _ColunaDeMembrosState extends State<_ColunaDeMembros> {
+  late Future<List<GrupoDeMembros>> _grupos = widget.carregar();
+
+  void _recarregar() {
+    setState(() {
+      _grupos = widget.carregar()..ignore();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<GrupoDeMembros>>(
+    future: _grupos,
+    builder: (context, resultado) {
+      if (resultado.connectionState != ConnectionState.done) {
+        return const Text('Carregando membros…', style: Tipos.apoio);
+      }
+      if (resultado.error case final erro?) {
+        return Falha(erro: erro, tentarDeNovo: _recarregar);
+      }
+      return _Coluna(
+        titulo: 'Membros',
+        filhos: [
+          for (final (posicao, grupo) in resultado.requireData.indexed) ...[
+            if (posicao > 0) const SizedBox(height: Espacos.respiroDoDialogo),
+            Text('${grupo.titulo} · ${grupo.membros.length}', style: Tipos.apoio),
+            const SizedBox(height: Espacos.respiroDoMenu),
+            for (final (indice, membro) in grupo.membros.indexed) ...[
+              if (indice > 0) const SizedBox(height: Espacos.rodapeDoDialogo),
+              _LinhaDeMembro(membro),
+            ],
+          ],
+        ],
+      );
+    },
+  );
+}
+
+class _LinhaDeMembro extends StatelessWidget {
+  const _LinhaDeMembro(this.membro);
+
+  final Membro membro;
+
+  @override
+  Widget build(BuildContext context) => ItemDeLista(
+    child: Semantics(
+      label: '${membro.nome}, ${membro.online ? 'online' : 'offline'}',
+      excludeSemantics: true,
+      child: Row(
+        children: [
+          Opacity(
+            opacity: membro.online ? 1 : Medidas.opacidadeDoOffline,
+            child: AvatarDeInicial(nome: membro.nome),
+          ),
+          const SizedBox(width: Espacos.rodapeDoDialogo),
+          Expanded(
+            child: Text(
+              membro.nome,
+              style: membro.online ? Tipos.corpo : Tipos.corpo.copyWith(color: Cores.text3),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
       ),
     ),
   );

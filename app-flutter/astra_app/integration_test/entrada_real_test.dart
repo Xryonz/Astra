@@ -265,9 +265,9 @@ void main() {
     await tester.pumpWidget(const Aplicativo());
     await aguardar(tester, find.text('E-mail'));
     await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
-    await aguardar(tester, find.bySemanticsLabel('Órbita, 2 membros · 1 online'));
+    await aguardar(tester, find.bySemanticsLabel('Órbita, 3 membros · 1 online'));
 
-    final orbita = find.bySemanticsLabel('Órbita, 2 membros · 1 online');
+    final orbita = find.bySemanticsLabel('Órbita, 3 membros · 1 online');
     final sala = find.bySemanticsLabel('sala dos três, 1 membro · 0 online');
     expect(find.text('Carregando constelações…'), findsNothing);
     expect(sala, findsOneWidget);
@@ -351,8 +351,9 @@ void main() {
 
     expect(find.text('bom dia'), findsOneWidget);
     expect(find.text('tudo'), findsOneWidget);
-    expect(find.text('Pessoa de Teste'), findsNWidgets(2));
-    expect(find.text('Outra Pessoa'), findsOneWidget);
+    final naConversa = find.byType(ColunaDaConversa);
+    expect(find.descendant(of: naConversa, matching: find.text('Pessoa de Teste')), findsNWidgets(2));
+    expect(find.descendant(of: naConversa, matching: find.text('Outra Pessoa')), findsOneWidget);
     expect(find.text('hoje'), findsOneWidget);
     expect(find.textContaining(RegExp(r'^\d{2}:\d{2}$')), findsNWidgets(3));
     final alturas = [
@@ -688,4 +689,42 @@ void main() {
     await tester.tap(find.text('Sair'));
     await aguardar(tester, find.text('E-mail'));
   });
+
+  testWidgets(
+    'a lista de membros vem da API real: online na frente, quem não tem presença offline no fim, e erro para quem não é membro',
+    (
+      tester,
+    ) async {
+      await tester.pumpWidget(const Aplicativo());
+      await aguardar(tester, find.text('E-mail'));
+      await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
+      await aguardar(tester, find.text('# geral'));
+      final constelacoes = await tester.runAsync(listarConstelacoes);
+      final orbita = constelacoes!.first;
+
+      final grupos = (await tester.runAsync(() => listarMembros(constelacao: orbita.id)))!;
+      expect(grupos.map((grupo) => grupo.titulo), ['Membros']);
+      expect(grupos.single.membros.map((membro) => (membro.nome, membro.online)), [
+        ('Outra Pessoa', true),
+        ('Pessoa de Teste', true),
+        ('Terceira Pessoa', false),
+      ]);
+      await aguardar(tester, find.text('Terceira Pessoa'));
+
+      Future<ErroDeAcesso?> erroAoListar(String constelacao) async {
+        try {
+          await listarMembros(constelacao: constelacao);
+          return null;
+        } on ErroDeAcesso catch (erro) {
+          return erro;
+        }
+      }
+
+      expect(await tester.runAsync(() => erroAoListar('constelacao-alheia')), ErroDeAcesso.servidor);
+      expect(await tester.runAsync(() => erroAoListar('c/../x')), ErroDeAcesso.dadosInvalidos);
+
+      await tester.tap(find.text('Sair'));
+      await aguardar(tester, find.text('E-mail'));
+    },
+  );
 }

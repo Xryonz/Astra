@@ -7,9 +7,9 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `abrir_sessao`, `acesso_atual`, `agrupar`, `apagar_do_cofre`, `autenticada`, `avisar_encerramento`, `cliente`, `encerrar`, `endereco`, `enviar`, `erro_do_status`, `guardar_no_cofre`, `identificador_valido`, `ler_dados`, `nome_para_exibir`, `pedido`, `pedir_saida`, `registrar_aviso`, `renovar`, `revogar_no_servidor`, `sessao`, `texto_da_mensagem`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AutorRemoto`, `CanalRemoto`, `CategoriaRemota`, `ConstelacaoRemota`, `ContagemRemota`, `Entrada`, `Envelope`, `MensagemRemota`, `PaginaRemota`, `Perfil`, `Renovacao`, `Sessao`, `UsuarioRemoto`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`
+// These functions are ignored because they are not marked as `pub`: `abrir_sessao`, `acesso_atual`, `agrupar_membros`, `agrupar`, `apagar_do_cofre`, `autenticada`, `avisar_encerramento`, `cargo_de_destaque`, `cliente`, `encerrar`, `endereco`, `enviar`, `erro_do_status`, `guardar_no_cofre`, `identificador_valido`, `ler_dados`, `ler_presenca`, `nome_para_exibir`, `pedido`, `pedir_saida`, `registrar_aviso`, `renovar`, `revogar_no_servidor`, `sessao`, `texto_da_mensagem`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AutorRemoto`, `Balde`, `CanalRemoto`, `CargoRemoto`, `CategoriaRemota`, `ConstelacaoRemota`, `ContagemRemota`, `Entrada`, `Envelope`, `MembroRemoto`, `MensagemRemota`, `PaginaRemota`, `Perfil`, `Renovacao`, `Sessao`, `UsuarioDeMembroRemoto`, `UsuarioRemoto`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`
 
 Future<Usuario> entrar({required String email, required String senha}) =>
     RustLib.instance.api.crateApiSessaoEntrar(email: email, senha: senha);
@@ -21,6 +21,9 @@ Future<void> sair() => RustLib.instance.api.crateApiSessaoSair();
 Future<Usuario> atualizarPerfil() => RustLib.instance.api.crateApiSessaoAtualizarPerfil();
 
 Future<List<Constelacao>> listarConstelacoes() => RustLib.instance.api.crateApiSessaoListarConstelacoes();
+
+Future<List<GrupoDeMembros>> listarMembros({required String constelacao}) =>
+    RustLib.instance.api.crateApiSessaoListarMembros(constelacao: constelacao);
 
 Future<PaginaDeMensagens> listarMensagens({
   required String canal,
@@ -137,6 +140,48 @@ class GrupoDeCanais {
           runtimeType == other.runtimeType &&
           categoria == other.categoria &&
           canais == other.canais;
+}
+
+class GrupoDeMembros {
+  final String titulo;
+  final List<Membro> membros;
+
+  const GrupoDeMembros({
+    required this.titulo,
+    required this.membros,
+  });
+
+  @override
+  int get hashCode => titulo.hashCode ^ membros.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is GrupoDeMembros && runtimeType == other.runtimeType && titulo == other.titulo && membros == other.membros;
+}
+
+class Membro {
+  final String id;
+  final String nome;
+  final bool online;
+
+  const Membro({
+    required this.id,
+    required this.nome,
+    required this.online,
+  });
+
+  @override
+  int get hashCode => id.hashCode ^ nome.hashCode ^ online.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Membro &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          nome == other.nome &&
+          online == other.online;
 }
 
 class Mensagem {

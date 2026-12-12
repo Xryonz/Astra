@@ -2,9 +2,10 @@ import 'dart:async';
 
 import 'package:astra_app/ao_vivo.dart' show AoVivo;
 import 'package:astra_app/conversa.dart' show ColunaDaConversa;
+import 'package:astra_app/falha.dart' show Falha;
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, TipoDeAviso;
 import 'package:astra_app/src/rust/api/sessao.dart'
-    show Canal, Constelacao, ErroDeAcesso, GrupoDeCanais, Mensagem, PaginaDeMensagens, Usuario;
+    show Canal, Constelacao, ErroDeAcesso, GrupoDeCanais, GrupoDeMembros, Membro, Mensagem, PaginaDeMensagens, Usuario;
 import 'package:astra_app/tela_inicial.dart';
 import 'package:astra_ui/astra_ui.dart' show BarraLateral, Botao, Cartao, Cores, Espacos, ItemDaBarra, ItemDeLista;
 import 'package:flutter/gestures.dart';
@@ -46,6 +47,8 @@ const sala = Constelacao(
 const vazia = Constelacao(id: 'c3', nome: 'Vazia', membros: 1, online: 1, grupos: []);
 
 Future<List<Mensagem>> semMensagens({required String canal}) async => [];
+
+Future<List<GrupoDeMembros>> semMembros({required String constelacao}) async => [];
 
 Future<Mensagem> semEnvio({required String canal, required String conteudo}) =>
     throw StateError('enviou "$conteudo" em $canal sem ninguém esperar');
@@ -114,6 +117,7 @@ Constelacao numerada(int i) => Constelacao(id: 'c$i', nome: 'Constelação $i', 
 Widget tela({
   required Future<List<Constelacao>> Function() listar,
   Future<List<Mensagem>> Function({required String canal}) mensagens = semMensagens,
+  Future<List<GrupoDeMembros>> Function({required String constelacao}) membros = semMembros,
   Future<PaginaDeMensagens> Function({required String canal, String? antes})? paginas,
   Future<Mensagem> Function({required String canal, required String conteudo}) envio = semEnvio,
   Future<String> Function({required String canal, required String mensagem, required String conteudo}) edicao =
@@ -131,6 +135,7 @@ Widget tela({
         usuario: pessoa,
         sair: sair ?? () {},
         listarConstelacoes: listar,
+        listarMembros: membros,
         listarMensagens:
             paginas ??
             ({required canal, antes}) =>
@@ -154,6 +159,38 @@ Future<void> passarMouse(WidgetTester tester, Finder alvo) async {
   await tester.pump(const Duration(milliseconds: 100));
   await tester.pump();
 }
+
+const gruposDeMembros = [
+  GrupoDeMembros(
+    titulo: 'Trickster',
+    membros: [
+      Membro(id: 'u2', nome: 'Beto', online: true),
+      Membro(id: 'u3', nome: 'ana', online: false),
+    ],
+  ),
+  GrupoDeMembros(
+    titulo: 'Membros',
+    membros: [Membro(id: 'u1', nome: 'Pessoa de Teste', online: true)],
+  ),
+];
+
+Future<List<GrupoDeMembros>> comMembros({required String constelacao}) async => gruposDeMembros;
+
+Future<void> abrirLarga(
+  WidgetTester tester, {
+  double largura = 1280,
+  List<Constelacao> constelacoes = const [orbita],
+  Future<List<GrupoDeMembros>> Function({required String constelacao}) membros = comMembros,
+}) async {
+  tester.view.physicalSize = Size(largura, 720);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(tela(listar: () async => constelacoes, membros: membros, tamanho: Size(largura, 720)));
+  await tester.pump();
+  await tester.pump();
+}
+
+Finder get cartaoDosMembros => find.ancestor(of: find.text('Trickster · 2'), matching: find.byType(Cartao)).first;
 
 void main() {
   testWidgets('enquanto a lista não chega mostra Carregando e depois uma peça na barra por constelação', (
@@ -443,6 +480,7 @@ void main() {
           usuario: pessoa,
           sair: () {},
           listarConstelacoes: () async => muitas,
+          listarMembros: semMembros,
           listarMensagens: ({required canal, antes}) async => const PaginaDeMensagens(mensagens: []),
           enviarMensagem: semEnvio,
           editarMensagem: semEdicao,
@@ -1047,7 +1085,7 @@ void main() {
   testWidgets('a conversa fica 20 dp à direita dos canais e vai do topo às margens de baixo e da direita', (
     tester,
   ) async {
-    for (final (largura, canais) in [(800.0, 320.0), (1280.0, 320.0), (480.0, 175.0)]) {
+    for (final (largura, canais) in [(800.0, 320.0), (1279.0, 320.0), (480.0, 175.0)]) {
       tester.view.physicalSize = Size(largura, 600);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -1066,6 +1104,244 @@ void main() {
       expect(area.bottom, 600 - Espacos.margemDaJanela, reason: 'largura $largura');
       expect(tester.takeException(), isNull);
     }
+  });
+
+  group('membros da constelação', () {
+    testWidgets('a 1280 dp aparece a coluna de membros e pede a lista da constelação aberta', (tester) async {
+      final pedidas = <String>[];
+      await abrirLarga(
+        tester,
+        membros: ({required constelacao}) {
+          pedidas.add(constelacao);
+          return comMembros(constelacao: constelacao);
+        },
+      );
+
+      expect(find.text('Membros'), findsOneWidget);
+      expect(find.text('Trickster · 2'), findsOneWidget);
+      expect(find.text('Membros · 1'), findsOneWidget);
+      expect(pedidas, ['c1']);
+    });
+
+    testWidgets('a 1279 dp a coluna não aparece e a lista nem é pedida', (tester) async {
+      var pedidas = 0;
+      await abrirLarga(
+        tester,
+        largura: 1279,
+        membros: ({required constelacao}) {
+          pedidas++;
+          return comMembros(constelacao: constelacao);
+        },
+      );
+
+      expect(find.text('Membros'), findsNothing);
+      expect(find.text('Trickster · 2'), findsNothing);
+      expect(pedidas, 0);
+    });
+
+    testWidgets('sem nenhuma constelação não há coluna de membros', (tester) async {
+      var pedidas = 0;
+      await abrirLarga(
+        tester,
+        constelacoes: const [],
+        membros: ({required constelacao}) {
+          pedidas++;
+          return comMembros(constelacao: constelacao);
+        },
+      );
+
+      expect(find.text('Membros'), findsNothing);
+      expect(pedidas, 0);
+    });
+
+    testWidgets('os grupos e as pessoas saem na ordem que o núcleo entregou, com a contagem no título', (tester) async {
+      await abrirLarga(tester);
+
+      final topos = [
+        for (final texto in ['Trickster · 2', 'Beto', 'ana', 'Membros · 1', 'Pessoa de Teste'])
+          tester.getRect(find.descendant(of: cartaoDosMembros, matching: find.text(texto))).top,
+      ];
+      expect(topos, orderedEquals([...topos]..sort()));
+      expect(topos.toSet().length, 5);
+    });
+
+    testWidgets('quem está offline fica esmaecido: avatar a 40% e nome em text3', (tester) async {
+      await abrirLarga(tester);
+
+      final online = tester.widget<Text>(find.descendant(of: cartaoDosMembros, matching: find.text('Beto')));
+      final offline = tester.widget<Text>(find.descendant(of: cartaoDosMembros, matching: find.text('ana')));
+      expect(online.style!.color, Cores.text1);
+      expect(offline.style!.color, Cores.text3);
+
+      double opacidadeDo(String inicial) => tester
+          .widget<Opacity>(
+            find.ancestor(
+              of: find.descendant(of: cartaoDosMembros, matching: find.text(inicial)),
+              matching: find.byType(Opacity),
+            ),
+          )
+          .opacity;
+      expect(opacidadeDo('B'), 1);
+      expect(opacidadeDo('A'), 0.4);
+    });
+
+    testWidgets('o leitor de tela lê o nome e se a pessoa está online ou offline', (tester) async {
+      final semantica = tester.ensureSemantics();
+      await abrirLarga(tester);
+
+      expect(find.bySemanticsLabel('Beto, online'), findsOneWidget);
+      expect(find.bySemanticsLabel('ana, offline'), findsOneWidget);
+      expect(find.bySemanticsLabel('Pessoa de Teste, online'), findsOneWidget);
+      semantica.dispose();
+    });
+
+    testWidgets('as linhas não são clicáveis: sem toque, sem foco, sem cursor de clique', (tester) async {
+      await abrirLarga(tester);
+
+      final linhas = tester.widgetList<ItemDeLista>(
+        find.descendant(of: cartaoDosMembros, matching: find.byType(ItemDeLista)),
+      );
+      expect(linhas, hasLength(3));
+      expect(linhas.every((linha) => linha.aoToque == null), isTrue);
+    });
+
+    testWidgets('a coluna tem 280 dp, fica 20 dp à direita da conversa e alinha o título com o dos canais', (
+      tester,
+    ) async {
+      await abrirLarga(tester);
+      await tester.tap(find.text('# geral'));
+      await tester.pumpAndSettle();
+
+      final cartao = tester.getRect(cartaoDosMembros);
+      final area = tester.getRect(conversa);
+      expect(cartao.width, 280);
+      expect(cartao.right, 1280 - Espacos.margemDaJanela);
+      expect(area.right + Espacos.respiroDoDialogo, cartao.left);
+      expect(tester.getRect(find.text('Membros')).top, tester.getRect(find.text('Canais')).top);
+    });
+
+    testWidgets('sem canal aberto a coluna fica encostada na margem direita', (tester) async {
+      await abrirLarga(tester);
+
+      final cartao = tester.getRect(cartaoDosMembros);
+      expect(cartao.width, 280);
+      expect(cartao.right, 1280 - Espacos.margemDaJanela);
+      expect(tester.getRect(find.byType(Cartao).first).right, lessThan(cartao.left));
+    });
+
+    testWidgets('a conversa abre sem estouro com a coluna ao lado e fica com mais de 500 dp', (tester) async {
+      await abrirLarga(tester);
+      await tester.tap(find.text('# geral'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(conversa).width, greaterThan(500));
+    });
+
+    testWidgets('nome comprido é cortado numa linha só e a linha mantém a altura', (tester) async {
+      await abrirLarga(
+        tester,
+        membros: ({required constelacao}) async => [
+          GrupoDeMembros(
+            titulo: 'Membros',
+            membros: [
+              Membro(id: 'u1', nome: 'Pessoa com um nome muito comprido ' * 5, online: true),
+              const Membro(id: 'u2', nome: 'Ana', online: true),
+            ],
+          ),
+        ],
+      );
+
+      final cartao = find.ancestor(of: find.text('Membros · 2'), matching: find.byType(Cartao)).first;
+      final nomeComprido = find.textContaining('Pessoa com um nome');
+      expect(tester.getSize(nomeComprido).height, tester.getSize(find.text('Ana')).height);
+      final linhas = find.descendant(of: cartao, matching: find.byType(ItemDeLista));
+      final alturas = tester
+          .widgetList<ItemDeLista>(linhas)
+          .map((linha) => tester.getSize(find.byWidget(linha)).height);
+      expect(tester.takeException(), isNull);
+      expect(alturas.toSet(), hasLength(1));
+    });
+
+    testWidgets('o respiro: 4 dp do título à primeira pessoa, 8 dp entre pessoas e 20 dp entre grupos', (tester) async {
+      await abrirLarga(tester);
+
+      final linhas = tester
+          .widgetList<ItemDeLista>(find.descendant(of: cartaoDosMembros, matching: find.byType(ItemDeLista)))
+          .map((linha) => tester.getRect(find.byWidget(linha)))
+          .toList();
+      final titulo = tester.getRect(find.text('Trickster · 2'));
+      final segundoTitulo = tester.getRect(find.text('Membros · 1'));
+      expect(linhas.first.top - titulo.bottom, 4);
+      expect(linhas[1].top - linhas[0].bottom, 8);
+      expect(segundoTitulo.top - linhas[1].bottom, 20);
+      expect(linhas[2].top - segundoTitulo.bottom, 4);
+    });
+
+    testWidgets('enquanto a lista não chega mostra Carregando membros e depois as pessoas', (tester) async {
+      final chegada = Completer<List<GrupoDeMembros>>();
+      await abrirLarga(tester, membros: ({required constelacao}) => chegada.future);
+
+      expect(find.text('Carregando membros…'), findsOneWidget);
+      expect(find.text('Trickster · 2'), findsNothing);
+
+      chegada.complete(gruposDeMembros);
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Carregando membros…'), findsNothing);
+      expect(find.text('Trickster · 2'), findsOneWidget);
+    });
+
+    testWidgets('com falha mostra o erro e Tentar de novo pede a lista outra vez', (tester) async {
+      var pedidas = 0;
+      await abrirLarga(
+        tester,
+        membros: ({required constelacao}) {
+          pedidas++;
+          return pedidas == 1 ? Future.error(ErroDeAcesso.semConexao) : comMembros(constelacao: constelacao);
+        },
+      );
+
+      expect(find.byType(Falha), findsOneWidget);
+      expect(find.text('Trickster · 2'), findsNothing);
+
+      await tester.tap(find.text('Tentar de novo'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(pedidas, 2);
+      expect(find.byType(Falha), findsNothing);
+      expect(find.text('Trickster · 2'), findsOneWidget);
+    });
+
+    testWidgets('trocar de constelação pede a lista da nova e esconde a da antiga', (tester) async {
+      final pedidas = <String>[];
+      await abrirLarga(
+        tester,
+        constelacoes: const [orbita, sala],
+        membros: ({required constelacao}) async {
+          pedidas.add(constelacao);
+          return constelacao == 'c1'
+              ? gruposDeMembros
+              : const [
+                  GrupoDeMembros(
+                    titulo: 'Convidados',
+                    membros: [Membro(id: 'u9', nome: 'Caio', online: false)],
+                  ),
+                ];
+        },
+      );
+      expect(find.text('Trickster · 2'), findsOneWidget);
+
+      await tester.tap(tiles.at(1));
+      await tester.pump();
+      await tester.pump();
+
+      expect(pedidas, ['c1', 'c2']);
+      expect(find.text('Trickster · 2'), findsNothing);
+      expect(find.text('Convidados · 1'), findsOneWidget);
+    });
   });
 
   group('tempo real', () {

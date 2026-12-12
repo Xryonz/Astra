@@ -108,3 +108,63 @@ jobs:
           path: app-flutter/astra_app/build/windows/x64/runner/Release
           retention-days: 7
           if-no-files-found: error
+
+  e2e:
+    name: e2e · ubuntu-latest
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      FLUTTER_VERSAO: '3.50.2'
+      FLUTTER_COMMIT: '7ba05ddf9b7af365a5d690bd7c42718d74a17a75'
+      RUST_VERSAO: '1.100.1'
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Instalar o Flutter fixado
+        run: |
+          git clone --depth 1 --branch "$FLUTTER_VERSAO" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          vista=$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)
+          if [ "$vista" != "$FLUTTER_COMMIT" ]; then
+            echo "::error::o Flutter $FLUTTER_VERSAO nao confere: $vista"
+            exit 1
+          fi
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Instalar o Rust fixado
+        run: rustup toolchain install "$RUST_VERSAO" --profile minimal
+
+      - name: Instalar o que o e2e precisa
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev xvfb libsecret-tools gnome-keyring dbus
+
+      - name: Cache do pub
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ~/.pub-cache
+          key: pub-${{ runner.os }}-${{ env.FLUTTER_VERSAO }}-${{ hashFiles('app-flutter/**/pubspec.lock') }}
+          restore-keys: pub-${{ runner.os }}-${{ env.FLUTTER_VERSAO }}-
+
+      - name: Setup Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Dependências da API
+        run: |
+          npm ci --legacy-peer-deps
+          npm run build --workspace=@astra/types
+
+      - name: Dependências do aplicativo
+        working-directory: app-flutter/astra_app
+        run: flutter pub get
+
+      - name: e2e com a API local, em tela virtual
+        run: dbus-run-session -- app-flutter/tool/com_chaveiro.sh app-flutter/tool/e2e_xvfb.sh

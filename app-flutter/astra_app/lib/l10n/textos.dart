@@ -322,6 +322,12 @@ abstract class Textos {
   /// **'nas estrelas desde {data}'**
   String perfilDesde(DateTime data);
 
+  /// No description provided for @conversaResponder.
+  ///
+  /// In pt, this message translates to:
+  /// **'Responder'**
+  String get conversaResponder;
+
   /// No description provided for @conversaEditar.
   ///
   /// In pt, this message translates to:
@@ -387,6 +393,24 @@ abstract class Textos {
   /// In pt, this message translates to:
   /// **'Editando mensagem'**
   String get conversaEditando;
+
+  /// No description provided for @conversaRespondendoA.
+  ///
+  /// In pt, this message translates to:
+  /// **'Respondendo a {autor}'**
+  String conversaRespondendoA(String autor);
+
+  /// No description provided for @conversaEmRespostaA.
+  ///
+  /// In pt, this message translates to:
+  /// **'Em resposta a {autor}: {resumo}'**
+  String conversaEmRespostaA(String autor, String resumo);
+
+  /// No description provided for @conversaOriginalApagado.
+  ///
+  /// In pt, this message translates to:
+  /// **'Mensagem apagada'**
+  String get conversaOriginalApagado;
 
   /// No description provided for @conversaCancelar.
   ///

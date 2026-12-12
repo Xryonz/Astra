@@ -31,13 +31,14 @@ CaixaDeMensagem caixaDeMensagem({
   required VoidCallback? aoEnviar,
   bool autofoco = false,
   VoidCallback? aoCancelar,
+  String? rotuloDaFaixa,
+  String? rotuloDoBotao,
 }) => CaixaDeMensagem(
   dica: dica,
   controle: controle,
   aoEnviar: aoEnviar,
-  rotuloDeEnviar: 'Enviar',
-  rotuloDeSalvar: 'Salvar',
-  rotuloDaEdicao: 'Editando mensagem',
+  rotuloDoBotao: rotuloDoBotao ?? (aoCancelar == null ? 'Enviar' : 'Salvar'),
+  rotuloDaFaixa: rotuloDaFaixa ?? (aoCancelar == null ? null : 'Editando mensagem'),
   rotuloDeCancelar: 'Cancelar',
   rotuloDoContador: contadorDeTeste,
   autofoco: autofoco,
@@ -726,6 +727,94 @@ void main() {
 
       expect(find.text('Editando mensagem'), findsNothing);
       expect(topoDaCaixa(tester), 10);
+    });
+  });
+
+  group('faixa com o rótulo recebido', () {
+    Widget cena(
+      TextEditingController controle, {
+      String? rotuloDaFaixa,
+      String rotuloDoBotao = 'Enviar',
+      VoidCallback? aoCancelar,
+    }) => app(
+      caixaDeMensagem(
+        dica: 'Escreva…',
+        controle: controle,
+        aoEnviar: () {},
+        aoCancelar: aoCancelar,
+        rotuloDaFaixa: rotuloDaFaixa,
+        rotuloDoBotao: rotuloDoBotao,
+      ),
+    );
+
+    testWidgets('mostra o rótulo recebido e o botão segue o rótulo do botão, sem depender de aoCancelar', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        cena(
+          TextEditingController(text: 'olá'),
+          rotuloDaFaixa: 'Respondendo a Ana',
+          aoCancelar: () {},
+        ),
+      );
+
+      expect(find.text('Respondendo a Ana'), findsOneWidget);
+      expect(find.text('Editando mensagem'), findsNothing);
+      expect(find.widgetWithText(Botao, 'Enviar'), findsOneWidget);
+      expect(find.widgetWithText(Botao, 'Salvar'), findsNothing);
+    });
+
+    testWidgets('sem rótulo não há faixa, mesmo com aoCancelar', (tester) async {
+      await tester.pumpWidget(
+        app(
+          CaixaDeMensagem(
+            dica: 'Escreva…',
+            controle: TextEditingController(text: 'olá'),
+            aoEnviar: () {},
+            rotuloDoBotao: 'Enviar',
+            rotuloDeCancelar: 'Cancelar',
+            rotuloDoContador: contadorDeTeste,
+            aoCancelar: () {},
+          ),
+        ),
+      );
+
+      expect(find.widgetWithText(Botao, 'Cancelar'), findsNothing);
+    });
+
+    testWidgets('na saída a faixa guarda o rótulo que mostrava, sem trocar por outro', (tester) async {
+      final controle = TextEditingController(text: 'olá');
+      await tester.pumpWidget(cena(controle, rotuloDaFaixa: 'Respondendo a Ana', aoCancelar: () {}));
+      await tester.pumpWidget(cena(controle));
+      await tester.pump(Duracoes.saidaDaFaixa ~/ 2);
+
+      expect(find.text('Respondendo a Ana'), findsOneWidget);
+      await tester.pump(Duracoes.saidaDaFaixa * 2);
+      expect(find.text('Respondendo a Ana'), findsNothing);
+    });
+
+    testWidgets('trocar o rótulo com a faixa aberta troca o texto sem fechar a faixa', (tester) async {
+      final controle = TextEditingController(text: 'olá');
+      await tester.pumpWidget(cena(controle, rotuloDaFaixa: 'Respondendo a Ana', aoCancelar: () {}));
+      await tester.pumpWidget(cena(controle, rotuloDaFaixa: 'Editando mensagem', aoCancelar: () {}));
+      await tester.pump(Duracoes.entradaDaFaixa * 2);
+
+      expect(find.text('Editando mensagem'), findsOneWidget);
+      expect(find.text('Respondendo a Ana'), findsNothing);
+    });
+
+    testWidgets('rótulo comprido fica numa linha só e a faixa mantém os 40 dp', (tester) async {
+      await tester.pumpWidget(
+        cena(
+          TextEditingController(text: 'olá'),
+          rotuloDaFaixa: 'Respondendo a ${'Fulano de Tal ' * 12}',
+          aoCancelar: () {},
+        ),
+      );
+      await tester.pump(Duracoes.entradaDaFaixa * 2);
+
+      final faixa = find.ancestor(of: find.byType(Botao).first, matching: find.byType(Cartao)).first;
+      expect(tester.getRect(faixa).height, 40);
     });
   });
 }

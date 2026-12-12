@@ -72,7 +72,7 @@ Future<List<GrupoDeMembros>> semMembros({required String constelacao}) async => 
 Future<PerfilDaPessoa> semPerfil({required String pessoa}) =>
     throw StateError('pediu o perfil de $pessoa sem ninguém esperar');
 
-Future<Mensagem> semEnvio({required String canal, required String conteudo}) =>
+Future<Mensagem> semEnvio({required String canal, required String conteudo, String? respondeA}) =>
     throw StateError('enviou "$conteudo" em $canal sem ninguém esperar');
 
 Future<String> semEdicao({required String canal, required String mensagem, required String conteudo}) =>
@@ -177,7 +177,7 @@ Widget tela({
   Future<PerfilDaPessoa> Function({required String pessoa}) perfil = semPerfil,
   AplicarPresenca aplicarPresenca = presencaDeTeste,
   Future<PaginaDeMensagens> Function({required String canal, String? antes})? paginas,
-  Future<Mensagem> Function({required String canal, required String conteudo}) envio = semEnvio,
+  Future<Mensagem> Function({required String canal, required String conteudo, String? respondeA}) envio = semEnvio,
   Future<String> Function({required String canal, required String mensagem, required String conteudo}) edicao =
       semEdicao,
   Future<void> Function({required String canal, required String mensagem}) exclusao = semExclusao,
@@ -916,7 +916,7 @@ void main() {
     await tester.pumpWidget(
       tela(
         listar: () async => [dupla],
-        envio: ({required canal, required conteudo}) async {
+        envio: ({required canal, required conteudo, respondeA}) async {
           envios.add((canal, conteudo));
           return fala('nova', 'Pessoa de Teste', conteudo);
         },
@@ -939,7 +939,7 @@ void main() {
     await tester.pumpWidget(
       tela(
         listar: () async => [dupla],
-        envio: ({required canal, required conteudo}) async => fala('nova', 'Pessoa de Teste', conteudo),
+        envio: ({required canal, required conteudo, respondeA}) async => fala('nova', 'Pessoa de Teste', conteudo),
       ),
     );
     await tester.pump();
@@ -1034,14 +1034,25 @@ void main() {
       expect(find.text('fala dela'), findsOneWidget);
     });
 
-    testWidgets('só as mensagens do usuário da sessão abrem o menu', (tester) async {
+    testWidgets('a mensagem de outra pessoa traz Responder e não traz Editar', (tester) async {
       await tester.pumpWidget(tela(listar: () async => [dupla], mensagens: duas));
       await tester.pump();
       await abrirCanal(tester, 'prosa');
 
       await botaoDireito(tester, 'fala dela');
+
+      expect(find.text('Responder'), findsOneWidget);
       expect(find.text('Editar'), findsNothing);
+    });
+
+    testWidgets('a mensagem do usuário da sessão traz Responder e Editar', (tester) async {
+      await tester.pumpWidget(tela(listar: () async => [dupla], mensagens: duas));
+      await tester.pump();
+      await abrirCanal(tester, 'prosa');
+
       await botaoDireito(tester, 'minha fala');
+
+      expect(find.text('Responder'), findsOneWidget);
       expect(find.text('Editar'), findsOneWidget);
     });
 
@@ -1084,7 +1095,8 @@ void main() {
         tela(
           listar: () async => [dupla],
           mensagens: duas,
-          envio: ({required canal, required conteudo}) async => fala('n', 'Pessoa de Teste', conteudo, autorId: 'u1'),
+          envio: ({required canal, required conteudo, respondeA}) async =>
+              fala('n', 'Pessoa de Teste', conteudo, autorId: 'u1'),
         ),
       );
       await tester.pump();

@@ -64,7 +64,7 @@ class Aplicativo extends StatefulWidget {
   final Future<PerfilDaPessoa> Function({required String pessoa}) obterPerfil;
   final AplicarPresenca aplicarPresenca;
   final Future<PaginaDeMensagens> Function({required String canal, String? antes}) listarMensagens;
-  final Future<Mensagem> Function({required String canal, required String conteudo}) enviarMensagem;
+  final Future<Mensagem> Function({required String canal, required String conteudo, String? respondeA}) enviarMensagem;
   final Future<String> Function({required String canal, required String mensagem, required String conteudo})
   editarMensagem;
   final Future<void> Function({required String canal, required String mensagem}) apagarMensagem;

@@ -170,6 +170,9 @@ class TextosPt extends Textos {
   }
 
   @override
+  String get conversaResponder => 'Responder';
+
+  @override
   String get conversaEditar => 'Editar';
 
   @override
@@ -203,6 +206,19 @@ class TextosPt extends Textos {
 
   @override
   String get conversaEditando => 'Editando mensagem';
+
+  @override
+  String conversaRespondendoA(String autor) {
+    return 'Respondendo a $autor';
+  }
+
+  @override
+  String conversaEmRespostaA(String autor, String resumo) {
+    return 'Em resposta a $autor: $resumo';
+  }
+
+  @override
+  String get conversaOriginalApagado => 'Mensagem apagada';
 
   @override
   String get conversaCancelar => 'Cancelar';

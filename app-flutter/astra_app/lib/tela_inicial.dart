@@ -46,7 +46,7 @@ class TelaInicial extends StatefulWidget {
   final Future<PerfilDaPessoa> Function({required String pessoa}) obterPerfil;
   final AplicarPresenca aplicarPresenca;
   final Future<PaginaDeMensagens> Function({required String canal, String? antes}) listarMensagens;
-  final Future<Mensagem> Function({required String canal, required String conteudo}) enviarMensagem;
+  final Future<Mensagem> Function({required String canal, required String conteudo, String? respondeA}) enviarMensagem;
   final Future<String> Function({required String canal, required String mensagem, required String conteudo})
   editarMensagem;
   final Future<void> Function({required String canal, required String mensagem}) apagarMensagem;
@@ -149,7 +149,7 @@ class _TelaInicialState extends State<TelaInicial> {
       anteriores: (cursor) => widget.listarMensagens(canal: canal.id, antes: cursor),
       aoVivo: _novas.stream,
       tentarDeNovo: () => _recarregarMensagens(canal),
-      enviar: (texto) => widget.enviarMensagem(canal: canal.id, conteudo: texto),
+      enviar: (texto, respondeA) => widget.enviarMensagem(canal: canal.id, conteudo: texto, respondeA: respondeA),
       meuId: widget.usuario.id,
       editar: (mensagem, texto) => widget.editarMensagem(canal: canal.id, mensagem: mensagem, conteudo: texto),
       apagar: (mensagem) => widget.apagarMensagem(canal: canal.id, mensagem: mensagem),

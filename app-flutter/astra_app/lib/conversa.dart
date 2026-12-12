@@ -4,6 +4,7 @@ import 'package:astra_app/conversa/erros_da_conversa.dart';
 import 'package:astra_app/conversa/falha_no_canto.dart';
 import 'package:astra_app/conversa/linhas_do_dia.dart';
 import 'package:astra_app/conversa/lista_de_mensagens.dart';
+import 'package:astra_app/conversa/referencia_da_resposta.dart';
 import 'package:astra_app/l10n/textos.dart';
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, TipoDeAviso;
 import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, PaginaDeMensagens;
@@ -37,7 +38,7 @@ class ColunaDaConversa extends StatefulWidget {
   final Future<PaginaDeMensagens> Function(String cursor) anteriores;
   final Stream<MensagemAoVivo> aoVivo;
   final VoidCallback tentarDeNovo;
-  final Future<Mensagem> Function(String texto) enviar;
+  final Future<Mensagem> Function(String texto, String? respondeA) enviar;
   final String meuId;
   final Future<String> Function(String mensagem, String texto) editar;
   final Future<void> Function(String mensagem) apagar;
@@ -63,6 +64,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
   final _editadas = <String, String>{};
   final _apagadas = <String>{};
   Mensagem? _editando;
+  Mensagem? _respondendo;
   var _rascunhoSalvo = '';
   var _enviando = false;
   String? _erro;
@@ -105,6 +107,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
     setState(() {
       _apagadas.add(id);
       if (editandoEssa) _editando = null;
+      if (_respondendo?.id == id) _respondendo = null;
     });
     if (editandoEssa) _escrever(_rascunhoSalvo);
   }
@@ -168,14 +171,26 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
       context,
       posicao: posicao,
       itens: [
-        ItemDeMenu(rotulo: textos.conversaEditar, aoEscolher: () => _comecarEdicao(mensagem)),
-        ItemDeMenu(
-          rotulo: textos.conversaApagar,
-          perigo: true,
-          aoEscolher: () => unawaited(_confirmarExclusao(mensagem)),
-        ),
+        ItemDeMenu(rotulo: textos.conversaResponder, aoEscolher: () => _comecarResposta(mensagem)),
+        if (mensagem.autorId == widget.meuId) ...[
+          ItemDeMenu(rotulo: textos.conversaEditar, aoEscolher: () => _comecarEdicao(mensagem)),
+          ItemDeMenu(
+            rotulo: textos.conversaApagar,
+            perigo: true,
+            aoEscolher: () => unawaited(_confirmarExclusao(mensagem)),
+          ),
+        ],
       ],
     );
+  }
+
+  void _comecarResposta(Mensagem mensagem) {
+    if (!mounted) return;
+    if (_editando != null) _cancelarEdicao();
+    setState(() {
+      _respondendo = mensagem;
+      _erro = null;
+    });
   }
 
   void _comecarEdicao(Mensagem mensagem) {
@@ -183,6 +198,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
     if (_editando == null) _rascunhoSalvo = _texto.text;
     setState(() {
       _editando = mensagem;
+      _respondendo = null;
       _erro = null;
     });
     _escrever(_editadas[mensagem.id] ?? mensagem.conteudo);
@@ -195,6 +211,14 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
     });
     _escrever(_rascunhoSalvo);
   }
+
+  void _cancelarResposta() => setState(() => _respondendo = null);
+
+  VoidCallback? get _aoCancelar => switch ((_editando, _respondendo)) {
+    (Mensagem(), _) => _cancelarEdicao,
+    (_, Mensagem()) => _cancelarResposta,
+    _ => null,
+  };
 
   Future<void> _confirmarExclusao(Mensagem mensagem) async {
     if (!mounted) return;
@@ -227,9 +251,10 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
     });
     try {
       if (editando == null) {
-        final enviada = await widget.enviar(_texto.text);
+        final enviada = await widget.enviar(_texto.text, _respondendo?.id);
         if (!mounted) return;
         _texto.clear();
+        setState(() => _respondendo = null);
         _receber(enviada, propria: true);
         _irParaOFim();
       } else {
@@ -270,6 +295,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
         conteudo: texto,
         criadaEm: m.criadaEm,
         editada: true,
+        respondeA: m.respondeA,
       ),
       null => m,
     };
@@ -282,7 +308,8 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
         texto: m.conteudo,
         editada: m.editada,
         rotuloDeEditada: textos.conversaEditada,
-        aoAbrirMenu: m.autorId == widget.meuId ? (posicao) => _abrirMenu(m, posicao) : null,
+        referencia: referenciaDaResposta(textos, m.respondeA, _apagadas),
+        aoAbrirMenu: (posicao) => _abrirMenu(m, posicao),
       ),
     );
     final principal = [
@@ -345,16 +372,19 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
         ],
         CaixaDeMensagem(
           dica: textos.conversaDica(widget.nome),
-          rotuloDeEnviar: textos.conversaEnviar,
-          rotuloDeSalvar: textos.conversaSalvar,
-          rotuloDaEdicao: textos.conversaEditando,
+          rotuloDoBotao: _editando == null ? textos.conversaEnviar : textos.conversaSalvar,
+          rotuloDaFaixa: switch ((_editando, _respondendo)) {
+            (Mensagem(), _) => textos.conversaEditando,
+            (_, final Mensagem alvo) => textos.conversaRespondendoA(alvo.autor),
+            _ => null,
+          },
           rotuloDeCancelar: textos.conversaCancelar,
           rotuloDoContador: (restante) =>
               restante < 0 ? textos.conversaExcede(-restante) : textos.conversaRestam(restante),
           controle: _texto,
           aoEnviar: _enviando ? null : _enviar,
           autofoco: true,
-          aoCancelar: _editando == null ? null : _cancelarEdicao,
+          aoCancelar: _aoCancelar,
         ),
       ],
     );

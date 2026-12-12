@@ -10,7 +10,7 @@ import 'package:astra_app/src/rust/api/mensagens.dart';
 import 'package:astra_app/src/rust/api/sessao.dart';
 import 'package:astra_app/src/rust/frb_generated.dart';
 import 'package:astra_app/tela_de_entrada.dart';
-import 'package:astra_ui/astra_ui.dart' show Botao;
+import 'package:astra_ui/astra_ui.dart' show Botao, MiniCartaoDeReferencia;
 import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -221,6 +221,13 @@ Future<ErroDeAcesso?> erroAoApagar(String canal, String mensagem) async {
     return erro;
   }
 }
+
+List<String> textosDosMiniCartoes(WidgetTester tester) => [
+  for (final linha in tester.widgetList<RichText>(
+    find.descendant(of: find.byType(MiniCartaoDeReferencia), matching: find.byType(RichText)),
+  ))
+    linha.text.toPlainText(),
+];
 
 Future<ErroDeAcesso?> erroAoListarMensagens(String canal) async {
   try {
@@ -631,6 +638,7 @@ void main() {
 
     await abrirMenuDaMensagem(tester, 'para apagar');
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await aguardar(tester, find.text('Apagar mensagem'));
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -833,4 +841,52 @@ void main() {
     await aguardar(tester, find.text('E-mail'));
     semantica.dispose();
   });
+
+  testWidgets(
+    'responder pelo menu grava a referência na API real, e a resposta de outra pessoa chega ao vivo com ela',
+    (
+      tester,
+    ) async {
+      await abrirGeral(tester);
+      await tester.runAsync(() => Future<void>.delayed(_paraConectarAoVivo));
+      final original = await tester.runAsync(() => falarComoOutra('pergunta a responder'));
+      await aguardar(tester, find.text('pergunta a responder'));
+
+      await abrirMenuDaMensagem(tester, 'pergunta a responder');
+      await tester.tap(find.text('Responder'));
+      await aguardar(tester, find.text('Respondendo a Outra Pessoa'));
+      expect(tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasPrimaryFocus, isTrue);
+
+      await tester.enterText(find.byType(EditableText), 'resposta pela caixa');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await aguardarAusente(tester, find.text('Respondendo a Outra Pessoa'));
+      await aguardar(tester, find.text('resposta pela caixa'));
+      expect(textosDosMiniCartoes(tester), ['Outra Pessoa  pergunta a responder']);
+
+      final minha = (await ultimasDoGeral(tester))
+          .singleWhere((mensagem) => mensagem.conteudo == 'resposta pela caixa');
+      expect(minha.respondeA, Referencia(id: original!, autor: 'Outra Pessoa', resumo: 'pergunta a responder'));
+
+      await tester.runAsync(
+        () => comoOutra('POST', corpo: {'content': 'tréplica ao vivo', 'replyToId': minha.id}),
+      );
+      await aguardar(tester, find.text('tréplica ao vivo'));
+      expect(
+        textosDosMiniCartoes(tester),
+        unorderedEquals(['Outra Pessoa  pergunta a responder', 'Pessoa de Teste  resposta pela caixa']),
+      );
+
+      await tester.runAsync(() => apagarComoOutra(original));
+      await aguardarAusente(tester, find.text('pergunta a responder'));
+      expect(
+        textosDosMiniCartoes(tester),
+        unorderedEquals(['Outra Pessoa  Mensagem apagada', 'Pessoa de Teste  resposta pela caixa']),
+      );
+      final depois = (await ultimasDoGeral(tester)).singleWhere((mensagem) => mensagem.id == minha.id);
+      expect(depois.respondeA?.resumo, '');
+
+      await tester.tap(find.text('Sair'));
+      await aguardar(tester, find.text('E-mail'));
+    },
+  );
 }

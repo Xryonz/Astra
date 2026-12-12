@@ -5,10 +5,19 @@ import 'package:astra_app/conversa/erros_da_conversa.dart';
 import 'package:astra_app/conversa/linhas_do_dia.dart';
 import 'package:astra_app/falha.dart' show Falha;
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, TipoDeAviso;
-import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, PaginaDeMensagens;
+import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, PaginaDeMensagens, Referencia;
 import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso;
 import 'package:astra_ui/astra_ui.dart'
-    show Botao, Cartao, CaixaDeMensagem, CartaoDeMensagem, Cores, Duracoes, EntradaDaMensagem, Espacos;
+    show
+        Botao,
+        Cartao,
+        CaixaDeMensagem,
+        CartaoDeMensagem,
+        Cores,
+        Duracoes,
+        EntradaDaMensagem,
+        Espacos,
+        MiniCartaoDeReferencia;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -16,22 +25,30 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'apoio/textos_de_teste.dart';
 
-Mensagem fala(String id, String autor, String texto, DateTime quando, {String autorId = '', bool editada = false}) =>
-    Mensagem(
-      id: id,
-      autor: autor,
-      autorId: autorId,
-      conteudo: texto,
-      criadaEm: quando.toUtc().toIso8601String(),
-      editada: editada,
-    );
+Mensagem fala(
+  String id,
+  String autor,
+  String texto,
+  DateTime quando, {
+  String autorId = '',
+  bool editada = false,
+  Referencia? respondeA,
+}) => Mensagem(
+  id: id,
+  autor: autor,
+  autorId: autorId,
+  conteudo: texto,
+  criadaEm: quando.toUtc().toIso8601String(),
+  editada: editada,
+  respondeA: respondeA,
+);
 
 DateTime hojeAs(int hora, int minuto) {
   final agora = DateTime.now();
   return DateTime(agora.year, agora.month, agora.day, hora, minuto);
 }
 
-Future<Mensagem> semEnvio(String texto) => throw StateError('enviou "$texto" sem ninguém esperar');
+Future<Mensagem> semEnvio(String texto, String? respondeA) => throw StateError('enviou "$texto" sem ninguém esperar');
 
 Future<PaginaDeMensagens> semAnteriores(String cursor) =>
     throw StateError('pediu a página depois de "$cursor" sem ninguém esperar');
@@ -58,7 +75,7 @@ Widget conversa(
   String? proxima,
   Future<PaginaDeMensagens> Function(String cursor) anteriores = semAnteriores,
   VoidCallback? tentarDeNovo,
-  Future<Mensagem> Function(String texto) enviar = semEnvio,
+  Future<Mensagem> Function(String texto, String? respondeA) enviar = semEnvio,
   Stream<MensagemAoVivo> aoVivo = const Stream.empty(),
   Size tamanho = const Size(400, 500),
   String meuId = 'eu',
@@ -418,7 +435,7 @@ void main() {
     ) async {
       final resposta = Completer<Mensagem>();
       await tester.pumpWidget(
-        conversa(Future.value(const []), aoVivo: chegadas.stream, enviar: (texto) => resposta.future),
+        conversa(Future.value(const []), aoVivo: chegadas.stream, enviar: (texto, _) => resposta.future),
       );
       await tester.pump();
       await tester.tap(find.byType(EditableText));
@@ -438,7 +455,7 @@ void main() {
     testWidgets('mensagem enviada cuja resposta chega antes do evento ao vivo aparece uma só', (tester) async {
       final minha = fala('3', 'Pessoa', 'minha', hojeAs(9, 2));
       await tester.pumpWidget(
-        conversa(Future.value(const []), aoVivo: chegadas.stream, enviar: (texto) async => minha),
+        conversa(Future.value(const []), aoVivo: chegadas.stream, enviar: (texto, _) async => minha),
       );
       await tester.pump();
       await tester.tap(find.byType(EditableText));
@@ -934,7 +951,7 @@ void main() {
 
     Future<void> abrirRoladaParaCima(
       WidgetTester tester, {
-      Future<Mensagem> Function(String texto) enviar = semEnvio,
+      Future<Mensagem> Function(String texto, String? respondeA) enviar = semEnvio,
     }) async {
       await tester.pumpWidget(conversa(Future.value(muitas()), aoVivo: chegadas.stream, enviar: enviar));
       await tester.pumpAndSettle();
@@ -1036,7 +1053,7 @@ void main() {
     testWidgets('a que você envia com a lista rolada para cima salta ao fim e entra animada', (tester) async {
       await abrirRoladaParaCima(
         tester,
-        enviar: (texto) async => fala('m1', 'Pessoa', 'minha', hojeAs(9, 9), autorId: 'eu'),
+        enviar: (texto, _) async => fala('m1', 'Pessoa', 'minha', hojeAs(9, 9), autorId: 'eu'),
       );
       await tester.tap(find.byType(EditableText));
       await tester.enterText(find.byType(EditableText), 'minha');
@@ -1096,7 +1113,7 @@ void main() {
       await tester.pumpWidget(
         conversa(
           Future.value([fala('1', 'Ana', 'oi', hojeAs(9, 0))]),
-          enviar: (texto) async {
+          enviar: (texto, _) async {
             recebidos.add(texto);
             return fala('2', 'Pessoa', 'olá, tudo bem?', hojeAs(9, 1));
           },
@@ -1119,7 +1136,7 @@ void main() {
       await tester.pumpWidget(
         conversa(
           Future.value(const []),
-          enviar: (texto) async {
+          enviar: (texto, _) async {
             envios++;
             return fala('2', 'Pessoa', texto, hojeAs(9, 1));
           },
@@ -1138,7 +1155,7 @@ void main() {
 
     testWidgets('a primeira mensagem troca o aviso de conversa vazia', (tester) async {
       await tester.pumpWidget(
-        conversa(Future.value(const []), enviar: (texto) async => fala('1', 'Pessoa', texto, hojeAs(9, 0))),
+        conversa(Future.value(const []), enviar: (texto, _) async => fala('1', 'Pessoa', texto, hojeAs(9, 0))),
       );
       await tester.pump();
       expect(find.text('Esta conversa ainda não tem mensagens.'), findsOneWidget);
@@ -1157,7 +1174,7 @@ void main() {
       await tester.pumpWidget(
         conversa(
           Future.value(const []),
-          enviar: (texto) async => fala('${proxima++}', 'Pessoa', texto, hojeAs(9, proxima)),
+          enviar: (texto, _) async => fala('${proxima++}', 'Pessoa', texto, hojeAs(9, proxima)),
         ),
       );
       await tester.pump();
@@ -1180,7 +1197,7 @@ void main() {
       await tester.pumpWidget(
         conversa(
           Future.value(const []),
-          enviar: (texto) {
+          enviar: (texto, _) {
             envios++;
             return espera.future;
           },
@@ -1216,7 +1233,7 @@ void main() {
       (ErroDeAcesso.servidor, 'O servidor não respondeu como esperado. Tente de novo em instantes.'),
     ]) {
       testWidgets('falha de envio por $erro mostra o motivo, mantém o texto e libera a caixa', (tester) async {
-        await tester.pumpWidget(conversa(Future.value(const []), enviar: (_) => Future.error(erro)));
+        await tester.pumpWidget(conversa(Future.value(const []), enviar: (_, _) => Future.error(erro)));
         await tester.pump();
 
         await digitar(tester, 'não perder');
@@ -1233,7 +1250,7 @@ void main() {
     }
 
     testWidgets('erro de tipo desconhecido no envio cai na mensagem do servidor', (tester) async {
-      await tester.pumpWidget(conversa(Future.value(const []), enviar: (_) => Future.error(StateError('x'))));
+      await tester.pumpWidget(conversa(Future.value(const []), enviar: (_, _) => Future.error(StateError('x'))));
       await tester.pump();
 
       await digitar(tester, 'oi');
@@ -1251,7 +1268,7 @@ void main() {
       await tester.pumpWidget(
         conversa(
           Future.value(const []),
-          enviar: (texto) async {
+          enviar: (texto, _) async {
             if (falha) throw ErroDeAcesso.semConexao;
             return fala('1', 'Pessoa', texto, hojeAs(9, 0));
           },
@@ -1281,7 +1298,7 @@ void main() {
 
     testWidgets('o envio de um texto que já veio na recarga da lista não aparece duas vezes', (tester) async {
       final enviada = fala('7', 'Pessoa', 'repetida', hojeAs(9, 0));
-      await tester.pumpWidget(conversa(Future.value(const []), enviar: (_) async => enviada));
+      await tester.pumpWidget(conversa(Future.value(const []), enviar: (_, _) async => enviada));
       await tester.pump();
       await digitar(tester, 'repetida');
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -1298,7 +1315,7 @@ void main() {
     testWidgets('com a lista rolada para cima, enviar leva de volta ao fim para ver a mensagem nova', (tester) async {
       final muitas = [for (var i = 0; i < 60; i++) fala('$i', 'Ana', 'mensagem $i', hojeAs(9, 0))];
       await tester.pumpWidget(
-        conversa(Future.value(muitas), enviar: (texto) async => fala('99', 'Pessoa', texto, hojeAs(9, 5))),
+        conversa(Future.value(muitas), enviar: (texto, _) async => fala('99', 'Pessoa', texto, hojeAs(9, 5))),
       );
       await tester.pump();
       await tester.drag(find.byType(CustomScrollView), const Offset(0, 6000));
@@ -1317,7 +1334,7 @@ void main() {
 
     testWidgets('sair da conversa no meio do envio não derruba nada', (tester) async {
       final espera = Completer<Mensagem>();
-      await tester.pumpWidget(conversa(Future.value(const []), enviar: (_) => espera.future));
+      await tester.pumpWidget(conversa(Future.value(const []), enviar: (_, _) => espera.future));
       await tester.pump();
       await digitar(tester, 'oi');
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -1332,7 +1349,7 @@ void main() {
 
     testWidgets('sair da conversa no meio de um envio que falha não derruba nada', (tester) async {
       final espera = Completer<Mensagem>();
-      await tester.pumpWidget(conversa(Future.value(const []), enviar: (_) => espera.future));
+      await tester.pumpWidget(conversa(Future.value(const []), enviar: (_, _) => espera.future));
       await tester.pump();
       await digitar(tester, 'oi');
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -1429,14 +1446,16 @@ void main() {
     }
 
     group('menu', () {
-      testWidgets('botão direito na própria mensagem mostra Editar e Apagar, nessa ordem', (tester) async {
+      testWidgets('botão direito na própria mensagem mostra Responder, Editar e Apagar, nessa ordem', (tester) async {
         await tester.pumpWidget(conversa(Future.value([minha, dela]), comOverlay: true));
         await tester.pump();
 
         await botaoDireito(tester, 'meu texto');
 
+        expect(find.text('Responder'), findsOneWidget);
         expect(find.text('Editar'), findsOneWidget);
         expect(find.text('Apagar'), findsOneWidget);
+        expect(tester.getTopLeft(find.text('Responder')).dy, lessThan(tester.getTopLeft(find.text('Editar')).dy));
         expect(tester.getTopLeft(find.text('Editar')).dy, lessThan(tester.getTopLeft(find.text('Apagar')).dy));
       });
 
@@ -1451,17 +1470,18 @@ void main() {
         expect(tester.getTopLeft(find.byType(IntrinsicWidth)), ponto);
       });
 
-      testWidgets('na mensagem de outra pessoa não abre menu', (tester) async {
+      testWidgets('na mensagem de outra pessoa o menu traz só Responder', (tester) async {
         await tester.pumpWidget(conversa(Future.value([minha, dela]), comOverlay: true));
         await tester.pump();
 
         await botaoDireito(tester, 'texto dela');
 
+        expect(find.text('Responder'), findsOneWidget);
         expect(find.text('Editar'), findsNothing);
         expect(find.text('Apagar'), findsNothing);
       });
 
-      testWidgets('mensagem sem autor conhecido, como a do bot, não abre menu', (tester) async {
+      testWidgets('mensagem sem autor conhecido, como a do bot, também só traz Responder', (tester) async {
         await tester.pumpWidget(
           conversa(Future.value([fala('9', 'Astra', 'aviso do bot', hojeAs(9, 2))]), comOverlay: true),
         );
@@ -1469,6 +1489,7 @@ void main() {
 
         await botaoDireito(tester, 'aviso do bot');
 
+        expect(find.text('Responder'), findsOneWidget);
         expect(find.text('Editar'), findsNothing);
       });
 
@@ -1819,7 +1840,7 @@ void main() {
             Future.value([minha]),
             comOverlay: true,
             apagar: (mensagem) => Future.error(ErroDeAcesso.semConexao),
-            enviar: (texto) async => fala('7', 'Eu', texto, hojeAs(9, 3), autorId: 'eu'),
+            enviar: (texto, _) async => fala('7', 'Eu', texto, hojeAs(9, 3), autorId: 'eu'),
           ),
         );
         await tester.pump();
@@ -1981,6 +2002,272 @@ void main() {
       });
     });
 
+    group('responder', () {
+      late StreamController<MensagemAoVivo> chegadas;
+      const original = Referencia(id: '2', autor: 'Ana', resumo: 'texto dela');
+
+      setUp(() => chegadas = StreamController<MensagemAoVivo>.broadcast());
+      tearDown(() => chegadas.close());
+
+      Future<void> responderA(WidgetTester tester, String texto) async {
+        await botaoDireito(tester, texto);
+        await escolher(tester, 'Responder');
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> enviarTexto(WidgetTester tester, String texto) async {
+        await tester.enterText(find.byType(EditableText), texto);
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+      }
+
+      Finder botao(String rotulo) => find.widgetWithText(Botao, rotulo);
+
+      String miniCartao(WidgetTester tester) => tester
+          .widget<RichText>(find.descendant(of: find.byType(MiniCartaoDeReferencia), matching: find.byType(RichText)))
+          .text
+          .toPlainText();
+
+      testWidgets('Responder abre a faixa com o nome, mantém o botão Enviar e leva o foco à caixa', (tester) async {
+        await tester.pumpWidget(conversa(Future.value([minha, dela]), comOverlay: true));
+        await tester.pump();
+
+        await responderA(tester, 'texto dela');
+
+        expect(find.text('Respondendo a Ana'), findsOneWidget);
+        expect(botao('Enviar'), findsOneWidget);
+        expect(botao('Salvar'), findsNothing);
+        expect(botao('Cancelar'), findsOneWidget);
+        expect(foco(tester).hasPrimaryFocus, isTrue);
+      });
+
+      testWidgets('o que já estava escrito continua na caixa ao começar a resposta', (tester) async {
+        await tester.pumpWidget(conversa(Future.value([minha, dela]), comOverlay: true, rascunho: 'a meio'));
+        await tester.pump();
+
+        await responderA(tester, 'texto dela');
+
+        expect(escrito(tester), 'a meio');
+      });
+
+      testWidgets('enviar leva o id da mensagem respondida, fecha a faixa e o envio seguinte vai sem resposta', (
+        tester,
+      ) async {
+        final envios = <(String, String?)>[];
+        await tester.pumpWidget(
+          conversa(
+            Future.value([minha, dela]),
+            comOverlay: true,
+            enviar: (texto, respondeA) async {
+              envios.add((texto, respondeA));
+              return fala('${10 + envios.length}', 'Eu', texto, hojeAs(9, 10 + envios.length), autorId: 'eu');
+            },
+          ),
+        );
+        await tester.pump();
+        await responderA(tester, 'texto dela');
+
+        await enviarTexto(tester, 'concordo');
+        expect(find.text('Respondendo a Ana'), findsNothing);
+        await enviarTexto(tester, 'outra coisa');
+
+        expect(envios, [('concordo', '2'), ('outra coisa', null)]);
+      });
+
+      testWidgets('Cancelar fecha a faixa e o envio vai sem resposta', (tester) async {
+        final envios = <(String, String?)>[];
+        await tester.pumpWidget(
+          conversa(
+            Future.value([minha, dela]),
+            comOverlay: true,
+            enviar: (texto, respondeA) async {
+              envios.add((texto, respondeA));
+              return fala('11', 'Eu', texto, hojeAs(9, 11), autorId: 'eu');
+            },
+          ),
+        );
+        await tester.pump();
+        await responderA(tester, 'texto dela');
+
+        await tester.tap(botao('Cancelar'));
+        await tester.pumpAndSettle();
+        await enviarTexto(tester, 'solta');
+
+        expect(find.text('Respondendo a Ana'), findsNothing);
+        expect(envios, [('solta', null)]);
+      });
+
+      testWidgets('Esc fecha a faixa de resposta', (tester) async {
+        await tester.pumpWidget(conversa(Future.value([minha, dela]), comOverlay: true));
+        await tester.pump();
+        await responderA(tester, 'texto dela');
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Respondendo a Ana'), findsNothing);
+      });
+
+      testWidgets('falha no envio mantém a resposta e o texto para tentar de novo', (tester) async {
+        await tester.pumpWidget(
+          conversa(
+            Future.value([minha, dela]),
+            comOverlay: true,
+            enviar: (texto, respondeA) => Future.error(ErroDeAcesso.semConexao),
+          ),
+        );
+        await tester.pump();
+        await responderA(tester, 'texto dela');
+
+        await enviarTexto(tester, 'não foi');
+
+        expect(find.text('Respondendo a Ana'), findsOneWidget);
+        expect(escrito(tester), 'não foi');
+      });
+
+      testWidgets('responder no meio de uma edição cancela a edição, devolve o rascunho e abre a resposta', (
+        tester,
+      ) async {
+        await tester.pumpWidget(conversa(Future.value([minha, dela]), comOverlay: true, rascunho: 'rascunho'));
+        await tester.pump();
+        await editar(tester, 'a meio da edição');
+        expect(find.text('Editando mensagem'), findsOneWidget);
+
+        await responderA(tester, 'texto dela');
+
+        expect(find.text('Editando mensagem'), findsNothing);
+        expect(find.text('Respondendo a Ana'), findsOneWidget);
+        expect(botao('Enviar'), findsOneWidget);
+        expect(escrito(tester), 'rascunho');
+      });
+
+      testWidgets('editar no meio de uma resposta troca a faixa, e cancelar a edição não traz a resposta de volta', (
+        tester,
+      ) async {
+        await tester.pumpWidget(conversa(Future.value([minha, dela]), comOverlay: true));
+        await tester.pump();
+        await responderA(tester, 'texto dela');
+
+        await botaoDireito(tester, 'meu texto');
+        await escolher(tester, 'Editar');
+        await tester.pumpAndSettle();
+        expect(find.text('Editando mensagem'), findsOneWidget);
+        expect(find.text('Respondendo a Ana'), findsNothing);
+        await tester.tap(botao('Cancelar'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Respondendo a Ana'), findsNothing);
+        expect(find.text('Editando mensagem'), findsNothing);
+      });
+
+      testWidgets('a mensagem respondida apagada ao vivo fecha a faixa', (tester) async {
+        await tester.pumpWidget(
+          conversa(Future.value([minha, dela]), aoVivo: chegadas.stream, comOverlay: true),
+        );
+        await tester.pump();
+        await responderA(tester, 'texto dela');
+
+        chegadas.add(
+          MensagemAoVivo(canal: 'c1', tipo: TipoDeAviso.apagada, mensagem: fala('2', '', '', hojeAs(9, 1))),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Respondendo a Ana'), findsNothing);
+      });
+
+      testWidgets('dá para responder à própria mensagem', (tester) async {
+        await tester.pumpWidget(conversa(Future.value([minha, dela]), comOverlay: true));
+        await tester.pump();
+
+        await responderA(tester, 'meu texto');
+
+        expect(find.text('Respondendo a Eu'), findsOneWidget);
+      });
+
+      testWidgets('a resposta mostra o mini-cartão com o autor e o resumo do original', (tester) async {
+        final resposta = fala('3', 'Eu', 'concordo', hojeAs(9, 2), autorId: 'eu', respondeA: original);
+        await tester.pumpWidget(conversa(Future.value([dela, resposta])));
+        await tester.pump();
+
+        expect(find.byType(MiniCartaoDeReferencia), findsOneWidget);
+        expect(miniCartao(tester), 'Ana  texto dela');
+      });
+
+      testWidgets('mensagem sem referência não tem mini-cartão', (tester) async {
+        await tester.pumpWidget(conversa(Future.value([minha, dela])));
+        await tester.pump();
+
+        expect(find.byType(MiniCartaoDeReferencia), findsNothing);
+      });
+
+      testWidgets('original apagado no servidor chega com resumo vazio e aparece como Mensagem apagada', (
+        tester,
+      ) async {
+        const vazio = Referencia(id: '2', autor: 'Ana', resumo: '');
+        final resposta = fala('3', 'Eu', 'concordo', hojeAs(9, 2), autorId: 'eu', respondeA: vazio);
+        await tester.pumpWidget(conversa(Future.value([resposta])));
+        await tester.pump();
+
+        expect(miniCartao(tester), 'Ana  Mensagem apagada');
+      });
+
+      testWidgets('original apagado ao vivo troca o resumo da resposta que já está na tela', (tester) async {
+        final resposta = fala('3', 'Eu', 'concordo', hojeAs(9, 2), autorId: 'eu', respondeA: original);
+        await tester.pumpWidget(conversa(Future.value([dela, resposta]), aoVivo: chegadas.stream));
+        await tester.pump();
+        expect(miniCartao(tester), 'Ana  texto dela');
+
+        chegadas.add(
+          MensagemAoVivo(canal: 'c1', tipo: TipoDeAviso.apagada, mensagem: fala('2', '', '', hojeAs(9, 1))),
+        );
+        await tester.pumpAndSettle();
+
+        expect(miniCartao(tester), 'Ana  Mensagem apagada');
+      });
+
+      testWidgets('resposta que chega ao vivo já vem com o mini-cartão', (tester) async {
+        await tester.pumpWidget(conversa(Future.value([dela]), aoVivo: chegadas.stream));
+        await tester.pump();
+
+        chegadas.add(
+          MensagemAoVivo(
+            canal: 'c1',
+            tipo: TipoDeAviso.nova,
+            mensagem: fala('3', 'Beto', 'também acho', hojeAs(9, 2), autorId: 'beto', respondeA: original),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(miniCartao(tester), 'Ana  texto dela');
+      });
+
+      testWidgets('editar uma resposta mantém a referência no cartão', (tester) async {
+        final resposta = fala('3', 'Eu', 'concordo', hojeAs(9, 2), autorId: 'eu', respondeA: original);
+        await tester.pumpWidget(conversa(Future.value([dela, resposta]), aoVivo: chegadas.stream));
+        await tester.pump();
+
+        chegadas.add(
+          const MensagemAoVivo(
+            canal: 'c1',
+            tipo: TipoDeAviso.editada,
+            mensagem: Mensagem(
+              id: '3',
+              autor: '',
+              autorId: '',
+              conteudo: 'concordo muito',
+              criadaEm: '',
+              editada: true,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('concordo muito'), findsOneWidget);
+        expect(miniCartao(tester), 'Ana  texto dela');
+      });
+    });
+
     group('rascunho e foco', () {
       testWidgets('a caixa abre com o rascunho recebido, o cursor no fim e o foco nela', (tester) async {
         await tester.pumpWidget(conversa(Future.value(const []), rascunho: 'em andamento'));
@@ -2025,7 +2312,7 @@ void main() {
           conversa(
             Future.value(const []),
             guardarRascunho: guardados.add,
-            enviar: (texto) async => fala('1', 'Eu', texto, hojeAs(9, 0), autorId: 'eu'),
+            enviar: (texto, _) async => fala('1', 'Eu', texto, hojeAs(9, 0), autorId: 'eu'),
           ),
         );
         await tester.pump();

@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import 'avatar.dart';
+import 'referencia.dart';
 import 'superficie.dart';
 import 'tokens.dart';
 
@@ -48,6 +49,7 @@ class CartaoDeMensagem extends StatefulWidget {
     required this.texto,
     required this.rotuloDeEditada,
     this.editada = false,
+    this.referencia,
     this.aoAbrirMenu,
   });
 
@@ -56,6 +58,7 @@ class CartaoDeMensagem extends StatefulWidget {
   final String texto;
   final String rotuloDeEditada;
   final bool editada;
+  final ReferenciaDaMensagem? referencia;
   final ValueChanged<Offset>? aoAbrirMenu;
 
   @override
@@ -83,9 +86,11 @@ class _CartaoDeMensagemState extends State<CartaoDeMensagem> {
   Widget build(BuildContext context) {
     final abrirMenu = widget.aoAbrirMenu;
     final ativo = abrirMenu != null;
+    final referencia = widget.referencia;
     final quem = widget.hora.isEmpty ? widget.autor : '${widget.autor}, ${widget.hora}';
+    final fala = '${widget.editada ? '$quem, ${widget.rotuloDeEditada}' : quem}: ${widget.texto}';
     return Semantics(
-      label: '${widget.editada ? '$quem, ${widget.rotuloDeEditada}' : quem}: ${widget.texto}',
+      label: referencia == null ? fala : '${referencia.rotulo}. $fala',
       excludeSemantics: true,
       focused: ativo ? _comFoco : null,
       onFocus: ativo ? _no.requestFocus : null,
@@ -107,38 +112,20 @@ class _CartaoDeMensagemState extends State<CartaoDeMensagem> {
             ),
             child: Cartao(
               raio: Raios.cartaoDeMensagem,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  AvatarDeInicial(nome: widget.autor),
-                  const SizedBox(width: Espacos.rodapeDoDialogo),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                widget.autor,
-                                style: Tipos.corpo,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            if (widget.hora.isNotEmpty) ...[
-                              const SizedBox(width: Espacos.rodapeDoDialogo),
-                              Text(widget.hora, style: Tipos.apoio),
-                            ],
-                            if (widget.editada) ...[
-                              const SizedBox(width: Espacos.rodapeDoDialogo),
-                              Text(widget.rotuloDeEditada, style: Tipos.apoio),
-                            ],
-                          ],
-                        ),
-                        Text(widget.texto, style: Tipos.corpo),
-                      ],
-                    ),
+                  if (referencia != null) ...[
+                    MiniCartaoDeReferencia(referencia: referencia),
+                    const SizedBox(height: Espacos.rodapeDoDialogo),
+                  ],
+                  _FalaDaMensagem(
+                    autor: widget.autor,
+                    hora: widget.hora,
+                    texto: widget.texto,
+                    editada: widget.editada,
+                    rotuloDeEditada: widget.rotuloDeEditada,
                   ),
                 ],
               ),
@@ -148,4 +135,52 @@ class _CartaoDeMensagemState extends State<CartaoDeMensagem> {
       ),
     );
   }
+}
+
+class _FalaDaMensagem extends StatelessWidget {
+  const _FalaDaMensagem({
+    required this.autor,
+    required this.hora,
+    required this.texto,
+    required this.editada,
+    required this.rotuloDeEditada,
+  });
+
+  final String autor;
+  final String hora;
+  final String texto;
+  final bool editada;
+  final String rotuloDeEditada;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      AvatarDeInicial(nome: autor),
+      const SizedBox(width: Espacos.rodapeDoDialogo),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Flexible(
+                  child: Text(autor, style: Tipos.corpo, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+                if (hora.isNotEmpty) ...[
+                  const SizedBox(width: Espacos.rodapeDoDialogo),
+                  Text(hora, style: Tipos.apoio),
+                ],
+                if (editada) ...[
+                  const SizedBox(width: Espacos.rodapeDoDialogo),
+                  Text(rotuloDeEditada, style: Tipos.apoio),
+                ],
+              ],
+            ),
+            Text(texto, style: Tipos.corpo),
+          ],
+        ),
+      ),
+    ],
+  );
 }

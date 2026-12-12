@@ -15,11 +15,10 @@ class CaixaDeMensagem extends StatefulWidget {
     required this.dica,
     required this.controle,
     required this.aoEnviar,
-    required this.rotuloDeEnviar,
-    required this.rotuloDeSalvar,
-    required this.rotuloDaEdicao,
+    required this.rotuloDoBotao,
     required this.rotuloDeCancelar,
     required this.rotuloDoContador,
+    this.rotuloDaFaixa,
     this.autofoco = false,
     this.aoCancelar,
   });
@@ -27,11 +26,10 @@ class CaixaDeMensagem extends StatefulWidget {
   final String dica;
   final TextEditingController controle;
   final VoidCallback? aoEnviar;
-  final String rotuloDeEnviar;
-  final String rotuloDeSalvar;
-  final String rotuloDaEdicao;
+  final String rotuloDoBotao;
   final String rotuloDeCancelar;
   final String Function(int restante) rotuloDoContador;
+  final String? rotuloDaFaixa;
   final bool autofoco;
   final VoidCallback? aoCancelar;
 
@@ -147,10 +145,7 @@ class _CaixaDeMensagemState extends State<CaixaDeMensagem> {
                 ),
                 const SizedBox(height: Espacos.rodapeDoDialogo),
               ],
-              Botao(
-                texto: cancelar == null ? widget.rotuloDeEnviar : widget.rotuloDeSalvar,
-                aoToque: _podeEnviar ? _enviar : null,
-              ),
+              Botao(texto: widget.rotuloDoBotao, aoToque: _podeEnviar ? _enviar : null),
             ],
           ),
         ],
@@ -159,8 +154,8 @@ class _CaixaDeMensagemState extends State<CaixaDeMensagem> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _FaixaDeEdicao(
-            rotulo: widget.rotuloDaEdicao,
+          _FaixaDaCaixa(
+            rotulo: widget.rotuloDaFaixa,
             rotuloDeCancelar: widget.rotuloDeCancelar,
             aoCancelar: cancelar,
           ),
@@ -171,16 +166,29 @@ class _CaixaDeMensagemState extends State<CaixaDeMensagem> {
   );
 }
 
-class _FaixaDeEdicao extends StatelessWidget {
-  const _FaixaDeEdicao({required this.rotulo, required this.rotuloDeCancelar, required this.aoCancelar});
+class _FaixaDaCaixa extends StatefulWidget {
+  const _FaixaDaCaixa({required this.rotulo, required this.rotuloDeCancelar, required this.aoCancelar});
 
-  final String rotulo;
+  final String? rotulo;
   final String rotuloDeCancelar;
   final VoidCallback? aoCancelar;
 
   @override
+  State<_FaixaDaCaixa> createState() => _FaixaDaCaixaState();
+}
+
+class _FaixaDaCaixaState extends State<_FaixaDaCaixa> {
+  late var _rotuloRetido = widget.rotulo ?? '';
+
+  @override
+  void didUpdateWidget(_FaixaDaCaixa antigo) {
+    super.didUpdateWidget(antigo);
+    if (widget.rotulo case final rotulo?) _rotuloRetido = rotulo;
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final visivel = aoCancelar != null;
+    final visivel = widget.rotulo != null;
     final faixa = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -198,10 +206,10 @@ class _FaixaDeEdicao extends StatelessWidget {
               Expanded(
                 child: Semantics(
                   liveRegion: true,
-                  child: Text(rotulo, style: Tipos.rotulo),
+                  child: Text(_rotuloRetido, style: Tipos.rotulo, maxLines: 1, overflow: TextOverflow.ellipsis),
                 ),
               ),
-              Botao(texto: rotuloDeCancelar, aoToque: aoCancelar, variante: VarianteDeBotao.secundario),
+              Botao(texto: widget.rotuloDeCancelar, aoToque: widget.aoCancelar, variante: VarianteDeBotao.secundario),
             ],
           ),
         ),

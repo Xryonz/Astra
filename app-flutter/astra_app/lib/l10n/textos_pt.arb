@@ -95,6 +95,7 @@
       "data": {"type": "DateTime", "format": "MMMM 'de' y", "isCustomDateFormat": "true"}
     }
   },
+  "conversaResponder": "Responder",
   "conversaEditar": "Editar",
   "conversaApagar": "Apagar",
   "conversaApagarTitulo": "Apagar mensagem",
@@ -111,6 +112,20 @@
   "conversaEnviar": "Enviar",
   "conversaSalvar": "Salvar",
   "conversaEditando": "Editando mensagem",
+  "conversaRespondendoA": "Respondendo a {autor}",
+  "@conversaRespondendoA": {
+    "placeholders": {
+      "autor": {"type": "String"}
+    }
+  },
+  "conversaEmRespostaA": "Em resposta a {autor}: {resumo}",
+  "@conversaEmRespostaA": {
+    "placeholders": {
+      "autor": {"type": "String"},
+      "resumo": {"type": "String"}
+    }
+  },
+  "conversaOriginalApagado": "Mensagem apagada",
   "conversaCancelar": "Cancelar",
   "conversaEditada": "editada",
   "conversaRestam": "Restam {quantidade} caracteres",

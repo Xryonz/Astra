@@ -9,5 +9,6 @@ export 'src/item.dart';
 export 'src/mensagem.dart';
 export 'src/menu.dart';
 export 'src/presenca.dart';
+export 'src/referencia.dart';
 export 'src/superficie.dart';
 export 'src/tokens.dart';

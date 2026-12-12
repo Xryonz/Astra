@@ -4,6 +4,7 @@
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
 import 'api/ao_vivo.dart';
+import 'api/membros.dart';
 import 'api/mensagens.dart';
 import 'api/sessao.dart';
 
@@ -71,7 +72,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 322510789;
+  int get rustContentHash => -236404809;
 
   static const kDefaultExternalLibraryLoaderConfig = ExternalLibraryLoaderConfig(
     stem: 'astra_nucleo',
@@ -89,7 +90,7 @@ abstract class RustLibApi extends BaseApi {
     required String mensagem,
   });
 
-  List<GrupoDeMembros> crateApiSessaoAplicarPresenca({
+  List<GrupoDeMembros> crateApiMembrosAplicarPresenca({
     required List<GrupoDeMembros> grupos,
     required String pessoa,
     required bool online,
@@ -121,7 +122,7 @@ abstract class RustLibApi extends BaseApi {
 
   Future<List<Constelacao>> crateApiSessaoListarConstelacoes();
 
-  Future<List<GrupoDeMembros>> crateApiSessaoListarMembros({
+  Future<List<GrupoDeMembros>> crateApiMembrosListarMembros({
     required String constelacao,
   });
 
@@ -213,7 +214,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
-  List<GrupoDeMembros> crateApiSessaoAplicarPresenca({
+  List<GrupoDeMembros> crateApiMembrosAplicarPresenca({
     required List<GrupoDeMembros> grupos,
     required String pessoa,
     required bool online,
@@ -231,14 +232,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_list_grupo_de_membros,
           decodeErrorData: null,
         ),
-        constMeta: kCrateApiSessaoAplicarPresencaConstMeta,
+        constMeta: kCrateApiMembrosAplicarPresencaConstMeta,
         argValues: [grupos, pessoa, online],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiSessaoAplicarPresencaConstMeta => const TaskConstMeta(
+  TaskConstMeta get kCrateApiMembrosAplicarPresencaConstMeta => const TaskConstMeta(
     debugName: "aplicar_presenca",
     argNames: ["grupos", "pessoa", "online"],
   );
@@ -503,7 +504,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
-  Future<List<GrupoDeMembros>> crateApiSessaoListarMembros({
+  Future<List<GrupoDeMembros>> crateApiMembrosListarMembros({
     required String constelacao,
   }) {
     return handler.executeNormal(
@@ -522,14 +523,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_list_grupo_de_membros,
           decodeErrorData: sse_decode_erro_de_acesso,
         ),
-        constMeta: kCrateApiSessaoListarMembrosConstMeta,
+        constMeta: kCrateApiMembrosListarMembrosConstMeta,
         argValues: [constelacao],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiSessaoListarMembrosConstMeta => const TaskConstMeta(
+  TaskConstMeta get kCrateApiMembrosListarMembrosConstMeta => const TaskConstMeta(
     debugName: "listar_membros",
     argNames: ["constelacao"],
   );

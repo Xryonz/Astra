@@ -11,8 +11,8 @@ use tokio::time::{interval_at, sleep, sleep_until, timeout, Instant};
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::{connect_async, MaybeTlsStream, WebSocketStream};
 
+use super::membros::PRESENCA_OFFLINE;
 use super::mensagens::{listar_mensagens, Mensagem, MensagemRemota};
-use super::sessao::PRESENCA_OFFLINE;
 use crate::acesso::{acesso_atual, endereco, renovar};
 use crate::frb_generated::StreamSink;
 

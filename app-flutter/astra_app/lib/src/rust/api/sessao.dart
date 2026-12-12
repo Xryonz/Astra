@@ -7,9 +7,9 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `agrupar_membros`, `agrupar`, `cargo_de_destaque`, `com_presenca`, `estado_de_presenca`, `ler_presenca`, `nao_vazio`, `nome_para_exibir`, `nomes_dos_cargos`, `ordenar_membros`, `pedir_saida`, `perfil_da_api`, `revogar_no_servidor`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Balde`, `CanalRemoto`, `CargoRemoto`, `CategoriaRemota`, `ConstelacaoEmComumRemota`, `ConstelacaoRemota`, `ContagemRemota`, `Entrada`, `MembroRemoto`, `PerfilRemoto`, `Perfil`, `UsuarioDeMembroRemoto`, `UsuarioDePerfilRemoto`, `UsuarioRemoto`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`
+// These functions are ignored because they are not marked as `pub`: `agrupar`, `estado_de_presenca`, `nao_vazio`, `nome_para_exibir`, `pedir_saida`, `perfil_da_api`, `revogar_no_servidor`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `CanalRemoto`, `CategoriaRemota`, `ConstelacaoEmComumRemota`, `ConstelacaoRemota`, `ContagemRemota`, `Entrada`, `PerfilRemoto`, `Perfil`, `UsuarioDePerfilRemoto`, `UsuarioRemoto`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`
 
 Future<Usuario> entrar({required String email, required String senha}) =>
     RustLib.instance.api.crateApiSessaoEntrar(email: email, senha: senha);
@@ -21,19 +21,6 @@ Future<void> sair() => RustLib.instance.api.crateApiSessaoSair();
 Future<Usuario> atualizarPerfil() => RustLib.instance.api.crateApiSessaoAtualizarPerfil();
 
 Future<List<Constelacao>> listarConstelacoes() => RustLib.instance.api.crateApiSessaoListarConstelacoes();
-
-List<GrupoDeMembros> aplicarPresenca({
-  required List<GrupoDeMembros> grupos,
-  required String pessoa,
-  required bool online,
-}) => RustLib.instance.api.crateApiSessaoAplicarPresenca(
-  grupos: grupos,
-  pessoa: pessoa,
-  online: online,
-);
-
-Future<List<GrupoDeMembros>> listarMembros({required String constelacao}) =>
-    RustLib.instance.api.crateApiSessaoListarMembros(constelacao: constelacao);
 
 Future<PerfilDaPessoa> obterPerfil({required String pessoa}) =>
     RustLib.instance.api.crateApiSessaoObterPerfil(pessoa: pessoa);
@@ -126,51 +113,6 @@ class GrupoDeCanais {
           runtimeType == other.runtimeType &&
           categoria == other.categoria &&
           canais == other.canais;
-}
-
-class GrupoDeMembros {
-  final String titulo;
-  final List<Membro> membros;
-
-  const GrupoDeMembros({
-    required this.titulo,
-    required this.membros,
-  });
-
-  @override
-  int get hashCode => titulo.hashCode ^ membros.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is GrupoDeMembros && runtimeType == other.runtimeType && titulo == other.titulo && membros == other.membros;
-}
-
-class Membro {
-  final String id;
-  final String nome;
-  final bool online;
-  final List<String> cargos;
-
-  const Membro({
-    required this.id,
-    required this.nome,
-    required this.online,
-    required this.cargos,
-  });
-
-  @override
-  int get hashCode => id.hashCode ^ nome.hashCode ^ online.hashCode ^ cargos.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is Membro &&
-          runtimeType == other.runtimeType &&
-          id == other.id &&
-          nome == other.nome &&
-          online == other.online &&
-          cargos == other.cargos;
 }
 
 class PerfilDaPessoa {

@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 322510789;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -236404809;
 
 // Section: executor
 
@@ -117,7 +117,7 @@ fn wire__crate__api__mensagens__apagar_mensagem_impl(
         },
     )
 }
-fn wire__crate__api__sessao__aplicar_presenca_impl(
+fn wire__crate__api__membros__aplicar_presenca_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
     data_len_: i32,
@@ -139,12 +139,12 @@ fn wire__crate__api__sessao__aplicar_presenca_impl(
             let mut deserializer =
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_grupos =
-                <Vec<crate::api::sessao::GrupoDeMembros>>::sse_decode(&mut deserializer);
+                <Vec<crate::api::membros::GrupoDeMembros>>::sse_decode(&mut deserializer);
             let api_pessoa = <String>::sse_decode(&mut deserializer);
             let api_online = <bool>::sse_decode(&mut deserializer);
             deserializer.end();
             transform_result_sse::<_, ()>((move || {
-                let output_ok = Ok::<_, ()>(crate::api::sessao::aplicar_presenca(
+                let output_ok = Ok::<_, ()>(crate::api::membros::aplicar_presenca(
                     api_grupos, api_pessoa, api_online,
                 ))?;
                 std::result::Result::Ok(output_ok)
@@ -453,7 +453,7 @@ fn wire__crate__api__sessao__listar_constelacoes_impl(
         },
     )
 }
-fn wire__crate__api__sessao__listar_membros_impl(
+fn wire__crate__api__membros__listar_membros_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -480,7 +480,8 @@ fn wire__crate__api__sessao__listar_membros_impl(
             move |context| async move {
                 transform_result_sse::<_, crate::api::sessao::ErroDeAcesso>(
                     (move || async move {
-                        let output_ok = crate::api::sessao::listar_membros(api_constelacao).await?;
+                        let output_ok =
+                            crate::api::membros::listar_membros(api_constelacao).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -898,12 +899,12 @@ impl SseDecode for crate::api::sessao::GrupoDeCanais {
     }
 }
 
-impl SseDecode for crate::api::sessao::GrupoDeMembros {
+impl SseDecode for crate::api::membros::GrupoDeMembros {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_titulo = <String>::sse_decode(deserializer);
-        let mut var_membros = <Vec<crate::api::sessao::Membro>>::sse_decode(deserializer);
-        return crate::api::sessao::GrupoDeMembros {
+        let mut var_membros = <Vec<crate::api::membros::Membro>>::sse_decode(deserializer);
+        return crate::api::membros::GrupoDeMembros {
             titulo: var_titulo,
             membros: var_membros,
         };
@@ -967,13 +968,13 @@ impl SseDecode for Vec<crate::api::sessao::GrupoDeCanais> {
     }
 }
 
-impl SseDecode for Vec<crate::api::sessao::GrupoDeMembros> {
+impl SseDecode for Vec<crate::api::membros::GrupoDeMembros> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut len_ = <i32>::sse_decode(deserializer);
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
-            ans_.push(<crate::api::sessao::GrupoDeMembros>::sse_decode(
+            ans_.push(<crate::api::membros::GrupoDeMembros>::sse_decode(
                 deserializer,
             ));
         }
@@ -981,13 +982,13 @@ impl SseDecode for Vec<crate::api::sessao::GrupoDeMembros> {
     }
 }
 
-impl SseDecode for Vec<crate::api::sessao::Membro> {
+impl SseDecode for Vec<crate::api::membros::Membro> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut len_ = <i32>::sse_decode(deserializer);
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
-            ans_.push(<crate::api::sessao::Membro>::sse_decode(deserializer));
+            ans_.push(<crate::api::membros::Membro>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -1017,14 +1018,14 @@ impl SseDecode for Vec<u8> {
     }
 }
 
-impl SseDecode for crate::api::sessao::Membro {
+impl SseDecode for crate::api::membros::Membro {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_id = <String>::sse_decode(deserializer);
         let mut var_nome = <String>::sse_decode(deserializer);
         let mut var_online = <bool>::sse_decode(deserializer);
         let mut var_cargos = <Vec<String>>::sse_decode(deserializer);
-        return crate::api::sessao::Membro {
+        return crate::api::membros::Membro {
             id: var_id,
             nome: var_nome,
             online: var_online,
@@ -1219,7 +1220,7 @@ fn pde_ffi_dispatcher_primary_impl(
         9 => wire__crate__api__inicio__iniciar_nucleo_impl(port, ptr, rust_vec_len, data_len),
         10 => wire__crate__api__ao_vivo__iniciar_presenca_impl(port, ptr, rust_vec_len, data_len),
         11 => wire__crate__api__sessao__listar_constelacoes_impl(port, ptr, rust_vec_len, data_len),
-        12 => wire__crate__api__sessao__listar_membros_impl(port, ptr, rust_vec_len, data_len),
+        12 => wire__crate__api__membros__listar_membros_impl(port, ptr, rust_vec_len, data_len),
         13 => wire__crate__api__mensagens__listar_mensagens_impl(port, ptr, rust_vec_len, data_len),
         14 => wire__crate__api__mensagens__mensagem_default_impl(port, ptr, rust_vec_len, data_len),
         15 => wire__crate__api__sessao__obter_perfil_impl(port, ptr, rust_vec_len, data_len),
@@ -1239,7 +1240,7 @@ fn pde_ffi_dispatcher_sync_impl(
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
         1 => wire__crate__api__ao_vivo__acompanhar_canal_impl(ptr, rust_vec_len, data_len),
-        3 => wire__crate__api__sessao__aplicar_presenca_impl(ptr, rust_vec_len, data_len),
+        3 => wire__crate__api__membros__aplicar_presenca_impl(ptr, rust_vec_len, data_len),
         16 => wire__crate__api__ao_vivo__parar_ao_vivo_impl(ptr, rust_vec_len, data_len),
         20 => wire__crate__api__sessao__usuario_atual_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
@@ -1358,7 +1359,7 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::sessao::GrupoDeCanais>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
-impl flutter_rust_bridge::IntoDart for crate::api::sessao::GrupoDeMembros {
+impl flutter_rust_bridge::IntoDart for crate::api::membros::GrupoDeMembros {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
             self.titulo.into_into_dart().into_dart(),
@@ -1368,18 +1369,18 @@ impl flutter_rust_bridge::IntoDart for crate::api::sessao::GrupoDeMembros {
     }
 }
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
-    for crate::api::sessao::GrupoDeMembros
+    for crate::api::membros::GrupoDeMembros
 {
 }
-impl flutter_rust_bridge::IntoIntoDart<crate::api::sessao::GrupoDeMembros>
-    for crate::api::sessao::GrupoDeMembros
+impl flutter_rust_bridge::IntoIntoDart<crate::api::membros::GrupoDeMembros>
+    for crate::api::membros::GrupoDeMembros
 {
-    fn into_into_dart(self) -> crate::api::sessao::GrupoDeMembros {
+    fn into_into_dart(self) -> crate::api::membros::GrupoDeMembros {
         self
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
-impl flutter_rust_bridge::IntoDart for crate::api::sessao::Membro {
+impl flutter_rust_bridge::IntoDart for crate::api::membros::Membro {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
             self.id.into_into_dart().into_dart(),
@@ -1390,9 +1391,11 @@ impl flutter_rust_bridge::IntoDart for crate::api::sessao::Membro {
         .into_dart()
     }
 }
-impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::sessao::Membro {}
-impl flutter_rust_bridge::IntoIntoDart<crate::api::sessao::Membro> for crate::api::sessao::Membro {
-    fn into_into_dart(self) -> crate::api::sessao::Membro {
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::membros::Membro {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::membros::Membro>
+    for crate::api::membros::Membro
+{
+    fn into_into_dart(self) -> crate::api::membros::Membro {
         self
     }
 }
@@ -1695,11 +1698,11 @@ impl SseEncode for crate::api::sessao::GrupoDeCanais {
     }
 }
 
-impl SseEncode for crate::api::sessao::GrupoDeMembros {
+impl SseEncode for crate::api::membros::GrupoDeMembros {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.titulo, serializer);
-        <Vec<crate::api::sessao::Membro>>::sse_encode(self.membros, serializer);
+        <Vec<crate::api::membros::Membro>>::sse_encode(self.membros, serializer);
     }
 }
 
@@ -1750,22 +1753,22 @@ impl SseEncode for Vec<crate::api::sessao::GrupoDeCanais> {
     }
 }
 
-impl SseEncode for Vec<crate::api::sessao::GrupoDeMembros> {
+impl SseEncode for Vec<crate::api::membros::GrupoDeMembros> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
-            <crate::api::sessao::GrupoDeMembros>::sse_encode(item, serializer);
+            <crate::api::membros::GrupoDeMembros>::sse_encode(item, serializer);
         }
     }
 }
 
-impl SseEncode for Vec<crate::api::sessao::Membro> {
+impl SseEncode for Vec<crate::api::membros::Membro> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
-            <crate::api::sessao::Membro>::sse_encode(item, serializer);
+            <crate::api::membros::Membro>::sse_encode(item, serializer);
         }
     }
 }
@@ -1790,7 +1793,7 @@ impl SseEncode for Vec<u8> {
     }
 }
 
-impl SseEncode for crate::api::sessao::Membro {
+impl SseEncode for crate::api::membros::Membro {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.id, serializer);

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:astra_app/aplicativo.dart';
 import 'package:astra_app/conversa.dart' show ColunaDaConversa;
+import 'package:astra_app/src/rust/api/membros.dart';
 import 'package:astra_app/src/rust/api/mensagens.dart';
 import 'package:astra_app/src/rust/api/sessao.dart';
 import 'package:astra_app/src/rust/frb_generated.dart';

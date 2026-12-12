@@ -189,4 +189,89 @@ void main() {
     expect(camada(tester, alvo, DecorationPosition.background).border, isNull);
     expect(camada(tester, alvo, DecorationPosition.background).color, Cores.hover);
   });
+
+  testWidgets('o botão de voltar se apresenta com o destino no nome, papel de botão e ação', (tester) async {
+    final semantica = tester.ensureSemantics();
+    await tester.pumpWidget(app(BotaoDeVoltar(destino: 'Membros', aoToque: () {})));
+
+    expect(
+      tester.getSemantics(find.byType(BotaoDeVoltar)),
+      matchesSemantics(
+        label: 'Voltar para Membros',
+        isButton: true,
+        hasEnabledState: true,
+        isEnabled: true,
+        hasTapAction: true,
+        isFocusable: true,
+        hasFocusAction: true,
+      ),
+    );
+    semantica.dispose();
+  });
+
+  testWidgets('o botão de voltar mostra a seta e o destino, em rótulo, e o toque dispara a ação', (tester) async {
+    var toques = 0;
+    await tester.pumpWidget(app(BotaoDeVoltar(destino: 'Membros', aoToque: () => toques++)));
+
+    expect(tester.widget<Text>(find.text('← Membros')).data, '← Membros');
+    expect(find.byType(AnimatedDefaultTextStyle), findsOneWidget);
+    expect(tester.widget<AnimatedDefaultTextStyle>(find.byType(AnimatedDefaultTextStyle)).style, Tipos.rotulo);
+    await tester.tap(find.byType(BotaoDeVoltar));
+    expect(toques, 1);
+  });
+
+  testWidgets('o botão de voltar tem 24 dp de altura e a largura do texto, sem esticar', (tester) async {
+    await tester.pumpWidget(
+      app(
+        SizedBox(
+          width: 280,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [BotaoDeVoltar(destino: 'Membros', aoToque: () {})],
+          ),
+        ),
+      ),
+    );
+
+    final tamanho = tester.getSize(find.byType(BotaoDeVoltar));
+    expect(tamanho.height, 24);
+    expect(tamanho.width, tester.getSize(find.text('← Membros')).width);
+  });
+
+  testWidgets('o botão de voltar com autofoco nasce focado e Enter dispara a ação', (tester) async {
+    var toques = 0;
+    FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
+    addTearDown(() => FocusManager.instance.highlightStrategy = FocusHighlightStrategy.automatic);
+    await tester.pumpWidget(app(BotaoDeVoltar(destino: 'Membros', autofoco: true, aoToque: () => toques++)));
+    await tester.pump();
+
+    expect(temAnelDeFoco(tester), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(toques, 1);
+  });
+
+  testWidgets('o botão de voltar sem autofoco não tem anel ao nascer', (tester) async {
+    FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
+    addTearDown(() => FocusManager.instance.highlightStrategy = FocusHighlightStrategy.automatic);
+    await tester.pumpWidget(app(BotaoDeVoltar(destino: 'Membros', aoToque: () {})));
+    await tester.pump();
+
+    expect(temAnelDeFoco(tester), isFalse);
+  });
+
+  testWidgets('o botão de voltar clareia o texto com o mouse em cima', (tester) async {
+    await tester.pumpWidget(app(BotaoDeVoltar(destino: 'Membros', aoToque: () {})));
+    TextStyle estilo() => tester.widget<AnimatedDefaultTextStyle>(find.byType(AnimatedDefaultTextStyle)).style;
+    expect(estilo().color, Cores.text2);
+
+    FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
+    addTearDown(() => FocusManager.instance.highlightStrategy = FocusHighlightStrategy.automatic);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.byType(BotaoDeVoltar)));
+    await tester.pumpAndSettle();
+
+    expect(estilo().color, Cores.text1);
+  });
 }

@@ -4,12 +4,20 @@ import 'superficie.dart';
 import 'tokens.dart';
 
 class ItemDeLista extends StatefulWidget {
-  const ItemDeLista({super.key, required this.child, this.aoToque, this.selecionado = false, this.compacto = false});
+  const ItemDeLista({
+    super.key,
+    required this.child,
+    this.aoToque,
+    this.selecionado = false,
+    this.compacto = false,
+    this.autofoco = false,
+  });
 
   final Widget child;
   final VoidCallback? aoToque;
   final bool selecionado;
   final bool compacto;
+  final bool autofoco;
 
   @override
   State<ItemDeLista> createState() => _ItemDeListaState();
@@ -40,6 +48,7 @@ class _ItemDeListaState extends State<ItemDeLista> {
         onTap: widget.aoToque,
         child: FocusableActionDetector(
           focusNode: _no,
+          autofocus: widget.autofoco,
           enabled: ativo,
           onFocusChange: (valor) => setState(() => _comFoco = valor),
           onShowFocusHighlight: (valor) => setState(() => _anel = valor),

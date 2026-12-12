@@ -157,3 +157,32 @@ class BotaoIcone extends StatelessWidget {
     ),
   );
 }
+
+class BotaoDeVoltar extends StatelessWidget {
+  const BotaoDeVoltar({super.key, required this.destino, required this.aoToque, this.autofoco = false});
+
+  final String destino;
+  final VoidCallback aoToque;
+  final bool autofoco;
+
+  @override
+  Widget build(BuildContext context) => _Alvo(
+    rotulo: 'Voltar para $destino',
+    aoToque: aoToque,
+    forma: Raios.padrao,
+    autofoco: autofoco,
+    construir: (contexto, sobre) => ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: Medidas.alvoMinimo),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        widthFactor: 1,
+        child: AnimatedDefaultTextStyle(
+          duration: _duracaoDeResposta(contexto),
+          curve: Curvas.easeOutStd,
+          style: Tipos.rotulo.copyWith(color: sobre ? Cores.text1 : Cores.text2),
+          child: Text('← $destino'),
+        ),
+      ),
+    ),
+  );
+}

@@ -286,4 +286,25 @@ void main() {
     expect(tester.getTopLeft(find.byKey(comum)) - tester.getTopLeft(itens.first), const Offset(12, 10));
     expect(tester.getTopLeft(find.byKey(compacto)) - tester.getTopLeft(itens.last), const Offset(12, 5));
   });
+
+  testWidgets('com autofoco o item nasce focado, com o anel visível no teclado e Enter dispara a ação', (tester) async {
+    var toques = 0;
+    FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
+    addTearDown(() => FocusManager.instance.highlightStrategy = FocusHighlightStrategy.automatic);
+    await tester.pumpWidget(app(ItemDeLista(autofoco: true, aoToque: () => toques++, child: const Text('Beto'))));
+    await tester.pump();
+
+    expect(aneisDeFoco(tester), 1);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(toques, 1);
+  });
+
+  testWidgets('sem autofoco o item não toma o foco ao nascer', (tester) async {
+    FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
+    addTearDown(() => FocusManager.instance.highlightStrategy = FocusHighlightStrategy.automatic);
+    await tester.pumpWidget(app(ItemDeLista(aoToque: () {}, child: const Text('Beto'))));
+    await tester.pump();
+
+    expect(aneisDeFoco(tester), 0);
+  });
 }

@@ -27,6 +27,23 @@ void main() {
       expect(tester.widget<Text>(find.text('B')).style, Tipos.corpo);
     });
 
+    testWidgets('o avatar grande do cartão tem 64 dp e a inicial em 26', (tester) async {
+      await tester.pumpWidget(app(const AvatarDeInicial(nome: 'beto', grande: true)));
+
+      expect(tester.getSize(find.byType(AvatarDeInicial)), const Size.square(64));
+      expect(tester.widget<Text>(find.text('B')).style, Tipos.inicialGrande);
+      expect(Tipos.inicialGrande.fontSize, 26);
+      expect(tester.getCenter(find.text('B')), tester.getCenter(find.byType(AvatarDeInicial)));
+    });
+
+    testWidgets('o avatar grande segue num círculo de overlay', (tester) async {
+      await tester.pumpWidget(app(const AvatarDeInicial(nome: 'beto', grande: true)));
+
+      final decoracao = tester.widget<DecoratedBox>(find.byType(DecoratedBox)).decoration as BoxDecoration;
+      expect(decoracao.shape, BoxShape.circle);
+      expect(decoracao.color, Cores.overlay);
+    });
+
     testWidgets('nome vazio não desenha inicial nem quebra', (tester) async {
       await tester.pumpWidget(app(const AvatarDeInicial(nome: '   ')));
 

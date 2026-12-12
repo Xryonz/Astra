@@ -67,11 +67,16 @@ abstract final class Espacos {
   static const respiroDoMenu = 4.0;
   static const dicaX = 9.0;
   static const dicaY = 5.0;
+  static const etiquetaX = 7.0;
+  static const etiquetaY = 3.0;
 }
 
 abstract final class Medidas {
   static const alturaDoBotao = 32.0;
   static const alvoDoIcone = 34.0;
+  static const alvoMinimo = 24.0;
+  static const avatarDoCartao = 64.0;
+  static const sinalDePresenca = 10.0;
   static const icone = 16.0;
   static const bordaFina = 1.0;
   static const anelDeFoco = 2.0;
@@ -107,6 +112,7 @@ abstract final class Tipos {
   static const corpo = TextStyle(fontFamily: 'DM Sans', package: 'astra_ui', fontSize: 13, color: Cores.text1);
   static const rotulo = TextStyle(fontFamily: 'DM Sans', package: 'astra_ui', fontSize: 12, color: Cores.text2);
   static const apoio = TextStyle(fontFamily: 'DM Sans', package: 'astra_ui', fontSize: 11, color: Cores.text3);
+  static const inicialGrande = TextStyle(fontFamily: 'DM Sans', package: 'astra_ui', fontSize: 26, color: Cores.text1);
   static const tituloDoDialogo = TextStyle(
     fontFamily: 'DM Sans',
     package: 'astra_ui',

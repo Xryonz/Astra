@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:astra_app/ao_vivo.dart' show AoVivo;
 import 'package:astra_app/aplicativo.dart';
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, PresencaAoVivo;
-import 'package:astra_app/src/rust/api/sessao.dart' show Constelacao, ErroDeAcesso, Usuario;
+import 'package:astra_app/src/rust/api/constelacoes.dart' show Constelacao;
+import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso, Usuario;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 

@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:astra_app/ao_vivo.dart';
+import 'package:astra_app/src/rust/api/constelacoes.dart' as nucleo;
+import 'package:astra_app/src/rust/api/constelacoes.dart' show Constelacao;
 import 'package:astra_app/src/rust/api/membros.dart' as nucleo;
 import 'package:astra_app/src/rust/api/membros.dart' show GrupoDeMembros;
 import 'package:astra_app/src/rust/api/mensagens.dart' as nucleo;
@@ -8,7 +10,7 @@ import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, PaginaDeMe
 import 'package:astra_app/src/rust/api/perfil.dart' as nucleo;
 import 'package:astra_app/src/rust/api/perfil.dart' show PerfilDaPessoa;
 import 'package:astra_app/src/rust/api/sessao.dart' as nucleo;
-import 'package:astra_app/src/rust/api/sessao.dart' show Constelacao, Usuario;
+import 'package:astra_app/src/rust/api/sessao.dart' show Usuario;
 import 'package:astra_app/tela_de_entrada.dart';
 import 'package:astra_app/tela_inicial.dart';
 import 'package:astra_ui/astra_ui.dart';

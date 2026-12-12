@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 703212478;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1193807446;
 
 // Section: executor
 
@@ -418,7 +418,7 @@ fn wire__crate__api__ao_vivo__iniciar_presenca_impl(
         },
     )
 }
-fn wire__crate__api__sessao__listar_constelacoes_impl(
+fn wire__crate__api__constelacoes__listar_constelacoes_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -444,7 +444,7 @@ fn wire__crate__api__sessao__listar_constelacoes_impl(
             move |context| async move {
                 transform_result_sse::<_, crate::api::sessao::ErroDeAcesso>(
                     (move || async move {
-                        let output_ok = crate::api::sessao::listar_constelacoes().await?;
+                        let output_ok = crate::api::constelacoes::listar_constelacoes().await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -826,13 +826,13 @@ impl SseDecode for bool {
     }
 }
 
-impl SseDecode for crate::api::sessao::Canal {
+impl SseDecode for crate::api::constelacoes::Canal {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_id = <String>::sse_decode(deserializer);
         let mut var_nome = <String>::sse_decode(deserializer);
         let mut var_voz = <bool>::sse_decode(deserializer);
-        return crate::api::sessao::Canal {
+        return crate::api::constelacoes::Canal {
             id: var_id,
             nome: var_nome,
             voz: var_voz,
@@ -840,15 +840,16 @@ impl SseDecode for crate::api::sessao::Canal {
     }
 }
 
-impl SseDecode for crate::api::sessao::Constelacao {
+impl SseDecode for crate::api::constelacoes::Constelacao {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_id = <String>::sse_decode(deserializer);
         let mut var_nome = <String>::sse_decode(deserializer);
         let mut var_membros = <u32>::sse_decode(deserializer);
         let mut var_online = <u32>::sse_decode(deserializer);
-        let mut var_grupos = <Vec<crate::api::sessao::GrupoDeCanais>>::sse_decode(deserializer);
-        return crate::api::sessao::Constelacao {
+        let mut var_grupos =
+            <Vec<crate::api::constelacoes::GrupoDeCanais>>::sse_decode(deserializer);
+        return crate::api::constelacoes::Constelacao {
             id: var_id,
             nome: var_nome,
             membros: var_membros,
@@ -887,12 +888,12 @@ impl SseDecode for crate::api::perfil::EstadoDePresenca {
     }
 }
 
-impl SseDecode for crate::api::sessao::GrupoDeCanais {
+impl SseDecode for crate::api::constelacoes::GrupoDeCanais {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_categoria = <Option<String>>::sse_decode(deserializer);
-        let mut var_canais = <Vec<crate::api::sessao::Canal>>::sse_decode(deserializer);
-        return crate::api::sessao::GrupoDeCanais {
+        let mut var_canais = <Vec<crate::api::constelacoes::Canal>>::sse_decode(deserializer);
+        return crate::api::constelacoes::GrupoDeCanais {
             categoria: var_categoria,
             canais: var_canais,
         };
@@ -930,37 +931,39 @@ impl SseDecode for Vec<String> {
     }
 }
 
-impl SseDecode for Vec<crate::api::sessao::Canal> {
+impl SseDecode for Vec<crate::api::constelacoes::Canal> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut len_ = <i32>::sse_decode(deserializer);
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
-            ans_.push(<crate::api::sessao::Canal>::sse_decode(deserializer));
+            ans_.push(<crate::api::constelacoes::Canal>::sse_decode(deserializer));
         }
         return ans_;
     }
 }
 
-impl SseDecode for Vec<crate::api::sessao::Constelacao> {
+impl SseDecode for Vec<crate::api::constelacoes::Constelacao> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut len_ = <i32>::sse_decode(deserializer);
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
-            ans_.push(<crate::api::sessao::Constelacao>::sse_decode(deserializer));
+            ans_.push(<crate::api::constelacoes::Constelacao>::sse_decode(
+                deserializer,
+            ));
         }
         return ans_;
     }
 }
 
-impl SseDecode for Vec<crate::api::sessao::GrupoDeCanais> {
+impl SseDecode for Vec<crate::api::constelacoes::GrupoDeCanais> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut len_ = <i32>::sse_decode(deserializer);
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
-            ans_.push(<crate::api::sessao::GrupoDeCanais>::sse_decode(
+            ans_.push(<crate::api::constelacoes::GrupoDeCanais>::sse_decode(
                 deserializer,
             ));
         }
@@ -1219,7 +1222,12 @@ fn pde_ffi_dispatcher_primary_impl(
         8 => wire__crate__api__ao_vivo__iniciar_ao_vivo_impl(port, ptr, rust_vec_len, data_len),
         9 => wire__crate__api__inicio__iniciar_nucleo_impl(port, ptr, rust_vec_len, data_len),
         10 => wire__crate__api__ao_vivo__iniciar_presenca_impl(port, ptr, rust_vec_len, data_len),
-        11 => wire__crate__api__sessao__listar_constelacoes_impl(port, ptr, rust_vec_len, data_len),
+        11 => wire__crate__api__constelacoes__listar_constelacoes_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
         12 => wire__crate__api__membros__listar_membros_impl(port, ptr, rust_vec_len, data_len),
         13 => wire__crate__api__mensagens__listar_mensagens_impl(port, ptr, rust_vec_len, data_len),
         14 => wire__crate__api__mensagens__mensagem_default_impl(port, ptr, rust_vec_len, data_len),
@@ -1250,7 +1258,7 @@ fn pde_ffi_dispatcher_sync_impl(
 // Section: rust2dart
 
 // Codec=Dco (DartCObject based), see doc to use other codecs
-impl flutter_rust_bridge::IntoDart for crate::api::sessao::Canal {
+impl flutter_rust_bridge::IntoDart for crate::api::constelacoes::Canal {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
             self.id.into_into_dart().into_dart(),
@@ -1260,14 +1268,19 @@ impl flutter_rust_bridge::IntoDart for crate::api::sessao::Canal {
         .into_dart()
     }
 }
-impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::sessao::Canal {}
-impl flutter_rust_bridge::IntoIntoDart<crate::api::sessao::Canal> for crate::api::sessao::Canal {
-    fn into_into_dart(self) -> crate::api::sessao::Canal {
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::constelacoes::Canal
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::constelacoes::Canal>
+    for crate::api::constelacoes::Canal
+{
+    fn into_into_dart(self) -> crate::api::constelacoes::Canal {
         self
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
-impl flutter_rust_bridge::IntoDart for crate::api::sessao::Constelacao {
+impl flutter_rust_bridge::IntoDart for crate::api::constelacoes::Constelacao {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
             self.id.into_into_dart().into_dart(),
@@ -1280,13 +1293,13 @@ impl flutter_rust_bridge::IntoDart for crate::api::sessao::Constelacao {
     }
 }
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
-    for crate::api::sessao::Constelacao
+    for crate::api::constelacoes::Constelacao
 {
 }
-impl flutter_rust_bridge::IntoIntoDart<crate::api::sessao::Constelacao>
-    for crate::api::sessao::Constelacao
+impl flutter_rust_bridge::IntoIntoDart<crate::api::constelacoes::Constelacao>
+    for crate::api::constelacoes::Constelacao
 {
-    fn into_into_dart(self) -> crate::api::sessao::Constelacao {
+    fn into_into_dart(self) -> crate::api::constelacoes::Constelacao {
         self
     }
 }
@@ -1338,7 +1351,7 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::perfil::EstadoDePresenca>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
-impl flutter_rust_bridge::IntoDart for crate::api::sessao::GrupoDeCanais {
+impl flutter_rust_bridge::IntoDart for crate::api::constelacoes::GrupoDeCanais {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
             self.categoria.into_into_dart().into_dart(),
@@ -1348,13 +1361,13 @@ impl flutter_rust_bridge::IntoDart for crate::api::sessao::GrupoDeCanais {
     }
 }
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
-    for crate::api::sessao::GrupoDeCanais
+    for crate::api::constelacoes::GrupoDeCanais
 {
 }
-impl flutter_rust_bridge::IntoIntoDart<crate::api::sessao::GrupoDeCanais>
-    for crate::api::sessao::GrupoDeCanais
+impl flutter_rust_bridge::IntoIntoDart<crate::api::constelacoes::GrupoDeCanais>
+    for crate::api::constelacoes::GrupoDeCanais
 {
-    fn into_into_dart(self) -> crate::api::sessao::GrupoDeCanais {
+    fn into_into_dart(self) -> crate::api::constelacoes::GrupoDeCanais {
         self
     }
 }
@@ -1633,7 +1646,7 @@ impl SseEncode for bool {
     }
 }
 
-impl SseEncode for crate::api::sessao::Canal {
+impl SseEncode for crate::api::constelacoes::Canal {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.id, serializer);
@@ -1642,14 +1655,14 @@ impl SseEncode for crate::api::sessao::Canal {
     }
 }
 
-impl SseEncode for crate::api::sessao::Constelacao {
+impl SseEncode for crate::api::constelacoes::Constelacao {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.id, serializer);
         <String>::sse_encode(self.nome, serializer);
         <u32>::sse_encode(self.membros, serializer);
         <u32>::sse_encode(self.online, serializer);
-        <Vec<crate::api::sessao::GrupoDeCanais>>::sse_encode(self.grupos, serializer);
+        <Vec<crate::api::constelacoes::GrupoDeCanais>>::sse_encode(self.grupos, serializer);
     }
 }
 
@@ -1690,11 +1703,11 @@ impl SseEncode for crate::api::perfil::EstadoDePresenca {
     }
 }
 
-impl SseEncode for crate::api::sessao::GrupoDeCanais {
+impl SseEncode for crate::api::constelacoes::GrupoDeCanais {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <Option<String>>::sse_encode(self.categoria, serializer);
-        <Vec<crate::api::sessao::Canal>>::sse_encode(self.canais, serializer);
+        <Vec<crate::api::constelacoes::Canal>>::sse_encode(self.canais, serializer);
     }
 }
 
@@ -1723,32 +1736,32 @@ impl SseEncode for Vec<String> {
     }
 }
 
-impl SseEncode for Vec<crate::api::sessao::Canal> {
+impl SseEncode for Vec<crate::api::constelacoes::Canal> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
-            <crate::api::sessao::Canal>::sse_encode(item, serializer);
+            <crate::api::constelacoes::Canal>::sse_encode(item, serializer);
         }
     }
 }
 
-impl SseEncode for Vec<crate::api::sessao::Constelacao> {
+impl SseEncode for Vec<crate::api::constelacoes::Constelacao> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
-            <crate::api::sessao::Constelacao>::sse_encode(item, serializer);
+            <crate::api::constelacoes::Constelacao>::sse_encode(item, serializer);
         }
     }
 }
 
-impl SseEncode for Vec<crate::api::sessao::GrupoDeCanais> {
+impl SseEncode for Vec<crate::api::constelacoes::GrupoDeCanais> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
-            <crate::api::sessao::GrupoDeCanais>::sse_encode(item, serializer);
+            <crate::api::constelacoes::GrupoDeCanais>::sse_encode(item, serializer);
         }
     }
 }

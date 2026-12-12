@@ -4,6 +4,7 @@
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
 import 'api/ao_vivo.dart';
+import 'api/constelacoes.dart';
 import 'api/membros.dart';
 import 'api/mensagens.dart';
 import 'api/perfil.dart';
@@ -73,7 +74,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 703212478;
+  int get rustContentHash => -1193807446;
 
   static const kDefaultExternalLibraryLoaderConfig = ExternalLibraryLoaderConfig(
     stem: 'astra_nucleo',
@@ -121,7 +122,7 @@ abstract class RustLibApi extends BaseApi {
 
   Stream<PresencaAoVivo> crateApiAoVivoIniciarPresenca();
 
-  Future<List<Constelacao>> crateApiSessaoListarConstelacoes();
+  Future<List<Constelacao>> crateApiConstelacoesListarConstelacoes();
 
   Future<List<GrupoDeMembros>> crateApiMembrosListarMembros({
     required String constelacao,
@@ -476,7 +477,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
-  Future<List<Constelacao>> crateApiSessaoListarConstelacoes() {
+  Future<List<Constelacao>> crateApiConstelacoesListarConstelacoes() {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
@@ -492,14 +493,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_list_constelacao,
           decodeErrorData: sse_decode_erro_de_acesso,
         ),
-        constMeta: kCrateApiSessaoListarConstelacoesConstMeta,
+        constMeta: kCrateApiConstelacoesListarConstelacoesConstMeta,
         argValues: [],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiSessaoListarConstelacoesConstMeta => const TaskConstMeta(
+  TaskConstMeta get kCrateApiConstelacoesListarConstelacoesConstMeta => const TaskConstMeta(
     debugName: "listar_constelacoes",
     argNames: [],
   );

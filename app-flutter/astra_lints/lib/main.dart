@@ -1,6 +1,8 @@
 import 'package:analysis_server_plugin/plugin.dart';
 import 'package:analysis_server_plugin/registry.dart';
 
+import 'src/arquivo_grande.dart';
+import 'src/build_grande.dart';
 import 'src/sem_comentario.dart';
 import 'src/valor_solto.dart';
 
@@ -12,6 +14,8 @@ class AstraLints extends Plugin {
 
   @override
   void register(PluginRegistry registry) {
+    registry.registerWarningRule(ArquivoGrande());
+    registry.registerWarningRule(BuildGrande());
     registry.registerWarningRule(SemComentario());
     registry.registerWarningRule(ValorSolto());
   }

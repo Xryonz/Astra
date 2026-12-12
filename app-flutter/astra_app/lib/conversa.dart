@@ -1,8 +1,9 @@
 import 'dart:async';
 
 import 'package:astra_app/conversa/erros_da_conversa.dart';
+import 'package:astra_app/conversa/falha_no_canto.dart';
 import 'package:astra_app/conversa/linhas_do_dia.dart';
-import 'package:astra_app/falha.dart';
+import 'package:astra_app/conversa/lista_de_mensagens.dart';
 import 'package:astra_app/l10n/textos.dart';
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, TipoDeAviso;
 import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, PaginaDeMensagens;
@@ -10,7 +11,6 @@ import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso;
 import 'package:astra_ui/astra_ui.dart';
 import 'package:flutter/widgets.dart';
 
-const _larguraDaFalha = 320.0;
 const _distanciaParaCarregar = 400.0;
 const _folgaDoFim = 8.0;
 
@@ -257,13 +257,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
       return Text(textos.conversaCarregando, style: Tipos.apoio);
     }
     if (resultado.error case final erro?) {
-      return Align(
-        alignment: Alignment.topLeft,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: _larguraDaFalha),
-          child: Falha(erro: erro, tentarDeNovo: widget.tentarDeNovo),
-        ),
-      );
+      return FalhaNoCanto(erro: erro, tentarDeNovo: widget.tentarDeNovo);
     }
     final pagina = resultado.requireData;
     final vistas = <String>{};
@@ -304,50 +298,23 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
       return Text(textos.conversaVazia, style: Tipos.apoio);
     }
     final Widget? topo = switch (_erroAntes) {
-      final erro? => Align(
-        alignment: Alignment.topLeft,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: _larguraDaFalha),
-          child: Falha(
-            erro: erro,
-            tentarDeNovo: () {
-              setState(() => _erroAntes = null);
-              unawaited(_carregarAnteriores(pagina));
-            },
-          ),
-        ),
+      final erro? => FalhaNoCanto(
+        erro: erro,
+        tentarDeNovo: () {
+          setState(() => _erroAntes = null);
+          unawaited(_carregarAnteriores(pagina));
+        },
       ),
       _ when _carregandoAntes => Text(textos.conversaCarregandoAnteriores, style: Tipos.apoio),
       _ => null,
     };
     final historia = [...base.linhas.reversed, ?topo];
-    final indicePorChave = {for (final (indice, linha) in historia.indexed) ?linha.key: indice};
-    return NotificationListener<ScrollMetricsNotification>(
-      onNotification: (_) {
-        _verificarTopo(pagina);
-        return false;
-      },
-      child: CustomScrollView(
-        controller: _rolagem,
-        reverse: true,
-        center: _centro,
-        slivers: [
-          SliverList.builder(
-            itemCount: fim.linhas.length,
-            itemBuilder: (context, indice) => Padding(
-              padding: const EdgeInsets.only(top: Espacos.rodapeDoDialogo),
-              child: fim.linhas[indice],
-            ),
-          ),
-          SliverList.separated(
-            key: _centro,
-            itemCount: historia.length,
-            itemBuilder: (context, indice) => historia[indice],
-            findItemIndexCallback: (chave) => indicePorChave[chave],
-            separatorBuilder: (context, indice) => const SizedBox(height: Espacos.rodapeDoDialogo),
-          ),
-        ],
-      ),
+    return ListaDeMensagens(
+      rolagem: _rolagem,
+      centro: _centro,
+      historia: historia,
+      aoFim: fim.linhas,
+      aoMudarMetricas: () => _verificarTopo(pagina),
     );
   }
 

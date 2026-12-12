@@ -264,4 +264,26 @@ void main() {
     );
     semantica.dispose();
   });
+
+  testWidgets('o item compacto tem 5 dp de respiro vertical, o comum 10 dp, e os dois 12 dp dos lados', (tester) async {
+    const comum = Key('comum');
+    const compacto = Key('compacto');
+    await tester.pumpWidget(
+      app(
+        const Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ItemDeLista(child: SizedBox(key: comum, width: 40, height: 20)),
+            ItemDeLista(compacto: true, child: SizedBox(key: compacto, width: 40, height: 20)),
+          ],
+        ),
+      ),
+    );
+
+    final itens = find.byType(ItemDeLista);
+    expect(tester.getSize(itens.first), const Size(64, 40));
+    expect(tester.getSize(itens.last), const Size(64, 30));
+    expect(tester.getTopLeft(find.byKey(comum)) - tester.getTopLeft(itens.first), const Offset(12, 10));
+    expect(tester.getTopLeft(find.byKey(compacto)) - tester.getTopLeft(itens.last), const Offset(12, 5));
+  });
 }

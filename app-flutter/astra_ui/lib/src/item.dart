@@ -4,11 +4,12 @@ import 'superficie.dart';
 import 'tokens.dart';
 
 class ItemDeLista extends StatefulWidget {
-  const ItemDeLista({super.key, required this.child, this.aoToque, this.selecionado = false});
+  const ItemDeLista({super.key, required this.child, this.aoToque, this.selecionado = false, this.compacto = false});
 
   final Widget child;
   final VoidCallback? aoToque;
   final bool selecionado;
+  final bool compacto;
 
   @override
   State<ItemDeLista> createState() => _ItemDeListaState();
@@ -62,6 +63,10 @@ class _ItemDeListaState extends State<ItemDeLista> {
                   raio: Raios.itemDeLista,
                   comBorda: widget.selecionado,
                   fundo: _sobre && ativo ? Cores.hover : null,
+                  respiro: EdgeInsets.symmetric(
+                    horizontal: Espacos.cartaoX,
+                    vertical: widget.compacto ? Espacos.cartaoYCompacto : Espacos.cartaoY,
+                  ),
                   child: widget.child,
                 ),
               ),

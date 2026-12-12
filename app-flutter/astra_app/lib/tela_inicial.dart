@@ -473,8 +473,10 @@ class _ColunaDeMembrosState extends State<_ColunaDeMembros> {
       filhos: [
         for (final (posicao, grupo) in grupos.indexed) ...[
           if (posicao > 0) const SizedBox(height: Espacos.respiroDoDialogo),
-          Text('${grupo.titulo} · ${grupo.membros.length}', style: Tipos.apoio),
-          const SizedBox(height: Espacos.respiroDoMenu),
+          if (grupos.length > 1) ...[
+            Text('${grupo.titulo} · ${grupo.membros.length}', style: Tipos.apoio),
+            const SizedBox(height: Espacos.respiroDoMenu),
+          ],
           for (final (indice, membro) in grupo.membros.indexed) ...[
             if (indice > 0) const SizedBox(height: Espacos.rodapeDoDialogo),
             _LinhaDeMembro(membro),
@@ -492,6 +494,7 @@ class _LinhaDeMembro extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ItemDeLista(
+    compacto: true,
     child: Semantics(
       label: '${membro.nome}, ${membro.online ? 'online' : 'offline'}',
       excludeSemantics: true,

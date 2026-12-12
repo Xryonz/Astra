@@ -61,6 +61,7 @@ abstract final class Espacos {
   static const campoY = 10.0;
   static const cartaoX = 12.0;
   static const cartaoY = 10.0;
+  static const cartaoYCompacto = 5.0;
   static const rodapeDoDialogo = 8.0;
   static const rotuloAoCampo = 6.0;
   static const respiroDoMenu = 4.0;

@@ -7,7 +7,8 @@ import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, Presen
 import 'package:astra_app/src/rust/api/sessao.dart'
     show Canal, Constelacao, ErroDeAcesso, GrupoDeCanais, GrupoDeMembros, Membro, Mensagem, PaginaDeMensagens, Usuario;
 import 'package:astra_app/tela_inicial.dart';
-import 'package:astra_ui/astra_ui.dart' show BarraLateral, Botao, Cartao, Cores, Espacos, ItemDaBarra, ItemDeLista;
+import 'package:astra_ui/astra_ui.dart'
+    show AvatarDeInicial, BarraLateral, Botao, Cartao, Cores, Espacos, ItemDaBarra, ItemDeLista;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -599,6 +600,17 @@ void main() {
       ),
     );
     semantica.dispose();
+  });
+
+  testWidgets('a linha de canal segue com 10 dp de respiro vertical e 12 dp dos lados', (tester) async {
+    await tester.pumpWidget(tela(listar: () async => [orbita]));
+    await tester.pump();
+
+    final linha = tester.getRect(find.ancestor(of: find.text('# geral'), matching: find.byType(ItemDeLista)));
+    final texto = tester.getRect(find.text('# geral'));
+    expect(texto.top - linha.top, Espacos.cartaoY);
+    expect(texto.left - linha.left, Espacos.cartaoX);
+    expect(linha.bottom - texto.bottom, Espacos.cartaoY);
   });
 
   testWidgets('a coluna de canais é um cartão de 16 dp e cada canal fica um degrau acima, com 12 dp', (tester) async {
@@ -1302,7 +1314,7 @@ void main() {
         ],
       );
 
-      final cartao = find.ancestor(of: find.text('Membros · 2'), matching: find.byType(Cartao)).first;
+      final cartao = find.ancestor(of: find.text('Ana'), matching: find.byType(Cartao)).last;
       final nomeComprido = find.textContaining('Pessoa com um nome');
       expect(tester.getSize(nomeComprido).height, tester.getSize(find.text('Ana')).height);
       final linhas = find.descendant(of: cartao, matching: find.byType(ItemDeLista));
@@ -1311,6 +1323,76 @@ void main() {
           .map((linha) => tester.getSize(find.byWidget(linha)).height);
       expect(tester.takeException(), isNull);
       expect(alturas.toSet(), hasLength(1));
+    });
+
+    testWidgets('a linha de membro mede 44 dp, com o avatar de 34 dp e 12 dp de cada lado', (tester) async {
+      await abrirLarga(tester);
+
+      final linhas = tester.widgetList<ItemDeLista>(
+        find.descendant(of: cartaoDosMembros, matching: find.byType(ItemDeLista)),
+      );
+      expect(linhas, hasLength(3));
+      for (final linha in linhas) {
+        final retangulo = tester.getRect(find.byWidget(linha));
+        final avatar = tester.getRect(
+          find.descendant(of: find.byWidget(linha), matching: find.byType(AvatarDeInicial)),
+        );
+        expect(retangulo.height, 44);
+        expect(avatar.size, const Size(34, 34));
+        expect(avatar.left - retangulo.left, 12);
+        expect(avatar.top - retangulo.top, 5);
+      }
+    });
+
+    testWidgets('com um grupo só a coluna não mostra o título do grupo, só o nome da coluna', (tester) async {
+      await abrirLarga(
+        tester,
+        membros: ({required constelacao}) async => const [
+          GrupoDeMembros(
+            titulo: 'Membros',
+            membros: [
+              Membro(id: 'u1', nome: 'Beto', online: true),
+              Membro(id: 'u2', nome: 'Ana', online: false),
+            ],
+          ),
+        ],
+      );
+
+      expect(find.text('Membros'), findsOneWidget);
+      expect(find.text('Membros · 2'), findsNothing);
+      expect(find.text('Beto'), findsOneWidget);
+      expect(find.text('Ana'), findsOneWidget);
+    });
+
+    testWidgets('um grupo só com cargo também fica sem título de grupo', (tester) async {
+      await abrirLarga(
+        tester,
+        membros: ({required constelacao}) async => const [
+          GrupoDeMembros(
+            titulo: 'Trickster',
+            membros: [Membro(id: 'u1', nome: 'Beto', online: true)],
+          ),
+        ],
+      );
+
+      expect(find.text('Trickster · 1'), findsNothing);
+      expect(find.text('Beto'), findsOneWidget);
+    });
+
+    testWidgets('com um grupo só a primeira pessoa começa no respiro do cartão, sem folga de título', (tester) async {
+      await abrirLarga(
+        tester,
+        membros: ({required constelacao}) async => const [
+          GrupoDeMembros(
+            titulo: 'Membros',
+            membros: [Membro(id: 'u1', nome: 'Beto', online: true)],
+          ),
+        ],
+      );
+
+      final cartao = tester.getRect(find.ancestor(of: find.text('Beto'), matching: find.byType(Cartao)).last);
+      final linha = tester.getRect(find.ancestor(of: find.text('Beto'), matching: find.byType(ItemDeLista)));
+      expect(linha.top - cartao.top, Espacos.cartaoY);
     });
 
     testWidgets('o respiro: 4 dp do título à primeira pessoa, 8 dp entre pessoas e 20 dp entre grupos', (tester) async {
@@ -1390,7 +1472,7 @@ void main() {
 
       expect(pedidas, ['c1', 'c2']);
       expect(find.text('Trickster · 2'), findsNothing);
-      expect(find.text('Convidados · 1'), findsOneWidget);
+      expect(find.text('Caio'), findsOneWidget);
     });
   });
 

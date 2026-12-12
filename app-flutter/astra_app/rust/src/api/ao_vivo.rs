@@ -176,6 +176,12 @@ enum Fim {
     Encerrada,
 }
 
+struct Ligacao {
+    silencio: Duration,
+    entrado: Option<String>,
+    conectado: bool,
+}
+
 struct Laco<E, P> {
     url: String,
     canal: watch::Receiver<Option<String>>,
@@ -218,48 +224,24 @@ where
         else {
             return Fim::Perdida;
         };
-        let mut silencio = self.tempos.silencio;
-        let mut prazo = Instant::now() + silencio;
+        let mut ligacao = Ligacao {
+            silencio: self.tempos.silencio,
+            entrado: None,
+            conectado: false,
+        };
+        let mut prazo = Instant::now() + ligacao.silencio;
         let mut presenca = interval_at(Instant::now() + self.tempos.presenca, self.tempos.presenca);
-        let mut entrado = None;
-        let mut conectado = false;
         loop {
             tokio::select! {
                 quadro = soquete.next() => match quadro {
                     Some(Ok(Message::Text(texto))) => {
-                        match interpretar(texto.as_str()) {
-                            Quadro::Abertura(combinado) => {
-                                silencio = combinado;
-                                if !enviar(&mut soquete, &quadro_de_conexao(&acesso)).await {
-                                    return Fim::Perdida;
-                                }
-                            }
-                            Quadro::Ping => {
-                                if !enviar(&mut soquete, PONG).await {
-                                    return Fim::Perdida;
-                                }
-                            }
-                            Quadro::Conectado => {
-                                conectado = true;
-                                *espera = self.tempos.espera_inicial;
-                                if !self.sincronizar(&mut soquete, &mut entrado).await {
-                                    return Fim::Perdida;
-                                }
-                                if let Some(canal) = &entrado {
-                                    self.recuperar(canal.clone());
-                                }
-                                (self.presenca)(PresencaAoVivo {
-                                    tipo: TipoDePresenca::Reconectou,
-                                    pessoa: String::new(),
-                                    online: false,
-                                });
-                            }
-                            Quadro::Recusado => return Fim::Recusada(acesso),
-                            Quadro::Desconexao => return Fim::Perdida,
-                            Quadro::Evento(nome, dados) => self.receber(&nome, dados),
-                            Quadro::Ignorado => {}
+                        if let Some(fim) = self
+                            .tratar_texto(texto.as_str(), &mut soquete, &acesso, &mut ligacao, espera)
+                            .await
+                        {
+                            return fim;
                         }
-                        prazo = Instant::now() + silencio;
+                        prazo = Instant::now() + ligacao.silencio;
                     }
                     Some(Ok(_)) => {}
                     _ => return Fim::Perdida,
@@ -269,17 +251,69 @@ where
                     if mudou.is_err() {
                         return Fim::Encerrada;
                     }
-                    if conectado && !self.sincronizar(&mut soquete, &mut entrado).await {
+                    if ligacao.conectado
+                        && !self.sincronizar(&mut soquete, &mut ligacao.entrado).await
+                    {
                         return Fim::Perdida;
                     }
                 }
                 _ = presenca.tick() => {
-                    if conectado && !enviar(&mut soquete, PRESENCA).await {
+                    if ligacao.conectado && !enviar(&mut soquete, PRESENCA).await {
                         return Fim::Perdida;
                     }
                 }
             }
         }
+    }
+
+    async fn tratar_texto(
+        &self,
+        texto: &str,
+        soquete: &mut Soquete,
+        acesso: &str,
+        ligacao: &mut Ligacao,
+        espera: &mut Duration,
+    ) -> Option<Fim> {
+        match interpretar(texto) {
+            Quadro::Abertura(combinado) => {
+                ligacao.silencio = combinado;
+                if !enviar(soquete, &quadro_de_conexao(acesso)).await {
+                    return Some(Fim::Perdida);
+                }
+            }
+            Quadro::Ping => {
+                if !enviar(soquete, PONG).await {
+                    return Some(Fim::Perdida);
+                }
+            }
+            Quadro::Conectado => {
+                ligacao.conectado = true;
+                *espera = self.tempos.espera_inicial;
+                if !self.ao_conectar(soquete, &mut ligacao.entrado).await {
+                    return Some(Fim::Perdida);
+                }
+            }
+            Quadro::Recusado => return Some(Fim::Recusada(acesso.to_owned())),
+            Quadro::Desconexao => return Some(Fim::Perdida),
+            Quadro::Evento(nome, dados) => self.receber(&nome, dados),
+            Quadro::Ignorado => {}
+        }
+        None
+    }
+
+    async fn ao_conectar(&self, soquete: &mut Soquete, entrado: &mut Option<String>) -> bool {
+        if !self.sincronizar(soquete, entrado).await {
+            return false;
+        }
+        if let Some(canal) = entrado.as_ref() {
+            self.recuperar(canal.clone());
+        }
+        (self.presenca)(PresencaAoVivo {
+            tipo: TipoDePresenca::Reconectou,
+            pessoa: String::new(),
+            online: false,
+        });
+        true
     }
 
     async fn sincronizar(&self, soquete: &mut Soquete, entrado: &mut Option<String>) -> bool {

@@ -23,5 +23,8 @@ windows-native-keyring-store = { version = "1.1", default-features = false }
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
 
+[lints.clippy]
+too_many_lines = "warn"
+
 [dev-dependencies]
 tokio = { version = "1.54.1", features = ["rt-multi-thread"] }

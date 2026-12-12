@@ -5,3 +5,5 @@ mod cofre;
 mod frb_generated;
 #[cfg(test)]
 mod servidor_falso;
+#[cfg(test)]
+mod tamanho;

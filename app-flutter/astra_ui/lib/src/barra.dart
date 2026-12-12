@@ -73,7 +73,7 @@ class _BarraLateralState extends State<BarraLateral> {
                             child: const IgnorePointer(
                               child: DecoratedBox(
                                 decoration: BoxDecoration(
-                                  borderRadius: Raios.painel,
+                                  borderRadius: Raios.itemDaBarra,
                                   border: Border.fromBorderSide(
                                     BorderSide(color: Cores.accent, width: Medidas.bordaFina),
                                   ),
@@ -159,7 +159,7 @@ class _ItemDaBarraState extends State<ItemDaBarra> {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: Cores.overlay,
-                  borderRadius: Raios.dica,
+                  borderRadius: Raios.balao,
                   border: Border.all(color: Cores.borderDim, width: Medidas.bordaFina),
                 ),
                 child: Padding(
@@ -177,7 +177,7 @@ class _ItemDaBarraState extends State<ItemDaBarra> {
   @override
   Widget build(BuildContext context) {
     final ativo = widget.aoToque != null;
-    final forma = widget.selecionado ? Raios.painel : _circulo;
+    final forma = widget.selecionado ? Raios.itemDaBarra : _circulo;
     return CompositedTransformTarget(
       link: _ancora,
       child: OverlayPortal(

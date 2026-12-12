@@ -30,9 +30,7 @@ abstract final class Cores {
 
 abstract final class Raios {
   static const padrao = BorderRadius.all(Radius.circular(8));
-  static const painel = BorderRadius.all(Radius.circular(10));
   static const itemDePainel = BorderRadius.all(Radius.circular(6));
-  static const dica = BorderRadius.all(Radius.circular(7));
   static const chave = BorderRadius.all(Radius.circular(11));
   static const pilula = BorderRadius.all(Radius.circular(999));
   static const painelDeMenu = BorderRadius.all(Radius.circular(16));
@@ -44,6 +42,8 @@ abstract final class Raios {
   static const botao = painelDeMenu;
   static const colunaDeCanais = painelDeMenu;
   static const itemDeLista = cartaoDeMensagem;
+  static const itemDaBarra = cartaoDeMensagem;
+  static const balao = cartaoDeMensagem;
   static const listaDeMensagens = painelDeMenu;
   static const cartaoDeMensagem = BorderRadius.all(Radius.circular(12));
 }

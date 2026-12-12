@@ -9,11 +9,13 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'sessao.dart';
 
-// These functions are ignored because they are not marked as `pub`: `conexao`, `endereco_do_socket`, `enviar`, `interpretar_abertura`, `interpretar_evento`, `interpretar`, `manter`, `quadro_de_conexao`, `quadro_de_evento`, `receber`, `recuar`, `recuperar`, `sincronizar`, `tarefa`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AberturaRemota`, `EdicaoRemota`, `Fim`, `Laco`, `NovaMensagemRemota`, `Quadro`, `RemocaoRemota`, `Tempos`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`
+// These functions are ignored because they are not marked as `pub`: `conexao`, `emitir_presenca`, `endereco_do_socket`, `enviar`, `interpretar_abertura`, `interpretar_evento`, `interpretar`, `manter`, `quadro_de_conexao`, `quadro_de_evento`, `receber`, `recuar`, `recuperar`, `sincronizar`, `tarefa`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AberturaRemota`, `EdicaoRemota`, `Fim`, `Laco`, `NovaMensagemRemota`, `PresencaRemota`, `Quadro`, `RemocaoRemota`, `Tempos`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
 Stream<MensagemAoVivo> iniciarAoVivo() => RustLib.instance.api.crateApiAoVivoIniciarAoVivo();
+
+Stream<PresencaAoVivo> iniciarPresenca() => RustLib.instance.api.crateApiAoVivoIniciarPresenca();
 
 void pararAoVivo() => RustLib.instance.api.crateApiAoVivoPararAoVivo();
 
@@ -43,8 +45,37 @@ class MensagemAoVivo {
           mensagem == other.mensagem;
 }
 
+class PresencaAoVivo {
+  final TipoDePresenca tipo;
+  final String pessoa;
+  final bool online;
+
+  const PresencaAoVivo({
+    required this.tipo,
+    required this.pessoa,
+    required this.online,
+  });
+
+  @override
+  int get hashCode => tipo.hashCode ^ pessoa.hashCode ^ online.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PresencaAoVivo &&
+          runtimeType == other.runtimeType &&
+          tipo == other.tipo &&
+          pessoa == other.pessoa &&
+          online == other.online;
+}
+
 enum TipoDeAviso {
   nova,
   editada,
   apagada,
+}
+
+enum TipoDePresenca {
+  mudou,
+  reconectou,
 }

@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `abrir_sessao`, `acesso_atual`, `agrupar_membros`, `agrupar`, `apagar_do_cofre`, `autenticada`, `avisar_encerramento`, `cargo_de_destaque`, `cliente`, `encerrar`, `endereco`, `enviar`, `erro_do_status`, `guardar_no_cofre`, `identificador_valido`, `ler_dados`, `ler_presenca`, `nome_para_exibir`, `pedido`, `pedir_saida`, `registrar_aviso`, `renovar`, `revogar_no_servidor`, `sessao`, `texto_da_mensagem`
+// These functions are ignored because they are not marked as `pub`: `abrir_sessao`, `acesso_atual`, `agrupar_membros`, `agrupar`, `apagar_do_cofre`, `autenticada`, `avisar_encerramento`, `cargo_de_destaque`, `cliente`, `com_presenca`, `encerrar`, `endereco`, `enviar`, `erro_do_status`, `guardar_no_cofre`, `identificador_valido`, `ler_dados`, `ler_presenca`, `nome_para_exibir`, `ordenar_membros`, `pedido`, `pedir_saida`, `registrar_aviso`, `renovar`, `revogar_no_servidor`, `sessao`, `texto_da_mensagem`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AutorRemoto`, `Balde`, `CanalRemoto`, `CargoRemoto`, `CategoriaRemota`, `ConstelacaoRemota`, `ContagemRemota`, `Entrada`, `Envelope`, `MembroRemoto`, `MensagemRemota`, `PaginaRemota`, `Perfil`, `Renovacao`, `Sessao`, `UsuarioDeMembroRemoto`, `UsuarioRemoto`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`
 
@@ -21,6 +21,16 @@ Future<void> sair() => RustLib.instance.api.crateApiSessaoSair();
 Future<Usuario> atualizarPerfil() => RustLib.instance.api.crateApiSessaoAtualizarPerfil();
 
 Future<List<Constelacao>> listarConstelacoes() => RustLib.instance.api.crateApiSessaoListarConstelacoes();
+
+List<GrupoDeMembros> aplicarPresenca({
+  required List<GrupoDeMembros> grupos,
+  required String pessoa,
+  required bool online,
+}) => RustLib.instance.api.crateApiSessaoAplicarPresenca(
+  grupos: grupos,
+  pessoa: pessoa,
+  online: online,
+);
 
 Future<List<GrupoDeMembros>> listarMembros({required String constelacao}) =>
     RustLib.instance.api.crateApiSessaoListarMembros(constelacao: constelacao);

@@ -4,7 +4,7 @@ import 'dart:math';
 import 'package:astra_app/ao_vivo.dart';
 import 'package:astra_app/conversa.dart';
 import 'package:astra_app/falha.dart';
-import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo;
+import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, PresencaAoVivo, TipoDePresenca;
 import 'package:astra_app/src/rust/api/sessao.dart'
     show Canal, Constelacao, GrupoDeCanais, GrupoDeMembros, Membro, Mensagem, PaginaDeMensagens, Usuario;
 import 'package:astra_ui/astra_ui.dart';
@@ -13,6 +13,12 @@ import 'package:flutter/widgets.dart';
 const _larguraDaColuna = 320.0;
 const _larguraDaColunaDeMembros = 280.0;
 const _larguraDaJanelaComMembros = 1280.0;
+
+typedef AplicarPresenca = List<GrupoDeMembros> Function({
+  required List<GrupoDeMembros> grupos,
+  required String pessoa,
+  required bool online,
+});
 
 String _contagem(Constelacao constelacao) {
   final membros = constelacao.membros;
@@ -26,6 +32,7 @@ class TelaInicial extends StatefulWidget {
     required this.sair,
     required this.listarConstelacoes,
     required this.listarMembros,
+    required this.aplicarPresenca,
     required this.listarMensagens,
     required this.enviarMensagem,
     required this.editarMensagem,
@@ -37,6 +44,7 @@ class TelaInicial extends StatefulWidget {
   final VoidCallback sair;
   final Future<List<Constelacao>> Function() listarConstelacoes;
   final Future<List<GrupoDeMembros>> Function({required String constelacao}) listarMembros;
+  final AplicarPresenca aplicarPresenca;
   final Future<PaginaDeMensagens> Function({required String canal, String? antes}) listarMensagens;
   final Future<Mensagem> Function({required String canal, required String conteudo}) enviarMensagem;
   final Future<String> Function({required String canal, required String mensagem, required String conteudo})
@@ -54,18 +62,23 @@ class _TelaInicialState extends State<TelaInicial> {
   Canal? _canal;
   Future<PaginaDeMensagens>? _mensagens;
   final _novas = StreamController<MensagemAoVivo>.broadcast();
+  final _presencas = StreamController<PresencaAoVivo>.broadcast();
   final _rascunhos = <String, String>{};
   late final StreamSubscription<MensagemAoVivo> _assinatura;
+  late final StreamSubscription<PresencaAoVivo> _assinaturaDaPresenca;
 
   @override
   void initState() {
     super.initState();
     _assinatura = widget.aoVivo.iniciar().listen(_novas.add);
+    _assinaturaDaPresenca = widget.aoVivo.iniciarPresenca().listen(_presencas.add);
   }
 
   @override
   void dispose() {
     unawaited(_assinatura.cancel());
+    unawaited(_assinaturaDaPresenca.cancel());
+    unawaited(_presencas.close());
     widget.aoVivo.parar();
     super.dispose();
   }
@@ -183,6 +196,8 @@ class _TelaInicialState extends State<TelaInicial> {
                               child: _ColunaDeMembros(
                                 key: ValueKey(escolhida.id),
                                 carregar: () => widget.listarMembros(constelacao: escolhida.id),
+                                presencas: _presencas.stream,
+                                aplicarPresenca: widget.aplicarPresenca,
                               ),
                             ),
                           ),
@@ -346,49 +361,103 @@ class _ItemDeCanal extends StatelessWidget {
 }
 
 class _ColunaDeMembros extends StatefulWidget {
-  const _ColunaDeMembros({super.key, required this.carregar});
+  const _ColunaDeMembros({
+    super.key,
+    required this.carregar,
+    required this.presencas,
+    required this.aplicarPresenca,
+  });
 
   final Future<List<GrupoDeMembros>> Function() carregar;
+  final Stream<PresencaAoVivo> presencas;
+  final AplicarPresenca aplicarPresenca;
 
   @override
   State<_ColunaDeMembros> createState() => _ColunaDeMembrosState();
 }
 
 class _ColunaDeMembrosState extends State<_ColunaDeMembros> {
-  late Future<List<GrupoDeMembros>> _grupos = widget.carregar();
+  List<GrupoDeMembros>? _grupos;
+  Object? _erro;
+  var _leitura = 0;
+  var _lendo = false;
+  final _chegadas = <PresencaAoVivo>[];
+  late final StreamSubscription<PresencaAoVivo> _assinatura;
 
-  void _recarregar() {
-    setState(() {
-      _grupos = widget.carregar()..ignore();
-    });
+  @override
+  void initState() {
+    super.initState();
+    _assinatura = widget.presencas.listen(_aoAviso);
+    _ler();
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<List<GrupoDeMembros>>(
-    future: _grupos,
-    builder: (context, resultado) {
-      if (resultado.connectionState != ConnectionState.done) {
-        return const Text('Carregando membros…', style: Tipos.apoio);
-      }
-      if (resultado.error case final erro?) {
-        return Falha(erro: erro, tentarDeNovo: _recarregar);
-      }
-      return _Coluna(
-        titulo: 'Membros',
-        filhos: [
-          for (final (posicao, grupo) in resultado.requireData.indexed) ...[
-            if (posicao > 0) const SizedBox(height: Espacos.respiroDoDialogo),
-            Text('${grupo.titulo} · ${grupo.membros.length}', style: Tipos.apoio),
-            const SizedBox(height: Espacos.respiroDoMenu),
-            for (final (indice, membro) in grupo.membros.indexed) ...[
-              if (indice > 0) const SizedBox(height: Espacos.rodapeDoDialogo),
-              _LinhaDeMembro(membro),
-            ],
+  void dispose() {
+    unawaited(_assinatura.cancel());
+    super.dispose();
+  }
+
+  List<GrupoDeMembros> _aplicar(List<GrupoDeMembros> grupos, PresencaAoVivo aviso) =>
+      widget.aplicarPresenca(grupos: grupos, pessoa: aviso.pessoa, online: aviso.online);
+
+  void _ler() {
+    final leitura = ++_leitura;
+    _lendo = true;
+    _erro = null;
+    _chegadas.clear();
+    unawaited(
+      widget.carregar().then(
+        (grupos) {
+          if (!mounted || leitura != _leitura) return;
+          setState(() {
+            _grupos = _chegadas.fold<List<GrupoDeMembros>>(grupos, _aplicar);
+            _lendo = false;
+          });
+        },
+        onError: (Object erro) {
+          if (!mounted || leitura != _leitura) return;
+          setState(() {
+            _erro = _grupos == null ? erro : null;
+            _lendo = false;
+          });
+        },
+      ),
+    );
+  }
+
+  void _aoAviso(PresencaAoVivo aviso) {
+    switch (aviso.tipo) {
+      case TipoDePresenca.reconectou:
+        setState(_ler);
+      case TipoDePresenca.mudou:
+        if (_lendo) _chegadas.add(aviso);
+        final grupos = _grupos;
+        if (grupos != null) setState(() => _grupos = _aplicar(grupos, aviso));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_erro case final erro?) {
+      return Falha(erro: erro, tentarDeNovo: () => setState(_ler));
+    }
+    final grupos = _grupos;
+    if (grupos == null) return const Text('Carregando membros…', style: Tipos.apoio);
+    return _Coluna(
+      titulo: 'Membros',
+      filhos: [
+        for (final (posicao, grupo) in grupos.indexed) ...[
+          if (posicao > 0) const SizedBox(height: Espacos.respiroDoDialogo),
+          Text('${grupo.titulo} · ${grupo.membros.length}', style: Tipos.apoio),
+          const SizedBox(height: Espacos.respiroDoMenu),
+          for (final (indice, membro) in grupo.membros.indexed) ...[
+            if (indice > 0) const SizedBox(height: Espacos.rodapeDoDialogo),
+            _LinhaDeMembro(membro),
           ],
         ],
-      );
-    },
-  );
+      ],
+    );
+  }
 }
 
 class _LinhaDeMembro extends StatelessWidget {

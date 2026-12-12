@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:astra_app/ao_vivo.dart' show AoVivo;
 import 'package:astra_app/conversa.dart' show ColunaDaConversa;
 import 'package:astra_app/falha.dart' show Falha;
-import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, TipoDeAviso;
+import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, PresencaAoVivo, TipoDeAviso, TipoDePresenca;
 import 'package:astra_app/src/rust/api/sessao.dart'
     show Canal, Constelacao, ErroDeAcesso, GrupoDeCanais, GrupoDeMembros, Membro, Mensagem, PaginaDeMensagens, Usuario;
 import 'package:astra_app/tela_inicial.dart';
@@ -75,9 +75,36 @@ const dupla = Constelacao(
   ],
 );
 
-const semAoVivo = AoVivo(iniciar: _semEventos, parar: _nada, acompanhar: _ninguem);
+const semAoVivo = AoVivo(
+  iniciar: _semEventos,
+  iniciarPresenca: _semPresencas,
+  parar: _nada,
+  acompanhar: _ninguem,
+);
 
 Stream<MensagemAoVivo> _semEventos() => const Stream.empty();
+
+Stream<PresencaAoVivo> _semPresencas() => const Stream.empty();
+
+int _ordemDaLista(Membro a, Membro b) {
+  if (a.online != b.online) return a.online ? -1 : 1;
+  return a.nome.toLowerCase().compareTo(b.nome.toLowerCase());
+}
+
+List<GrupoDeMembros> presencaDeTeste({
+  required List<GrupoDeMembros> grupos,
+  required String pessoa,
+  required bool online,
+}) => [
+  for (final grupo in grupos)
+    GrupoDeMembros(
+      titulo: grupo.titulo,
+      membros: [
+        for (final membro in grupo.membros)
+          Membro(id: membro.id, nome: membro.nome, online: membro.id == pessoa ? online : membro.online),
+      ]..sort(_ordemDaLista),
+    ),
+];
 
 void _nada() {}
 
@@ -85,6 +112,7 @@ void _ninguem({String? canal}) {}
 
 class AoVivoFalso {
   final eventos = StreamController<MensagemAoVivo>();
+  final presencas = StreamController<PresencaAoVivo>();
   final acompanhados = <String?>[];
   var iniciadas = 0;
   var paradas = 0;
@@ -94,6 +122,7 @@ class AoVivoFalso {
       iniciadas++;
       return eventos.stream;
     },
+    iniciarPresenca: () => presencas.stream,
     parar: () => paradas++,
     acompanhar: ({canal}) => acompanhados.add(canal),
   );
@@ -118,6 +147,7 @@ Widget tela({
   required Future<List<Constelacao>> Function() listar,
   Future<List<Mensagem>> Function({required String canal}) mensagens = semMensagens,
   Future<List<GrupoDeMembros>> Function({required String constelacao}) membros = semMembros,
+  AplicarPresenca aplicarPresenca = presencaDeTeste,
   Future<PaginaDeMensagens> Function({required String canal, String? antes})? paginas,
   Future<Mensagem> Function({required String canal, required String conteudo}) envio = semEnvio,
   Future<String> Function({required String canal, required String mensagem, required String conteudo}) edicao =
@@ -136,6 +166,7 @@ Widget tela({
         sair: sair ?? () {},
         listarConstelacoes: listar,
         listarMembros: membros,
+        aplicarPresenca: aplicarPresenca,
         listarMensagens:
             paginas ??
             ({required canal, antes}) =>
@@ -181,11 +212,21 @@ Future<void> abrirLarga(
   double largura = 1280,
   List<Constelacao> constelacoes = const [orbita],
   Future<List<GrupoDeMembros>> Function({required String constelacao}) membros = comMembros,
+  AoVivo aoVivo = semAoVivo,
+  AplicarPresenca aplicarPresenca = presencaDeTeste,
 }) async {
   tester.view.physicalSize = Size(largura, 720);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(tela(listar: () async => constelacoes, membros: membros, tamanho: Size(largura, 720)));
+  await tester.pumpWidget(
+    tela(
+      listar: () async => constelacoes,
+      membros: membros,
+      aoVivo: aoVivo,
+      aplicarPresenca: aplicarPresenca,
+      tamanho: Size(largura, 720),
+    ),
+  );
   await tester.pump();
   await tester.pump();
 }
@@ -481,6 +522,7 @@ void main() {
           sair: () {},
           listarConstelacoes: () async => muitas,
           listarMembros: semMembros,
+          aplicarPresenca: presencaDeTeste,
           listarMensagens: ({required canal, antes}) async => const PaginaDeMensagens(mensagens: []),
           enviarMensagem: semEnvio,
           editarMensagem: semEdicao,
@@ -975,7 +1017,12 @@ void main() {
         tela(
           listar: () async => [dupla],
           mensagens: duas,
-          aoVivo: AoVivo(iniciar: () => eventos.stream, parar: () {}, acompanhar: ({canal}) {}),
+          aoVivo: AoVivo(
+            iniciar: () => eventos.stream,
+            iniciarPresenca: _semPresencas,
+            parar: () {},
+            acompanhar: ({canal}) {},
+          ),
         ),
       );
       await tester.pump();
@@ -1341,6 +1388,335 @@ void main() {
       expect(pedidas, ['c1', 'c2']);
       expect(find.text('Trickster · 2'), findsNothing);
       expect(find.text('Convidados · 1'), findsOneWidget);
+    });
+  });
+
+  group('presença ao vivo na coluna de membros', () {
+    late AoVivoFalso aoVivo;
+
+    setUp(() => aoVivo = AoVivoFalso());
+    tearDown(() {
+      unawaited(aoVivo.eventos.close());
+      unawaited(aoVivo.presencas.close());
+    });
+
+    PresencaAoVivo mudou(String pessoa, {required bool online}) =>
+        PresencaAoVivo(tipo: TipoDePresenca.mudou, pessoa: pessoa, online: online);
+
+    const reconectou = PresencaAoVivo(tipo: TipoDePresenca.reconectou, pessoa: '', online: false);
+
+    Future<void> entregar(WidgetTester tester, PresencaAoVivo aviso) async {
+      aoVivo.presencas.add(aviso);
+      await tester.pump();
+      await tester.pump();
+    }
+
+    List<String> ordem(WidgetTester tester) {
+      final topos = {
+        for (final nome in ['Beto', 'ana', 'Pessoa de Teste'])
+          nome: tester.getRect(find.descendant(of: cartaoDosMembros, matching: find.text(nome))).top,
+      };
+      return topos.keys.toList()..sort((a, b) => topos[a]!.compareTo(topos[b]!));
+    }
+
+    Color corDo(WidgetTester tester, String nome) =>
+        tester.widget<Text>(find.descendant(of: cartaoDosMembros, matching: find.text(nome))).style!.color!;
+
+    testWidgets('quem fica offline desce, esmaece e a lista não é pedida de novo', (tester) async {
+      var pedidas = 0;
+      await abrirLarga(
+        tester,
+        aoVivo: aoVivo.ao,
+        membros: ({required constelacao}) {
+          pedidas++;
+          return comMembros(constelacao: constelacao);
+        },
+      );
+      expect(ordem(tester), ['Beto', 'ana', 'Pessoa de Teste']);
+
+      await entregar(tester, mudou('u2', online: false));
+
+      expect(ordem(tester), ['ana', 'Beto', 'Pessoa de Teste']);
+      expect(corDo(tester, 'Beto'), Cores.text3);
+      expect(pedidas, 1);
+      expect(find.text('Carregando membros…'), findsNothing);
+    });
+
+    testWidgets('quem fica online sobe e volta à cor normal', (tester) async {
+      await abrirLarga(tester, aoVivo: aoVivo.ao);
+      expect(corDo(tester, 'ana'), Cores.text3);
+
+      await entregar(tester, mudou('u3', online: true));
+
+      expect(ordem(tester), ['ana', 'Beto', 'Pessoa de Teste']);
+      expect(corDo(tester, 'ana'), Cores.text1);
+    });
+
+    testWidgets('o leitor de tela passa a ler o estado novo', (tester) async {
+      final semantica = tester.ensureSemantics();
+      await abrirLarga(tester, aoVivo: aoVivo.ao);
+
+      await entregar(tester, mudou('u2', online: false));
+
+      expect(find.bySemanticsLabel('Beto, offline'), findsOneWidget);
+      expect(find.bySemanticsLabel('Beto, online'), findsNothing);
+      semantica.dispose();
+    });
+
+    testWidgets('a ponte recebe a lista que está na tela, a pessoa e o estado do aviso', (tester) async {
+      final chamadas = <(List<GrupoDeMembros>, String, bool)>[];
+      await abrirLarga(
+        tester,
+        aoVivo: aoVivo.ao,
+        aplicarPresenca: ({required grupos, required pessoa, required online}) {
+          chamadas.add((grupos, pessoa, online));
+          return grupos;
+        },
+      );
+
+      await entregar(tester, mudou('u3', online: true));
+
+      expect(chamadas, [(gruposDeMembros, 'u3', true)]);
+    });
+
+    testWidgets('aviso de quem não está na lista passa sem mudar nada', (tester) async {
+      await abrirLarga(tester, aoVivo: aoVivo.ao);
+
+      await entregar(tester, mudou('fantasma', online: true));
+
+      expect(ordem(tester), ['Beto', 'ana', 'Pessoa de Teste']);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('reconectar relê em silêncio: a lista antiga fica na tela até a nova chegar', (tester) async {
+      final segunda = Completer<List<GrupoDeMembros>>();
+      var pedidas = 0;
+      await abrirLarga(
+        tester,
+        aoVivo: aoVivo.ao,
+        membros: ({required constelacao}) {
+          pedidas++;
+          return pedidas == 1 ? comMembros(constelacao: constelacao) : segunda.future;
+        },
+      );
+
+      await entregar(tester, reconectou);
+
+      expect(pedidas, 2);
+      expect(find.text('Carregando membros…'), findsNothing);
+      expect(ordem(tester), ['Beto', 'ana', 'Pessoa de Teste']);
+
+      segunda.complete(const [
+        GrupoDeMembros(
+          titulo: 'Trickster',
+          membros: [
+            Membro(id: 'u3', nome: 'ana', online: true),
+            Membro(id: 'u2', nome: 'Beto', online: false),
+          ],
+        ),
+        GrupoDeMembros(
+          titulo: 'Membros',
+          membros: [Membro(id: 'u1', nome: 'Pessoa de Teste', online: true)],
+        ),
+      ]);
+      await tester.pump();
+      await tester.pump();
+
+      expect(ordem(tester), ['ana', 'Beto', 'Pessoa de Teste']);
+      expect(corDo(tester, 'Beto'), Cores.text3);
+    });
+
+    testWidgets('reconectar com a releitura falhando mantém a lista e não mostra erro', (tester) async {
+      var pedidas = 0;
+      await abrirLarga(
+        tester,
+        aoVivo: aoVivo.ao,
+        membros: ({required constelacao}) {
+          pedidas++;
+          return pedidas == 1 ? comMembros(constelacao: constelacao) : Future.error(ErroDeAcesso.semConexao);
+        },
+      );
+
+      await entregar(tester, reconectou);
+
+      expect(pedidas, 2);
+      expect(find.byType(Falha), findsNothing);
+      expect(ordem(tester), ['Beto', 'ana', 'Pessoa de Teste']);
+    });
+
+    testWidgets('reconectar depois de a primeira leitura falhar tenta de novo sem o botão', (tester) async {
+      var pedidas = 0;
+      await abrirLarga(
+        tester,
+        aoVivo: aoVivo.ao,
+        membros: ({required constelacao}) {
+          pedidas++;
+          return pedidas == 1 ? Future.error(ErroDeAcesso.semConexao) : comMembros(constelacao: constelacao);
+        },
+      );
+      expect(find.byType(Falha), findsOneWidget);
+
+      await entregar(tester, reconectou);
+
+      expect(pedidas, 2);
+      expect(find.byType(Falha), findsNothing);
+      expect(ordem(tester), ['Beto', 'ana', 'Pessoa de Teste']);
+    });
+
+    testWidgets('a leitura velha que termina depois da nova é descartada', (tester) async {
+      final primeira = Completer<List<GrupoDeMembros>>();
+      var pedidas = 0;
+      await abrirLarga(
+        tester,
+        aoVivo: aoVivo.ao,
+        membros: ({required constelacao}) {
+          pedidas++;
+          return pedidas == 1 ? primeira.future : comMembros(constelacao: constelacao);
+        },
+      );
+      expect(find.text('Carregando membros…'), findsOneWidget);
+
+      await entregar(tester, reconectou);
+      expect(ordem(tester), ['Beto', 'ana', 'Pessoa de Teste']);
+
+      primeira.complete(const [
+        GrupoDeMembros(
+          titulo: 'Velha',
+          membros: [Membro(id: 'u9', nome: 'Caio', online: true)],
+        ),
+      ]);
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Velha · 1'), findsNothing);
+      expect(ordem(tester), ['Beto', 'ana', 'Pessoa de Teste']);
+    });
+
+    testWidgets('a leitura velha que falha depois de a nova começar é ignorada', (tester) async {
+      final primeira = Completer<List<GrupoDeMembros>>();
+      final segunda = Completer<List<GrupoDeMembros>>();
+      var pedidas = 0;
+      await abrirLarga(
+        tester,
+        aoVivo: aoVivo.ao,
+        membros: ({required constelacao}) {
+          pedidas++;
+          return pedidas == 1 ? primeira.future : segunda.future;
+        },
+      );
+      await entregar(tester, reconectou);
+
+      primeira.completeError(ErroDeAcesso.semConexao);
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byType(Falha), findsNothing);
+      expect(find.text('Carregando membros…'), findsOneWidget);
+
+      segunda.complete(gruposDeMembros);
+      await tester.pump();
+      await tester.pump();
+
+      expect(ordem(tester), ['Beto', 'ana', 'Pessoa de Teste']);
+    });
+
+    testWidgets('a releitura descarta o aviso guardado antes de ela começar', (tester) async {
+      final primeira = Completer<List<GrupoDeMembros>>();
+      final segunda = Completer<List<GrupoDeMembros>>();
+      var pedidas = 0;
+      await abrirLarga(
+        tester,
+        aoVivo: aoVivo.ao,
+        membros: ({required constelacao}) {
+          pedidas++;
+          return pedidas == 1 ? primeira.future : segunda.future;
+        },
+      );
+      await entregar(tester, mudou('u2', online: false));
+      await entregar(tester, reconectou);
+
+      segunda.complete(gruposDeMembros);
+      await tester.pump();
+      await tester.pump();
+
+      expect(ordem(tester), ['Beto', 'ana', 'Pessoa de Teste']);
+      expect(corDo(tester, 'Beto'), Cores.text1);
+    });
+
+    testWidgets('aviso que chega enquanto a lista carrega vale quando ela chegar', (tester) async {
+      final espera = Completer<List<GrupoDeMembros>>();
+      await abrirLarga(tester, aoVivo: aoVivo.ao, membros: ({required constelacao}) => espera.future);
+      expect(find.text('Carregando membros…'), findsOneWidget);
+
+      await entregar(tester, mudou('u2', online: false));
+      espera.complete(gruposDeMembros);
+      await tester.pump();
+      await tester.pump();
+
+      expect(ordem(tester), ['ana', 'Beto', 'Pessoa de Teste']);
+      expect(corDo(tester, 'Beto'), Cores.text3);
+    });
+
+    testWidgets('aviso que chega durante a releitura vale também sobre a lista nova', (tester) async {
+      final segunda = Completer<List<GrupoDeMembros>>();
+      var pedidas = 0;
+      await abrirLarga(
+        tester,
+        aoVivo: aoVivo.ao,
+        membros: ({required constelacao}) {
+          pedidas++;
+          return pedidas == 1 ? comMembros(constelacao: constelacao) : segunda.future;
+        },
+      );
+      await entregar(tester, reconectou);
+
+      await entregar(tester, mudou('u3', online: true));
+      expect(corDo(tester, 'ana'), Cores.text1);
+
+      segunda.complete(gruposDeMembros);
+      await tester.pump();
+      await tester.pump();
+
+      expect(corDo(tester, 'ana'), Cores.text1);
+      expect(ordem(tester), ['ana', 'Beto', 'Pessoa de Teste']);
+    });
+
+    testWidgets('trocar de constelação recomeça com a lista da nova e o aviso vale só para ela', (tester) async {
+      await abrirLarga(
+        tester,
+        aoVivo: aoVivo.ao,
+        constelacoes: const [orbita, sala],
+        membros: ({required constelacao}) async => constelacao == 'c1'
+            ? gruposDeMembros
+            : const [
+                GrupoDeMembros(
+                  titulo: 'Convidados',
+                  membros: [
+                    Membro(id: 'u9', nome: 'Caio', online: true),
+                    Membro(id: 'u3', nome: 'Duda', online: true),
+                  ],
+                ),
+              ],
+      );
+      await tester.tap(tiles.at(1));
+      await tester.pump();
+      await tester.pump();
+
+      await entregar(tester, mudou('u9', online: false));
+
+      final caio = tester.getRect(find.text('Caio')).top;
+      final duda = tester.getRect(find.text('Duda')).top;
+      expect(duda, lessThan(caio));
+      expect(find.text('Trickster · 2'), findsNothing);
+    });
+
+    testWidgets('sair da tela cancela a assinatura da presença', (tester) async {
+      await abrirLarga(tester, aoVivo: aoVivo.ao);
+      expect(aoVivo.presencas.hasListener, isTrue);
+
+      await tester.pumpWidget(const SizedBox());
+
+      expect(aoVivo.presencas.hasListener, isFalse);
     });
   });
 

@@ -360,7 +360,7 @@ pub async fn listar_constelacoes() -> Result<Vec<Constelacao>, ErroDeAcesso> {
 
 const IDS_POR_PEDIDO_DE_PRESENCA: usize = 200;
 const TITULO_SEM_CARGO: &str = "Membros";
-const PRESENCA_OFFLINE: &str = "OFFLINE";
+pub(crate) const PRESENCA_OFFLINE: &str = "OFFLINE";
 
 #[derive(Deserialize)]
 struct CargoRemoto {
@@ -434,9 +434,7 @@ fn agrupar_membros(
     baldes
         .into_iter()
         .map(|mut balde| {
-            balde
-                .membros
-                .sort_by_key(|membro| (!membro.online, membro.nome.to_lowercase()));
+            ordenar_membros(&mut balde.membros);
             GrupoDeMembros {
                 titulo: balde
                     .cargo
@@ -445,6 +443,38 @@ fn agrupar_membros(
             }
         })
         .collect()
+}
+
+fn ordenar_membros(membros: &mut [Membro]) {
+    membros.sort_by_key(|membro| (!membro.online, membro.nome.to_lowercase()));
+}
+
+fn com_presenca(
+    mut grupos: Vec<GrupoDeMembros>,
+    pessoa: &str,
+    online: bool,
+    meu_id: Option<&str>,
+) -> Vec<GrupoDeMembros> {
+    if meu_id == Some(pessoa) {
+        return grupos;
+    }
+    for grupo in &mut grupos {
+        if let Some(membro) = grupo.membros.iter_mut().find(|membro| membro.id == pessoa) {
+            membro.online = online;
+            ordenar_membros(&mut grupo.membros);
+        }
+    }
+    grupos
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn aplicar_presenca(
+    grupos: Vec<GrupoDeMembros>,
+    pessoa: String,
+    online: bool,
+) -> Vec<GrupoDeMembros> {
+    let meu_id = sessao().as_ref().map(|aberta| aberta.usuario.id.clone());
+    com_presenca(grupos, &pessoa, online, meu_id.as_deref())
 }
 
 async fn ler_presenca(ids: &[&str]) -> Result<HashMap<String, String>, ErroDeAcesso> {
@@ -1926,6 +1956,94 @@ pub(crate) mod testes {
         vazio.user.display_name = Some("   ".into());
         let grupos = agrupar_membros(vec![vazio], &HashMap::new(), None);
         assert_eq!(grupos[0].membros[0].nome, "ana");
+    }
+
+    fn grupo(titulo: &str, membros: Vec<Membro>) -> GrupoDeMembros {
+        GrupoDeMembros {
+            titulo: titulo.into(),
+            membros,
+        }
+    }
+
+    fn lista_de_presenca() -> Vec<GrupoDeMembros> {
+        vec![
+            grupo(
+                "Alto",
+                vec![membro("d", "Dani", true), membro("e", "Edu", false)],
+            ),
+            grupo(
+                "Membros",
+                vec![
+                    membro("b", "Beto", true),
+                    membro("a", "ana", false),
+                    membro("z", "Zeca", false),
+                ],
+            ),
+        ]
+    }
+
+    fn nomes_do_grupo(grupos: &[GrupoDeMembros], posicao: usize) -> Vec<(&str, bool)> {
+        grupos[posicao]
+            .membros
+            .iter()
+            .map(|m| (m.nome.as_str(), m.online))
+            .collect()
+    }
+
+    #[test]
+    fn quem_fica_online_sobe_para_a_frente_do_grupo_pela_ordem_de_nome() {
+        let grupos = com_presenca(lista_de_presenca(), "a", true, None);
+        assert_eq!(
+            nomes_do_grupo(&grupos, 1),
+            [("ana", true), ("Beto", true), ("Zeca", false)]
+        );
+    }
+
+    #[test]
+    fn quem_fica_offline_desce_para_depois_dos_online() {
+        let grupos = com_presenca(lista_de_presenca(), "b", false, None);
+        assert_eq!(
+            nomes_do_grupo(&grupos, 1),
+            [("ana", false), ("Beto", false), ("Zeca", false)]
+        );
+    }
+
+    #[test]
+    fn a_presenca_mexe_so_no_grupo_da_pessoa() {
+        let grupos = com_presenca(lista_de_presenca(), "e", true, None);
+        assert_eq!(nomes_do_grupo(&grupos, 0), [("Dani", true), ("Edu", true)]);
+        assert_eq!(grupos[1], lista_de_presenca()[1]);
+    }
+
+    #[test]
+    fn presenca_de_quem_nao_esta_na_lista_nao_muda_nada() {
+        assert_eq!(
+            com_presenca(lista_de_presenca(), "fantasma", true, None),
+            lista_de_presenca()
+        );
+    }
+
+    #[test]
+    fn a_minha_presenca_e_ignorada_porque_eu_estou_sempre_online() {
+        let mut grupos = lista_de_presenca();
+        grupos[1].membros[0].id = "u".into();
+        assert_eq!(com_presenca(grupos.clone(), "u", false, Some("u")), grupos);
+    }
+
+    #[test]
+    fn mesma_presenca_repetida_nao_muda_a_lista() {
+        let uma_vez = com_presenca(lista_de_presenca(), "a", true, None);
+        assert_eq!(com_presenca(uma_vez.clone(), "a", true, None), uma_vez);
+    }
+
+    #[tokio::test]
+    async fn o_involucro_le_a_minha_sessao_para_ignorar_a_minha_presenca() {
+        let (_serie, _servidor) = preparar(api_de_membros).await;
+        let mut grupos = lista_de_presenca();
+        grupos[1].membros[0].id = "u".into();
+        assert_eq!(aplicar_presenca(grupos.clone(), "u".into(), false), grupos);
+        let ana = aplicar_presenca(grupos, "a".into(), true);
+        assert!(ana[1].membros.iter().any(|m| m.id == "a" && m.online));
     }
 
     #[tokio::test]

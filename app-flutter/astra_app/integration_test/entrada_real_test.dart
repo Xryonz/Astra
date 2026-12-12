@@ -157,6 +157,21 @@ Future<void> pedirParaDerrubarAsConexoes(String gatilho) async {
   await Future<void>.delayed(_paraOServidorDerrubar);
 }
 
+Future<void> pedirParaMudarAPresenca(String gatilho, String estado) async {
+  File(gatilho).writeAsStringSync(estado);
+  while (File(gatilho).existsSync()) {
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+  }
+}
+
+List<String> ordemDosMembros(WidgetTester tester) {
+  final topos = {
+    for (final nome in ['Pessoa de Teste', 'Outra Pessoa', 'Terceira Pessoa'])
+      nome: tester.getRect(find.text(nome)).top,
+  };
+  return topos.keys.toList()..sort((a, b) => topos[a]!.compareTo(topos[b]!));
+}
+
 Future<int> entrarDeOutroLugar({required String servidor, required String aparelho}) => postar(
   '$servidor/api/auth/login',
   cabecalhos: {'x-device-id': aparelho},
@@ -727,4 +742,58 @@ void main() {
       await aguardar(tester, find.text('E-mail'));
     },
   );
+
+  testWidgets('a presença muda ao vivo pelo socket real e a coluna reordena', (tester) async {
+    final gatilho = Platform.environment['ASTRA_PRESENCA'] ?? '';
+    if (gatilho.isEmpty) fail('Falta ASTRA_PRESENCA=<arquivo que o servidor local vigia para mudar a presença>');
+    final semantica = tester.ensureSemantics();
+    await tester.pumpWidget(const Aplicativo());
+    await aguardar(tester, find.text('E-mail'));
+    await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
+    await aguardar(tester, find.bySemanticsLabel('Outra Pessoa, online'));
+    await tester.runAsync(() => Future<void>.delayed(_paraConectarAoVivo));
+    expect(ordemDosMembros(tester), ['Outra Pessoa', 'Pessoa de Teste', 'Terceira Pessoa']);
+
+    await tester.runAsync(() => pedirParaMudarAPresenca(gatilho, 'OFFLINE'));
+    await aguardar(tester, find.bySemanticsLabel('Outra Pessoa, offline'));
+    expect(ordemDosMembros(tester), ['Pessoa de Teste', 'Outra Pessoa', 'Terceira Pessoa']);
+
+    await tester.runAsync(() => pedirParaMudarAPresenca(gatilho, 'ONLINE'));
+    await aguardar(tester, find.bySemanticsLabel('Outra Pessoa, online'));
+    expect(ordemDosMembros(tester), ['Outra Pessoa', 'Pessoa de Teste', 'Terceira Pessoa']);
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+    semantica.dispose();
+  });
+
+  testWidgets('depois de uma queda a coluna relê a presença e recupera a mudança que o aviso perdeu', (tester) async {
+    final presenca = Platform.environment['ASTRA_PRESENCA'] ?? '';
+    final derrubar = Platform.environment['ASTRA_DERRUBAR'] ?? '';
+    if (presenca.isEmpty || derrubar.isEmpty) {
+      fail('Falta ASTRA_PRESENCA e ASTRA_DERRUBAR, os arquivos que o servidor local vigia');
+    }
+    final semantica = tester.ensureSemantics();
+    await tester.pumpWidget(const Aplicativo());
+    await aguardar(tester, find.text('E-mail'));
+    await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
+    await aguardar(tester, find.bySemanticsLabel('Outra Pessoa, online'));
+    await tester.runAsync(() => Future<void>.delayed(_paraConectarAoVivo));
+
+    await tester.runAsync(() => pedirParaMudarAPresenca('$presenca.calada', 'OFFLINE'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(seconds: 1)));
+    await tester.pump();
+    expect(find.bySemanticsLabel('Outra Pessoa, online'), findsOneWidget);
+
+    await tester.runAsync(() => pedirParaDerrubarAsConexoes(derrubar));
+    await aguardar(tester, find.bySemanticsLabel('Outra Pessoa, offline'));
+    expect(ordemDosMembros(tester), ['Pessoa de Teste', 'Outra Pessoa', 'Terceira Pessoa']);
+
+    await tester.runAsync(() => pedirParaMudarAPresenca(presenca, 'ONLINE'));
+    await aguardar(tester, find.bySemanticsLabel('Outra Pessoa, online'));
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+    semantica.dispose();
+  });
 }

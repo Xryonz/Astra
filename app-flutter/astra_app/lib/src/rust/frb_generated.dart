@@ -70,7 +70,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -931947293;
+  int get rustContentHash => 1193954417;
 
   static const kDefaultExternalLibraryLoaderConfig = ExternalLibraryLoaderConfig(
     stem: 'astra_nucleo',
@@ -86,6 +86,12 @@ abstract class RustLibApi extends BaseApi {
   Future<void> crateApiSessaoApagarMensagem({
     required String canal,
     required String mensagem,
+  });
+
+  List<GrupoDeMembros> crateApiSessaoAplicarPresenca({
+    required List<GrupoDeMembros> grupos,
+    required String pessoa,
+    required bool online,
   });
 
   Future<Usuario> crateApiSessaoAtualizarPerfil();
@@ -109,6 +115,8 @@ abstract class RustLibApi extends BaseApi {
   Stream<MensagemAoVivo> crateApiAoVivoIniciarAoVivo();
 
   Future<void> crateApiInicioIniciarNucleo();
+
+  Stream<PresencaAoVivo> crateApiAoVivoIniciarPresenca();
 
   Future<List<Constelacao>> crateApiSessaoListarConstelacoes();
 
@@ -202,6 +210,37 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  List<GrupoDeMembros> crateApiSessaoAplicarPresenca({
+    required List<GrupoDeMembros> grupos,
+    required String pessoa,
+    required bool online,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_grupo_de_membros(grupos, serializer);
+          sse_encode_String(pessoa, serializer);
+          sse_encode_bool(online, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 3)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_grupo_de_membros,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiSessaoAplicarPresencaConstMeta,
+        argValues: [grupos, pessoa, online],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSessaoAplicarPresencaConstMeta => const TaskConstMeta(
+    debugName: "aplicar_presenca",
+    argNames: ["grupos", "pessoa", "online"],
+  );
+
+  @override
   Future<Usuario> crateApiSessaoAtualizarPerfil() {
     return handler.executeNormal(
       NormalTask(
@@ -210,7 +249,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 3,
+            funcId: 4,
             port: port_,
           );
         },
@@ -246,7 +285,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 4,
+            funcId: 5,
             port: port_,
           );
         },
@@ -280,7 +319,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 5,
+            funcId: 6,
             port: port_,
           );
         },
@@ -314,7 +353,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 6,
+            funcId: 7,
             port: port_,
           );
         },
@@ -346,7 +385,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 7,
+              funcId: 8,
               port: port_,
             );
           },
@@ -377,7 +416,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 8,
+            funcId: 9,
             port: port_,
           );
         },
@@ -398,6 +437,40 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Stream<PresencaAoVivo> crateApiAoVivoIniciarPresenca() {
+    final presencas = RustStreamSink<PresencaAoVivo>();
+    unawaited(
+      handler.executeNormal(
+        NormalTask(
+          callFfi: (port_) {
+            final serializer = SseSerializer(generalizedFrbRustBinding);
+            sse_encode_StreamSink_presenca_ao_vivo_Sse(presencas, serializer);
+            pdeCallFfi(
+              generalizedFrbRustBinding,
+              serializer,
+              funcId: 10,
+              port: port_,
+            );
+          },
+          codec: SseCodec(
+            decodeSuccessData: sse_decode_unit,
+            decodeErrorData: null,
+          ),
+          constMeta: kCrateApiAoVivoIniciarPresencaConstMeta,
+          argValues: [presencas],
+          apiImpl: this,
+        ),
+      ),
+    );
+    return presencas.stream;
+  }
+
+  TaskConstMeta get kCrateApiAoVivoIniciarPresencaConstMeta => const TaskConstMeta(
+    debugName: "iniciar_presenca",
+    argNames: ["presencas"],
+  );
+
+  @override
   Future<List<Constelacao>> crateApiSessaoListarConstelacoes() {
     return handler.executeNormal(
       NormalTask(
@@ -406,7 +479,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 9,
+            funcId: 11,
             port: port_,
           );
         },
@@ -438,7 +511,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 10,
+            funcId: 12,
             port: port_,
           );
         },
@@ -472,7 +545,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 11,
+            funcId: 13,
             port: port_,
           );
         },
@@ -501,7 +574,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 12,
+            funcId: 14,
             port: port_,
           );
         },
@@ -527,7 +600,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 13)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 15)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -554,7 +627,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 14,
+            funcId: 16,
             port: port_,
           );
         },
@@ -583,7 +656,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 15,
+            funcId: 17,
             port: port_,
           );
         },
@@ -615,7 +688,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 16,
+              funcId: 18,
               port: port_,
             );
           },
@@ -643,7 +716,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 17)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 19)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_box_autoadd_usuario,
@@ -669,6 +742,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   RustStreamSink<MensagemAoVivo> dco_decode_StreamSink_mensagem_ao_vivo_Sse(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    throw UnimplementedError();
+  }
+
+  @protected
+  RustStreamSink<PresencaAoVivo> dco_decode_StreamSink_presenca_ao_vivo_Sse(
     dynamic raw,
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -864,9 +945,27 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PresencaAoVivo dco_decode_presenca_ao_vivo(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3) throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return PresencaAoVivo(
+      tipo: dco_decode_tipo_de_presenca(arr[0]),
+      pessoa: dco_decode_String(arr[1]),
+      online: dco_decode_bool(arr[2]),
+    );
+  }
+
+  @protected
   TipoDeAviso dco_decode_tipo_de_aviso(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return TipoDeAviso.values[raw as int];
+  }
+
+  @protected
+  TipoDePresenca dco_decode_tipo_de_presenca(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return TipoDePresenca.values[raw as int];
   }
 
   @protected
@@ -908,6 +1007,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   RustStreamSink<MensagemAoVivo> sse_decode_StreamSink_mensagem_ao_vivo_Sse(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    throw UnimplementedError('Unreachable ()');
+  }
+
+  @protected
+  RustStreamSink<PresencaAoVivo> sse_decode_StreamSink_presenca_ao_vivo_Sse(
     SseDeserializer deserializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
@@ -1153,10 +1260,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PresencaAoVivo sse_decode_presenca_ao_vivo(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_tipo = sse_decode_tipo_de_presenca(deserializer);
+    var var_pessoa = sse_decode_String(deserializer);
+    var var_online = sse_decode_bool(deserializer);
+    return PresencaAoVivo(
+      tipo: var_tipo,
+      pessoa: var_pessoa,
+      online: var_online,
+    );
+  }
+
+  @protected
   TipoDeAviso sse_decode_tipo_de_aviso(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var inner = sse_decode_i_32(deserializer);
     return TipoDeAviso.values[inner];
+  }
+
+  @protected
+  TipoDePresenca sse_decode_tipo_de_presenca(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return TipoDePresenca.values[inner];
   }
 
   @protected
@@ -1208,6 +1335,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       self.setupAndSerialize(
         codec: SseCodec(
           decodeSuccessData: sse_decode_mensagem_ao_vivo,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+      ),
+      serializer,
+    );
+  }
+
+  @protected
+  void sse_encode_StreamSink_presenca_ao_vivo_Sse(
+    RustStreamSink<PresencaAoVivo> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(
+      self.setupAndSerialize(
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_presenca_ao_vivo,
           decodeErrorData: sse_decode_AnyhowException,
         ),
       ),
@@ -1437,7 +1581,27 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_presenca_ao_vivo(
+    PresencaAoVivo self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_tipo_de_presenca(self.tipo, serializer);
+    sse_encode_String(self.pessoa, serializer);
+    sse_encode_bool(self.online, serializer);
+  }
+
+  @protected
   void sse_encode_tipo_de_aviso(TipoDeAviso self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_tipo_de_presenca(
+    TipoDePresenca self,
+    SseSerializer serializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.index, serializer);
   }

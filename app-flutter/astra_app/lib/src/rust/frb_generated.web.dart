@@ -33,6 +33,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  RustStreamSink<PresencaAoVivo> dco_decode_StreamSink_presenca_ao_vivo_Sse(
+    dynamic raw,
+  );
+
+  @protected
   RustStreamSink<void> dco_decode_StreamSink_unit_Sse(dynamic raw);
 
   @protected
@@ -102,7 +107,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PaginaDeMensagens dco_decode_pagina_de_mensagens(dynamic raw);
 
   @protected
+  PresencaAoVivo dco_decode_presenca_ao_vivo(dynamic raw);
+
+  @protected
   TipoDeAviso dco_decode_tipo_de_aviso(dynamic raw);
+
+  @protected
+  TipoDePresenca dco_decode_tipo_de_presenca(dynamic raw);
 
   @protected
   int dco_decode_u_32(dynamic raw);
@@ -121,6 +132,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RustStreamSink<MensagemAoVivo> sse_decode_StreamSink_mensagem_ao_vivo_Sse(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  RustStreamSink<PresencaAoVivo> sse_decode_StreamSink_presenca_ao_vivo_Sse(
     SseDeserializer deserializer,
   );
 
@@ -202,7 +218,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  PresencaAoVivo sse_decode_presenca_ao_vivo(SseDeserializer deserializer);
+
+  @protected
   TipoDeAviso sse_decode_tipo_de_aviso(SseDeserializer deserializer);
+
+  @protected
+  TipoDePresenca sse_decode_tipo_de_presenca(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_32(SseDeserializer deserializer);
@@ -225,6 +247,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_StreamSink_mensagem_ao_vivo_Sse(
     RustStreamSink<MensagemAoVivo> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_StreamSink_presenca_ao_vivo_Sse(
+    RustStreamSink<PresencaAoVivo> self,
     SseSerializer serializer,
   );
 
@@ -325,7 +353,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_presenca_ao_vivo(
+    PresencaAoVivo self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_tipo_de_aviso(TipoDeAviso self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tipo_de_presenca(
+    TipoDePresenca self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_u_32(int self, SseSerializer serializer);

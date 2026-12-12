@@ -11,7 +11,9 @@ use tokio::time::{interval_at, sleep, sleep_until, timeout, Instant};
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::{connect_async, MaybeTlsStream, WebSocketStream};
 
-use super::sessao::{acesso_atual, endereco, listar_mensagens, renovar, Mensagem, MensagemRemota};
+use super::sessao::{
+    acesso_atual, endereco, listar_mensagens, renovar, Mensagem, MensagemRemota, PRESENCA_OFFLINE,
+};
 use crate::frb_generated::StreamSink;
 
 const PONG: &str = "3";
@@ -19,6 +21,7 @@ const PRESENCA: &str = r#"42["heartbeat"]"#;
 const EVENTO_DE_MENSAGEM: &str = "new_message";
 const EVENTO_DE_EDICAO: &str = "message_edited";
 const EVENTO_DE_REMOCAO: &str = "message_deleted";
+const EVENTO_DE_PRESENCA: &str = "presence_update";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum TipoDeAviso {
@@ -32,6 +35,19 @@ pub struct MensagemAoVivo {
     pub canal: String,
     pub tipo: TipoDeAviso,
     pub mensagem: Mensagem,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum TipoDePresenca {
+    Mudou,
+    Reconectou,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct PresencaAoVivo {
+    pub tipo: TipoDePresenca,
+    pub pessoa: String,
+    pub online: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -90,6 +106,13 @@ struct EdicaoRemota {
 struct RemocaoRemota {
     channel_id: String,
     message_id: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PresencaRemota {
+    user_id: String,
+    status: String,
 }
 
 fn interpretar(texto: &str) -> Quadro {
@@ -153,14 +176,19 @@ enum Fim {
     Encerrada,
 }
 
-struct Laco<E> {
+struct Laco<E, P> {
     url: String,
     canal: watch::Receiver<Option<String>>,
     emitir: Arc<E>,
+    presenca: Arc<P>,
     tempos: Tempos,
 }
 
-impl<E: Fn(MensagemAoVivo) + Send + Sync + 'static> Laco<E> {
+impl<E, P> Laco<E, P>
+where
+    E: Fn(MensagemAoVivo) + Send + Sync + 'static,
+    P: Fn(PresencaAoVivo) + Send + Sync + 'static,
+{
     async fn manter(mut self) {
         let mut espera = self.tempos.espera_inicial;
         let mut renovou = false;
@@ -220,6 +248,11 @@ impl<E: Fn(MensagemAoVivo) + Send + Sync + 'static> Laco<E> {
                                 if let Some(canal) = &entrado {
                                     self.recuperar(canal.clone());
                                 }
+                                (self.presenca)(PresencaAoVivo {
+                                    tipo: TipoDePresenca::Reconectou,
+                                    pessoa: String::new(),
+                                    online: false,
+                                });
                             }
                             Quadro::Recusado => return Fim::Recusada(acesso),
                             Quadro::Desconexao => return Fim::Perdida,
@@ -301,6 +334,16 @@ impl<E: Fn(MensagemAoVivo) + Send + Sync + 'static> Laco<E> {
                         },
                     })
             }
+            EVENTO_DE_PRESENCA => {
+                if let Ok(remota) = serde_json::from_value::<PresencaRemota>(dados) {
+                    (self.presenca)(PresencaAoVivo {
+                        tipo: TipoDePresenca::Mudou,
+                        pessoa: remota.user_id,
+                        online: remota.status != PRESENCA_OFFLINE,
+                    });
+                }
+                None
+            }
             _ => None,
         };
         if let Some(aviso) = aviso {
@@ -328,9 +371,21 @@ impl<E: Fn(MensagemAoVivo) + Send + Sync + 'static> Laco<E> {
 static CANAL_ABERTO: LazyLock<watch::Sender<Option<String>>> =
     LazyLock::new(|| watch::channel(None).0);
 static TAREFA: Mutex<Option<AbortHandle>> = Mutex::new(None);
+type DestinoDaPresenca = Box<dyn Fn(PresencaAoVivo) + Send>;
+
+static AVISO_DE_PRESENCA: Mutex<Option<DestinoDaPresenca>> = Mutex::new(None);
 
 fn tarefa() -> MutexGuard<'static, Option<AbortHandle>> {
     TAREFA.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn emitir_presenca(aviso: PresencaAoVivo) {
+    let destino = AVISO_DE_PRESENCA
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    if let Some(destino) = destino.as_ref() {
+        destino(aviso);
+    }
 }
 
 fn endereco_do_socket() -> String {
@@ -349,9 +404,18 @@ pub async fn iniciar_ao_vivo(mensagens: StreamSink<MensagemAoVivo>) {
         emitir: Arc::new(move |mensagem| {
             let _ = mensagens.add(mensagem);
         }),
+        presenca: Arc::new(emitir_presenca),
         tempos: TEMPOS,
     };
     *tarefa() = Some(tokio::spawn(laco.manter()).abort_handle());
+}
+
+pub fn iniciar_presenca(presencas: StreamSink<PresencaAoVivo>) {
+    *AVISO_DE_PRESENCA
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner) = Some(Box::new(move |aviso| {
+        let _ = presencas.add(aviso);
+    }));
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -383,6 +447,7 @@ mod testes {
     type Servidor = WebSocketStream<TcpStream>;
     type Anotados = Arc<Mutex<Vec<String>>>;
     type Emitidas = Arc<Mutex<Vec<MensagemAoVivo>>>;
+    type Presencas = Arc<Mutex<Vec<PresencaAoVivo>>>;
 
     const ABERTURA: &str = r#"0{"sid":"s1","upgrades":[],"pingInterval":25000,"pingTimeout":20000,"maxPayload":1000000}"#;
     const ABERTURA_CURTA: &str =
@@ -393,7 +458,14 @@ mod testes {
     const JOIN_C1: &str = r#"42["join_channel","c1"]"#;
     const LEAVE_C0: &str = r#"42["leave_channel","c0"]"#;
     const LEAVE_C1: &str = r#"42["leave_channel","c1"]"#;
-    const OUTRO_EVENTO: &str = r#"42["presence_update",{"userId":"u2","status":"ONLINE"}]"#;
+    const OUTRO_EVENTO: &str = r#"42["typing_start",{"userId":"u2","channelId":"c0"}]"#;
+    const PRESENCA_ONLINE: &str = r#"42["presence_update",{"userId":"u2","status":"ONLINE"}]"#;
+    const PRESENCA_AUSENTE: &str = r#"42["presence_update",{"userId":"u3","status":"IDLE"}]"#;
+    const PRESENCA_OCUPADA: &str = r#"42["presence_update",{"userId":"u4","status":"DND"}]"#;
+    const PRESENCA_OFFLINE_DE_U2: &str =
+        r#"42["presence_update",{"userId":"u2","status":"OFFLINE"}]"#;
+    const PRESENCA_SEM_ESTADO: &str = r#"42["presence_update",{"userId":"u5"}]"#;
+    const PRESENCA_SEM_PESSOA: &str = r#"42["presence_update",{"status":"ONLINE"}]"#;
     const SEM_AUTOR: &str = r#"42["new_message",{"id":"m8","channelId":"c0","content":"x","createdAt":"2026-12-06T10:00:00.000Z"}]"#;
     const MENSAGEM_EDITADA: &str = r#"42["message_edited",{"messageId":"m7","content":"editada","channelId":"c0","edited":true}]"#;
     const MENSAGEM_APAGADA: &str = r#"42["message_deleted",{"messageId":"m7","channelId":"c0"}]"#;
@@ -542,12 +614,17 @@ mod testes {
     struct Execucao {
         canal: watch::Sender<Option<String>>,
         emitidas: Emitidas,
+        presencas: Presencas,
         tarefa: JoinHandle<()>,
     }
 
     impl Execucao {
         fn emitidas(&self) -> Vec<MensagemAoVivo> {
             self.emitidas.lock().unwrap().clone()
+        }
+
+        fn presencas(&self) -> Vec<PresencaAoVivo> {
+            self.presencas.lock().unwrap().clone()
         }
     }
 
@@ -561,24 +638,28 @@ mod testes {
         url: &str,
         tempos: Tempos,
         receptor: watch::Receiver<Option<String>>,
-    ) -> (Emitidas, JoinHandle<()>) {
+    ) -> (Emitidas, Presencas, JoinHandle<()>) {
         let emitidas = Emitidas::default();
         let coletor = Arc::clone(&emitidas);
+        let presencas = Presencas::default();
+        let coletor_de_presenca = Arc::clone(&presencas);
         let laco = Laco {
             url: url.into(),
             canal: receptor,
             emitir: Arc::new(move |mensagem| coletor.lock().unwrap().push(mensagem)),
+            presenca: Arc::new(move |aviso| coletor_de_presenca.lock().unwrap().push(aviso)),
             tempos,
         };
-        (emitidas, tokio::spawn(laco.manter()))
+        (emitidas, presencas, tokio::spawn(laco.manter()))
     }
 
     fn executar(url: &str, tempos: Tempos, canal: Option<&str>) -> Execucao {
         let (canal, receptor) = watch::channel(canal.map(str::to_owned));
-        let (emitidas, tarefa) = lancar(url, tempos, receptor);
+        let (emitidas, presencas, tarefa) = lancar(url, tempos, receptor);
         Execucao {
             canal,
             emitidas,
+            presencas,
             tarefa,
         }
     }
@@ -1203,7 +1284,7 @@ mod testes {
         .await;
         let (canal, receptor) = watch::channel(None);
         drop(canal);
-        let (_emitidas, mut tarefa) = lancar(&url, TEMPOS_DE_TESTE, receptor);
+        let (_emitidas, _presencas, mut tarefa) = lancar(&url, TEMPOS_DE_TESTE, receptor);
         assert!(timeout(LIMITE_DE_LEITURA, &mut tarefa).await.is_ok());
     }
 
@@ -1266,5 +1347,128 @@ mod testes {
         parar_ao_vivo();
         assert!(pendente.await.unwrap_err().is_cancelled());
         assert_eq!(*CANAL_ABERTO.borrow(), None);
+    }
+
+    fn presenca(pessoa: &str, online: bool) -> PresencaAoVivo {
+        PresencaAoVivo {
+            tipo: TipoDePresenca::Mudou,
+            pessoa: pessoa.into(),
+            online,
+        }
+    }
+
+    fn reconectou() -> PresencaAoVivo {
+        PresencaAoVivo {
+            tipo: TipoDePresenca::Reconectou,
+            pessoa: String::new(),
+            online: false,
+        }
+    }
+
+    #[tokio::test]
+    async fn presenca_do_servidor_chega_como_mudanca_e_so_offline_conta_como_offline() {
+        let (_serie, _api) = preparar(api_dos_canais).await;
+        let anotados = Anotados::default();
+        let do_servidor = Arc::clone(&anotados);
+        let (url, _) = soquete_falso(move |mut soquete, _| {
+            let anotados = Arc::clone(&do_servidor);
+            async move {
+                if !receber_conexao(&mut soquete, &anotados, ABERTURA, "velho").await {
+                    return;
+                }
+                dizer(&mut soquete, PRESENCA_ONLINE).await;
+                dizer(&mut soquete, PRESENCA_AUSENTE).await;
+                dizer(&mut soquete, PRESENCA_OCUPADA).await;
+                dizer(&mut soquete, PRESENCA_OFFLINE_DE_U2).await;
+                ouvir_tudo(&mut soquete, &anotados).await;
+            }
+        })
+        .await;
+        let execucao = executar(&url, TEMPOS_DE_TESTE, None);
+        esperar_ate(|| execucao.presencas().len() == 5).await;
+        assert_eq!(
+            execucao.presencas(),
+            vec![
+                reconectou(),
+                presenca("u2", true),
+                presenca("u3", true),
+                presenca("u4", true),
+                presenca("u2", false),
+            ]
+        );
+        assert_eq!(execucao.emitidas(), vec![]);
+    }
+
+    #[tokio::test]
+    async fn presenca_sem_estado_ou_sem_pessoa_e_ignorada() {
+        let (_serie, _api) = preparar(api_dos_canais).await;
+        let anotados = Anotados::default();
+        let do_servidor = Arc::clone(&anotados);
+        let (url, _) = soquete_falso(move |mut soquete, _| {
+            let anotados = Arc::clone(&do_servidor);
+            async move {
+                if !receber_conexao(&mut soquete, &anotados, ABERTURA, "velho").await {
+                    return;
+                }
+                dizer(&mut soquete, PRESENCA_SEM_ESTADO).await;
+                dizer(&mut soquete, PRESENCA_SEM_PESSOA).await;
+                dizer(&mut soquete, OUTRO_EVENTO).await;
+                dizer(&mut soquete, PRESENCA_ONLINE).await;
+                ouvir_tudo(&mut soquete, &anotados).await;
+            }
+        })
+        .await;
+        let execucao = executar(&url, TEMPOS_DE_TESTE, None);
+        esperar_ate(|| execucao.presencas().len() == 2).await;
+        assert_eq!(
+            execucao.presencas(),
+            vec![reconectou(), presenca("u2", true)]
+        );
+    }
+
+    #[tokio::test]
+    async fn cada_conexao_admitida_avisa_que_reconectou() {
+        let (_serie, _api) = preparar(api_dos_canais).await;
+        let anotados = Anotados::default();
+        let do_servidor = Arc::clone(&anotados);
+        let (url, conexoes) = soquete_falso(move |mut soquete, numero| {
+            let anotados = Arc::clone(&do_servidor);
+            async move {
+                if !receber_conexao(&mut soquete, &anotados, ABERTURA, "velho").await {
+                    return;
+                }
+                if numero == 0 {
+                    ouvir(&mut soquete, &anotados).await;
+                    let _ = soquete.close(None).await;
+                    return;
+                }
+                ouvir_tudo(&mut soquete, &anotados).await;
+            }
+        })
+        .await;
+        let execucao = executar(&url, TEMPOS_DE_TESTE, Some("c1"));
+        esperar_ate(|| execucao.presencas().len() == 2).await;
+        assert_eq!(conexoes.load(Ordering::SeqCst), 2);
+        assert_eq!(execucao.presencas(), vec![reconectou(), reconectou()]);
+    }
+
+    #[tokio::test]
+    async fn presenca_vai_ao_ultimo_destino_registrado_e_parar_nao_o_apaga() {
+        let (_serie, _api) = preparar(api_dos_canais).await;
+        let primeiro = Presencas::default();
+        let segundo = Presencas::default();
+        emitir_presenca(presenca("u1", true));
+        let coletor = Arc::clone(&primeiro);
+        *AVISO_DE_PRESENCA.lock().unwrap() =
+            Some(Box::new(move |aviso| coletor.lock().unwrap().push(aviso)));
+        emitir_presenca(presenca("u2", true));
+        let coletor = Arc::clone(&segundo);
+        *AVISO_DE_PRESENCA.lock().unwrap() =
+            Some(Box::new(move |aviso| coletor.lock().unwrap().push(aviso)));
+        parar_ao_vivo();
+        emitir_presenca(presenca("u3", false));
+        *AVISO_DE_PRESENCA.lock().unwrap() = None;
+        assert_eq!(*primeiro.lock().unwrap(), vec![presenca("u2", true)]);
+        assert_eq!(*segundo.lock().unwrap(), vec![presenca("u3", false)]);
     }
 }

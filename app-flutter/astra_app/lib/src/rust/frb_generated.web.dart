@@ -51,6 +51,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool dco_decode_bool(dynamic raw);
 
   @protected
+  Referencia dco_decode_box_autoadd_referencia(dynamic raw);
+
+  @protected
   Usuario dco_decode_box_autoadd_usuario(dynamic raw);
 
   @protected
@@ -111,6 +114,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String? dco_decode_opt_String(dynamic raw);
 
   @protected
+  Referencia? dco_decode_opt_box_autoadd_referencia(dynamic raw);
+
+  @protected
   Usuario? dco_decode_opt_box_autoadd_usuario(dynamic raw);
 
   @protected
@@ -121,6 +127,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PresencaAoVivo dco_decode_presenca_ao_vivo(dynamic raw);
+
+  @protected
+  Referencia dco_decode_referencia(dynamic raw);
 
   @protected
   TipoDeAviso dco_decode_tipo_de_aviso(dynamic raw);
@@ -163,6 +172,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   bool sse_decode_bool(SseDeserializer deserializer);
+
+  @protected
+  Referencia sse_decode_box_autoadd_referencia(SseDeserializer deserializer);
 
   @protected
   Usuario sse_decode_box_autoadd_usuario(SseDeserializer deserializer);
@@ -229,6 +241,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
+  Referencia? sse_decode_opt_box_autoadd_referencia(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   Usuario? sse_decode_opt_box_autoadd_usuario(SseDeserializer deserializer);
 
   @protected
@@ -241,6 +258,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PresencaAoVivo sse_decode_presenca_ao_vivo(SseDeserializer deserializer);
+
+  @protected
+  Referencia sse_decode_referencia(SseDeserializer deserializer);
 
   @protected
   TipoDeAviso sse_decode_tipo_de_aviso(SseDeserializer deserializer);
@@ -289,6 +309,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_bool(bool self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_referencia(
+    Referencia self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_usuario(Usuario self, SseSerializer serializer);
@@ -372,6 +398,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_referencia(
+    Referencia? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_usuario(
     Usuario? self,
     SseSerializer serializer,
@@ -394,6 +426,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     PresencaAoVivo self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_referencia(Referencia self, SseSerializer serializer);
 
   @protected
   void sse_encode_tipo_de_aviso(TipoDeAviso self, SseSerializer serializer);

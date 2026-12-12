@@ -6,6 +6,13 @@ use crate::acesso::{autenticada, erro_do_status, identificador_valido, ler_dados
 use crate::api::sessao::{nome_para_exibir, ErroDeAcesso};
 
 #[derive(Clone, Debug, Default, PartialEq)]
+pub struct Referencia {
+    pub id: String,
+    pub autor: String,
+    pub resumo: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Mensagem {
     pub id: String,
     pub autor: String,
@@ -13,6 +20,7 @@ pub struct Mensagem {
     pub conteudo: String,
     pub criada_em: String,
     pub editada: bool,
+    pub responde_a: Option<Referencia>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -32,6 +40,15 @@ struct AutorRemoto {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct ReferenciaRemota {
+    id: String,
+    #[serde(default)]
+    content: String,
+    author_name: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct MensagemRemota {
     id: String,
     content: String,
@@ -39,6 +56,7 @@ pub(crate) struct MensagemRemota {
     #[serde(default)]
     edited: bool,
     author: AutorRemoto,
+    reply_to: Option<ReferenciaRemota>,
 }
 
 #[derive(Deserialize)]
@@ -53,6 +71,18 @@ struct PaginaRemota {
     next_cursor: Option<String>,
 }
 
+const AUTOR_DESCONHECIDO: &str = "Usuário";
+
+impl From<ReferenciaRemota> for Referencia {
+    fn from(remota: ReferenciaRemota) -> Self {
+        Self {
+            id: remota.id,
+            autor: nome_para_exibir(remota.author_name, AUTOR_DESCONHECIDO),
+            resumo: remota.content,
+        }
+    }
+}
+
 impl From<MensagemRemota> for Mensagem {
     fn from(remota: MensagemRemota) -> Self {
         Self {
@@ -62,6 +92,7 @@ impl From<MensagemRemota> for Mensagem {
             conteudo: remota.content,
             criada_em: remota.created_at,
             editada: remota.edited,
+            responde_a: remota.reply_to.map(Referencia::from),
         }
     }
 }
@@ -92,15 +123,25 @@ fn texto_da_mensagem(conteudo: &str) -> Option<&str> {
     (!texto.is_empty() && texto.encode_utf16().count() <= LIMITE_DA_MENSAGEM).then_some(texto)
 }
 
-pub async fn enviar_mensagem(canal: String, conteudo: String) -> Result<Mensagem, ErroDeAcesso> {
-    let Some(texto) = texto_da_mensagem(&conteudo).filter(|_| identificador_valido(&canal)) else {
+pub async fn enviar_mensagem(
+    canal: String,
+    conteudo: String,
+    responde_a: Option<String>,
+) -> Result<Mensagem, ErroDeAcesso> {
+    let Some(texto) = texto_da_mensagem(&conteudo).filter(|_| {
+        identificador_valido(&canal) && responde_a.as_deref().is_none_or(identificador_valido)
+    }) else {
         return Err(ErroDeAcesso::DadosInvalidos);
     };
+    let mut corpo = json!({ "content": texto });
+    if let Some(original) = &responde_a {
+        corpo["replyToId"] = json!(original);
+    }
     let caminho = format!("/api/channels/{canal}/messages");
     let resposta = autenticada(|acesso| {
         pedido(Method::POST, &caminho)
             .bearer_auth(acesso)
-            .json(&json!({ "content": texto }))
+            .json(&corpo)
     })
     .await?;
     let enviada: MensagemRemota = ler_dados(resposta).await?;
@@ -174,6 +215,7 @@ mod testes {
                 conteudo: "bom dia".into(),
                 criada_em: "2026-12-06T09:00:00.000Z".into(),
                 editada: false,
+                responde_a: None,
             },
             Mensagem {
                 id: "m2".into(),
@@ -182,6 +224,7 @@ mod testes {
                 conteudo: "oi".into(),
                 criada_em: "2026-12-06T09:01:30.000Z".into(),
                 editada: true,
+                responde_a: None,
             },
         ];
         assert_eq!(
@@ -356,9 +399,10 @@ mod testes {
             conteudo: "olá".into(),
             criada_em: "2026-12-06T10:00:00.000Z".into(),
             editada: false,
+            responde_a: None,
         };
         assert_eq!(
-            enviar_mensagem("ch1".into(), "  olá \n".into()).await,
+            enviar_mensagem("ch1".into(), "  olá \n".into(), None).await,
             Ok(esperada)
         );
         let recebidos = servidor.recebidos();
@@ -374,6 +418,93 @@ mod testes {
                 .get("x-device-id")
                 .map(String::as_str),
             Some(aparelho::identificador())
+        );
+    }
+
+    const ENVIADA_COMO_RESPOSTA: &str = r#"{"data":{"id":"m10","content":"concordo","createdAt":"2026-12-06T10:05:00.000Z",
+        "attachments":[],"reactions":[],
+        "author":{"id":"u","username":"pessoa","displayName":"Pessoa Nova","avatarUrl":null},
+        "replyTo":{"id":"m1","content":"bom dia","authorId":"u1","authorName":"Pessoa de Teste",
+                   "authorAvatar":null,"authorFont":null}}}"#;
+
+    fn referencia(id: &str, autor: &str, resumo: &str) -> Option<Referencia> {
+        Some(Referencia {
+            id: id.into(),
+            autor: autor.into(),
+            resumo: resumo.into(),
+        })
+    }
+
+    #[tokio::test]
+    async fn resposta_enviada_leva_o_id_do_original_e_volta_com_a_referencia() {
+        let (_serie, servidor) =
+            preparar(
+                |recebido| match (recebido.caminho.as_str(), recebido.portador()) {
+                    ("/api/channels/ch1/messages", Some("velho")) => {
+                        Resposta::com(201, ENVIADA_COMO_RESPOSTA)
+                    }
+                    _ => Resposta::com(401, RECUSADO),
+                },
+            )
+            .await;
+        let enviada = enviar_mensagem("ch1".into(), "concordo".into(), Some("m1".into()))
+            .await
+            .unwrap();
+        assert_eq!(
+            enviada.responde_a,
+            referencia("m1", "Pessoa de Teste", "bom dia")
+        );
+        assert_eq!(
+            corpo_enviado(&servidor.recebidos()[0]),
+            json!({ "content": "concordo", "replyToId": "m1" })
+        );
+    }
+
+    #[tokio::test]
+    async fn resposta_a_original_com_id_estranho_nem_chega_ao_servidor() {
+        let (_serie, servidor) = preparar(api_de_envio).await;
+        for original in ["", "a/b", "m 1", "../x", "m1?x=1"] {
+            assert_eq!(
+                enviar_mensagem("ch1".into(), "olá".into(), Some(original.into())).await,
+                Err(ErroDeAcesso::DadosInvalidos),
+                "{original:?}"
+            );
+        }
+        assert!(servidor.recebidos().is_empty());
+    }
+
+    #[tokio::test]
+    async fn referencia_da_lista_traz_autor_e_resumo_e_aguenta_original_apagado_e_autor_sem_nome() {
+        let (_serie, _servidor) = preparar(|_| {
+            Resposta::com(
+                200,
+                r#"{"data":{"items":[
+                    {"id":"m3","content":"a","createdAt":"2026-12-06T09:00:00.000Z",
+                     "author":{"id":"u1","username":"pessoa","displayName":null},
+                     "replyTo":{"id":"m1","content":"","authorId":"u2","authorName":"Outra","authorAvatar":null,"authorFont":null}},
+                    {"id":"m4","content":"b","createdAt":"2026-12-06T09:01:00.000Z",
+                     "author":{"id":"u1","username":"pessoa","displayName":null},
+                     "replyTo":{"id":"m2","content":"oi","authorId":"u2","authorName":null}},
+                    {"id":"m5","content":"c","createdAt":"2026-12-06T09:02:00.000Z",
+                     "author":{"id":"u1","username":"pessoa","displayName":null},"replyTo":null}
+                ],"nextCursor":null,"hasMore":false}}"#,
+            )
+        })
+        .await;
+        let referencias: Vec<_> = listar_mensagens("ch1".into(), None)
+            .await
+            .unwrap()
+            .mensagens
+            .into_iter()
+            .map(|m| m.responde_a)
+            .collect();
+        assert_eq!(
+            referencias,
+            vec![
+                referencia("m1", "Outra", ""),
+                referencia("m2", "Usuário", "oi"),
+                None
+            ]
         );
     }
 
@@ -393,7 +524,9 @@ mod testes {
             }
         })
         .await;
-        assert!(enviar_mensagem("ch1".into(), "olá".into()).await.is_ok());
+        assert!(enviar_mensagem("ch1".into(), "olá".into(), None)
+            .await
+            .is_ok());
         assert_eq!(servidor.quantos("POST", "/api/channels/ch1/messages"), 2);
         assert_eq!(servidor.quantos("POST", "/api/auth/refresh"), 1);
         let envios: Vec<_> = servidor
@@ -421,7 +554,7 @@ mod testes {
             ("ch1?x=1", "olá"),
         ] {
             assert_eq!(
-                enviar_mensagem(canal.into(), texto.into()).await,
+                enviar_mensagem(canal.into(), texto.into(), None).await,
                 Err(ErroDeAcesso::DadosInvalidos),
                 "{canal:?} com {} bytes",
                 texto.len()
@@ -434,7 +567,7 @@ mod testes {
     async fn envio_no_limite_de_4000_unidades_vai_ao_servidor_com_letras_e_com_emojis() {
         let (_serie, servidor) = preparar(api_de_envio).await;
         for texto in ["a".repeat(4000), "😀".repeat(2000)] {
-            assert!(enviar_mensagem("ch1".into(), texto).await.is_ok());
+            assert!(enviar_mensagem("ch1".into(), texto, None).await.is_ok());
         }
         assert_eq!(servidor.quantos("POST", "/api/channels/ch1/messages"), 2);
     }
@@ -449,7 +582,9 @@ mod testes {
             }
         })
         .await;
-        assert!(enviar_mensagem("ch-1_a".into(), "olá".into()).await.is_ok());
+        assert!(enviar_mensagem("ch-1_a".into(), "olá".into(), None)
+            .await
+            .is_ok());
         assert_eq!(servidor.quantos("POST", "/api/channels/ch-1_a/messages"), 1);
     }
 
@@ -458,7 +593,7 @@ mod testes {
         let (_serie, servidor) =
             preparar(|_| Resposta::com(429, r#"{"error":"rápido demais"}"#)).await;
         assert_eq!(
-            enviar_mensagem("ch1".into(), "olá".into()).await,
+            enviar_mensagem("ch1".into(), "olá".into(), None).await,
             Err(ErroDeAcesso::MuitasTentativas)
         );
         assert_eq!(servidor.quantos("POST", "/api/auth/refresh"), 0);
@@ -470,7 +605,7 @@ mod testes {
         let (_serie, servidor) =
             preparar(|_| Resposta::com(403, r#"{"error":"Acesso negado"}"#)).await;
         assert_eq!(
-            enviar_mensagem("ch1".into(), "olá".into()).await,
+            enviar_mensagem("ch1".into(), "olá".into(), None).await,
             Err(ErroDeAcesso::Servidor)
         );
         assert_eq!(servidor.quantos("POST", "/api/auth/refresh"), 0);
@@ -481,7 +616,7 @@ mod testes {
     async fn envio_sem_mensagem_na_resposta_vira_erro_do_servidor() {
         let (_serie, _servidor) = preparar(|_| Resposta::com(201, r#"{"data":{}}"#)).await;
         assert_eq!(
-            enviar_mensagem("ch1".into(), "olá".into()).await,
+            enviar_mensagem("ch1".into(), "olá".into(), None).await,
             Err(ErroDeAcesso::Servidor)
         );
     }

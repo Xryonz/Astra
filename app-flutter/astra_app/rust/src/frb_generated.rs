@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1193807446;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1297396238;
 
 // Section: executor
 
@@ -291,12 +291,17 @@ fn wire__crate__api__mensagens__enviar_mensagem_impl(
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_canal = <String>::sse_decode(&mut deserializer);
             let api_conteudo = <String>::sse_decode(&mut deserializer);
+            let api_responde_a = <Option<String>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, crate::api::sessao::ErroDeAcesso>(
                     (move || async move {
-                        let output_ok =
-                            crate::api::mensagens::enviar_mensagem(api_canal, api_conteudo).await?;
+                        let output_ok = crate::api::mensagens::enviar_mensagem(
+                            api_canal,
+                            api_conteudo,
+                            api_responde_a,
+                        )
+                        .await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -624,6 +629,38 @@ fn wire__crate__api__ao_vivo__parar_ao_vivo_impl(
                 })?;
                 std::result::Result::Ok(output_ok)
             })())
+        },
+    )
+}
+fn wire__crate__api__mensagens__referencia_default_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "referencia_default",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>(crate::api::mensagens::Referencia::default())?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
         },
     )
 }
@@ -1046,6 +1083,8 @@ impl SseDecode for crate::api::mensagens::Mensagem {
         let mut var_conteudo = <String>::sse_decode(deserializer);
         let mut var_criadaEm = <String>::sse_decode(deserializer);
         let mut var_editada = <bool>::sse_decode(deserializer);
+        let mut var_respondeA =
+            <Option<crate::api::mensagens::Referencia>>::sse_decode(deserializer);
         return crate::api::mensagens::Mensagem {
             id: var_id,
             autor: var_autor,
@@ -1053,6 +1092,7 @@ impl SseDecode for crate::api::mensagens::Mensagem {
             conteudo: var_conteudo,
             criada_em: var_criadaEm,
             editada: var_editada,
+            responde_a: var_respondeA,
         };
     }
 }
@@ -1076,6 +1116,19 @@ impl SseDecode for Option<String> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<String>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::mensagens::Referencia> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::mensagens::Referencia>::sse_decode(
+                deserializer,
+            ));
         } else {
             return None;
         }
@@ -1143,6 +1196,20 @@ impl SseDecode for crate::api::ao_vivo::PresencaAoVivo {
             tipo: var_tipo,
             pessoa: var_pessoa,
             online: var_online,
+        };
+    }
+}
+
+impl SseDecode for crate::api::mensagens::Referencia {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_autor = <String>::sse_decode(deserializer);
+        let mut var_resumo = <String>::sse_decode(deserializer);
+        return crate::api::mensagens::Referencia {
+            id: var_id,
+            autor: var_autor,
+            resumo: var_resumo,
         };
     }
 }
@@ -1232,9 +1299,12 @@ fn pde_ffi_dispatcher_primary_impl(
         13 => wire__crate__api__mensagens__listar_mensagens_impl(port, ptr, rust_vec_len, data_len),
         14 => wire__crate__api__mensagens__mensagem_default_impl(port, ptr, rust_vec_len, data_len),
         15 => wire__crate__api__perfil__obter_perfil_impl(port, ptr, rust_vec_len, data_len),
-        17 => wire__crate__api__sessao__restaurar_impl(port, ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__sessao__sair_impl(port, ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__sessao__sessao_encerrada_impl(port, ptr, rust_vec_len, data_len),
+        17 => {
+            wire__crate__api__mensagens__referencia_default_impl(port, ptr, rust_vec_len, data_len)
+        }
+        18 => wire__crate__api__sessao__restaurar_impl(port, ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__sessao__sair_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__sessao__sessao_encerrada_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1250,7 +1320,7 @@ fn pde_ffi_dispatcher_sync_impl(
         1 => wire__crate__api__ao_vivo__acompanhar_canal_impl(ptr, rust_vec_len, data_len),
         3 => wire__crate__api__membros__aplicar_presenca_impl(ptr, rust_vec_len, data_len),
         16 => wire__crate__api__ao_vivo__parar_ao_vivo_impl(ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__sessao__usuario_atual_impl(ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__sessao__usuario_atual_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1422,6 +1492,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::mensagens::Mensagem {
             self.conteudo.into_into_dart().into_dart(),
             self.criada_em.into_into_dart().into_dart(),
             self.editada.into_into_dart().into_dart(),
+            self.responde_a.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -1528,6 +1599,28 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::ao_vivo::PresencaAoVivo>
     for crate::api::ao_vivo::PresencaAoVivo
 {
     fn into_into_dart(self) -> crate::api::ao_vivo::PresencaAoVivo {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::mensagens::Referencia {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.id.into_into_dart().into_dart(),
+            self.autor.into_into_dart().into_dart(),
+            self.resumo.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::mensagens::Referencia
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::mensagens::Referencia>
+    for crate::api::mensagens::Referencia
+{
+    fn into_into_dart(self) -> crate::api::mensagens::Referencia {
         self
     }
 }
@@ -1825,6 +1918,7 @@ impl SseEncode for crate::api::mensagens::Mensagem {
         <String>::sse_encode(self.conteudo, serializer);
         <String>::sse_encode(self.criada_em, serializer);
         <bool>::sse_encode(self.editada, serializer);
+        <Option<crate::api::mensagens::Referencia>>::sse_encode(self.responde_a, serializer);
     }
 }
 
@@ -1843,6 +1937,16 @@ impl SseEncode for Option<String> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <String>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::mensagens::Referencia> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::mensagens::Referencia>::sse_encode(value, serializer);
         }
     }
 }
@@ -1887,6 +1991,15 @@ impl SseEncode for crate::api::ao_vivo::PresencaAoVivo {
         <crate::api::ao_vivo::TipoDePresenca>::sse_encode(self.tipo, serializer);
         <String>::sse_encode(self.pessoa, serializer);
         <bool>::sse_encode(self.online, serializer);
+    }
+}
+
+impl SseEncode for crate::api::mensagens::Referencia {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <String>::sse_encode(self.autor, serializer);
+        <String>::sse_encode(self.resumo, serializer);
     }
 }
 

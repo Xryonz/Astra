@@ -476,6 +476,7 @@ mod testes {
 
     use super::*;
     use crate::acesso::apoio::{esperar_ate, preparar};
+    use crate::api::mensagens::Referencia;
     use crate::api::sessao::sair;
     use crate::servidor_falso::{Recebido, Resposta};
 
@@ -512,6 +513,11 @@ mod testes {
     const MENSAGEM_NOVA: &str = r#"42["new_message",{"id":"m9","channelId":"c0","content":"ao vivo",
         "createdAt":"2026-12-06T10:00:00.000Z","edited":false,"reactions":[],"mentions":[],"clientNonce":null,
         "author":{"id":"u2","username":"outra","displayName":"Outra Pessoa","avatarUrl":null}}]"#;
+    const MENSAGEM_EM_RESPOSTA: &str = r#"42["new_message",{"id":"m10","channelId":"c0","content":"concordo",
+        "createdAt":"2026-12-06T10:01:00.000Z","edited":false,"reactions":[],"mentions":[],"clientNonce":null,
+        "author":{"id":"u2","username":"outra","displayName":"Outra Pessoa","avatarUrl":null},
+        "replyTo":{"id":"m1","content":"bom dia","authorId":"u1","authorName":"Pessoa de Teste",
+                   "authorAvatar":null,"authorFont":null}}]"#;
     const PAGINA: &str = r#"{"data":{"items":[
         {"id":"m1","content":"bom dia","createdAt":"2026-12-06T09:00:00.000Z",
          "author":{"id":"u1","username":"pessoa","displayName":"Pessoa de Teste","avatarUrl":null}},
@@ -551,6 +557,7 @@ mod testes {
                 conteudo: "ao vivo".into(),
                 criada_em: "2026-12-06T10:00:00.000Z".into(),
                 editada: false,
+                responde_a: None,
             },
         }
     }
@@ -822,6 +829,36 @@ mod testes {
         assert_eq!(
             anotados_agora(&anotados),
             vec![quadro_de_conexao("velho"), JOIN_C0.to_owned()]
+        );
+    }
+
+    #[tokio::test]
+    async fn resposta_nova_do_canal_aberto_chega_com_a_referencia_do_original() {
+        let (_serie, _api) = preparar(api_dos_canais).await;
+        let anotados = Anotados::default();
+        let do_servidor = Arc::clone(&anotados);
+        let (url, _) = soquete_falso(move |mut soquete, _| {
+            let anotados = Arc::clone(&do_servidor);
+            async move {
+                if !receber_conexao(&mut soquete, &anotados, ABERTURA, "velho").await {
+                    return;
+                }
+                ouvir(&mut soquete, &anotados).await;
+                dizer(&mut soquete, MENSAGEM_EM_RESPOSTA).await;
+                ouvir_tudo(&mut soquete, &anotados).await;
+            }
+        })
+        .await;
+        let execucao = executar(&url, TEMPOS_DE_TESTE, Some("c0"));
+        esperar_ate(|| !execucao.emitidas().is_empty()).await;
+        let referencia = execucao.emitidas()[0].mensagem.responde_a.clone();
+        assert_eq!(
+            referencia,
+            Some(Referencia {
+                id: "m1".into(),
+                autor: "Pessoa de Teste".into(),
+                resumo: "bom dia".into(),
+            })
         );
     }
 

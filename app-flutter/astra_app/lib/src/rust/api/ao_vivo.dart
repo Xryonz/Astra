@@ -8,8 +8,8 @@ import 'mensagens.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `conexao`, `emitir_presenca`, `endereco_do_socket`, `enviar`, `interpretar_abertura`, `interpretar_evento`, `interpretar`, `manter`, `quadro_de_conexao`, `quadro_de_evento`, `receber`, `recuar`, `recuperar`, `sincronizar`, `tarefa`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AberturaRemota`, `EdicaoRemota`, `Fim`, `Laco`, `NovaMensagemRemota`, `PresencaRemota`, `Quadro`, `RemocaoRemota`, `Tempos`
+// These functions are ignored because they are not marked as `pub`: `ao_conectar`, `conexao`, `emitir_presenca`, `endereco_do_socket`, `enviar`, `interpretar_abertura`, `interpretar_evento`, `interpretar`, `manter`, `quadro_de_conexao`, `quadro_de_evento`, `receber`, `recuar`, `recuperar`, `sincronizar`, `tarefa`, `tratar_texto`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AberturaRemota`, `EdicaoRemota`, `Fim`, `Laco`, `Ligacao`, `NovaMensagemRemota`, `PresencaRemota`, `Quadro`, `RemocaoRemota`, `Tempos`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
 Stream<MensagemAoVivo> iniciarAoVivo() => RustLib.instance.api.crateApiAoVivoIniciarAoVivo();

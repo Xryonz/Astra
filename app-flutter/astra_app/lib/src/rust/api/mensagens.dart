@@ -10,8 +10,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'sessao.dart';
 
 // These functions are ignored because they are not marked as `pub`: `texto_da_mensagem`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AutorRemoto`, `MensagemRemota`, `PaginaRemota`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `from`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AutorRemoto`, `MensagemRemota`, `PaginaRemota`, `ReferenciaRemota`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `from`, `from`
 
 Future<PaginaDeMensagens> listarMensagens({
   required String canal,
@@ -24,9 +24,11 @@ Future<PaginaDeMensagens> listarMensagens({
 Future<Mensagem> enviarMensagem({
   required String canal,
   required String conteudo,
+  String? respondeA,
 }) => RustLib.instance.api.crateApiMensagensEnviarMensagem(
   canal: canal,
   conteudo: conteudo,
+  respondeA: respondeA,
 );
 
 Future<String> editarMensagem({
@@ -54,6 +56,7 @@ class Mensagem {
   final String conteudo;
   final String criadaEm;
   final bool editada;
+  final Referencia? respondeA;
 
   const Mensagem({
     required this.id,
@@ -62,13 +65,20 @@ class Mensagem {
     required this.conteudo,
     required this.criadaEm,
     required this.editada,
+    this.respondeA,
   });
 
   static Future<Mensagem> default_() => RustLib.instance.api.crateApiMensagensMensagemDefault();
 
   @override
   int get hashCode =>
-      id.hashCode ^ autor.hashCode ^ autorId.hashCode ^ conteudo.hashCode ^ criadaEm.hashCode ^ editada.hashCode;
+      id.hashCode ^
+      autor.hashCode ^
+      autorId.hashCode ^
+      conteudo.hashCode ^
+      criadaEm.hashCode ^
+      editada.hashCode ^
+      respondeA.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -80,7 +90,8 @@ class Mensagem {
           autorId == other.autorId &&
           conteudo == other.conteudo &&
           criadaEm == other.criadaEm &&
-          editada == other.editada;
+          editada == other.editada &&
+          respondeA == other.respondeA;
 }
 
 class PaginaDeMensagens {
@@ -102,4 +113,30 @@ class PaginaDeMensagens {
           runtimeType == other.runtimeType &&
           mensagens == other.mensagens &&
           proxima == other.proxima;
+}
+
+class Referencia {
+  final String id;
+  final String autor;
+  final String resumo;
+
+  const Referencia({
+    required this.id,
+    required this.autor,
+    required this.resumo,
+  });
+
+  static Future<Referencia> default_() => RustLib.instance.api.crateApiMensagensReferenciaDefault();
+
+  @override
+  int get hashCode => id.hashCode ^ autor.hashCode ^ resumo.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Referencia &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          autor == other.autor &&
+          resumo == other.resumo;
 }

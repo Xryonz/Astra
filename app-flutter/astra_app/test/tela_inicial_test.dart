@@ -4,6 +4,7 @@ import 'package:astra_app/ao_vivo.dart' show AoVivo;
 import 'package:astra_app/conversa.dart' show ColunaDaConversa;
 import 'package:astra_app/falha.dart' show Falha;
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, PresencaAoVivo, TipoDeAviso, TipoDePresenca;
+import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, PaginaDeMensagens;
 import 'package:astra_app/src/rust/api/sessao.dart'
     show
         Canal,
@@ -13,8 +14,6 @@ import 'package:astra_app/src/rust/api/sessao.dart'
         GrupoDeCanais,
         GrupoDeMembros,
         Membro,
-        Mensagem,
-        PaginaDeMensagens,
         PerfilDaPessoa,
         Usuario;
 import 'package:astra_app/tela_inicial.dart';

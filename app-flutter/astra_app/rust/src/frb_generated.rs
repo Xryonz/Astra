@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 339690251;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 322510789;
 
 // Section: executor
 
@@ -79,7 +79,7 @@ fn wire__crate__api__ao_vivo__acompanhar_canal_impl(
         },
     )
 }
-fn wire__crate__api__sessao__apagar_mensagem_impl(
+fn wire__crate__api__mensagens__apagar_mensagem_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -108,7 +108,7 @@ fn wire__crate__api__sessao__apagar_mensagem_impl(
                 transform_result_sse::<_, crate::api::sessao::ErroDeAcesso>(
                     (move || async move {
                         let output_ok =
-                            crate::api::sessao::apagar_mensagem(api_canal, api_mensagem).await?;
+                            crate::api::mensagens::apagar_mensagem(api_canal, api_mensagem).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -187,7 +187,7 @@ fn wire__crate__api__sessao__atualizar_perfil_impl(
         },
     )
 }
-fn wire__crate__api__sessao__editar_mensagem_impl(
+fn wire__crate__api__mensagens__editar_mensagem_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -216,7 +216,7 @@ fn wire__crate__api__sessao__editar_mensagem_impl(
             move |context| async move {
                 transform_result_sse::<_, crate::api::sessao::ErroDeAcesso>(
                     (move || async move {
-                        let output_ok = crate::api::sessao::editar_mensagem(
+                        let output_ok = crate::api::mensagens::editar_mensagem(
                             api_canal,
                             api_mensagem,
                             api_conteudo,
@@ -267,7 +267,7 @@ fn wire__crate__api__sessao__entrar_impl(
         },
     )
 }
-fn wire__crate__api__sessao__enviar_mensagem_impl(
+fn wire__crate__api__mensagens__enviar_mensagem_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -296,7 +296,7 @@ fn wire__crate__api__sessao__enviar_mensagem_impl(
                 transform_result_sse::<_, crate::api::sessao::ErroDeAcesso>(
                     (move || async move {
                         let output_ok =
-                            crate::api::sessao::enviar_mensagem(api_canal, api_conteudo).await?;
+                            crate::api::mensagens::enviar_mensagem(api_canal, api_conteudo).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -489,7 +489,7 @@ fn wire__crate__api__sessao__listar_membros_impl(
         },
     )
 }
-fn wire__crate__api__sessao__listar_mensagens_impl(
+fn wire__crate__api__mensagens__listar_mensagens_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -518,7 +518,7 @@ fn wire__crate__api__sessao__listar_mensagens_impl(
                 transform_result_sse::<_, crate::api::sessao::ErroDeAcesso>(
                     (move || async move {
                         let output_ok =
-                            crate::api::sessao::listar_mensagens(api_canal, api_antes).await?;
+                            crate::api::mensagens::listar_mensagens(api_canal, api_antes).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -527,7 +527,7 @@ fn wire__crate__api__sessao__listar_mensagens_impl(
         },
     )
 }
-fn wire__crate__api__sessao__mensagem_default_impl(
+fn wire__crate__api__mensagens__mensagem_default_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -552,7 +552,7 @@ fn wire__crate__api__sessao__mensagem_default_impl(
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, ()>((move || {
-                    let output_ok = Ok::<_, ()>(crate::api::sessao::Mensagem::default())?;
+                    let output_ok = Ok::<_, ()>(crate::api::mensagens::Mensagem::default())?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -993,13 +993,13 @@ impl SseDecode for Vec<crate::api::sessao::Membro> {
     }
 }
 
-impl SseDecode for Vec<crate::api::sessao::Mensagem> {
+impl SseDecode for Vec<crate::api::mensagens::Mensagem> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut len_ = <i32>::sse_decode(deserializer);
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
-            ans_.push(<crate::api::sessao::Mensagem>::sse_decode(deserializer));
+            ans_.push(<crate::api::mensagens::Mensagem>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -1033,7 +1033,7 @@ impl SseDecode for crate::api::sessao::Membro {
     }
 }
 
-impl SseDecode for crate::api::sessao::Mensagem {
+impl SseDecode for crate::api::mensagens::Mensagem {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_id = <String>::sse_decode(deserializer);
@@ -1042,7 +1042,7 @@ impl SseDecode for crate::api::sessao::Mensagem {
         let mut var_conteudo = <String>::sse_decode(deserializer);
         let mut var_criadaEm = <String>::sse_decode(deserializer);
         let mut var_editada = <bool>::sse_decode(deserializer);
-        return crate::api::sessao::Mensagem {
+        return crate::api::mensagens::Mensagem {
             id: var_id,
             autor: var_autor,
             autor_id: var_autorId,
@@ -1058,7 +1058,7 @@ impl SseDecode for crate::api::ao_vivo::MensagemAoVivo {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_canal = <String>::sse_decode(deserializer);
         let mut var_tipo = <crate::api::ao_vivo::TipoDeAviso>::sse_decode(deserializer);
-        let mut var_mensagem = <crate::api::sessao::Mensagem>::sse_decode(deserializer);
+        let mut var_mensagem = <crate::api::mensagens::Mensagem>::sse_decode(deserializer);
         return crate::api::ao_vivo::MensagemAoVivo {
             canal: var_canal,
             tipo: var_tipo,
@@ -1089,12 +1089,12 @@ impl SseDecode for Option<crate::api::sessao::Usuario> {
     }
 }
 
-impl SseDecode for crate::api::sessao::PaginaDeMensagens {
+impl SseDecode for crate::api::mensagens::PaginaDeMensagens {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut var_mensagens = <Vec<crate::api::sessao::Mensagem>>::sse_decode(deserializer);
+        let mut var_mensagens = <Vec<crate::api::mensagens::Mensagem>>::sse_decode(deserializer);
         let mut var_proxima = <Option<String>>::sse_decode(deserializer);
-        return crate::api::sessao::PaginaDeMensagens {
+        return crate::api::mensagens::PaginaDeMensagens {
             mensagens: var_mensagens,
             proxima: var_proxima,
         };
@@ -1210,18 +1210,18 @@ fn pde_ffi_dispatcher_primary_impl(
 ) {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        2 => wire__crate__api__sessao__apagar_mensagem_impl(port, ptr, rust_vec_len, data_len),
+        2 => wire__crate__api__mensagens__apagar_mensagem_impl(port, ptr, rust_vec_len, data_len),
         4 => wire__crate__api__sessao__atualizar_perfil_impl(port, ptr, rust_vec_len, data_len),
-        5 => wire__crate__api__sessao__editar_mensagem_impl(port, ptr, rust_vec_len, data_len),
+        5 => wire__crate__api__mensagens__editar_mensagem_impl(port, ptr, rust_vec_len, data_len),
         6 => wire__crate__api__sessao__entrar_impl(port, ptr, rust_vec_len, data_len),
-        7 => wire__crate__api__sessao__enviar_mensagem_impl(port, ptr, rust_vec_len, data_len),
+        7 => wire__crate__api__mensagens__enviar_mensagem_impl(port, ptr, rust_vec_len, data_len),
         8 => wire__crate__api__ao_vivo__iniciar_ao_vivo_impl(port, ptr, rust_vec_len, data_len),
         9 => wire__crate__api__inicio__iniciar_nucleo_impl(port, ptr, rust_vec_len, data_len),
         10 => wire__crate__api__ao_vivo__iniciar_presenca_impl(port, ptr, rust_vec_len, data_len),
         11 => wire__crate__api__sessao__listar_constelacoes_impl(port, ptr, rust_vec_len, data_len),
         12 => wire__crate__api__sessao__listar_membros_impl(port, ptr, rust_vec_len, data_len),
-        13 => wire__crate__api__sessao__listar_mensagens_impl(port, ptr, rust_vec_len, data_len),
-        14 => wire__crate__api__sessao__mensagem_default_impl(port, ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__mensagens__listar_mensagens_impl(port, ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__mensagens__mensagem_default_impl(port, ptr, rust_vec_len, data_len),
         15 => wire__crate__api__sessao__obter_perfil_impl(port, ptr, rust_vec_len, data_len),
         17 => wire__crate__api__sessao__restaurar_impl(port, ptr, rust_vec_len, data_len),
         18 => wire__crate__api__sessao__sair_impl(port, ptr, rust_vec_len, data_len),
@@ -1397,7 +1397,7 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::sessao::Membro> for crate::ap
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
-impl flutter_rust_bridge::IntoDart for crate::api::sessao::Mensagem {
+impl flutter_rust_bridge::IntoDart for crate::api::mensagens::Mensagem {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
             self.id.into_into_dart().into_dart(),
@@ -1410,11 +1410,14 @@ impl flutter_rust_bridge::IntoDart for crate::api::sessao::Mensagem {
         .into_dart()
     }
 }
-impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::sessao::Mensagem {}
-impl flutter_rust_bridge::IntoIntoDart<crate::api::sessao::Mensagem>
-    for crate::api::sessao::Mensagem
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::mensagens::Mensagem
 {
-    fn into_into_dart(self) -> crate::api::sessao::Mensagem {
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::mensagens::Mensagem>
+    for crate::api::mensagens::Mensagem
+{
+    fn into_into_dart(self) -> crate::api::mensagens::Mensagem {
         self
     }
 }
@@ -1441,7 +1444,7 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::ao_vivo::MensagemAoVivo>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
-impl flutter_rust_bridge::IntoDart for crate::api::sessao::PaginaDeMensagens {
+impl flutter_rust_bridge::IntoDart for crate::api::mensagens::PaginaDeMensagens {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
             self.mensagens.into_into_dart().into_dart(),
@@ -1451,13 +1454,13 @@ impl flutter_rust_bridge::IntoDart for crate::api::sessao::PaginaDeMensagens {
     }
 }
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
-    for crate::api::sessao::PaginaDeMensagens
+    for crate::api::mensagens::PaginaDeMensagens
 {
 }
-impl flutter_rust_bridge::IntoIntoDart<crate::api::sessao::PaginaDeMensagens>
-    for crate::api::sessao::PaginaDeMensagens
+impl flutter_rust_bridge::IntoIntoDart<crate::api::mensagens::PaginaDeMensagens>
+    for crate::api::mensagens::PaginaDeMensagens
 {
-    fn into_into_dart(self) -> crate::api::sessao::PaginaDeMensagens {
+    fn into_into_dart(self) -> crate::api::mensagens::PaginaDeMensagens {
         self
     }
 }
@@ -1767,12 +1770,12 @@ impl SseEncode for Vec<crate::api::sessao::Membro> {
     }
 }
 
-impl SseEncode for Vec<crate::api::sessao::Mensagem> {
+impl SseEncode for Vec<crate::api::mensagens::Mensagem> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
-            <crate::api::sessao::Mensagem>::sse_encode(item, serializer);
+            <crate::api::mensagens::Mensagem>::sse_encode(item, serializer);
         }
     }
 }
@@ -1797,7 +1800,7 @@ impl SseEncode for crate::api::sessao::Membro {
     }
 }
 
-impl SseEncode for crate::api::sessao::Mensagem {
+impl SseEncode for crate::api::mensagens::Mensagem {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.id, serializer);
@@ -1814,7 +1817,7 @@ impl SseEncode for crate::api::ao_vivo::MensagemAoVivo {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.canal, serializer);
         <crate::api::ao_vivo::TipoDeAviso>::sse_encode(self.tipo, serializer);
-        <crate::api::sessao::Mensagem>::sse_encode(self.mensagem, serializer);
+        <crate::api::mensagens::Mensagem>::sse_encode(self.mensagem, serializer);
     }
 }
 
@@ -1838,10 +1841,10 @@ impl SseEncode for Option<crate::api::sessao::Usuario> {
     }
 }
 
-impl SseEncode for crate::api::sessao::PaginaDeMensagens {
+impl SseEncode for crate::api::mensagens::PaginaDeMensagens {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <Vec<crate::api::sessao::Mensagem>>::sse_encode(self.mensagens, serializer);
+        <Vec<crate::api::mensagens::Mensagem>>::sse_encode(self.mensagens, serializer);
         <Option<String>>::sse_encode(self.proxima, serializer);
     }
 }

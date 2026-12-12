@@ -182,6 +182,13 @@ pub(crate) fn erro_do_status(status: StatusCode) -> ErroDeAcesso {
     }
 }
 
+pub(crate) fn identificador_valido(texto: &str) -> bool {
+    !texto.is_empty()
+        && texto
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
 #[cfg(test)]
 pub(crate) mod apoio {
     use std::sync::atomic::{AtomicUsize, Ordering};

@@ -6,17 +6,9 @@ import 'package:astra_app/conversa.dart';
 import 'package:astra_app/falha.dart';
 import 'package:astra_app/perfil.dart';
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, PresencaAoVivo, TipoDePresenca;
+import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, PaginaDeMensagens;
 import 'package:astra_app/src/rust/api/sessao.dart'
-    show
-        Canal,
-        Constelacao,
-        GrupoDeCanais,
-        GrupoDeMembros,
-        Membro,
-        Mensagem,
-        PaginaDeMensagens,
-        PerfilDaPessoa,
-        Usuario;
+    show Canal, Constelacao, GrupoDeCanais, GrupoDeMembros, Membro, PerfilDaPessoa, Usuario;
 import 'package:astra_ui/astra_ui.dart';
 import 'package:flutter/services.dart' show KeyDownEvent, LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';

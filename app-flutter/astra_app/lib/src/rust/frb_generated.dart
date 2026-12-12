@@ -4,6 +4,7 @@
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
 import 'api/ao_vivo.dart';
+import 'api/mensagens.dart';
 import 'api/sessao.dart';
 
 import 'dart:async';
@@ -70,7 +71,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 339690251;
+  int get rustContentHash => 322510789;
 
   static const kDefaultExternalLibraryLoaderConfig = ExternalLibraryLoaderConfig(
     stem: 'astra_nucleo',
@@ -83,7 +84,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
 abstract class RustLibApi extends BaseApi {
   void crateApiAoVivoAcompanharCanal({String? canal});
 
-  Future<void> crateApiSessaoApagarMensagem({
+  Future<void> crateApiMensagensApagarMensagem({
     required String canal,
     required String mensagem,
   });
@@ -96,7 +97,7 @@ abstract class RustLibApi extends BaseApi {
 
   Future<Usuario> crateApiSessaoAtualizarPerfil();
 
-  Future<String> crateApiSessaoEditarMensagem({
+  Future<String> crateApiMensagensEditarMensagem({
     required String canal,
     required String mensagem,
     required String conteudo,
@@ -107,7 +108,7 @@ abstract class RustLibApi extends BaseApi {
     required String senha,
   });
 
-  Future<Mensagem> crateApiSessaoEnviarMensagem({
+  Future<Mensagem> crateApiMensagensEnviarMensagem({
     required String canal,
     required String conteudo,
   });
@@ -124,12 +125,12 @@ abstract class RustLibApi extends BaseApi {
     required String constelacao,
   });
 
-  Future<PaginaDeMensagens> crateApiSessaoListarMensagens({
+  Future<PaginaDeMensagens> crateApiMensagensListarMensagens({
     required String canal,
     String? antes,
   });
 
-  Future<Mensagem> crateApiSessaoMensagemDefault();
+  Future<Mensagem> crateApiMensagensMensagemDefault();
 
   Future<PerfilDaPessoa> crateApiSessaoObterPerfil({required String pessoa});
 
@@ -178,7 +179,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
-  Future<void> crateApiSessaoApagarMensagem({
+  Future<void> crateApiMensagensApagarMensagem({
     required String canal,
     required String mensagem,
   }) {
@@ -199,14 +200,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_erro_de_acesso,
         ),
-        constMeta: kCrateApiSessaoApagarMensagemConstMeta,
+        constMeta: kCrateApiMensagensApagarMensagemConstMeta,
         argValues: [canal, mensagem],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiSessaoApagarMensagemConstMeta => const TaskConstMeta(
+  TaskConstMeta get kCrateApiMensagensApagarMensagemConstMeta => const TaskConstMeta(
     debugName: "apagar_mensagem",
     argNames: ["canal", "mensagem"],
   );
@@ -272,7 +273,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
-  Future<String> crateApiSessaoEditarMensagem({
+  Future<String> crateApiMensagensEditarMensagem({
     required String canal,
     required String mensagem,
     required String conteudo,
@@ -295,14 +296,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_String,
           decodeErrorData: sse_decode_erro_de_acesso,
         ),
-        constMeta: kCrateApiSessaoEditarMensagemConstMeta,
+        constMeta: kCrateApiMensagensEditarMensagemConstMeta,
         argValues: [canal, mensagem, conteudo],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiSessaoEditarMensagemConstMeta => const TaskConstMeta(
+  TaskConstMeta get kCrateApiMensagensEditarMensagemConstMeta => const TaskConstMeta(
     debugName: "editar_mensagem",
     argNames: ["canal", "mensagem", "conteudo"],
   );
@@ -342,7 +343,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
-  Future<Mensagem> crateApiSessaoEnviarMensagem({
+  Future<Mensagem> crateApiMensagensEnviarMensagem({
     required String canal,
     required String conteudo,
   }) {
@@ -363,14 +364,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_mensagem,
           decodeErrorData: sse_decode_erro_de_acesso,
         ),
-        constMeta: kCrateApiSessaoEnviarMensagemConstMeta,
+        constMeta: kCrateApiMensagensEnviarMensagemConstMeta,
         argValues: [canal, conteudo],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiSessaoEnviarMensagemConstMeta => const TaskConstMeta(
+  TaskConstMeta get kCrateApiMensagensEnviarMensagemConstMeta => const TaskConstMeta(
     debugName: "enviar_mensagem",
     argNames: ["canal", "conteudo"],
   );
@@ -534,7 +535,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
-  Future<PaginaDeMensagens> crateApiSessaoListarMensagens({
+  Future<PaginaDeMensagens> crateApiMensagensListarMensagens({
     required String canal,
     String? antes,
   }) {
@@ -555,20 +556,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_pagina_de_mensagens,
           decodeErrorData: sse_decode_erro_de_acesso,
         ),
-        constMeta: kCrateApiSessaoListarMensagensConstMeta,
+        constMeta: kCrateApiMensagensListarMensagensConstMeta,
         argValues: [canal, antes],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiSessaoListarMensagensConstMeta => const TaskConstMeta(
+  TaskConstMeta get kCrateApiMensagensListarMensagensConstMeta => const TaskConstMeta(
     debugName: "listar_mensagens",
     argNames: ["canal", "antes"],
   );
 
   @override
-  Future<Mensagem> crateApiSessaoMensagemDefault() {
+  Future<Mensagem> crateApiMensagensMensagemDefault() {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
@@ -584,14 +585,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_mensagem,
           decodeErrorData: null,
         ),
-        constMeta: kCrateApiSessaoMensagemDefaultConstMeta,
+        constMeta: kCrateApiMensagensMensagemDefaultConstMeta,
         argValues: [],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiSessaoMensagemDefaultConstMeta => const TaskConstMeta(
+  TaskConstMeta get kCrateApiMensagensMensagemDefaultConstMeta => const TaskConstMeta(
     debugName: "mensagem_default",
     argNames: [],
   );

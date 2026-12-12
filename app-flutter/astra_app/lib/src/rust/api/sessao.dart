@@ -7,9 +7,9 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `agrupar_membros`, `agrupar`, `cargo_de_destaque`, `com_presenca`, `estado_de_presenca`, `identificador_valido`, `ler_presenca`, `nao_vazio`, `nome_para_exibir`, `nomes_dos_cargos`, `ordenar_membros`, `pedir_saida`, `perfil_da_api`, `revogar_no_servidor`, `texto_da_mensagem`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AutorRemoto`, `Balde`, `CanalRemoto`, `CargoRemoto`, `CategoriaRemota`, `ConstelacaoEmComumRemota`, `ConstelacaoRemota`, `ContagemRemota`, `Entrada`, `MembroRemoto`, `MensagemRemota`, `PaginaRemota`, `PerfilRemoto`, `Perfil`, `UsuarioDeMembroRemoto`, `UsuarioDePerfilRemoto`, `UsuarioRemoto`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`
+// These functions are ignored because they are not marked as `pub`: `agrupar_membros`, `agrupar`, `cargo_de_destaque`, `com_presenca`, `estado_de_presenca`, `ler_presenca`, `nao_vazio`, `nome_para_exibir`, `nomes_dos_cargos`, `ordenar_membros`, `pedir_saida`, `perfil_da_api`, `revogar_no_servidor`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Balde`, `CanalRemoto`, `CargoRemoto`, `CategoriaRemota`, `ConstelacaoEmComumRemota`, `ConstelacaoRemota`, `ContagemRemota`, `Entrada`, `MembroRemoto`, `PerfilRemoto`, `Perfil`, `UsuarioDeMembroRemoto`, `UsuarioDePerfilRemoto`, `UsuarioRemoto`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`
 
 Future<Usuario> entrar({required String email, required String senha}) =>
     RustLib.instance.api.crateApiSessaoEntrar(email: email, senha: senha);
@@ -37,40 +37,6 @@ Future<List<GrupoDeMembros>> listarMembros({required String constelacao}) =>
 
 Future<PerfilDaPessoa> obterPerfil({required String pessoa}) =>
     RustLib.instance.api.crateApiSessaoObterPerfil(pessoa: pessoa);
-
-Future<PaginaDeMensagens> listarMensagens({
-  required String canal,
-  String? antes,
-}) => RustLib.instance.api.crateApiSessaoListarMensagens(
-  canal: canal,
-  antes: antes,
-);
-
-Future<Mensagem> enviarMensagem({
-  required String canal,
-  required String conteudo,
-}) => RustLib.instance.api.crateApiSessaoEnviarMensagem(
-  canal: canal,
-  conteudo: conteudo,
-);
-
-Future<String> editarMensagem({
-  required String canal,
-  required String mensagem,
-  required String conteudo,
-}) => RustLib.instance.api.crateApiSessaoEditarMensagem(
-  canal: canal,
-  mensagem: mensagem,
-  conteudo: conteudo,
-);
-
-Future<void> apagarMensagem({
-  required String canal,
-  required String mensagem,
-}) => RustLib.instance.api.crateApiSessaoApagarMensagem(
-  canal: canal,
-  mensagem: mensagem,
-);
 
 Usuario? usuarioAtual() => RustLib.instance.api.crateApiSessaoUsuarioAtual();
 
@@ -205,63 +171,6 @@ class Membro {
           nome == other.nome &&
           online == other.online &&
           cargos == other.cargos;
-}
-
-class Mensagem {
-  final String id;
-  final String autor;
-  final String autorId;
-  final String conteudo;
-  final String criadaEm;
-  final bool editada;
-
-  const Mensagem({
-    required this.id,
-    required this.autor,
-    required this.autorId,
-    required this.conteudo,
-    required this.criadaEm,
-    required this.editada,
-  });
-
-  static Future<Mensagem> default_() => RustLib.instance.api.crateApiSessaoMensagemDefault();
-
-  @override
-  int get hashCode =>
-      id.hashCode ^ autor.hashCode ^ autorId.hashCode ^ conteudo.hashCode ^ criadaEm.hashCode ^ editada.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is Mensagem &&
-          runtimeType == other.runtimeType &&
-          id == other.id &&
-          autor == other.autor &&
-          autorId == other.autorId &&
-          conteudo == other.conteudo &&
-          criadaEm == other.criadaEm &&
-          editada == other.editada;
-}
-
-class PaginaDeMensagens {
-  final List<Mensagem> mensagens;
-  final String? proxima;
-
-  const PaginaDeMensagens({
-    required this.mensagens,
-    this.proxima,
-  });
-
-  @override
-  int get hashCode => mensagens.hashCode ^ proxima.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is PaginaDeMensagens &&
-          runtimeType == other.runtimeType &&
-          mensagens == other.mensagens &&
-          proxima == other.proxima;
 }
 
 class PerfilDaPessoa {

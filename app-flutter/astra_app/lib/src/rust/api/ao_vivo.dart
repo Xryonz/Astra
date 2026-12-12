@@ -4,10 +4,9 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+import 'mensagens.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
-
-import 'sessao.dart';
 
 // These functions are ignored because they are not marked as `pub`: `conexao`, `emitir_presenca`, `endereco_do_socket`, `enviar`, `interpretar_abertura`, `interpretar_evento`, `interpretar`, `manter`, `quadro_de_conexao`, `quadro_de_evento`, `receber`, `recuar`, `recuperar`, `sincronizar`, `tarefa`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AberturaRemota`, `EdicaoRemota`, `Fim`, `Laco`, `NovaMensagemRemota`, `PresencaRemota`, `Quadro`, `RemocaoRemota`, `Tempos`

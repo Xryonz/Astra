@@ -7,6 +7,7 @@
 // ignore_for_file: argument_type_not_assignable
 
 import 'api/ao_vivo.dart';
+import 'api/mensagens.dart';
 import 'api/sessao.dart';
 
 import 'dart:async';

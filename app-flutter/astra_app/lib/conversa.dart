@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:astra_app/falha.dart';
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, TipoDeAviso;
-import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso, Mensagem, PaginaDeMensagens;
+import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, PaginaDeMensagens;
+import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso;
 import 'package:astra_app/tela_de_entrada.dart' show mensagemDoErro;
 import 'package:astra_ui/astra_ui.dart';
 import 'package:flutter/widgets.dart';

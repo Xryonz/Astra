@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:astra_app/conversa.dart';
+import 'package:astra_app/conversa/erros_da_conversa.dart';
+import 'package:astra_app/conversa/linhas_do_dia.dart';
 import 'package:astra_app/falha.dart' show Falha;
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, TipoDeAviso;
 import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, PaginaDeMensagens;

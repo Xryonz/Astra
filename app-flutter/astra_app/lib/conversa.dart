@@ -1,80 +1,17 @@
 import 'dart:async';
 
+import 'package:astra_app/conversa/erros_da_conversa.dart';
+import 'package:astra_app/conversa/linhas_do_dia.dart';
 import 'package:astra_app/falha.dart';
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, TipoDeAviso;
 import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, PaginaDeMensagens;
 import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso;
-import 'package:astra_app/tela_de_entrada.dart' show mensagemDoErro;
 import 'package:astra_ui/astra_ui.dart';
 import 'package:flutter/widgets.dart';
 
 const _larguraDaFalha = 320.0;
 const _distanciaParaCarregar = 400.0;
 const _folgaDoFim = 8.0;
-
-const _meses = [
-  'janeiro',
-  'fevereiro',
-  'março',
-  'abril',
-  'maio',
-  'junho',
-  'julho',
-  'agosto',
-  'setembro',
-  'outubro',
-  'novembro',
-  'dezembro',
-];
-
-String _dois(int valor) => valor.toString().padLeft(2, '0');
-
-bool _mesmoDia(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
-
-String horaCurta(DateTime instante) => '${_dois(instante.hour)}:${_dois(instante.minute)}';
-
-String rotuloDoDia(DateTime dia, DateTime hoje) {
-  if (_mesmoDia(dia, hoje)) return 'hoje';
-  if (_mesmoDia(dia, DateTime(hoje.year, hoje.month, hoje.day - 1))) return 'ontem';
-  final dataSemAno = '${dia.day} de ${_meses[dia.month - 1]}';
-  return dia.year == hoje.year ? dataSemAno : '$dataSemAno de ${dia.year}';
-}
-
-String mensagemDoErroDeEnvio(ErroDeAcesso erro) => switch (erro) {
-  ErroDeAcesso.dadosInvalidos => 'A mensagem está vazia ou passa de 4000 caracteres. Ajuste o texto e tente de novo.',
-  ErroDeAcesso.credenciais => 'A sessão terminou. Entre de novo para enviar mensagens.',
-  ErroDeAcesso.muitasTentativas => 'Muitas mensagens seguidas. Aguarde alguns segundos e tente de novo.',
-  ErroDeAcesso.semConexao || ErroDeAcesso.servidor => mensagemDoErro(erro),
-};
-
-String mensagemDoErroDeExclusao(ErroDeAcesso erro) => switch (erro) {
-  ErroDeAcesso.credenciais => 'A sessão terminou. Entre de novo para apagar mensagens.',
-  ErroDeAcesso.muitasTentativas => 'Muitas ações seguidas. Aguarde alguns segundos e tente de novo.',
-  ErroDeAcesso.semConexao => mensagemDoErro(erro),
-  ErroDeAcesso.dadosInvalidos || ErroDeAcesso.servidor => mensagemDoErro(ErroDeAcesso.servidor),
-};
-
-List<Mensagem> _porHora(List<Mensagem> mensagens) =>
-    mensagens.toList()..sort((a, b) => a.criadaEm.compareTo(b.criadaEm));
-
-({List<Widget> linhas, DateTime? dia}) _linhas(
-  List<Mensagem> mensagens,
-  DateTime hoje,
-  Widget Function(Mensagem mensagem, String hora) cartao, [
-  DateTime? diaInicial,
-]) {
-  final linhas = <Widget>[];
-  DateTime? diaAnterior = diaInicial;
-  for (final mensagem in mensagens) {
-    final instante = DateTime.tryParse(mensagem.criadaEm)?.toLocal();
-    if (instante != null && (diaAnterior == null || !_mesmoDia(instante, diaAnterior))) {
-      linhas.add(Center(child: Text(rotuloDoDia(instante, hoje), style: Tipos.apoio)));
-      diaAnterior = instante;
-    }
-    linhas.add(cartao(mensagem, instante == null ? '' : horaCurta(instante)));
-  }
-  return (linhas: linhas, dia: diaAnterior);
-}
 
 class ColunaDaConversa extends StatefulWidget {
   const ColunaDaConversa({
@@ -342,12 +279,12 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
     final principal = [
       ..._antigas,
       ...pagina.mensagens,
-      ..._porHora(_novas),
+      ...porHora(_novas),
     ].where(visivel).map(ajustada).toList();
-    final aoFim = _porHora(_pendentes).where(visivel).map(ajustada).toList();
+    final aoFim = porHora(_pendentes).where(visivel).map(ajustada).toList();
     final hoje = DateTime.now();
-    final base = _linhas(principal, hoje, cartao);
-    final fim = _linhas(aoFim, hoje, cartao, base.dia);
+    final base = linhasPorDia(principal, hoje, cartao);
+    final fim = linhasPorDia(aoFim, hoje, cartao, base.dia);
     if (base.linhas.isEmpty && fim.linhas.isEmpty) {
       return const Text('Esta conversa ainda não tem mensagens.', style: Tipos.apoio);
     }

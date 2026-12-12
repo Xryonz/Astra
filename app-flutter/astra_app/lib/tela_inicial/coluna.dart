@@ -1,0 +1,32 @@
+import 'package:astra_ui/astra_ui.dart';
+import 'package:flutter/widgets.dart';
+
+class Coluna extends StatelessWidget {
+  const Coluna({super.key, required this.titulo, required this.filhos, this.aoVoltar});
+
+  final String titulo;
+  final List<Widget> filhos;
+  final VoidCallback? aoVoltar;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (aoVoltar case final voltar?)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: BotaoDeVoltar(destino: titulo, aoToque: voltar, autofoco: true),
+        )
+      else
+        Text(titulo, style: Tipos.rotulo),
+      const SizedBox(height: Espacos.rodapeDoDialogo),
+      Flexible(
+        child: Cartao(
+          raio: Raios.colunaDeCanais,
+          child: ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: filhos),
+        ),
+      ),
+    ],
+  );
+}

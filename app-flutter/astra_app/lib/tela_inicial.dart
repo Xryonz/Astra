@@ -4,33 +4,25 @@ import 'dart:math';
 import 'package:astra_app/ao_vivo.dart';
 import 'package:astra_app/conversa.dart';
 import 'package:astra_app/falha.dart';
-import 'package:astra_app/perfil.dart';
-import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, PresencaAoVivo, TipoDePresenca;
-import 'package:astra_app/src/rust/api/constelacoes.dart' show Canal, Constelacao, GrupoDeCanais;
-import 'package:astra_app/src/rust/api/membros.dart' show GrupoDeMembros, Membro;
+import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, PresencaAoVivo;
+import 'package:astra_app/src/rust/api/constelacoes.dart' show Canal, Constelacao;
+import 'package:astra_app/src/rust/api/membros.dart' show GrupoDeMembros;
 import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, PaginaDeMensagens;
 import 'package:astra_app/src/rust/api/perfil.dart' show PerfilDaPessoa;
 import 'package:astra_app/src/rust/api/sessao.dart' show Usuario;
+import 'package:astra_app/tela_inicial/barra_de_constelacoes.dart';
+import 'package:astra_app/tela_inicial/coluna_de_canais.dart';
+import 'package:astra_app/tela_inicial/coluna_de_membros.dart';
 import 'package:astra_ui/astra_ui.dart';
-import 'package:flutter/services.dart' show KeyDownEvent, LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
+
+export 'package:astra_app/tela_inicial/coluna_de_membros.dart' show AplicarPresenca;
 
 const _larguraDaColuna = 320.0;
 const _larguraDaColunaDeMembros = 280.0;
 const _larguraDaJanelaComMembros = 1280.0;
 const _dicaParaVerMembros = 'Toque de novo para ver os membros';
 const _dicaParaVerCanais = 'Toque de novo para ver os canais';
-
-typedef AplicarPresenca = List<GrupoDeMembros> Function({
-  required List<GrupoDeMembros> grupos,
-  required String pessoa,
-  required bool online,
-});
-
-String _contagem(Constelacao constelacao) {
-  final membros = constelacao.membros;
-  return '$membros ${membros == 1 ? 'membro' : 'membros'} · ${constelacao.online} online';
-}
 
 class TelaInicial extends StatefulWidget {
   const TelaInicial({
@@ -134,16 +126,37 @@ class _TelaInicialState extends State<TelaInicial> {
     if (escolhida == null) {
       return const Text('Você ainda não participa de nenhuma constelação.', style: Tipos.apoio);
     }
-    return _ColunaDeCanais(grupos: escolhida.grupos, aberto: _canal?.id, aoAbrir: _abrir);
+    return ColunaDeCanais(grupos: escolhida.grupos, aberto: _canal?.id, aoAbrir: _abrir);
   }
 
-  Widget _membros(Constelacao constelacao) => _ColunaDeMembros(
+  Widget _membros(Constelacao constelacao) => ColunaDeMembros(
     key: ValueKey(constelacao.id),
     carregar: () => widget.listarMembros(constelacao: constelacao.id),
     carregarPerfil: (pessoa) => widget.obterPerfil(pessoa: pessoa),
     presencas: _presencas.stream,
     aplicarPresenca: widget.aplicarPresenca,
   );
+
+  ColunaDaConversa? _conversa() {
+    final canal = _canal;
+    final mensagens = _mensagens;
+    if (canal == null || mensagens == null) return null;
+    return ColunaDaConversa(
+      key: ValueKey(canal.id),
+      canal: canal.id,
+      nome: canal.nome,
+      mensagens: mensagens,
+      anteriores: (cursor) => widget.listarMensagens(canal: canal.id, antes: cursor),
+      aoVivo: _novas.stream,
+      tentarDeNovo: () => _recarregarMensagens(canal),
+      enviar: (texto) => widget.enviarMensagem(canal: canal.id, conteudo: texto),
+      meuId: widget.usuario.id,
+      editar: (mensagem, texto) => widget.editarMensagem(canal: canal.id, mensagem: mensagem, conteudo: texto),
+      apagar: (mensagem) => widget.apagarMensagem(canal: canal.id, mensagem: mensagem),
+      rascunho: _rascunhos[canal.id] ?? '',
+      guardarRascunho: (texto) => _rascunhos[canal.id] = texto,
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Overlay.wrap(
@@ -155,14 +168,12 @@ class _TelaInicialState extends State<TelaInicial> {
           final pronta = resultado.connectionState == ConnectionState.done && resultado.error == null;
           final lista = pronta ? resultado.requireData : const <Constelacao>[];
           final escolhida = lista.where((item) => item.id == _escolhida).firstOrNull ?? lista.firstOrNull;
-          final canal = _canal;
-          final mensagens = _mensagens;
           final larga = MediaQuery.sizeOf(context).width >= _larguraDaJanelaComMembros;
           final membrosAbertos = escolhida != null && !larga && _membrosNoLugarDosCanais;
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _Barra(
+              BarraDeConstelacoes(
                 usuario: widget.usuario,
                 sair: widget.sair,
                 lista: lista,
@@ -184,24 +195,7 @@ class _TelaInicialState extends State<TelaInicial> {
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, area) {
-                    final conversa = canal == null || mensagens == null
-                        ? null
-                        : ColunaDaConversa(
-                            key: ValueKey(canal.id),
-                            canal: canal.id,
-                            nome: canal.nome,
-                            mensagens: mensagens,
-                            anteriores: (cursor) => widget.listarMensagens(canal: canal.id, antes: cursor),
-                            aoVivo: _novas.stream,
-                            tentarDeNovo: () => _recarregarMensagens(canal),
-                            enviar: (texto) => widget.enviarMensagem(canal: canal.id, conteudo: texto),
-                            meuId: widget.usuario.id,
-                            editar: (mensagem, texto) =>
-                                widget.editarMensagem(canal: canal.id, mensagem: mensagem, conteudo: texto),
-                            apagar: (mensagem) => widget.apagarMensagem(canal: canal.id, mensagem: mensagem),
-                            rascunho: _rascunhos[canal.id] ?? '',
-                            guardarRascunho: (texto) => _rascunhos[canal.id] = texto,
-                          );
+                    final conversa = _conversa();
                     final espaco = conversa == null ? area.maxWidth : (area.maxWidth - Espacos.respiroDoDialogo) / 2;
                     final comMembros = escolhida != null && larga;
                     return Row(
@@ -234,339 +228,6 @@ class _TelaInicialState extends State<TelaInicial> {
             ],
           );
         },
-      ),
-    ),
-  );
-}
-
-class _Coluna extends StatelessWidget {
-  const _Coluna({required this.titulo, required this.filhos, this.aoVoltar});
-
-  final String titulo;
-  final List<Widget> filhos;
-  final VoidCallback? aoVoltar;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      if (aoVoltar case final voltar?)
-        Align(
-          alignment: Alignment.centerLeft,
-          child: BotaoDeVoltar(destino: titulo, aoToque: voltar, autofoco: true),
-        )
-      else
-        Text(titulo, style: Tipos.rotulo),
-      const SizedBox(height: Espacos.rodapeDoDialogo),
-      Flexible(
-        child: Cartao(
-          raio: Raios.colunaDeCanais,
-          child: ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: filhos),
-        ),
-      ),
-    ],
-  );
-}
-
-class _Barra extends StatelessWidget {
-  const _Barra({
-    required this.usuario,
-    required this.sair,
-    required this.lista,
-    required this.escolhida,
-    required this.dica,
-    required this.aoEscolher,
-  });
-
-  final Usuario usuario;
-  final VoidCallback sair;
-  final List<Constelacao> lista;
-  final Constelacao? escolhida;
-  final String? dica;
-  final ValueChanged<String> aoEscolher;
-
-  ItemDaBarra _item(Constelacao constelacao) {
-    final aviso = constelacao.id == escolhida?.id ? dica : null;
-    return ItemDaBarra(
-      rotulo: [
-        constelacao.nome,
-        _contagem(constelacao),
-        if (aviso != null) aviso.toLowerCase(),
-      ].join(', '),
-      selecionado: constelacao.id == escolhida?.id,
-      aoToque: () => aoEscolher(constelacao.id),
-      balao: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(constelacao.nome, style: Tipos.corpo, maxLines: 1, overflow: TextOverflow.ellipsis),
-          Text(_contagem(constelacao), style: Tipos.apoio),
-          if (aviso != null) Text(aviso, style: Tipos.apoio),
-        ],
-      ),
-      child: Text(inicialDoNome(constelacao.nome), style: Tipos.corpo),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      Expanded(
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: lista.isEmpty
-              ? null
-              : BarraLateral(
-                  selecionado: lista.indexWhere((item) => item.id == escolhida?.id),
-                  filhos: [for (final constelacao in lista) _item(constelacao)],
-                ),
-        ),
-      ),
-      const SizedBox(height: Espacos.rodapeDoDialogo),
-      BarraLateral(
-        filhos: [
-          ItemDaBarra(
-            rotulo: 'Conectado como ${usuario.nomeDeExibicao}',
-            balao: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(usuario.nomeDeExibicao, style: Tipos.corpo, maxLines: 1, overflow: TextOverflow.ellipsis),
-                const Text('Conectado', style: Tipos.apoio),
-              ],
-            ),
-            child: Text(inicialDoNome(usuario.nomeDeExibicao), style: Tipos.corpo),
-          ),
-          ItemDaBarra(
-            rotulo: 'Sair',
-            aoToque: sair,
-            child: Text('Sair', style: Tipos.apoio.copyWith(color: Cores.danger)),
-          ),
-        ],
-      ),
-    ],
-  );
-}
-
-class _ColunaDeCanais extends StatelessWidget {
-  const _ColunaDeCanais({required this.grupos, required this.aberto, required this.aoAbrir});
-
-  final List<GrupoDeCanais> grupos;
-  final String? aberto;
-  final ValueChanged<Canal> aoAbrir;
-
-  @override
-  Widget build(BuildContext context) => _Coluna(
-    titulo: 'Canais',
-    filhos: [
-      if (grupos.isEmpty) const Text('Esta constelação ainda não tem canais.', style: Tipos.apoio),
-      for (final (posicao, grupo) in grupos.indexed) ...[
-        if (posicao > 0) const SizedBox(height: Espacos.respiroDoDialogo),
-        if (grupo.categoria case final categoria?) ...[
-          Text(categoria, style: Tipos.apoio),
-          const SizedBox(height: Espacos.respiroDoMenu),
-        ],
-        for (final (indice, canal) in grupo.canais.indexed) ...[
-          if (indice > 0) const SizedBox(height: Espacos.rodapeDoDialogo),
-          _ItemDeCanal(canal, selecionado: canal.id == aberto, aoAbrir: () => aoAbrir(canal)),
-        ],
-      ],
-    ],
-  );
-}
-
-class _ItemDeCanal extends StatelessWidget {
-  const _ItemDeCanal(this.canal, {required this.selecionado, required this.aoAbrir});
-
-  final Canal canal;
-  final bool selecionado;
-  final VoidCallback aoAbrir;
-
-  @override
-  Widget build(BuildContext context) => ItemDeLista(
-    aoToque: canal.voz ? null : aoAbrir,
-    selecionado: selecionado,
-    child: Semantics(
-      label: '${canal.voz ? 'Canal de voz' : 'Canal de texto'} ${canal.nome}',
-      excludeSemantics: true,
-      child: Text(
-        canal.voz ? 'voz · ${canal.nome}' : '# ${canal.nome}',
-        style: Tipos.corpo,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-    ),
-  );
-}
-
-class _ColunaDeMembros extends StatefulWidget {
-  const _ColunaDeMembros({
-    super.key,
-    required this.carregar,
-    required this.carregarPerfil,
-    required this.presencas,
-    required this.aplicarPresenca,
-  });
-
-  final Future<List<GrupoDeMembros>> Function() carregar;
-  final Future<PerfilDaPessoa> Function(String pessoa) carregarPerfil;
-  final Stream<PresencaAoVivo> presencas;
-  final AplicarPresenca aplicarPresenca;
-
-  @override
-  State<_ColunaDeMembros> createState() => _ColunaDeMembrosState();
-}
-
-class _ColunaDeMembrosState extends State<_ColunaDeMembros> {
-  List<GrupoDeMembros>? _grupos;
-  Object? _erro;
-  var _leitura = 0;
-  var _lendo = false;
-  final _chegadas = <PresencaAoVivo>[];
-  late final StreamSubscription<PresencaAoVivo> _assinatura;
-  Membro? _aberto;
-  String? _voltouDe;
-
-  @override
-  void initState() {
-    super.initState();
-    _assinatura = widget.presencas.listen(_aoAviso);
-    _ler();
-  }
-
-  @override
-  void dispose() {
-    unawaited(_assinatura.cancel());
-    super.dispose();
-  }
-
-  void _abrir(Membro membro) {
-    setState(() => _aberto = membro);
-  }
-
-  void _fechar() {
-    setState(() {
-      _voltouDe = _aberto?.id;
-      _aberto = null;
-    });
-  }
-
-  KeyEventResult _aoTeclar(FocusNode no, KeyEvent evento) {
-    if (evento is! KeyDownEvent || evento.logicalKey != LogicalKeyboardKey.escape) return KeyEventResult.ignored;
-    _fechar();
-    return KeyEventResult.handled;
-  }
-
-  List<GrupoDeMembros> _aplicar(List<GrupoDeMembros> grupos, PresencaAoVivo aviso) =>
-      widget.aplicarPresenca(grupos: grupos, pessoa: aviso.pessoa, online: aviso.online);
-
-  void _ler() {
-    final leitura = ++_leitura;
-    _lendo = true;
-    _erro = null;
-    _chegadas.clear();
-    unawaited(
-      widget.carregar().then(
-        (grupos) {
-          if (!mounted || leitura != _leitura) return;
-          setState(() {
-            _grupos = _chegadas.fold<List<GrupoDeMembros>>(grupos, _aplicar);
-            _lendo = false;
-          });
-        },
-        onError: (Object erro) {
-          if (!mounted || leitura != _leitura) return;
-          setState(() {
-            _erro = _grupos == null ? erro : null;
-            _lendo = false;
-          });
-        },
-      ),
-    );
-  }
-
-  void _aoAviso(PresencaAoVivo aviso) {
-    switch (aviso.tipo) {
-      case TipoDePresenca.reconectou:
-        setState(_ler);
-      case TipoDePresenca.mudou:
-        if (_lendo) _chegadas.add(aviso);
-        final grupos = _grupos;
-        if (grupos != null) setState(() => _grupos = _aplicar(grupos, aviso));
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_erro case final erro?) {
-      return Falha(erro: erro, tentarDeNovo: () => setState(_ler));
-    }
-    final grupos = _grupos;
-    if (grupos == null) return const Text('Carregando membros…', style: Tipos.apoio);
-    if (_aberto case final aberto?) {
-      return Focus(
-        canRequestFocus: false,
-        onKeyEvent: _aoTeclar,
-        child: _Coluna(
-          titulo: 'Membros',
-          aoVoltar: _fechar,
-          filhos: [
-            PerfilDoMembro(membro: aberto, carregar: () => widget.carregarPerfil(aberto.id)),
-          ],
-        ),
-      );
-    }
-    return _Coluna(
-      titulo: 'Membros',
-      filhos: [
-        for (final (posicao, grupo) in grupos.indexed) ...[
-          if (posicao > 0) const SizedBox(height: Espacos.respiroDoDialogo),
-          if (grupos.length > 1) ...[
-            Text('${grupo.titulo} · ${grupo.membros.length}', style: Tipos.apoio),
-            const SizedBox(height: Espacos.respiroDoMenu),
-          ],
-          for (final (indice, membro) in grupo.membros.indexed) ...[
-            if (indice > 0) const SizedBox(height: Espacos.rodapeDoDialogo),
-            _LinhaDeMembro(membro, aoAbrir: () => _abrir(membro), autofoco: membro.id == _voltouDe),
-          ],
-        ],
-      ],
-    );
-  }
-}
-
-class _LinhaDeMembro extends StatelessWidget {
-  const _LinhaDeMembro(this.membro, {required this.aoAbrir, required this.autofoco});
-
-  final Membro membro;
-  final VoidCallback aoAbrir;
-  final bool autofoco;
-
-  @override
-  Widget build(BuildContext context) => ItemDeLista(
-    compacto: true,
-    autofoco: autofoco,
-    aoToque: aoAbrir,
-    child: Semantics(
-      label: '${membro.nome}, ${membro.online ? 'online' : 'offline'}',
-      excludeSemantics: true,
-      child: Row(
-        children: [
-          Opacity(
-            opacity: membro.online ? 1 : Medidas.opacidadeDoOffline,
-            child: AvatarDeInicial(nome: membro.nome),
-          ),
-          const SizedBox(width: Espacos.rodapeDoDialogo),
-          Expanded(
-            child: Text(
-              membro.nome,
-              style: membro.online ? Tipos.corpo : Tipos.corpo.copyWith(color: Cores.text3),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
       ),
     ),
   );

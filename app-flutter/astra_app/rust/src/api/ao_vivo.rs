@@ -11,9 +11,8 @@ use tokio::time::{interval_at, sleep, sleep_until, timeout, Instant};
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::{connect_async, MaybeTlsStream, WebSocketStream};
 
-use super::sessao::{
-    acesso_atual, endereco, listar_mensagens, renovar, Mensagem, MensagemRemota, PRESENCA_OFFLINE,
-};
+use super::sessao::{listar_mensagens, Mensagem, MensagemRemota, PRESENCA_OFFLINE};
+use crate::acesso::{acesso_atual, endereco, renovar};
 use crate::frb_generated::StreamSink;
 
 const PONG: &str = "3";
@@ -441,7 +440,8 @@ mod testes {
     use tokio_tungstenite::accept_async;
 
     use super::*;
-    use crate::api::sessao::{sair, testes::esperar_ate, testes::preparar};
+    use crate::acesso::apoio::{esperar_ate, preparar};
+    use crate::api::sessao::sair;
     use crate::servidor_falso::{Recebido, Resposta};
 
     type Servidor = WebSocketStream<TcpStream>;

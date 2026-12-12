@@ -1,3 +1,4 @@
+mod acesso;
 mod aparelho;
 pub mod api;
 mod cofre;

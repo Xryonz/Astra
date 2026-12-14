@@ -62,6 +62,54 @@ void main() {
     semantica.dispose();
   });
 
+  group('num cartão com lista rolável, ao lado de um texto', () {
+    Future<void> montar(WidgetTester tester, Widget botao) => tester.pumpWidget(
+      app(
+        Cartao(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              Column(children: [const Text('aviso'), botao]),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    void conferir(WidgetTester tester, Finder botao, String rotulo) {
+      final texto = tester.getSemantics(find.text('aviso'));
+      expect(texto.label, 'aviso');
+      expect(texto.flagsCollection.isButton, isFalse);
+      final no = tester.getSemantics(botao);
+      expect(no.label, rotulo);
+      expect(no.flagsCollection.isButton, isTrue);
+    }
+
+    testWidgets('o botão é um nó próprio', (tester) async {
+      final semantica = tester.ensureSemantics();
+      await montar(tester, Botao(texto: 'Enviar', aoToque: () {}));
+
+      conferir(tester, find.byType(Botao), 'Enviar');
+      semantica.dispose();
+    });
+
+    testWidgets('o botão de ícone é um nó próprio', (tester) async {
+      final semantica = tester.ensureSemantics();
+      await montar(tester, BotaoIcone(rotulo: 'Silenciar microfone', icone: const SizedBox(), aoToque: () {}));
+
+      conferir(tester, find.byType(BotaoIcone), 'Silenciar microfone');
+      semantica.dispose();
+    });
+
+    testWidgets('o botão de voltar é um nó próprio', (tester) async {
+      final semantica = tester.ensureSemantics();
+      await montar(tester, BotaoDeVoltar(destino: 'Membros', rotulo: 'Voltar para Membros', aoToque: () {}));
+
+      conferir(tester, find.byType(BotaoDeVoltar), 'Voltar para Membros');
+      semantica.dispose();
+    });
+  });
+
   testWidgets('o botão desligado é marcado como desligado para o leitor de tela', (tester) async {
     final semantica = tester.ensureSemantics();
     await tester.pumpWidget(app(const Botao(texto: 'Enviar', aoToque: null)));

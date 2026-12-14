@@ -180,10 +180,7 @@ class _BotaoDeSussurrarState extends State<_BotaoDeSussurrar> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Semantics(
-        container: true,
-        child: Botao(texto: Textos.of(context).perfilSussurrar, aoToque: _abrindo ? null : _abrir),
-      ),
+      Botao(texto: Textos.of(context).perfilSussurrar, aoToque: _abrindo ? null : _abrir),
       if (_erro case final erro?) ...[
         const SizedBox(height: Espacos.rodapeDoDialogo),
         Semantics(

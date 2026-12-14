@@ -43,6 +43,7 @@ class _AlvoState extends State<_Alvo> {
   Widget build(BuildContext context) {
     final ativo = widget.aoToque != null;
     return Semantics(
+      container: true,
       button: true,
       enabled: ativo,
       focusable: ativo,

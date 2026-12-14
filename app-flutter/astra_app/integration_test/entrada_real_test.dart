@@ -12,7 +12,7 @@ import 'package:astra_app/src/rust/api/sussurros.dart';
 import 'package:astra_app/src/rust/frb_generated.dart';
 import 'package:astra_app/tela_de_entrada.dart';
 import 'package:astra_ui/astra_ui.dart'
-    show Botao, Cartao, CartaoDeMensagem, Cores, ItemDaBarra, Medidas, MiniCartaoDeReferencia;
+    show Botao, Cartao, CartaoDeMensagem, Cores, ItemDaBarra, ItemDeLista, Medidas, MiniCartaoDeReferencia;
 import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -125,14 +125,16 @@ Future<Object?> pedirJson(String metodo, String url, {String? token, Object? cor
   }
 }
 
-Future<String> acessoDaOutra(String servidor) async {
+Future<String> acessoDe(String email, String servidor) async {
   final entrada = await pedirJson(
     'POST',
     '$servidor/api/auth/login',
-    corpo: {'email': 'outra@exemplo.com', 'password': 'Senha1234'},
+    corpo: {'email': email, 'password': 'Senha1234'},
   ) as Map<String, dynamic>;
   return (entrada['data'] as Map<String, dynamic>)['accessToken'] as String;
 }
+
+Future<String> acessoDaOutra(String servidor) => acessoDe('outra@exemplo.com', servidor);
 
 Future<Object?> comoOutra(String metodo, {String? mensagem, Object? corpo}) async {
   final servidor = Platform.environment['ASTRA_API']!;
@@ -147,9 +149,9 @@ Future<Object?> comoOutra(String metodo, {String? mensagem, Object? corpo}) asyn
   return pedirJson(metodo, '$servidor/api/channels/$geral/messages$fim', token: acesso, corpo: corpo);
 }
 
-Future<Object?> noSussurroComoOutra(String metodo, {String? mensagem, Object? corpo}) async {
+Future<Object?> noSussurroDe(String email, String metodo, {String? mensagem, Object? corpo}) async {
   final servidor = Platform.environment['ASTRA_API']!;
-  final acesso = await acessoDaOutra(servidor);
+  final acesso = await acessoDe(email, servidor);
   final conversas = (await pedirJson('GET', '$servidor/api/dm', token: acesso) as Map<String, dynamic>)['data'];
   final comPessoa = [
     for (final conversa in conversas as List<dynamic>)
@@ -158,6 +160,13 @@ Future<Object?> noSussurroComoOutra(String metodo, {String? mensagem, Object? co
   ].first;
   final fim = mensagem == null ? '' : '/$mensagem';
   return pedirJson(metodo, '$servidor/api/dm/$comPessoa/messages$fim', token: acesso, corpo: corpo);
+}
+
+Future<Object?> noSussurroComoOutra(String metodo, {String? mensagem, Object? corpo}) =>
+    noSussurroDe('outra@exemplo.com', metodo, mensagem: mensagem, corpo: corpo);
+
+Future<void> sussurrarComoTerceira(String texto) async {
+  await noSussurroDe('terceira@exemplo.com', 'POST', corpo: {'content': texto});
 }
 
 Future<String> sussurrarComoOutra(String texto) async {
@@ -1089,6 +1098,23 @@ void main() {
 
     await enviarPelaCaixa(tester, 'pelo cartão');
     expect((await mensagensDoSussurro(tester, 'Outra Pessoa')).last.conteudo, 'pelo cartão');
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('sussurros: a lista sobe ao vivo a conversa que recebe mensagem, sem sair e entrar de novo', (
+    tester,
+  ) async {
+    Finder noTopo(String nome) => find.descendant(of: find.byType(ItemDeLista).first, matching: find.text(nome));
+
+    await abrirSussurros(tester);
+    expect(noTopo('Outra Pessoa'), findsOneWidget);
+    await tester.runAsync(() => Future<void>.delayed(_paraConectarAoVivo));
+
+    await tester.runAsync(() => sussurrarComoTerceira('cheguei por último'));
+    await aguardar(tester, noTopo('Terceira Pessoa'));
+    expect(find.text('Outra Pessoa'), findsOneWidget);
 
     await tester.tap(find.text('Sair'));
     await aguardar(tester, find.text('E-mail'));

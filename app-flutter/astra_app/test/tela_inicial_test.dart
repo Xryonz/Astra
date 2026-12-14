@@ -3259,5 +3259,228 @@ void main() {
 
       expect(leituras, 2);
     });
+
+    group('lista viva', () {
+      const ana = Sussurro(id: 'd3', com: 'Ana');
+
+      List<String> ordem(WidgetTester tester, List<String> nomes) {
+        final topos = {for (final nome in nomes) nome: tester.getTopLeft(find.text(nome).first).dy};
+        return topos.keys.toList()..sort((a, b) => topos[a]!.compareTo(topos[b]!));
+      }
+
+      testWidgets('mensagem numa conversa mais abaixo a leva para o topo, sem reler a lista', (tester) async {
+        var leituras = 0;
+        await abrirSussurros(
+          tester,
+          api(
+            listar: () async {
+              leituras++;
+              return [maria, joao];
+            },
+          ),
+        );
+
+        aoVivo.eventos.add(aviso('d2', fala('m9', 'João', 'subiu')));
+        await tester.pumpAndSettle();
+
+        expect(ordem(tester, ['Maria', 'João']), ['João', 'Maria']);
+        expect(leituras, 1);
+      });
+
+      testWidgets('mensagem na conversa que já é a primeira não muda nada nem relê a lista', (tester) async {
+        var leituras = 0;
+        await abrirSussurros(
+          tester,
+          api(
+            listar: () async {
+              leituras++;
+              return [maria, joao];
+            },
+          ),
+        );
+
+        aoVivo.eventos.add(aviso('d1', fala('m9', 'Maria', 'de novo')));
+        await tester.pumpAndSettle();
+
+        expect(ordem(tester, ['Maria', 'João']), ['Maria', 'João']);
+        expect(leituras, 1);
+      });
+
+      testWidgets('a conversa que subiu mantém a ordem relativa das outras', (tester) async {
+        await abrirSussurros(tester, api(listar: () async => [maria, joao, ana]));
+
+        aoVivo.eventos.add(aviso('d3', fala('m9', 'Ana', 'subiu')));
+        await tester.pumpAndSettle();
+
+        expect(ordem(tester, ['Maria', 'João', 'Ana']), ['Ana', 'Maria', 'João']);
+      });
+
+      testWidgets('conversa nova de outra pessoa faz reler a lista e aparece no topo', (tester) async {
+        var leituras = 0;
+        await abrirSussurros(
+          tester,
+          api(
+            listar: () async {
+              leituras++;
+              return leituras == 1 ? [maria, joao] : [ana, maria, joao];
+            },
+          ),
+        );
+        expect(find.text('Ana'), findsNothing);
+
+        aoVivo.eventos.add(aviso('d3', fala('m9', 'Ana', 'primeira vez')));
+        await tester.pumpAndSettle();
+
+        expect(leituras, 2);
+        expect(ordem(tester, ['Maria', 'João', 'Ana']), ['Ana', 'Maria', 'João']);
+      });
+
+      testWidgets('durante a releitura a lista antiga continua na tela, sem "Carregando"', (tester) async {
+        final segunda = Completer<List<Sussurro>>();
+        var leituras = 0;
+        await abrirSussurros(
+          tester,
+          api(
+            listar: () {
+              leituras++;
+              return leituras == 1 ? Future.value([maria]) : segunda.future;
+            },
+          ),
+        );
+
+        aoVivo.eventos.add(aviso('d3', fala('m9', 'Ana', 'primeira vez')));
+        await tester.pump();
+
+        expect(find.text('Maria'), findsOneWidget);
+        expect(find.text('Carregando sussurros…'), findsNothing);
+
+        segunda.complete([ana, maria]);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Ana'), findsOneWidget);
+      });
+
+      testWidgets('se a releitura falhar a lista antiga fica e nenhuma falha aparece', (tester) async {
+        var leituras = 0;
+        await abrirSussurros(
+          tester,
+          api(
+            listar: () {
+              leituras++;
+              return leituras == 1 ? Future.value([maria]) : Future.error(ErroDeAcesso.semConexao);
+            },
+          ),
+        );
+
+        aoVivo.eventos.add(aviso('d3', fala('m9', 'Ana', 'primeira vez')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Maria'), findsOneWidget);
+        expect(find.byType(Falha), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('lista vazia que recebe a primeira conversa passa a mostrá-la', (tester) async {
+        var leituras = 0;
+        await abrirSussurros(
+          tester,
+          api(
+            listar: () async {
+              leituras++;
+              return leituras == 1 ? [] : [ana];
+            },
+          ),
+        );
+        expect(find.text('Você ainda não tem sussurros.'), findsOneWidget);
+
+        aoVivo.eventos.add(aviso('d3', fala('m9', 'Ana', 'oi')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Você ainda não tem sussurros.'), findsNothing);
+        expect(find.text('Ana'), findsOneWidget);
+      });
+
+      testWidgets('aviso que chega durante a primeira leitura faz ler de novo e vale a leitura mais nova', (
+        tester,
+      ) async {
+        final primeira = Completer<List<Sussurro>>();
+        var leituras = 0;
+        await tester.pumpWidget(
+          tela(
+            listar: () async => [orbita, sala],
+            sussurros: api(
+              listar: () {
+                leituras++;
+                return leituras == 1 ? primeira.future : Future.value([ana, maria]);
+              },
+            ),
+            aoVivo: aoVivo.ao,
+          ),
+        );
+        await tester.pump();
+        await tester.tap(tileDeSussurros);
+        await tester.pump();
+
+        aoVivo.eventos.add(aviso('d3', fala('m9', 'Ana', 'oi')));
+        await tester.pump();
+        await tester.pump();
+        primeira.complete([maria]);
+        await tester.pumpAndSettle();
+
+        expect(leituras, 2);
+        expect(ordem(tester, ['Maria', 'Ana']), ['Ana', 'Maria']);
+      });
+
+      testWidgets('aviso de mensagem apagada não reordena nem relê', (tester) async {
+        var leituras = 0;
+        await abrirSussurros(
+          tester,
+          api(
+            listar: () async {
+              leituras++;
+              return [maria, joao];
+            },
+          ),
+        );
+
+        aoVivo.eventos.add(aviso('d2', fala('m9', 'João', ''), tipo: TipoDeAviso.apagada));
+        await tester.pumpAndSettle();
+
+        expect(ordem(tester, ['Maria', 'João']), ['Maria', 'João']);
+        expect(leituras, 1);
+      });
+
+      testWidgets('a conversa aberta continua aberta e selecionada quando outra sobe', (tester) async {
+        await abrirSussurros(tester, api());
+        await abrirConversa(tester, 'Maria');
+
+        aoVivo.eventos.add(aviso('d2', fala('m9', 'João', 'subiu')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Escreva para Maria…'), findsOneWidget);
+        final linhas = tester.widgetList<ItemDeLista>(find.byType(ItemDeLista)).toList();
+        expect(linhas.map((linha) => linha.selecionado), [false, true]);
+      });
+
+      testWidgets('depois de sair dos sussurros os avisos deixam de mexer na lista', (tester) async {
+        var leituras = 0;
+        await abrirSussurros(
+          tester,
+          api(
+            listar: () async {
+              leituras++;
+              return [maria];
+            },
+          ),
+        );
+        await tester.tap(tiles.at(0));
+        await tester.pumpAndSettle();
+
+        aoVivo.eventos.add(aviso('d3', fala('m9', 'Ana', 'oi')));
+        await tester.pumpAndSettle();
+
+        expect(leituras, 1);
+      });
+    });
   });
 }

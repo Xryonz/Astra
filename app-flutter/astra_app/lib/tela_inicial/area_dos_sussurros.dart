@@ -6,7 +6,7 @@ import 'package:astra_app/api_de_sussurros.dart';
 import 'package:astra_app/conversa.dart';
 import 'package:astra_app/falha.dart';
 import 'package:astra_app/l10n/textos.dart';
-import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo;
+import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, TipoDeAviso;
 import 'package:astra_app/src/rust/api/mensagens.dart' show PaginaDeMensagens;
 import 'package:astra_app/src/rust/api/sussurros.dart' show Sussurro;
 import 'package:astra_app/tela_inicial/coluna.dart';
@@ -36,26 +36,62 @@ class AreaDosSussurros extends StatefulWidget {
 }
 
 class _AreaDosSussurrosState extends State<AreaDosSussurros> {
-  late Future<List<Sussurro>> _lista = widget.api.listar();
+  List<Sussurro>? _conversas;
+  Object? _erro;
+  var _leitura = 0;
+  late final StreamSubscription<MensagemAoVivo> _assinatura;
   Sussurro? _aberto;
   Future<PaginaDeMensagens>? _mensagens;
 
   @override
   void initState() {
     super.initState();
+    _assinatura = widget.novas.listen(_aoAviso);
     if (widget.inicial case final inicial?) _selecionar(inicial);
+    unawaited(_ler());
   }
 
   @override
   void dispose() {
+    unawaited(_assinatura.cancel());
     widget.aoVivo.acompanharSussurro();
     super.dispose();
   }
 
+  Future<void> _ler() async {
+    final leitura = ++_leitura;
+    try {
+      final lista = await widget.api.listar();
+      if (!mounted || leitura != _leitura) return;
+      setState(() {
+        _conversas = lista;
+        _erro = null;
+      });
+    } catch (erro) {
+      if (!mounted || leitura != _leitura || _conversas != null) return;
+      setState(() => _erro = erro);
+    }
+  }
+
   void _recarregarLista() {
     setState(() {
-      _lista = widget.api.listar()..ignore();
+      _conversas = null;
+      _erro = null;
     });
+    unawaited(_ler());
+  }
+
+  void _aoAviso(MensagemAoVivo aviso) {
+    if (aviso.tipo != TipoDeAviso.nova) return;
+    final conversas = _conversas ?? const <Sussurro>[];
+    final posicao = conversas.indexWhere((sussurro) => sussurro.id == aviso.canal);
+    if (posicao < 0) {
+      unawaited(_ler());
+    } else if (posicao > 0) {
+      setState(() {
+        _conversas = [conversas[posicao], ...conversas.take(posicao), ...conversas.skip(posicao + 1)];
+      });
+    }
   }
 
   void _selecionar(Sussurro sussurro) {
@@ -75,15 +111,11 @@ class _AreaDosSussurrosState extends State<AreaDosSussurros> {
     });
   }
 
-  Widget _coluna(AsyncSnapshot<List<Sussurro>> resultado) {
+  Widget _coluna() {
     final textos = Textos.of(context);
-    if (resultado.connectionState != ConnectionState.done) {
-      return Text(textos.sussurrosCarregando, style: Tipos.apoio);
-    }
-    if (resultado.error case final erro?) {
-      return Falha(erro: erro, tentarDeNovo: _recarregarLista);
-    }
-    final lista = resultado.requireData;
+    if (_erro case final erro?) return Falha(erro: erro, tentarDeNovo: _recarregarLista);
+    final lista = _conversas;
+    if (lista == null) return Text(textos.sussurrosCarregando, style: Tipos.apoio);
     if (lista.isEmpty) return Text(textos.sussurrosVazio, style: Tipos.apoio);
     return Coluna(
       titulo: textos.sussurrosTitulo,
@@ -128,13 +160,7 @@ class _AreaDosSussurrosState extends State<AreaDosSussurros> {
         children: [
           SizedBox(
             width: min(larguraDaColunaLateral, espaco),
-            child: Align(
-              alignment: Alignment.topLeft,
-              child: FutureBuilder<List<Sussurro>>(
-                future: _lista,
-                builder: (context, resultado) => _coluna(resultado),
-              ),
-            ),
+            child: Align(alignment: Alignment.topLeft, child: _coluna()),
           ),
           if (conversa != null) ...[
             const SizedBox(width: Espacos.respiroDoDialogo),

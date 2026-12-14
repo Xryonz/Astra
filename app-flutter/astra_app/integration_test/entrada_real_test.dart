@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:astra_app/aplicativo.dart';
 import 'package:astra_app/conversa.dart' show ColunaDaConversa;
 import 'package:astra_app/l10n/textos.dart' show lookupTextos;
+import 'package:astra_app/src/rust/api/anexos.dart' show AnexoDoOriginal;
 import 'package:astra_app/src/rust/api/constelacoes.dart';
 import 'package:astra_app/src/rust/api/membros.dart';
 import 'package:astra_app/src/rust/api/mensagens.dart';
@@ -314,6 +315,16 @@ List<String> textosDosMiniCartoes(WidgetTester tester) => [
   ))
     linha.text.toPlainText(),
 ];
+
+String miniCartaoDa(WidgetTester tester, String texto) => tester
+    .widget<RichText>(
+      find.descendant(
+        of: find.descendant(of: cartaoDaMensagem(texto), matching: find.byType(MiniCartaoDeReferencia)),
+        matching: find.byType(RichText),
+      ),
+    )
+    .text
+    .toPlainText();
 
 Finder cartaoDaMensagem(String texto) => find.ancestor(of: find.text(texto), matching: find.byType(CartaoDeMensagem));
 
@@ -1238,6 +1249,60 @@ void main() {
     expect(historico.last.anexos.map((anexo) => anexo.url), [
       arquivoDoServidor('e2e.png'),
     ]);
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets(
+    'anexos: responder a uma mensagem só com imagem diz Imagem, e depois de apagada volta a dizer Mensagem apagada',
+    (
+      tester,
+    ) async {
+      await tester.pumpWidget(const Aplicativo());
+      await aguardar(tester, find.text('E-mail'));
+      await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
+      await aguardar(tester, find.text('# geral'));
+      await tester.tap(find.text('# geral'));
+      await aguardar(tester, find.text('Escreva em #geral…'));
+      await tester.runAsync(() => Future<void>.delayed(_paraConectarAoVivo));
+
+      final original = (await tester.runAsync(() => falarComoOutra('', anexos: [imagemDoServidor()])))!;
+      await tester.runAsync(() => comoOutra('POST', corpo: {'content': 'que foto bonita', 'replyToId': original}));
+      await aguardar(tester, find.text('que foto bonita'));
+      expect(miniCartaoDa(tester, 'que foto bonita'), 'Outra Pessoa  Imagem');
+
+      await tester.tap(find.text('# papo'));
+      await aguardarAusente(tester, find.text('que foto bonita'));
+      await tester.tap(find.text('# geral'));
+      await aguardar(tester, find.text('que foto bonita'));
+      expect(miniCartaoDa(tester, 'que foto bonita'), 'Outra Pessoa  Imagem');
+
+      await tester.runAsync(() => apagarComoOutra(original));
+      await tester.tap(find.text('# papo'));
+      await aguardarAusente(tester, find.text('que foto bonita'));
+      await tester.tap(find.text('# geral'));
+      await aguardar(tester, find.text('que foto bonita'));
+      expect(miniCartaoDa(tester, 'que foto bonita'), 'Outra Pessoa  Mensagem apagada');
+
+      await tester.tap(find.text('Sair'));
+      await aguardar(tester, find.text('E-mail'));
+    },
+  );
+
+  testWidgets('anexos: responder a um GIF de sussurro diz GIF ao vivo e no histórico', (tester) async {
+    await abrirSussurros(tester);
+    await tester.tap(find.text('Outra Pessoa'));
+    await aguardar(tester, find.text('oi, você aí?'));
+    await tester.runAsync(() => Future<void>.delayed(_paraConectarAoVivo));
+
+    final original = (await tester.runAsync(() => sussurrarComoOutra('', anexos: [gifDoServidor()])))!;
+    await tester.runAsync(() => noSussurroComoOutra('POST', corpo: {'content': 'esse gif', 'replyToId': original}));
+    await aguardar(tester, find.text('esse gif'));
+    expect(miniCartaoDa(tester, 'esse gif'), 'Outra Pessoa  GIF');
+
+    final historico = await mensagensDoSussurro(tester, 'Outra Pessoa');
+    expect(historico.last.respondeA?.anexoDoOriginal, AnexoDoOriginal.gif);
 
     await tester.tap(find.text('Sair'));
     await aguardar(tester, find.text('E-mail'));

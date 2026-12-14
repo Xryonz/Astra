@@ -13,6 +13,23 @@ pub struct Anexo {
     pub figurinha: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum AnexoDoOriginal {
+    Imagem,
+    Gif,
+    Arquivo,
+}
+
+impl AnexoDoOriginal {
+    pub(crate) fn do_servidor(nome: &str) -> Self {
+        match nome {
+            "image" => Self::Imagem,
+            "gif" => Self::Gif,
+            _ => Self::Arquivo,
+        }
+    }
+}
+
 pub(crate) fn anexos_de(brutos: &Value, base: &str) -> Vec<Anexo> {
     brutos
         .as_array()

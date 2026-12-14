@@ -500,6 +500,7 @@ mod testes {
 
     use super::*;
     use crate::acesso::apoio::{esperar_ate, preparar};
+    use crate::api::anexos::AnexoDoOriginal;
     use crate::api::mensagens::Referencia;
     use crate::api::sessao::sair;
     use crate::servidor_falso::{Recebido, Resposta};
@@ -541,7 +542,7 @@ mod testes {
         "createdAt":"2026-12-06T10:01:00.000Z","edited":false,"reactions":[],"mentions":[],"clientNonce":null,
         "author":{"id":"u2","username":"outra","displayName":"Outra Pessoa","avatarUrl":null},
         "replyTo":{"id":"m1","content":"bom dia","authorId":"u1","authorName":"Pessoa de Teste",
-                   "authorAvatar":null,"authorFont":null}}]"#;
+                   "authorAvatar":null,"authorFont":null,"anexoDoOriginal":"image"}}]"#;
     const PAGINA: &str = r#"{"data":{"items":[
         {"id":"m1","content":"bom dia","createdAt":"2026-12-06T09:00:00.000Z",
          "author":{"id":"u1","username":"pessoa","displayName":"Pessoa de Teste","avatarUrl":null}},
@@ -971,6 +972,7 @@ mod testes {
                 id: "m1".into(),
                 autor: "Pessoa de Teste".into(),
                 resumo: "bom dia".into(),
+                anexo_do_original: Some(AnexoDoOriginal::Imagem),
             })
         );
     }

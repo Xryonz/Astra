@@ -143,6 +143,9 @@
     }
   },
   "conversaOriginalApagado": "Mensagem apagada",
+  "conversaOriginalImagem": "Imagem",
+  "conversaOriginalGif": "GIF",
+  "conversaOriginalArquivo": "Arquivo",
   "conversaIrParaOriginal": "Ir para a mensagem original",
   "conversaCancelar": "Cancelar",
   "conversaEditada": "editada",

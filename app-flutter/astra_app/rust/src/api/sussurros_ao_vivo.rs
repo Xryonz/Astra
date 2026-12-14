@@ -50,6 +50,7 @@ mod testes {
     use serde_json::json;
 
     use super::*;
+    use crate::api::anexos::AnexoDoOriginal;
     use crate::api::mensagens::Referencia;
 
     fn mensagem_de_dm() -> Value {
@@ -60,7 +61,7 @@ mod testes {
             "createdAt": "2026-12-14T09:00:00.000Z",
             "attachments": [],
             "author": { "id": "u2", "username": "outra", "displayName": "Outra Pessoa", "avatarUrl": null },
-            "replyTo": { "id": "m0", "content": "bom dia", "authorId": "u", "authorName": "Pessoa" },
+            "replyTo": { "id": "m0", "content": "bom dia", "authorId": "u", "authorName": "Pessoa", "anexoDoOriginal": "gif" },
         })
     }
 
@@ -80,6 +81,7 @@ mod testes {
                     id: "m0".into(),
                     autor: "Pessoa".into(),
                     resumo: "bom dia".into(),
+                    anexo_do_original: Some(AnexoDoOriginal::Gif),
                 }),
                 anexos: vec![],
             },

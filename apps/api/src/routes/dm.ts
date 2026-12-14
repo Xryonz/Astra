@@ -20,6 +20,7 @@ import { responderNoSussurro } from '../lib/botSussurro'
 import { entregarSussurro } from '../lib/realtime'
 import { semAnexosPerdidos } from '../lib/anexosPerdidos'
 import { encodeCursor, parseCursor } from '../lib/cursorDeMensagens'
+import { anexoDoOriginal, type AnexoDoOriginal } from '../lib/anexoDoOriginal'
 
 const SendDMSchema = z
   .object({
@@ -219,6 +220,7 @@ export function createDMRouter(io: SocketServer) {
           authorName: string
           authorAvatar: string | null
           authorFont: string | null
+          anexoDoOriginal?: AnexoDoOriginal
         }
       >()
       if (replyIds.length > 0) {
@@ -226,6 +228,7 @@ export function createDMRouter(io: SocketServer) {
           .select({
             id: directMessages.id,
             content: directMessages.content,
+            attachments: directMessages.attachments,
             apagadaEm: directMessages.deletedAt,
             author: {
               id: users.id,
@@ -247,6 +250,9 @@ export function createDMRouter(io: SocketServer) {
               authorName: r.author.displayName,
               authorAvatar: r.author.avatarUrl,
               authorFont: r.author.displayFont,
+              anexoDoOriginal: r.apagadaEm
+                ? undefined
+                : anexoDoOriginal(semAnexosPerdidos(safeJson<unknown[]>(r.attachments, []))),
             },
           ]),
         )
@@ -379,12 +385,14 @@ export function createDMRouter(io: SocketServer) {
         authorName: string
         authorAvatar: string | null
         authorFont: string | null
+        anexoDoOriginal?: AnexoDoOriginal
       } | null = null
       if (replyToId) {
         const [r] = await db
           .select({
             id: directMessages.id,
             content: directMessages.content,
+            attachments: directMessages.attachments,
             authorId: users.id,
             authorName: users.displayName,
             authorAvatar: users.avatarUrl,
@@ -409,6 +417,7 @@ export function createDMRouter(io: SocketServer) {
             authorName: r.authorName,
             authorAvatar: r.authorAvatar,
             authorFont: r.authorFont,
+            anexoDoOriginal: anexoDoOriginal(safeJson<unknown[]>(r.attachments, [])),
           }
         }
       }

@@ -26,6 +26,7 @@ import { eventoDeMissao } from '../lib/missoes'
 import { autorComoEra, fotoViva, identidadeParaGuardar } from '../lib/autorDaMensagem'
 import { semAnexosPerdidos } from '../lib/anexosPerdidos'
 import { encodeCursor, parseCursor } from '../lib/cursorDeMensagens'
+import { anexoDoOriginal, type AnexoDoOriginal } from '../lib/anexoDoOriginal'
 
 function safeParseAttachments(raw: unknown): any[] {
   if (!raw || typeof raw !== 'string') return []
@@ -170,6 +171,7 @@ export function createMessagesRouter(io: SocketServer) {
           },
           parentId: parent.id,
           parentContent: parent.content,
+          parentAttachments: parent.attachments,
           parentAuthorId: parentAuthor.id,
           parentAuthorName: parentAuthor.displayName,
           parentAuthorAvatar: parentAuthor.avatarUrl,
@@ -207,10 +209,14 @@ export function createMessagesRouter(io: SocketServer) {
               authorName: r.parentNomeGuardado ?? r.parentAuthorName ?? 'Usuário',
               authorAvatar: fotoViva(r.parentFotoGuardada) ?? r.parentAuthorAvatar ?? null,
               authorFont: r.parentAuthorFont ?? null,
+              anexoDoOriginal: r.parentApagadaEm
+                ? undefined
+                : anexoDoOriginal(safeParseAttachments(r.parentAttachments)),
             }
           : null,
         parentId: undefined,
         parentContent: undefined,
+        parentAttachments: undefined,
         parentAuthorId: undefined,
         parentAuthorName: undefined,
         parentAuthorAvatar: undefined,
@@ -251,12 +257,14 @@ export function createMessagesRouter(io: SocketServer) {
         authorName: string
         authorAvatar: string | null
         authorFont: string | null
+        anexoDoOriginal?: AnexoDoOriginal
       } | null = null
       if (replyToId) {
         const [parent] = await db
           .select({
             id: messages.id,
             content: messages.content,
+            attachments: messages.attachments,
             authorId: messages.authorId,
             authorName: users.displayName,
             authorAvatar: users.avatarUrl,
@@ -277,6 +285,7 @@ export function createMessagesRouter(io: SocketServer) {
             authorName: parent.nomeGuardado ?? parent.authorName,
             authorAvatar: fotoViva(parent.fotoGuardada) ?? parent.authorAvatar,
             authorFont: parent.authorFont,
+            anexoDoOriginal: anexoDoOriginal(safeParseAttachments(parent.attachments)),
           }
         }
       }

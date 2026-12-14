@@ -246,6 +246,15 @@ class TextosPt extends Textos {
   String get conversaOriginalApagado => 'Mensagem apagada';
 
   @override
+  String get conversaOriginalImagem => 'Imagem';
+
+  @override
+  String get conversaOriginalGif => 'GIF';
+
+  @override
+  String get conversaOriginalArquivo => 'Arquivo';
+
+  @override
   String get conversaIrParaOriginal => 'Ir para a mensagem original';
 
   @override

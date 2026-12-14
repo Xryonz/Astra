@@ -1069,9 +1069,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  AnexoDoOriginal dco_decode_anexo_do_original(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return AnexoDoOriginal.values[raw as int];
+  }
+
+  @protected
   bool dco_decode_bool(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as bool;
+  }
+
+  @protected
+  AnexoDoOriginal dco_decode_box_autoadd_anexo_do_original(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_anexo_do_original(raw);
   }
 
   @protected
@@ -1267,6 +1279,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  AnexoDoOriginal? dco_decode_opt_box_autoadd_anexo_do_original(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_anexo_do_original(raw);
+  }
+
+  @protected
   Referencia? dco_decode_opt_box_autoadd_referencia(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_referencia(raw);
@@ -1330,11 +1348,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Referencia dco_decode_referencia(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 3) throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    if (arr.length != 4) throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
     return Referencia(
       id: dco_decode_String(arr[0]),
       autor: dco_decode_String(arr[1]),
       resumo: dco_decode_String(arr[2]),
+      anexoDoOriginal: dco_decode_opt_box_autoadd_anexo_do_original(arr[3]),
     );
   }
 
@@ -1455,9 +1474,24 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  AnexoDoOriginal sse_decode_anexo_do_original(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return AnexoDoOriginal.values[inner];
+  }
+
+  @protected
   bool sse_decode_bool(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getUint8() != 0;
+  }
+
+  @protected
+  AnexoDoOriginal sse_decode_box_autoadd_anexo_do_original(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_anexo_do_original(deserializer));
   }
 
   @protected
@@ -1722,6 +1756,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  AnexoDoOriginal? sse_decode_opt_box_autoadd_anexo_do_original(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_anexo_do_original(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   Referencia? sse_decode_opt_box_autoadd_referencia(
     SseDeserializer deserializer,
   ) {
@@ -1812,7 +1859,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_id = sse_decode_String(deserializer);
     var var_autor = sse_decode_String(deserializer);
     var var_resumo = sse_decode_String(deserializer);
-    return Referencia(id: var_id, autor: var_autor, resumo: var_resumo);
+    var var_anexoDoOriginal = sse_decode_opt_box_autoadd_anexo_do_original(
+      deserializer,
+    );
+    return Referencia(
+      id: var_id,
+      autor: var_autor,
+      resumo: var_resumo,
+      anexoDoOriginal: var_anexoDoOriginal,
+    );
   }
 
   @protected
@@ -1948,9 +2003,27 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_anexo_do_original(
+    AnexoDoOriginal self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
   void sse_encode_bool(bool self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putUint8(self ? 1 : 0);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_anexo_do_original(
+    AnexoDoOriginal self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_anexo_do_original(self, serializer);
   }
 
   @protected
@@ -2177,6 +2250,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_anexo_do_original(
+    AnexoDoOriginal? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_anexo_do_original(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_box_autoadd_referencia(
     Referencia? self,
     SseSerializer serializer,
@@ -2257,6 +2343,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.id, serializer);
     sse_encode_String(self.autor, serializer);
     sse_encode_String(self.resumo, serializer);
+    sse_encode_opt_box_autoadd_anexo_do_original(
+      self.anexoDoOriginal,
+      serializer,
+    );
   }
 
   @protected

@@ -454,6 +454,24 @@ abstract class Textos {
   /// **'Mensagem apagada'**
   String get conversaOriginalApagado;
 
+  /// No description provided for @conversaOriginalImagem.
+  ///
+  /// In pt, this message translates to:
+  /// **'Imagem'**
+  String get conversaOriginalImagem;
+
+  /// No description provided for @conversaOriginalGif.
+  ///
+  /// In pt, this message translates to:
+  /// **'GIF'**
+  String get conversaOriginalGif;
+
+  /// No description provided for @conversaOriginalArquivo.
+  ///
+  /// In pt, this message translates to:
+  /// **'Arquivo'**
+  String get conversaOriginalArquivo;
+
   /// No description provided for @conversaIrParaOriginal.
   ///
   /// In pt, this message translates to:

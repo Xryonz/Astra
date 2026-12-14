@@ -4,6 +4,7 @@ import 'package:astra_app/conversa.dart';
 import 'package:astra_app/conversa/erros_da_conversa.dart';
 import 'package:astra_app/conversa/linhas_do_dia.dart';
 import 'package:astra_app/falha.dart' show Falha;
+import 'package:astra_app/src/rust/api/anexos.dart' show AnexoDoOriginal;
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, TipoDeAviso;
 import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, PaginaDeMensagens, Referencia;
 import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso;
@@ -2222,6 +2223,45 @@ void main() {
         await tester.pump();
 
         expect(miniCartao(tester), 'Ana  Mensagem apagada');
+      });
+
+      for (final (tipo, texto) in [
+        (AnexoDoOriginal.imagem, 'Imagem'),
+        (AnexoDoOriginal.gif, 'GIF'),
+        (AnexoDoOriginal.arquivo, 'Arquivo'),
+      ]) {
+        testWidgets('original só com anexo ($tipo) chega com resumo vazio e aparece como $texto', (tester) async {
+          final sem = Referencia(id: '2', autor: 'Ana', resumo: '', anexoDoOriginal: tipo);
+          final resposta = fala('3', 'Eu', 'concordo', hojeAs(9, 2), autorId: 'eu', respondeA: sem);
+          await tester.pumpWidget(conversa(Future.value([resposta])));
+          await tester.pump();
+
+          expect(miniCartao(tester), 'Ana  $texto');
+        });
+      }
+
+      testWidgets('original só com anexo apagado ao vivo volta a aparecer como Mensagem apagada', (tester) async {
+        const sem = Referencia(id: '2', autor: 'Ana', resumo: '', anexoDoOriginal: AnexoDoOriginal.imagem);
+        final resposta = fala('3', 'Eu', 'concordo', hojeAs(9, 2), autorId: 'eu', respondeA: sem);
+        await tester.pumpWidget(conversa(Future.value([resposta]), aoVivo: chegadas.stream));
+        await tester.pump();
+        expect(miniCartao(tester), 'Ana  Imagem');
+
+        chegadas.add(
+          MensagemAoVivo(canal: 'c1', tipo: TipoDeAviso.apagada, mensagem: fala('2', '', '', hojeAs(9, 1))),
+        );
+        await tester.pumpAndSettle();
+
+        expect(miniCartao(tester), 'Ana  Mensagem apagada');
+      });
+
+      testWidgets('original com texto e anexo mostra o texto, não o tipo do anexo', (tester) async {
+        const com = Referencia(id: '2', autor: 'Ana', resumo: 'olha isto', anexoDoOriginal: AnexoDoOriginal.gif);
+        final resposta = fala('3', 'Eu', 'concordo', hojeAs(9, 2), autorId: 'eu', respondeA: com);
+        await tester.pumpWidget(conversa(Future.value([resposta])));
+        await tester.pump();
+
+        expect(miniCartao(tester), 'Ana  olha isto');
       });
 
       testWidgets('original apagado ao vivo troca o resumo da resposta que já está na tela', (tester) async {

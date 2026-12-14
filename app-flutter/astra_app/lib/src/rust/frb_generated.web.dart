@@ -53,7 +53,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Anexo dco_decode_anexo(dynamic raw);
 
   @protected
+  AnexoDoOriginal dco_decode_anexo_do_original(dynamic raw);
+
+  @protected
   bool dco_decode_bool(dynamic raw);
+
+  @protected
+  AnexoDoOriginal dco_decode_box_autoadd_anexo_do_original(dynamic raw);
 
   @protected
   Referencia dco_decode_box_autoadd_referencia(dynamic raw);
@@ -128,6 +134,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String? dco_decode_opt_String(dynamic raw);
 
   @protected
+  AnexoDoOriginal? dco_decode_opt_box_autoadd_anexo_do_original(dynamic raw);
+
+  @protected
   Referencia? dco_decode_opt_box_autoadd_referencia(dynamic raw);
 
   @protected
@@ -194,7 +203,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Anexo sse_decode_anexo(SseDeserializer deserializer);
 
   @protected
+  AnexoDoOriginal sse_decode_anexo_do_original(SseDeserializer deserializer);
+
+  @protected
   bool sse_decode_bool(SseDeserializer deserializer);
+
+  @protected
+  AnexoDoOriginal sse_decode_box_autoadd_anexo_do_original(
+    SseDeserializer deserializer,
+  );
 
   @protected
   Referencia sse_decode_box_autoadd_referencia(SseDeserializer deserializer);
@@ -273,6 +290,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
+  AnexoDoOriginal? sse_decode_opt_box_autoadd_anexo_do_original(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   Referencia? sse_decode_opt_box_autoadd_referencia(
     SseDeserializer deserializer,
   );
@@ -349,7 +371,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_anexo(Anexo self, SseSerializer serializer);
 
   @protected
+  void sse_encode_anexo_do_original(
+    AnexoDoOriginal self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bool(bool self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_anexo_do_original(
+    AnexoDoOriginal self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_referencia(
@@ -446,6 +480,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_anexo_do_original(
+    AnexoDoOriginal? self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_opt_box_autoadd_referencia(

@@ -124,17 +124,19 @@ class Referencia {
   final String id;
   final String autor;
   final String resumo;
+  final AnexoDoOriginal? anexoDoOriginal;
 
   const Referencia({
     required this.id,
     required this.autor,
     required this.resumo,
+    this.anexoDoOriginal,
   });
 
   static Future<Referencia> default_() => RustLib.instance.api.crateApiMensagensReferenciaDefault();
 
   @override
-  int get hashCode => id.hashCode ^ autor.hashCode ^ resumo.hashCode;
+  int get hashCode => id.hashCode ^ autor.hashCode ^ resumo.hashCode ^ anexoDoOriginal.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -143,5 +145,6 @@ class Referencia {
           runtimeType == other.runtimeType &&
           id == other.id &&
           autor == other.autor &&
-          resumo == other.resumo;
+          resumo == other.resumo &&
+          anexoDoOriginal == other.anexoDoOriginal;
 }

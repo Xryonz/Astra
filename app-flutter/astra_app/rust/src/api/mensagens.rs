@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 use crate::acesso::{
     autenticada, endereco, erro_do_status, identificador_valido, ler_dados, pedido,
 };
-use crate::api::anexos::{anexos_de, Anexo};
+use crate::api::anexos::{anexos_de, Anexo, AnexoDoOriginal};
 use crate::api::sessao::{nome_para_exibir, ErroDeAcesso};
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -13,6 +13,7 @@ pub struct Referencia {
     pub id: String,
     pub autor: String,
     pub resumo: String,
+    pub anexo_do_original: Option<AnexoDoOriginal>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -49,6 +50,8 @@ struct ReferenciaRemota {
     #[serde(default)]
     content: String,
     author_name: Option<String>,
+    #[serde(default)]
+    anexo_do_original: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -85,6 +88,10 @@ impl From<ReferenciaRemota> for Referencia {
             id: remota.id,
             autor: nome_para_exibir(remota.author_name, AUTOR_DESCONHECIDO),
             resumo: remota.content,
+            anexo_do_original: remota
+                .anexo_do_original
+                .as_deref()
+                .map(AnexoDoOriginal::do_servidor),
         }
     }
 }
@@ -509,6 +516,7 @@ mod testes {
             id: id.into(),
             autor: autor.into(),
             resumo: resumo.into(),
+            anexo_do_original: None,
         })
     }
 
@@ -581,6 +589,46 @@ mod testes {
                 referencia("m1", "Outra", ""),
                 referencia("m2", "Usuário", "oi"),
                 None
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn referencia_diz_o_tipo_do_anexo_do_original_e_tipo_desconhecido_conta_como_arquivo() {
+        let (_serie, _servidor) = preparar(|_| {
+            Resposta::com(
+                200,
+                r#"{"data":{"items":[
+                    {"id":"m3","content":"a","createdAt":"2026-12-06T09:00:00.000Z",
+                     "author":{"id":"u1","username":"pessoa","displayName":null},
+                     "replyTo":{"id":"m1","content":"","authorName":"Outra","anexoDoOriginal":"image"}},
+                    {"id":"m4","content":"b","createdAt":"2026-12-06T09:01:00.000Z",
+                     "author":{"id":"u1","username":"pessoa","displayName":null},
+                     "replyTo":{"id":"m2","content":"","authorName":"Outra","anexoDoOriginal":"gif"}},
+                    {"id":"m5","content":"c","createdAt":"2026-12-06T09:02:00.000Z",
+                     "author":{"id":"u1","username":"pessoa","displayName":null},
+                     "replyTo":{"id":"m6","content":"","authorName":"Outra","anexoDoOriginal":"file"}},
+                    {"id":"m7","content":"d","createdAt":"2026-12-06T09:03:00.000Z",
+                     "author":{"id":"u1","username":"pessoa","displayName":null},
+                     "replyTo":{"id":"m8","content":"","authorName":"Outra","anexoDoOriginal":"video"}}
+                ],"nextCursor":null,"hasMore":false}}"#,
+            )
+        })
+        .await;
+        let tipos: Vec<_> = listar_mensagens("ch1".into(), None)
+            .await
+            .unwrap()
+            .mensagens
+            .into_iter()
+            .map(|m| m.responde_a.and_then(|r| r.anexo_do_original))
+            .collect();
+        assert_eq!(
+            tipos,
+            vec![
+                Some(AnexoDoOriginal::Imagem),
+                Some(AnexoDoOriginal::Gif),
+                Some(AnexoDoOriginal::Arquivo),
+                Some(AnexoDoOriginal::Arquivo)
             ]
         );
     }

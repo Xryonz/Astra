@@ -86,6 +86,10 @@ abstract final class Medidas {
   static const escalaDaEntradaDoDialogo = escalaDaEntradaDoMenu;
   static const subidaDaMensagemNova = 8.0;
   static const opacidadeDoOffline = 0.4;
+  static const imagemMaximaLargura = 320.0;
+  static const imagemMaximaAltura = 240.0;
+  static const figurinha = 150.0;
+  static const nomeDeArquivoMaximo = 220.0;
 }
 
 abstract final class Duracoes {

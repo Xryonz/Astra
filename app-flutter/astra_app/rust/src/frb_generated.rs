@@ -1082,6 +1082,32 @@ impl SseDecode for String {
     }
 }
 
+impl SseDecode for crate::api::anexos::Anexo {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_url = <String>::sse_decode(deserializer);
+        let mut var_miniatura = <Option<String>>::sse_decode(deserializer);
+        let mut var_tipo = <String>::sse_decode(deserializer);
+        let mut var_nome = <String>::sse_decode(deserializer);
+        let mut var_tamanho = <Option<u32>>::sse_decode(deserializer);
+        let mut var_largura = <Option<u32>>::sse_decode(deserializer);
+        let mut var_altura = <Option<u32>>::sse_decode(deserializer);
+        let mut var_blurhash = <Option<String>>::sse_decode(deserializer);
+        let mut var_figurinha = <bool>::sse_decode(deserializer);
+        return crate::api::anexos::Anexo {
+            url: var_url,
+            miniatura: var_miniatura,
+            tipo: var_tipo,
+            nome: var_nome,
+            tamanho: var_tamanho,
+            largura: var_largura,
+            altura: var_altura,
+            blurhash: var_blurhash,
+            figurinha: var_figurinha,
+        };
+    }
+}
+
 impl SseDecode for bool {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1190,6 +1216,18 @@ impl SseDecode for Vec<String> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<String>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::anexos::Anexo> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::anexos::Anexo>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -1324,6 +1362,7 @@ impl SseDecode for crate::api::mensagens::Mensagem {
         let mut var_editada = <bool>::sse_decode(deserializer);
         let mut var_respondeA =
             <Option<crate::api::mensagens::Referencia>>::sse_decode(deserializer);
+        let mut var_anexos = <Vec<crate::api::anexos::Anexo>>::sse_decode(deserializer);
         return crate::api::mensagens::Mensagem {
             id: var_id,
             autor: var_autor,
@@ -1332,6 +1371,7 @@ impl SseDecode for crate::api::mensagens::Mensagem {
             criada_em: var_criadaEm,
             editada: var_editada,
             responde_a: var_respondeA,
+            anexos: var_anexos,
         };
     }
 }
@@ -1368,6 +1408,17 @@ impl SseDecode for Option<crate::api::mensagens::Referencia> {
             return Some(<crate::api::mensagens::Referencia>::sse_decode(
                 deserializer,
             ));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<u32> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<u32>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -1594,6 +1645,29 @@ fn pde_ffi_dispatcher_sync_impl(
 // Section: rust2dart
 
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::anexos::Anexo {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.url.into_into_dart().into_dart(),
+            self.miniatura.into_into_dart().into_dart(),
+            self.tipo.into_into_dart().into_dart(),
+            self.nome.into_into_dart().into_dart(),
+            self.tamanho.into_into_dart().into_dart(),
+            self.largura.into_into_dart().into_dart(),
+            self.altura.into_into_dart().into_dart(),
+            self.blurhash.into_into_dart().into_dart(),
+            self.figurinha.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::anexos::Anexo {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::anexos::Anexo> for crate::api::anexos::Anexo {
+    fn into_into_dart(self) -> crate::api::anexos::Anexo {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::constelacoes::Canal {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -1760,6 +1834,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::mensagens::Mensagem {
             self.criada_em.into_into_dart().into_dart(),
             self.editada.into_into_dart().into_dart(),
             self.responde_a.into_into_dart().into_dart(),
+            self.anexos.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -2020,6 +2095,21 @@ impl SseEncode for String {
     }
 }
 
+impl SseEncode for crate::api::anexos::Anexo {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.url, serializer);
+        <Option<String>>::sse_encode(self.miniatura, serializer);
+        <String>::sse_encode(self.tipo, serializer);
+        <String>::sse_encode(self.nome, serializer);
+        <Option<u32>>::sse_encode(self.tamanho, serializer);
+        <Option<u32>>::sse_encode(self.largura, serializer);
+        <Option<u32>>::sse_encode(self.altura, serializer);
+        <Option<String>>::sse_encode(self.blurhash, serializer);
+        <bool>::sse_encode(self.figurinha, serializer);
+    }
+}
+
 impl SseEncode for bool {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -2114,6 +2204,16 @@ impl SseEncode for Vec<String> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <String>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::anexos::Anexo> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::anexos::Anexo>::sse_encode(item, serializer);
         }
     }
 }
@@ -2218,6 +2318,7 @@ impl SseEncode for crate::api::mensagens::Mensagem {
         <String>::sse_encode(self.criada_em, serializer);
         <bool>::sse_encode(self.editada, serializer);
         <Option<crate::api::mensagens::Referencia>>::sse_encode(self.responde_a, serializer);
+        <Vec<crate::api::anexos::Anexo>>::sse_encode(self.anexos, serializer);
     }
 }
 
@@ -2246,6 +2347,16 @@ impl SseEncode for Option<crate::api::mensagens::Referencia> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::mensagens::Referencia>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<u32> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <u32>::sse_encode(value, serializer);
         }
     }
 }

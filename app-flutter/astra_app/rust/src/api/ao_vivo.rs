@@ -588,6 +588,7 @@ mod testes {
                 criada_em: "2026-12-06T10:00:00.000Z".into(),
                 editada: false,
                 responde_a: None,
+                anexos: vec![],
             },
         }
     }

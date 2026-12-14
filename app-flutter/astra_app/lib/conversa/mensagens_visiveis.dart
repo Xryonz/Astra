@@ -20,6 +20,7 @@ import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem;
       criadaEm: m.criadaEm,
       editada: true,
       respondeA: m.respondeA,
+      anexos: m.anexos,
     ),
     null => m,
   };

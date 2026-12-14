@@ -3,6 +3,7 @@
 
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
+import 'api/anexos.dart';
 import 'api/ao_vivo.dart';
 import 'api/constelacoes.dart';
 import 'api/membros.dart';
@@ -1050,6 +1051,24 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Anexo dco_decode_anexo(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 9) throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
+    return Anexo(
+      url: dco_decode_String(arr[0]),
+      miniatura: dco_decode_opt_String(arr[1]),
+      tipo: dco_decode_String(arr[2]),
+      nome: dco_decode_String(arr[3]),
+      tamanho: dco_decode_opt_box_autoadd_u_32(arr[4]),
+      largura: dco_decode_opt_box_autoadd_u_32(arr[5]),
+      altura: dco_decode_opt_box_autoadd_u_32(arr[6]),
+      blurhash: dco_decode_opt_String(arr[7]),
+      figurinha: dco_decode_bool(arr[8]),
+    );
+  }
+
+  @protected
   bool dco_decode_bool(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as bool;
@@ -1059,6 +1078,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Referencia dco_decode_box_autoadd_referencia(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_referencia(raw);
+  }
+
+  @protected
+  int dco_decode_box_autoadd_u_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as int;
   }
 
   @protected
@@ -1140,6 +1165,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<Anexo> dco_decode_list_anexo(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_anexo).toList();
+  }
+
+  @protected
   List<Canal> dco_decode_list_canal(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_canal).toList();
@@ -1204,7 +1235,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Mensagem dco_decode_mensagem(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 7) throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    if (arr.length != 8) throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
     return Mensagem(
       id: dco_decode_String(arr[0]),
       autor: dco_decode_String(arr[1]),
@@ -1213,6 +1244,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       criadaEm: dco_decode_String(arr[4]),
       editada: dco_decode_bool(arr[5]),
       respondeA: dco_decode_opt_box_autoadd_referencia(arr[6]),
+      anexos: dco_decode_list_anexo(arr[7]),
     );
   }
 
@@ -1238,6 +1270,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Referencia? dco_decode_opt_box_autoadd_referencia(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_referencia(raw);
+  }
+
+  @protected
+  int? dco_decode_opt_box_autoadd_u_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_u_32(raw);
   }
 
   @protected
@@ -1392,6 +1430,31 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Anexo sse_decode_anexo(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_url = sse_decode_String(deserializer);
+    var var_miniatura = sse_decode_opt_String(deserializer);
+    var var_tipo = sse_decode_String(deserializer);
+    var var_nome = sse_decode_String(deserializer);
+    var var_tamanho = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_largura = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_altura = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_blurhash = sse_decode_opt_String(deserializer);
+    var var_figurinha = sse_decode_bool(deserializer);
+    return Anexo(
+      url: var_url,
+      miniatura: var_miniatura,
+      tipo: var_tipo,
+      nome: var_nome,
+      tamanho: var_tamanho,
+      largura: var_largura,
+      altura: var_altura,
+      blurhash: var_blurhash,
+      figurinha: var_figurinha,
+    );
+  }
+
+  @protected
   bool sse_decode_bool(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getUint8() != 0;
@@ -1401,6 +1464,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Referencia sse_decode_box_autoadd_referencia(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_referencia(deserializer));
+  }
+
+  @protected
+  int sse_decode_box_autoadd_u_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_u_32(deserializer));
   }
 
   @protected
@@ -1479,6 +1548,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <String>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_String(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<Anexo> sse_decode_list_anexo(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <Anexo>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_anexo(deserializer));
     }
     return ans_;
   }
@@ -1603,6 +1684,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_criadaEm = sse_decode_String(deserializer);
     var var_editada = sse_decode_bool(deserializer);
     var var_respondeA = sse_decode_opt_box_autoadd_referencia(deserializer);
+    var var_anexos = sse_decode_list_anexo(deserializer);
     return Mensagem(
       id: var_id,
       autor: var_autor,
@@ -1611,6 +1693,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       criadaEm: var_criadaEm,
       editada: var_editada,
       respondeA: var_respondeA,
+      anexos: var_anexos,
     );
   }
 
@@ -1646,6 +1729,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_referencia(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_u_32(deserializer));
     } else {
       return null;
     }
@@ -1840,6 +1934,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_anexo(Anexo self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.url, serializer);
+    sse_encode_opt_String(self.miniatura, serializer);
+    sse_encode_String(self.tipo, serializer);
+    sse_encode_String(self.nome, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.tamanho, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.largura, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.altura, serializer);
+    sse_encode_opt_String(self.blurhash, serializer);
+    sse_encode_bool(self.figurinha, serializer);
+  }
+
+  @protected
   void sse_encode_bool(bool self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putUint8(self ? 1 : 0);
@@ -1852,6 +1960,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_referencia(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self, serializer);
   }
 
   @protected
@@ -1925,6 +2039,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_String(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_anexo(List<Anexo> self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_anexo(item, serializer);
     }
   }
 
@@ -2029,6 +2152,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.criadaEm, serializer);
     sse_encode_bool(self.editada, serializer);
     sse_encode_opt_box_autoadd_referencia(self.respondeA, serializer);
+    sse_encode_list_anexo(self.anexos, serializer);
   }
 
   @protected
@@ -2062,6 +2186,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_referencia(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_u_32(self, serializer);
     }
   }
 

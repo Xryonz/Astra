@@ -81,9 +81,21 @@ mod testes {
                     autor: "Pessoa".into(),
                     resumo: "bom dia".into(),
                 }),
+                anexos: vec![],
             },
         };
         assert_eq!(aviso("new_dm", mensagem_de_dm()), Some(esperada));
+    }
+
+    #[test]
+    fn mensagem_nova_de_dm_com_anexo_chega_com_o_anexo() {
+        let mut com_anexo = mensagem_de_dm();
+        com_anexo["attachments"] =
+            json!([{"url": "https://cdn.exemplo/a.png", "type": "image/png"}]);
+        let urls: Vec<String> = aviso("new_dm", com_anexo)
+            .map(|aviso| aviso.mensagem.anexos.into_iter().map(|a| a.url).collect())
+            .unwrap_or_default();
+        assert_eq!(urls, ["https://cdn.exemplo/a.png"]);
     }
 
     #[test]

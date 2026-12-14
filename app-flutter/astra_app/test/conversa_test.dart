@@ -42,6 +42,7 @@ Mensagem fala(
   criadaEm: quando.toUtc().toIso8601String(),
   editada: editada,
   respondeA: respondeA,
+  anexos: [],
 );
 
 DateTime hojeAs(int hora, int minuto) {
@@ -253,6 +254,7 @@ void main() {
               conteudo: 'sem data',
               criadaEm: 'ontem à noite',
               editada: false,
+              anexos: [],
             ),
           ]),
         ),
@@ -631,7 +633,15 @@ void main() {
       final pedidos = <String>[];
       final uniformes = [
         for (var i = 0; i < 60; i++)
-          Mensagem(id: 'u$i', autor: 'Ana', autorId: '', conteudo: 'linha $i', criadaEm: 'sem data', editada: false),
+          Mensagem(
+            id: 'u$i',
+            autor: 'Ana',
+            autorId: '',
+            conteudo: 'linha $i',
+            criadaEm: 'sem data',
+            editada: false,
+            anexos: [],
+          ),
       ];
       await tester.pumpWidget(
         conversa(
@@ -1881,13 +1891,13 @@ void main() {
       MensagemAoVivo edicao(String id, String texto, {String canal = 'c1'}) => MensagemAoVivo(
         canal: canal,
         tipo: TipoDeAviso.editada,
-        mensagem: Mensagem(id: id, autor: '', autorId: '', conteudo: texto, criadaEm: '', editada: true),
+        mensagem: Mensagem(id: id, autor: '', autorId: '', conteudo: texto, criadaEm: '', editada: true, anexos: []),
       );
 
       MensagemAoVivo remocao(String id, {String canal = 'c1'}) => MensagemAoVivo(
         canal: canal,
         tipo: TipoDeAviso.apagada,
-        mensagem: Mensagem(id: id, autor: '', autorId: '', conteudo: '', criadaEm: '', editada: false),
+        mensagem: Mensagem(id: id, autor: '', autorId: '', conteudo: '', criadaEm: '', editada: false, anexos: []),
       );
 
       testWidgets('edição de outra pessoa troca o texto e acende a marca, mantendo autor e hora', (tester) async {
@@ -2260,6 +2270,7 @@ void main() {
               conteudo: 'concordo muito',
               criadaEm: '',
               editada: true,
+              anexos: [],
             ),
           ),
         );

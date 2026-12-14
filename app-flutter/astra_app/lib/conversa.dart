@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:astra_app/conversa/anexos_da_mensagem.dart';
 import 'package:astra_app/conversa/erros_da_conversa.dart';
 import 'package:astra_app/conversa/falha_no_canto.dart';
 import 'package:astra_app/conversa/linhas_do_dia.dart';
 import 'package:astra_app/conversa/lista_de_mensagens.dart';
 import 'package:astra_app/conversa/mensagens_visiveis.dart';
+import 'package:astra_app/conversa/menu_da_mensagem.dart';
 import 'package:astra_app/conversa/pulo_para_mensagem.dart';
 import 'package:astra_app/conversa/referencia_da_resposta.dart';
 import 'package:astra_app/l10n/textos.dart';
@@ -174,22 +176,13 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
   }
 
   void _abrirMenu(Mensagem mensagem, Offset posicao) {
-    final textos = Textos.of(context);
-    abrirMenuDeContexto(
+    final minha = mensagem.autorId == widget.meuId;
+    abrirMenuDaMensagem(
       context,
       posicao: posicao,
-      itens: [
-        ItemDeMenu(rotulo: textos.conversaResponder, aoEscolher: () => _comecarResposta(mensagem)),
-        if (mensagem.autorId == widget.meuId) ...[
-          if (widget.editar != null)
-            ItemDeMenu(rotulo: textos.conversaEditar, aoEscolher: () => _comecarEdicao(mensagem)),
-          ItemDeMenu(
-            rotulo: textos.conversaApagar,
-            perigo: true,
-            aoEscolher: () => unawaited(_confirmarExclusao(mensagem)),
-          ),
-        ],
-      ],
+      aoResponder: () => _comecarResposta(mensagem),
+      aoEditar: minha && widget.editar != null ? () => _comecarEdicao(mensagem) : null,
+      aoApagar: minha ? () => unawaited(_confirmarExclusao(mensagem)) : null,
     );
   }
 
@@ -322,6 +315,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
           carregadas: carregadas,
           irPara: _irParaOriginal,
         ),
+        anexos: anexosDaMensagem(textos, m.anexos),
         aoAbrirMenu: (posicao) => _abrirMenu(m, posicao),
       ),
     );

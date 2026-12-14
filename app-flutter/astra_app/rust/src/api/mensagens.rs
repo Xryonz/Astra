@@ -1,8 +1,11 @@
 use reqwest::Method;
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{json, Value};
 
-use crate::acesso::{autenticada, erro_do_status, identificador_valido, ler_dados, pedido};
+use crate::acesso::{
+    autenticada, endereco, erro_do_status, identificador_valido, ler_dados, pedido,
+};
+use crate::api::anexos::{anexos_de, Anexo};
 use crate::api::sessao::{nome_para_exibir, ErroDeAcesso};
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -21,6 +24,7 @@ pub struct Mensagem {
     pub criada_em: String,
     pub editada: bool,
     pub responde_a: Option<Referencia>,
+    pub anexos: Vec<Anexo>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -57,6 +61,8 @@ pub(crate) struct MensagemRemota {
     edited: bool,
     author: AutorRemoto,
     reply_to: Option<ReferenciaRemota>,
+    #[serde(default)]
+    attachments: Value,
 }
 
 #[derive(Deserialize)]
@@ -93,6 +99,7 @@ impl From<MensagemRemota> for Mensagem {
             criada_em: remota.created_at,
             editada: remota.edited,
             responde_a: remota.reply_to.map(Referencia::from),
+            anexos: anexos_de(&remota.attachments, &endereco("")),
         }
     }
 }
@@ -225,6 +232,45 @@ mod testes {
          "author":{"id":"u2","username":"outra","displayName":null,"avatarUrl":null}}
     ],"nextCursor":null,"hasMore":false}}"#;
 
+    const COM_ANEXOS: &str = r#"{"data":{"items":[
+        {"id":"m3","content":"","createdAt":"2026-12-06T09:02:00.000Z","attachments":[
+            {"url":"/uploads/a.png","thumbUrl":"/uploads/a_t.webp","type":"image/png","name":"a.png",
+             "size":1200,"width":640,"height":480,"blurhash":"LEHV6nWB2yk8"},
+            {"url":"https://cdn.exemplo/g.gif","type":"image/gif","name":"g.gif","size":9000}
+        ],"author":{"id":"u1","username":"pessoa","displayName":null,"avatarUrl":null}},
+        {"id":"m4","content":"sem anexo","createdAt":"2026-12-06T09:03:00.000Z","attachments":null,
+         "author":{"id":"u1","username":"pessoa","displayName":null,"avatarUrl":null}}
+    ],"nextCursor":null,"hasMore":false}}"#;
+
+    fn api_de_anexos(recebido: &Recebido) -> Resposta {
+        match (recebido.caminho.as_str(), recebido.portador()) {
+            ("/api/channels/ch1/messages", Some("velho")) => Resposta::com(200, COM_ANEXOS),
+            _ => Resposta::com(401, RECUSADO),
+        }
+    }
+
+    #[tokio::test]
+    async fn anexos_da_pagina_chegam_com_o_endereco_do_servidor_e_a_mensagem_sem_anexo_fica_vazia()
+    {
+        let (_serie, servidor) = preparar(api_de_anexos).await;
+        let pagina = listar_mensagens("ch1".into(), None).await.expect("pagina");
+        let urls: Vec<Vec<String>> = pagina
+            .mensagens
+            .iter()
+            .map(|m| m.anexos.iter().map(|a| a.url.clone()).collect())
+            .collect();
+        assert_eq!(
+            urls,
+            vec![
+                vec![
+                    format!("{}/uploads/a.png", servidor.endereco),
+                    "https://cdn.exemplo/g.gif".to_string()
+                ],
+                vec![]
+            ]
+        );
+    }
+
     fn api_de_mensagens(recebido: &Recebido) -> Resposta {
         match (recebido.caminho.as_str(), recebido.portador()) {
             ("/api/channels/ch1/messages", Some("velho")) => Resposta::com(200, MENSAGENS),
@@ -244,6 +290,7 @@ mod testes {
                 criada_em: "2026-12-06T09:00:00.000Z".into(),
                 editada: false,
                 responde_a: None,
+                anexos: vec![],
             },
             Mensagem {
                 id: "m2".into(),
@@ -253,6 +300,7 @@ mod testes {
                 criada_em: "2026-12-06T09:01:30.000Z".into(),
                 editada: true,
                 responde_a: None,
+                anexos: vec![],
             },
         ];
         assert_eq!(
@@ -428,6 +476,7 @@ mod testes {
             criada_em: "2026-12-06T10:00:00.000Z".into(),
             editada: false,
             responde_a: None,
+            anexos: vec![],
         };
         assert_eq!(
             enviar_mensagem("ch1".into(), "  olá \n".into(), None).await,

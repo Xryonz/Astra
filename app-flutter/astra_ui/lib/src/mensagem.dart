@@ -1,6 +1,7 @@
 import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 
+import 'anexos.dart';
 import 'avatar.dart';
 import 'referencia.dart';
 import 'superficie.dart';
@@ -51,6 +52,7 @@ class CartaoDeMensagem extends StatefulWidget {
     required this.rotuloDeEditada,
     this.editada = false,
     this.referencia,
+    this.anexos = const [],
     this.aoAbrirMenu,
     this.destacada = false,
   });
@@ -61,6 +63,7 @@ class CartaoDeMensagem extends StatefulWidget {
   final String rotuloDeEditada;
   final bool editada;
   final ReferenciaDaMensagem? referencia;
+  final List<AnexoDaMensagem> anexos;
   final ValueChanged<Offset>? aoAbrirMenu;
   final bool destacada;
 
@@ -70,6 +73,7 @@ class CartaoDeMensagem extends StatefulWidget {
 
 class _CartaoDeMensagemState extends State<CartaoDeMensagem> {
   final _no = FocusNode();
+  final _reproduzindo = <int>{};
   var _anel = false;
   var _comFoco = false;
 
@@ -85,22 +89,33 @@ class _CartaoDeMensagemState extends State<CartaoDeMensagem> {
     }
   }
 
+  void _alternarAnimacao(int indice) => setState(() {
+    if (!_reproduzindo.remove(indice)) _reproduzindo.add(indice);
+  });
+
+  Map<CustomSemanticsAction, VoidCallback> _acoes() => {
+    if (widget.referencia case ReferenciaDaMensagem(:final aoIrParaOriginal?, :final rotuloDeIrParaOriginal?))
+      CustomSemanticsAction(label: rotuloDeIrParaOriginal): aoIrParaOriginal,
+    for (final (indice, anexo) in widget.anexos.indexed)
+      if (anexo case ImagemDeAnexo(:final animacao?))
+        CustomSemanticsAction(
+          label: _reproduzindo.contains(indice) ? animacao.rotuloDeParar : animacao.rotuloDeReproduzir,
+        ): () =>
+            _alternarAnimacao(indice),
+  };
+
   @override
   Widget build(BuildContext context) {
     final abrirMenu = widget.aoAbrirMenu;
     final ativo = abrirMenu != null;
     final referencia = widget.referencia;
     final quem = widget.hora.isEmpty ? widget.autor : '${widget.autor}, ${widget.hora}';
-    final fala = '${widget.editada ? '$quem, ${widget.rotuloDeEditada}' : quem}: ${widget.texto}';
+    final conteudo = [if (widget.texto.isNotEmpty) widget.texto, ...widget.anexos.map((anexo) => anexo.rotulo)];
+    final fala = '${widget.editada ? '$quem, ${widget.rotuloDeEditada}' : quem}: ${conteudo.join('. ')}';
     return Semantics(
       label: referencia == null ? fala : '${referencia.rotulo}. $fala',
       excludeSemantics: true,
-      customSemanticsActions: switch (referencia) {
-        ReferenciaDaMensagem(:final aoIrParaOriginal?, :final rotuloDeIrParaOriginal?) => {
-          CustomSemanticsAction(label: rotuloDeIrParaOriginal): aoIrParaOriginal,
-        },
-        _ => null,
-      },
+      customSemanticsActions: _acoes(),
       focused: ativo ? _comFoco : null,
       onFocus: ativo ? _no.requestFocus : null,
       onTap: ativo ? _abrirDoTeclado : null,
@@ -138,6 +153,13 @@ class _CartaoDeMensagemState extends State<CartaoDeMensagem> {
                     texto: widget.texto,
                     editada: widget.editada,
                     rotuloDeEditada: widget.rotuloDeEditada,
+                    anexos: widget.anexos.isEmpty
+                        ? null
+                        : AnexosDaMensagem(
+                            anexos: widget.anexos,
+                            reproduzindo: _reproduzindo,
+                            aoAlternar: _alternarAnimacao,
+                          ),
                   ),
                 ],
               ),
@@ -156,6 +178,7 @@ class _FalaDaMensagem extends StatelessWidget {
     required this.texto,
     required this.editada,
     required this.rotuloDeEditada,
+    required this.anexos,
   });
 
   final String autor;
@@ -163,6 +186,7 @@ class _FalaDaMensagem extends StatelessWidget {
   final String texto;
   final bool editada;
   final String rotuloDeEditada;
+  final Widget? anexos;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -189,7 +213,8 @@ class _FalaDaMensagem extends StatelessWidget {
                 ],
               ],
             ),
-            Text(texto, style: Tipos.corpo),
+            if (texto.isNotEmpty) Text(texto, style: Tipos.corpo),
+            if (anexos != null) ...[const SizedBox(height: Espacos.rodapeDoDialogo), anexos!],
           ],
         ),
       ),

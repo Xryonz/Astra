@@ -191,6 +191,7 @@ Mensagem fala(String id, String autor, String texto, {String autorId = ''}) => M
   conteudo: texto,
   criadaEm: DateTime.now().toUtc().toIso8601String(),
   editada: false,
+  anexos: [],
 );
 
 Finder get conversa => find.byType(ColunaDaConversa);
@@ -1180,6 +1181,7 @@ void main() {
             conteudo: 'dela, de outro jeito',
             criadaEm: '',
             editada: true,
+            anexos: [],
           ),
         ),
       );

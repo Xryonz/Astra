@@ -1,8 +1,15 @@
 import 'package:astra_app/conversa/mensagens_visiveis.dart';
+import 'package:astra_app/src/rust/api/anexos.dart' show Anexo;
 import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, Referencia;
 import 'package:flutter_test/flutter_test.dart';
 
-Mensagem msg(String id, String hora, {String conteudo = 'texto', Referencia? respondeA}) => Mensagem(
+Mensagem msg(
+  String id,
+  String hora, {
+  String conteudo = 'texto',
+  Referencia? respondeA,
+  List<Anexo> anexos = const [],
+}) => Mensagem(
   id: id,
   autor: 'Ana',
   autorId: 'ana',
@@ -10,6 +17,7 @@ Mensagem msg(String id, String hora, {String conteudo = 'texto', Referencia? res
   criadaEm: '2026-12-14T$hora:00.000Z',
   editada: false,
   respondeA: respondeA,
+  anexos: anexos,
 );
 
 ({List<Mensagem> principal, List<Mensagem> aoFim}) visiveis({
@@ -83,6 +91,18 @@ void main() {
       expect(editada.editada, isTrue);
       expect((editada.autor, editada.autorId, editada.criadaEm), ('Ana', 'ana', '2026-12-14T09:00:00.000Z'));
       expect(editada.respondeA, original);
+    });
+
+    test('mensagem editada guarda os anexos que tinha', () {
+      const imagem = Anexo(url: 'https://cdn.exemplo/a.png', tipo: 'image/png', nome: 'a.png', figurinha: false);
+      final resultado = visiveis(
+        carregadas: [
+          msg('c1', '09:00', anexos: [imagem]),
+        ],
+        editadas: {'c1': 'depois'},
+      );
+
+      expect(resultado.principal.single.anexos, [imagem]);
     });
 
     test('mensagem sem edição sai como veio', () {

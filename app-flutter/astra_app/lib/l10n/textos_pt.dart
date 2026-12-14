@@ -255,6 +255,75 @@ class TextosPt extends Textos {
   String get conversaEditada => 'editada';
 
   @override
+  String get anexoSemNome => 'Anexo';
+
+  @override
+  String anexoImagem(String nome) {
+    return 'Imagem $nome';
+  }
+
+  @override
+  String anexoGif(String nome) {
+    return 'GIF $nome';
+  }
+
+  @override
+  String get anexoGifSelo => 'GIF';
+
+  @override
+  String anexoReproduzir(String nome) {
+    return 'Reproduzir $nome';
+  }
+
+  @override
+  String anexoParar(String nome) {
+    return 'Parar $nome';
+  }
+
+  @override
+  String get anexoImagemIndisponivel => 'Imagem indisponível';
+
+  @override
+  String anexoArquivo(String nome) {
+    return 'Arquivo $nome';
+  }
+
+  @override
+  String anexoArquivoComTamanho(String nome, String tamanho) {
+    return 'Arquivo $nome, $tamanho';
+  }
+
+  @override
+  String anexoBytes(int valor) {
+    final intl.NumberFormat valorNumberFormat = intl.NumberFormat.decimalPattern(localeName);
+    final String valorString = valorNumberFormat.format(valor);
+
+    return '$valorString B';
+  }
+
+  @override
+  String anexoKilobytes(double valor) {
+    final intl.NumberFormat valorNumberFormat = intl.NumberFormat.decimalPatternDigits(
+      locale: localeName,
+      decimalDigits: 1,
+    );
+    final String valorString = valorNumberFormat.format(valor);
+
+    return '$valorString KB';
+  }
+
+  @override
+  String anexoMegabytes(double valor) {
+    final intl.NumberFormat valorNumberFormat = intl.NumberFormat.decimalPatternDigits(
+      locale: localeName,
+      decimalDigits: 1,
+    );
+    final String valorString = valorNumberFormat.format(valor);
+
+    return '$valorString MB';
+  }
+
+  @override
   String conversaRestam(int quantidade) {
     return 'Restam $quantidade caracteres';
   }

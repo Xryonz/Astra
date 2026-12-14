@@ -4,6 +4,7 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+import 'anexos.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
@@ -57,6 +58,7 @@ class Mensagem {
   final String criadaEm;
   final bool editada;
   final Referencia? respondeA;
+  final List<Anexo> anexos;
 
   const Mensagem({
     required this.id,
@@ -66,6 +68,7 @@ class Mensagem {
     required this.criadaEm,
     required this.editada,
     this.respondeA,
+    required this.anexos,
   });
 
   static Future<Mensagem> default_() => RustLib.instance.api.crateApiMensagensMensagemDefault();
@@ -78,7 +81,8 @@ class Mensagem {
       conteudo.hashCode ^
       criadaEm.hashCode ^
       editada.hashCode ^
-      respondeA.hashCode;
+      respondeA.hashCode ^
+      anexos.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -91,7 +95,8 @@ class Mensagem {
           conteudo == other.conteudo &&
           criadaEm == other.criadaEm &&
           editada == other.editada &&
-          respondeA == other.respondeA;
+          respondeA == other.respondeA &&
+          anexos == other.anexos;
 }
 
 class PaginaDeMensagens {

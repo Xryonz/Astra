@@ -1,3 +1,4 @@
+pub mod anexos;
 pub mod ao_vivo;
 pub mod constelacoes;
 pub mod inicio;

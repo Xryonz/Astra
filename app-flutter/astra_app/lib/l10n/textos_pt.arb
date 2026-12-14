@@ -146,6 +146,64 @@
   "conversaIrParaOriginal": "Ir para a mensagem original",
   "conversaCancelar": "Cancelar",
   "conversaEditada": "editada",
+  "anexoSemNome": "Anexo",
+  "anexoImagem": "Imagem {nome}",
+  "@anexoImagem": {
+    "placeholders": {
+      "nome": {"type": "String"}
+    }
+  },
+  "anexoGif": "GIF {nome}",
+  "@anexoGif": {
+    "placeholders": {
+      "nome": {"type": "String"}
+    }
+  },
+  "anexoGifSelo": "GIF",
+  "anexoReproduzir": "Reproduzir {nome}",
+  "@anexoReproduzir": {
+    "placeholders": {
+      "nome": {"type": "String"}
+    }
+  },
+  "anexoParar": "Parar {nome}",
+  "@anexoParar": {
+    "placeholders": {
+      "nome": {"type": "String"}
+    }
+  },
+  "anexoImagemIndisponivel": "Imagem indisponível",
+  "anexoArquivo": "Arquivo {nome}",
+  "@anexoArquivo": {
+    "placeholders": {
+      "nome": {"type": "String"}
+    }
+  },
+  "anexoArquivoComTamanho": "Arquivo {nome}, {tamanho}",
+  "@anexoArquivoComTamanho": {
+    "placeholders": {
+      "nome": {"type": "String"},
+      "tamanho": {"type": "String"}
+    }
+  },
+  "anexoBytes": "{valor} B",
+  "@anexoBytes": {
+    "placeholders": {
+      "valor": {"type": "int", "format": "decimalPattern"}
+    }
+  },
+  "anexoKilobytes": "{valor} KB",
+  "@anexoKilobytes": {
+    "placeholders": {
+      "valor": {"type": "double", "format": "decimalPatternDigits", "optionalParameters": {"decimalDigits": 1}}
+    }
+  },
+  "anexoMegabytes": "{valor} MB",
+  "@anexoMegabytes": {
+    "placeholders": {
+      "valor": {"type": "double", "format": "decimalPatternDigits", "optionalParameters": {"decimalDigits": 1}}
+    }
+  },
   "conversaRestam": "Restam {quantidade} caracteres",
   "@conversaRestam": {
     "placeholders": {

@@ -169,8 +169,11 @@ Future<void> sussurrarComoTerceira(String texto) async {
   await noSussurroDe('terceira@exemplo.com', 'POST', corpo: {'content': texto});
 }
 
-Future<String> sussurrarComoOutra(String texto) async {
-  final resposta = await noSussurroComoOutra('POST', corpo: {'content': texto}) as Map<String, dynamic>;
+Future<String> sussurrarComoOutra(String texto, {List<Map<String, Object>> anexos = const []}) async {
+  final resposta = await noSussurroComoOutra(
+    'POST',
+    corpo: {'content': texto, if (anexos.isNotEmpty) 'attachments': anexos},
+  ) as Map<String, dynamic>;
   return (resposta['data'] as Map<String, dynamic>)['id'] as String;
 }
 
@@ -195,8 +198,37 @@ Future<List<Mensagem>> mensagensDoSussurro(WidgetTester tester, String com) asyn
   return (await tester.runAsync(() => listarMensagensDoSussurro(conversa: conversa.id)))!.mensagens;
 }
 
-Future<String> falarComoOutra(String texto) async {
-  final resposta = await comoOutra('POST', corpo: {'content': texto}) as Map<String, dynamic>;
+String arquivoDoServidor(String nome) => '${Platform.environment['ASTRA_API']}/arquivos/$nome';
+
+Map<String, Object> imagemDoServidor() => {
+  'url': arquivoDoServidor('e2e.png'),
+  'thumbUrl': arquivoDoServidor('e2e.png'),
+  'type': 'image/png',
+  'name': 'e2e.png',
+  'size': 80,
+  'width': 16,
+  'height': 12,
+};
+
+Map<String, Object> gifDoServidor() => {
+  'url': arquivoDoServidor('e2e.gif'),
+  'type': 'image/gif',
+  'name': 'e2e.gif',
+  'size': 43,
+};
+
+Map<String, Object> relatorioDoServidor() => {
+  'url': arquivoDoServidor('relatorio.pdf'),
+  'type': 'application/pdf',
+  'name': 'relatorio.pdf',
+  'size': 2048,
+};
+
+Future<String> falarComoOutra(String texto, {List<Map<String, Object>> anexos = const []}) async {
+  final resposta = await comoOutra(
+    'POST',
+    corpo: {'content': texto, if (anexos.isNotEmpty) 'attachments': anexos},
+  ) as Map<String, dynamic>;
   return (resposta['data'] as Map<String, dynamic>)['id'] as String;
 }
 
@@ -296,6 +328,18 @@ Future<void> aguardarFundo(WidgetTester tester, String texto, Color esperado) as
   while (fundoDoCartao(tester, texto) != esperado) {
     if (!DateTime.now().isBefore(fim)) fail('O cartão de "$texto" não ficou em $esperado em ${_limite.inSeconds} s');
     await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
+bool imagemDesenhada(WidgetTester tester, Finder dentro) => tester
+    .widgetList<RawImage>(find.descendant(of: dentro, matching: find.byType(RawImage)))
+    .any((desenho) => desenho.image != null);
+
+Future<void> aguardarImagem(WidgetTester tester, Finder dentro) async {
+  final fim = DateTime.now().add(_limite);
+  while (!imagemDesenhada(tester, dentro)) {
+    if (!DateTime.now().isBefore(fim)) fail('A imagem não foi desenhada em ${_limite.inSeconds} s: $dentro');
+    await tester.pump(const Duration(milliseconds: 100));
   }
 }
 
@@ -1115,6 +1159,85 @@ void main() {
     await tester.runAsync(() => sussurrarComoTerceira('cheguei por último'));
     await aguardar(tester, noTopo('Terceira Pessoa'));
     expect(find.text('Outra Pessoa'), findsOneWidget);
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+  testWidgets('anexos: a imagem e o arquivo de uma mensagem ao vivo vêm do servidor, e voltam ao reabrir o canal', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const Aplicativo());
+    await aguardar(tester, find.text('E-mail'));
+    await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
+    await aguardar(tester, find.text('# geral'));
+    await tester.tap(find.text('# geral'));
+    await aguardar(tester, find.text('Escreva em #geral…'));
+    await tester.runAsync(() => Future<void>.delayed(_paraConectarAoVivo));
+
+    await tester.runAsync(() => falarComoOutra('veja a foto', anexos: [imagemDoServidor(), relatorioDoServidor()]));
+    await aguardar(tester, find.text('veja a foto'));
+    await aguardarImagem(tester, cartaoDaMensagem('veja a foto'));
+
+    Finder noCartao(Finder procurado) => find.descendant(of: cartaoDaMensagem('veja a foto'), matching: procurado);
+    expect(tester.getSize(noCartao(find.byType(ClipRRect))), const Size(16, 12));
+    expect(noCartao(find.text('relatorio.pdf')), findsOneWidget);
+    expect(noCartao(find.text('2,0 KB')), findsOneWidget);
+
+    await tester.tap(find.text('# papo'));
+    await aguardarAusente(tester, find.text('veja a foto'));
+    await tester.tap(find.text('# geral'));
+    await aguardar(tester, find.text('veja a foto'));
+    await aguardarImagem(tester, cartaoDaMensagem('veja a foto'));
+    expect(noCartao(find.text('relatorio.pdf')), findsOneWidget);
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('anexos: o GIF chega parado, anima ao clicar e para ao clicar de novo', (tester) async {
+    await tester.pumpWidget(const Aplicativo());
+    await aguardar(tester, find.text('E-mail'));
+    await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
+    await aguardar(tester, find.text('# geral'));
+    await tester.tap(find.text('# geral'));
+    await aguardar(tester, find.text('Escreva em #geral…'));
+    await tester.runAsync(() => Future<void>.delayed(_paraConectarAoVivo));
+
+    await tester.runAsync(() => falarComoOutra('um gif', anexos: [gifDoServidor()]));
+    await aguardar(tester, find.text('um gif'));
+    final cartao = cartaoDaMensagem('um gif');
+    await aguardarImagem(tester, cartao);
+    expect(find.descendant(of: cartao, matching: find.text('GIF')), findsOneWidget);
+    expect(find.descendant(of: cartao, matching: find.byType(Image)), findsNothing);
+
+    await tester.tap(find.descendant(of: cartao, matching: find.byType(RawImage)));
+    await tester.pump();
+    expect(find.descendant(of: cartao, matching: find.text('GIF')), findsNothing);
+    await aguardarImagem(tester, cartao);
+    expect(find.descendant(of: cartao, matching: find.byType(Image)), findsOneWidget);
+
+    await tester.tap(find.descendant(of: cartao, matching: find.byType(Image)));
+    await tester.pump();
+    expect(find.descendant(of: cartao, matching: find.text('GIF')), findsOneWidget);
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('anexos: a imagem de um sussurro chega ao vivo e também se lê no histórico', (tester) async {
+    await abrirSussurros(tester);
+    await tester.tap(find.text('Outra Pessoa'));
+    await aguardar(tester, find.text('oi, você aí?'));
+    await tester.runAsync(() => Future<void>.delayed(_paraConectarAoVivo));
+
+    await tester.runAsync(() => sussurrarComoOutra('foto no sussurro', anexos: [imagemDoServidor()]));
+    await aguardar(tester, find.text('foto no sussurro'));
+    await aguardarImagem(tester, cartaoDaMensagem('foto no sussurro'));
+
+    final historico = await mensagensDoSussurro(tester, 'Outra Pessoa');
+    expect(historico.last.anexos.map((anexo) => anexo.url), [
+      arquivoDoServidor('e2e.png'),
+    ]);
 
     await tester.tap(find.text('Sair'));
     await aguardar(tester, find.text('E-mail'));

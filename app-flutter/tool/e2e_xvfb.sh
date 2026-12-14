@@ -51,7 +51,7 @@ fi
 
 limpar_vaga
 
-(cd "$api" && PARAR_EM="$parada" npm run --silent e2e:servidor) >"$pasta/servidor.log" 2>&1 &
+(cd "$api" && PARAR_EM="$parada" R2_PUBLIC_URL="http://127.0.0.1:$porta/arquivos" npm run --silent e2e:servidor) >"$pasta/servidor.log" 2>&1 &
 servidor_pid=$!
 
 for _ in $(seq 1 240); do

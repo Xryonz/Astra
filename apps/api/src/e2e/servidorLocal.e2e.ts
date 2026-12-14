@@ -75,6 +75,20 @@ import { attachRealtime, presenceChanged } from '../lib/realtime'
 const PORTA = 39871
 const PARADA = process.env.PARAR_EM ?? ''
 
+const IMAGENS_DO_E2E: Record<string, { tipo: string; bytes: Buffer }> = {
+  'e2e.png': {
+    tipo: 'image/png',
+    bytes: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAABAAAAAMCAIAAADkharWAAAAF0lEQVR4nGOIqjhBEmIY1TAaSiewhgEA6WwzkAWKOKsAAAAASUVORK5CYII=',
+      'base64',
+    ),
+  },
+  'e2e.gif': {
+    tipo: 'image/gif',
+    bytes: Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64'),
+  },
+}
+
 async function cadastrar(email: string, username: string, displayName: string) {
   const resposta = await fetch(`http://127.0.0.1:${PORTA}/api/auth/register`, {
     method: 'POST',
@@ -94,6 +108,14 @@ describe('servidor local para o app Flutter', () => {
     app.use('/api/auth', authRouter)
     app.use('/api/servers', serversRouter)
     app.use('/api/profile', profileRouter)
+    app.get('/arquivos/:nome', (req, res) => {
+      const imagem = IMAGENS_DO_E2E[req.params.nome]
+      if (!imagem) {
+        res.status(404).end()
+        return
+      }
+      res.type(imagem.tipo).send(imagem.bytes)
+    })
     const servidor = http.createServer(app)
     const io = new Server(servidor, { perMessageDeflate: false, pingTimeout: 20_000, pingInterval: 25_000 })
     setupSocket(io)

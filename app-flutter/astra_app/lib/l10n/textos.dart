@@ -472,6 +472,78 @@ abstract class Textos {
   /// **'editada'**
   String get conversaEditada;
 
+  /// No description provided for @anexoSemNome.
+  ///
+  /// In pt, this message translates to:
+  /// **'Anexo'**
+  String get anexoSemNome;
+
+  /// No description provided for @anexoImagem.
+  ///
+  /// In pt, this message translates to:
+  /// **'Imagem {nome}'**
+  String anexoImagem(String nome);
+
+  /// No description provided for @anexoGif.
+  ///
+  /// In pt, this message translates to:
+  /// **'GIF {nome}'**
+  String anexoGif(String nome);
+
+  /// No description provided for @anexoGifSelo.
+  ///
+  /// In pt, this message translates to:
+  /// **'GIF'**
+  String get anexoGifSelo;
+
+  /// No description provided for @anexoReproduzir.
+  ///
+  /// In pt, this message translates to:
+  /// **'Reproduzir {nome}'**
+  String anexoReproduzir(String nome);
+
+  /// No description provided for @anexoParar.
+  ///
+  /// In pt, this message translates to:
+  /// **'Parar {nome}'**
+  String anexoParar(String nome);
+
+  /// No description provided for @anexoImagemIndisponivel.
+  ///
+  /// In pt, this message translates to:
+  /// **'Imagem indisponível'**
+  String get anexoImagemIndisponivel;
+
+  /// No description provided for @anexoArquivo.
+  ///
+  /// In pt, this message translates to:
+  /// **'Arquivo {nome}'**
+  String anexoArquivo(String nome);
+
+  /// No description provided for @anexoArquivoComTamanho.
+  ///
+  /// In pt, this message translates to:
+  /// **'Arquivo {nome}, {tamanho}'**
+  String anexoArquivoComTamanho(String nome, String tamanho);
+
+  /// No description provided for @anexoBytes.
+  ///
+  /// In pt, this message translates to:
+  /// **'{valor} B'**
+  String anexoBytes(int valor);
+
+  /// No description provided for @anexoKilobytes.
+  ///
+  /// In pt, this message translates to:
+  /// **'{valor} KB'**
+  String anexoKilobytes(double valor);
+
+  /// No description provided for @anexoMegabytes.
+  ///
+  /// In pt, this message translates to:
+  /// **'{valor} MB'**
+  String anexoMegabytes(double valor);
+
   /// No description provided for @conversaRestam.
   ///
   /// In pt, this message translates to:

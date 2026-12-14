@@ -221,6 +221,9 @@ class TextosPt extends Textos {
   String get conversaOriginalApagado => 'Mensagem apagada';
 
   @override
+  String get conversaIrParaOriginal => 'Ir para a mensagem original';
+
+  @override
   String get conversaCancelar => 'Cancelar';
 
   @override

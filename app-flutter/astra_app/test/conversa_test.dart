@@ -19,6 +19,7 @@ import 'package:astra_ui/astra_ui.dart'
         Espacos,
         MiniCartaoDeReferencia;
 import 'package:flutter/gestures.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -84,11 +85,12 @@ Widget conversa(
   String rascunho = '',
   ValueChanged<String> guardarRascunho = semRascunho,
   bool comOverlay = false,
+  bool semMovimento = false,
 }) => comTextos(
   Directionality(
     textDirection: TextDirection.ltr,
     child: MediaQuery(
-      data: MediaQueryData(size: tamanho),
+      data: MediaQueryData(size: tamanho, disableAnimations: semMovimento),
       child: comMenu(
         comOverlay,
         Align(
@@ -2324,6 +2326,166 @@ void main() {
 
         expect(guardados, ['']);
       });
+    });
+  });
+
+  group('pulo para a mensagem original', () {
+    const original = Referencia(id: 'm10', autor: 'Ana', resumo: 'texto 10');
+    final historia = [for (var i = 0; i < 40; i++) fala('m$i', 'Ana', 'texto $i', hojeAs(8, i))];
+    final resposta = fala('r', 'Beto', 'resposta', hojeAs(9, 0), respondeA: original);
+
+    Finder cartaoDe(String id) => find.byKey(ValueKey(id));
+
+    Color? fundoDe(WidgetTester tester, String id) {
+      final cartao = find.descendant(of: cartaoDe(id), matching: find.byType(Cartao)).first;
+      final caixa = tester.widget<DecoratedBox>(find.descendant(of: cartao, matching: find.byType(DecoratedBox)).first);
+      return (caixa.decoration as BoxDecoration).color;
+    }
+
+    Future<void> chegar(WidgetTester tester) async {
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 1));
+    }
+
+    Finder miniCartao() => find.byType(MiniCartaoDeReferencia);
+
+    VoidCallback? pulo(WidgetTester tester) =>
+        tester.widget<MiniCartaoDeReferencia>(miniCartao()).referencia.aoIrParaOriginal;
+
+    testWidgets('tocar na referência leva ao original, que fica no meio da lista e sobe um degrau', (tester) async {
+      await tester.pumpWidget(conversa(Future.value([...historia, resposta])));
+      await tester.pump();
+      expect(cartaoDe('m10'), findsNothing);
+      expect(fundoDe(tester, 'r'), Cores.raised);
+
+      await tester.tap(miniCartao());
+      await chegar(tester);
+
+      final lista = tester.getRect(find.byType(Cartao).first);
+      expect(tester.getCenter(cartaoDe('m10')).dy, closeTo(lista.center.dy, 2));
+      expect(fundoDe(tester, 'm10'), Cores.overlay);
+      expect(fundoDe(tester, 'm11'), Cores.raised);
+    });
+
+    testWidgets('o degrau some 1,2 s depois e o cartão volta ao que era', (tester) async {
+      await tester.pumpWidget(conversa(Future.value([...historia, resposta])));
+      await tester.pump();
+
+      await tester.tap(miniCartao());
+      await chegar(tester);
+      await tester.pump(Duracoes.destaqueDaMensagem);
+      await tester.pump(Duracoes.estado);
+
+      expect(fundoDe(tester, 'm10'), Cores.raised);
+    });
+
+    group('original já à vista', () {
+      const proxima = Referencia(id: 'm11', autor: 'Ana', resumo: 'texto 11');
+      final curta = [for (var i = 0; i < 14; i++) fala('m$i', 'Ana', 'texto $i', hojeAs(8, i))];
+      final respostaCurta = fala('r', 'Beto', 'resposta', hojeAs(9, 0), respondeA: proxima);
+
+      Future<void> tocar(WidgetTester tester, {required bool semMovimento}) async {
+        await tester.pumpWidget(conversa(Future.value([...curta, respostaCurta]), semMovimento: semMovimento));
+        await tester.pump();
+        expect(cartaoDe('m11'), findsOneWidget);
+        await tester.tap(miniCartao());
+        await tester.pump(const Duration(milliseconds: 1));
+        await tester.pump(const Duration(milliseconds: 1));
+      }
+
+      testWidgets('com movimento a rolagem ainda está a caminho e o degrau não subiu', (tester) async {
+        await tocar(tester, semMovimento: false);
+
+        final lista = tester.getRect(find.byType(Cartao).first);
+        expect(tester.getCenter(cartaoDe('m11')).dy, isNot(closeTo(lista.center.dy, 2)));
+        expect(fundoDe(tester, 'm11'), Cores.raised);
+        await tester.pumpAndSettle();
+        await tester.pump(Duracoes.destaqueDaMensagem);
+      });
+
+      testWidgets('com movimento reduzido a mensagem já está no meio e com o degrau, sem transição', (tester) async {
+        await tocar(tester, semMovimento: true);
+
+        final lista = tester.getRect(find.byType(Cartao).first);
+        expect(tester.getCenter(cartaoDe('m11')).dy, closeTo(lista.center.dy, 2));
+        expect(fundoDe(tester, 'm11'), Cores.overlay);
+        await tester.pump(Duracoes.destaqueDaMensagem);
+      });
+    });
+
+    testWidgets('original que não está carregado não é alvo: a referência não leva a lugar nenhum', (tester) async {
+      const fora = Referencia(id: 'antiga', autor: 'Ana', resumo: 'bem antiga');
+      await tester.pumpWidget(
+        conversa(Future.value([...historia, fala('r', 'Beto', 'resposta', hojeAs(9, 0), respondeA: fora)])),
+      );
+      await tester.pump();
+
+      expect(pulo(tester), isNull);
+      final antes = tester.getTopLeft(cartaoDe('r'));
+      await tester.tap(miniCartao());
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(cartaoDe('r')), antes);
+    });
+
+    testWidgets('original apagado deixa de ser alvo, mesmo ainda carregado', (tester) async {
+      final chegadas = StreamController<MensagemAoVivo>.broadcast();
+      addTearDown(chegadas.close);
+      await tester.pumpWidget(conversa(Future.value([...historia, resposta]), aoVivo: chegadas.stream));
+      await tester.pump();
+      expect(pulo(tester), isNotNull);
+
+      chegadas.add(
+        MensagemAoVivo(canal: 'c1', tipo: TipoDeAviso.apagada, mensagem: fala('m10', '', '', hojeAs(8, 10))),
+      );
+      await tester.pump();
+
+      expect(pulo(tester), isNull);
+    });
+
+    testWidgets('original de uma página anterior vira alvo depois que a página é carregada', (tester) async {
+      final recentes = [for (var i = 0; i < 30; i++) fala('n$i', 'Ana', 'nova $i', hojeAs(9, i))];
+      const antiga = Referencia(id: 'a0', autor: 'Caio', resumo: 'bem antiga');
+      final resposta = fala('r', 'Beto', 'resposta', hojeAs(10, 0), respondeA: antiga);
+      await tester.pumpWidget(
+        conversa(
+          Future.value([...recentes, resposta]),
+          proxima: 'p1',
+          anteriores: (_) async => PaginaDeMensagens(mensagens: [fala('a0', 'Caio', 'bem antiga', hojeAs(8, 0))]),
+        ),
+      );
+      await tester.pump();
+      expect(pulo(tester), isNull);
+
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 6000));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -9000));
+      await tester.pumpAndSettle();
+
+      expect(cartaoDe('a0'), findsNothing);
+      expect(pulo(tester), isNotNull);
+    });
+
+    testWidgets('o leitor de tela recebe "Ir para a mensagem original" na resposta, e a ação leva ao original', (
+      tester,
+    ) async {
+      final semantica = tester.ensureSemantics();
+      await tester.pumpWidget(conversa(Future.value([...historia, resposta])));
+      await tester.pump();
+
+      final dados = tester
+          .getSemantics(find.ancestor(of: miniCartao(), matching: find.byType(CartaoDeMensagem)))
+          .getSemanticsData();
+      final acao = CustomSemanticsAction.getAction(dados.customSemanticsActionIds!.single)!;
+      expect(acao.label, 'Ir para a mensagem original');
+      tester.semantics.performAction(
+        find.semantics.byLabel(RegExp('^Em resposta a Ana')),
+        SemanticsAction.customAction,
+        args: CustomSemanticsAction.getIdentifier(acao),
+      );
+      await chegar(tester);
+
+      expect(fundoDe(tester, 'm10'), isNot(Cores.raised));
+      semantica.dispose();
     });
   });
 }

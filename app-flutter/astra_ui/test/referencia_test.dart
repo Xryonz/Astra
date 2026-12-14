@@ -1,4 +1,6 @@
 import 'package:astra_ui/astra_ui.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -11,6 +13,43 @@ Widget app(Widget filho, {double largura = 320}) => Directionality(
       child: SizedBox(width: largura, child: filho),
     ),
   ),
+);
+
+Widget appComTeclado(Widget filho) => Directionality(
+  textDirection: TextDirection.ltr,
+  child: MediaQuery(
+    data: const MediaQueryData(),
+    child: Shortcuts(
+      shortcuts: WidgetsApp.defaultShortcuts,
+      child: Actions(
+        actions: WidgetsApp.defaultActions,
+        child: FocusScope(
+          autofocus: true,
+          child: FocusTraversalGroup(
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(width: 320, child: filho),
+            ),
+          ),
+        ),
+      ),
+    ),
+  ),
+);
+
+bool temAnel(WidgetTester tester) {
+  final anel = Border.all(color: Cores.accent, width: Medidas.anelDeFoco);
+  return tester
+      .widgetList<DecoratedBox>(find.byType(DecoratedBox))
+      .any((caixa) => caixa.decoration is BoxDecoration && (caixa.decoration as BoxDecoration).border == anel);
+}
+
+ReferenciaDaMensagem comPulo(VoidCallback aoIr) => ReferenciaDaMensagem(
+  autor: 'Bia',
+  resumo: 'bom dia, pessoal',
+  rotulo: 'Em resposta a Bia: bom dia, pessoal',
+  aoIrParaOriginal: aoIr,
+  rotuloDeIrParaOriginal: 'Ir para a mensagem original',
 );
 
 const _referencia = ReferenciaDaMensagem(
@@ -54,7 +93,12 @@ void main() {
       await tester.pumpWidget(app(cartao()));
 
       final mini = tester.widget<DecoratedBox>(
-        find.descendant(of: miniCartao(), matching: find.byType(DecoratedBox)).first,
+        find
+            .descendant(
+              of: find.descendant(of: miniCartao(), matching: find.byType(Cartao)),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
       );
       final decoracao = mini.decoration as BoxDecoration;
       expect(decoracao.borderRadius, BorderRadius.circular(8));
@@ -116,6 +160,114 @@ void main() {
 
       expect(tester.getSemantics(find.byType(CartaoDeMensagem)).label, 'Ana, 14:32: concordo');
       semantica.dispose();
+    });
+  });
+
+  group('MiniCartaoDeReferencia com pulo para o original', () {
+    testWidgets('sem pulo o mini-cartão não é alvo: Tab não o alcança, sem anel e sem cursor de clique', (
+      tester,
+    ) async {
+      await tester.pumpWidget(appComTeclado(cartao()));
+      FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+
+      expect(temAnel(tester), isFalse);
+      expect(FocusManager.instance.primaryFocus?.context?.widget, isA<FocusScope>());
+    });
+
+    testWidgets('com pulo, o toque chama o pulo uma vez', (tester) async {
+      var pulos = 0;
+      await tester.pumpWidget(app(cartao(referencia: comPulo(() => pulos++))));
+
+      await tester.tap(miniCartao());
+
+      expect(pulos, 1);
+    });
+
+    testWidgets('com pulo, Tab foca o mini-cartão com o anel da casa e Enter chama o pulo', (tester) async {
+      var pulos = 0;
+      await tester.pumpWidget(appComTeclado(cartao(referencia: comPulo(() => pulos++))));
+      FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(temAnel(tester), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+
+      expect(pulos, 1);
+    });
+
+    testWidgets('Enter no mini-cartão não abre o menu do cartão da mensagem', (tester) async {
+      final menus = <Offset>[];
+      await tester.pumpWidget(
+        appComTeclado(
+          CartaoDeMensagem(
+            rotuloDeEditada: 'editada',
+            autor: 'Ana',
+            hora: '14:32',
+            texto: 'concordo',
+            referencia: comPulo(() {}),
+            aoAbrirMenu: menus.add,
+          ),
+        ),
+      );
+      FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+
+      expect(menus, isEmpty);
+    });
+
+    testWidgets('o mini-cartão tem alvo de pelo menos 24 dp de altura, com pulo ou sem', (tester) async {
+      await tester.pumpWidget(app(cartao(referencia: comPulo(() {}))));
+      expect(tester.getSize(miniCartao()).height, greaterThanOrEqualTo(Medidas.alvoMinimo));
+
+      await tester.pumpWidget(app(cartao()));
+      expect(tester.getSize(miniCartao()).height, greaterThanOrEqualTo(Medidas.alvoMinimo));
+    });
+
+    testWidgets('o leitor de tela recebe a ação "Ir para a mensagem original" no cartão e ela chama o pulo', (
+      tester,
+    ) async {
+      final semantica = tester.ensureSemantics();
+      var pulos = 0;
+      await tester.pumpWidget(app(cartao(referencia: comPulo(() => pulos++))));
+
+      final no = tester.getSemantics(find.byType(CartaoDeMensagem));
+      expect(no.getSemanticsData().customSemanticsActionIds, isNotEmpty);
+      final acao = CustomSemanticsAction.getAction(no.getSemanticsData().customSemanticsActionIds!.single)!;
+      expect(acao.label, 'Ir para a mensagem original');
+      tester.semantics.performAction(
+        find.semantics.byLabel(RegExp('Ana, 14:32')),
+        SemanticsAction.customAction,
+        args: CustomSemanticsAction.getIdentifier(acao),
+      );
+
+      expect(pulos, 1);
+      semantica.dispose();
+    });
+
+    testWidgets('sem pulo o cartão não oferece ação nenhuma ao leitor de tela', (tester) async {
+      final semantica = tester.ensureSemantics();
+      await tester.pumpWidget(app(cartao()));
+
+      expect(tester.getSemantics(find.byType(CartaoDeMensagem)).getSemanticsData().customSemanticsActionIds, isEmpty);
+      semantica.dispose();
+    });
+
+    test('pulo e rótulo do pulo vêm juntos: um sem o outro é erro', () {
+      expect(
+        () => ReferenciaDaMensagem(autor: 'Bia', resumo: 'oi', rotulo: 'r', aoIrParaOriginal: () {}),
+        throwsAssertionError,
+      );
+      expect(
+        () => ReferenciaDaMensagem(autor: 'Bia', resumo: 'oi', rotulo: 'r', rotuloDeIrParaOriginal: 'Ir'),
+        throwsAssertionError,
+      );
     });
   });
 }

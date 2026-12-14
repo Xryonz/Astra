@@ -5,6 +5,7 @@ import 'package:astra_app/conversa/falha_no_canto.dart';
 import 'package:astra_app/conversa/linhas_do_dia.dart';
 import 'package:astra_app/conversa/lista_de_mensagens.dart';
 import 'package:astra_app/conversa/mensagens_visiveis.dart';
+import 'package:astra_app/conversa/pulo_para_mensagem.dart';
 import 'package:astra_app/conversa/referencia_da_resposta.dart';
 import 'package:astra_app/l10n/textos.dart';
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, TipoDeAviso;
@@ -53,6 +54,7 @@ class ColunaDaConversa extends StatefulWidget {
 class _ColunaDaConversaState extends State<ColunaDaConversa> {
   late final _texto = TextEditingController();
   final _rolagem = ScrollController();
+  late final _pulo = PuloParaMensagem(_rolagem)..addListener(() => setState(() {}));
   final _centro = UniqueKey();
   late final StreamSubscription<MensagemAoVivo> _assinatura;
   var _antigas = <Mensagem>[];
@@ -80,6 +82,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
   @override
   void dispose() {
     unawaited(_assinatura.cancel());
+    _pulo.dispose();
     widget.guardarRascunho(_editando == null ? _texto.text : _rascunhoSalvo);
     _texto.dispose();
     _rolagem.dispose();
@@ -132,6 +135,8 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
   void _irParaOFim() => WidgetsBinding.instance.addPostFrameCallback((_) {
     if (mounted && _rolagem.hasClients) _rolagem.jumpTo(_rolagem.position.minScrollExtent);
   });
+
+  void _irParaOriginal(String id) => unawaited(_pulo.ir(id, semMovimento: MediaQuery.disableAnimationsOf(context)));
 
   Future<void> _carregarAnteriores(PaginaDeMensagens inicial) async {
     final cursor = (_ultimaAntiga ?? inicial).proxima;
@@ -286,6 +291,17 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
       return FalhaNoCanto(erro: erro, tentarDeNovo: widget.tentarDeNovo);
     }
     final pagina = resultado.requireData;
+    final visiveis = mensagensVisiveis(
+      anteriores: _antigas,
+      carregadas: pagina.mensagens,
+      novas: _novas,
+      pendentes: _pendentes,
+      apagadas: _apagadas,
+      editadas: _editadas,
+    );
+    final carregadas = {
+      for (final m in [...visiveis.principal, ...visiveis.aoFim]) m.id,
+    };
     Widget cartao(Mensagem m, String hora) => EntradaDaMensagem(
       key: ValueKey(m.id),
       consumirEntrada: () => _entrando.remove(m.id),
@@ -295,17 +311,16 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
         texto: m.conteudo,
         editada: m.editada,
         rotuloDeEditada: textos.conversaEditada,
-        referencia: referenciaDaResposta(textos, m.respondeA, _apagadas),
+        destacada: _pulo.destacada == m.id,
+        referencia: referenciaDaResposta(
+          textos,
+          m.respondeA,
+          _apagadas,
+          carregadas: carregadas,
+          irPara: _irParaOriginal,
+        ),
         aoAbrirMenu: (posicao) => _abrirMenu(m, posicao),
       ),
-    );
-    final visiveis = mensagensVisiveis(
-      anteriores: _antigas,
-      carregadas: pagina.mensagens,
-      novas: _novas,
-      pendentes: _pendentes,
-      apagadas: _apagadas,
-      editadas: _editadas,
     );
     final hoje = DateTime.now();
     final base = linhasPorDia(textos, visiveis.principal, hoje, cartao);

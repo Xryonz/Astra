@@ -412,6 +412,12 @@ abstract class Textos {
   /// **'Mensagem apagada'**
   String get conversaOriginalApagado;
 
+  /// No description provided for @conversaIrParaOriginal.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ir para a mensagem original'**
+  String get conversaIrParaOriginal;
+
   /// No description provided for @conversaCancelar.
   ///
   /// In pt, this message translates to:

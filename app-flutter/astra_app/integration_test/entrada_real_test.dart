@@ -10,7 +10,7 @@ import 'package:astra_app/src/rust/api/mensagens.dart';
 import 'package:astra_app/src/rust/api/sessao.dart';
 import 'package:astra_app/src/rust/frb_generated.dart';
 import 'package:astra_app/tela_de_entrada.dart';
-import 'package:astra_ui/astra_ui.dart' show Botao, MiniCartaoDeReferencia;
+import 'package:astra_ui/astra_ui.dart' show Botao, Cartao, CartaoDeMensagem, Cores, Medidas, MiniCartaoDeReferencia;
 import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -228,6 +228,22 @@ List<String> textosDosMiniCartoes(WidgetTester tester) => [
   ))
     linha.text.toPlainText(),
 ];
+
+Finder cartaoDaMensagem(String texto) => find.ancestor(of: find.text(texto), matching: find.byType(CartaoDeMensagem));
+
+Color? fundoDoCartao(WidgetTester tester, String texto) {
+  final cartao = find.descendant(of: cartaoDaMensagem(texto), matching: find.byType(Cartao)).first;
+  final caixa = tester.widget<DecoratedBox>(find.descendant(of: cartao, matching: find.byType(DecoratedBox)).first);
+  return (caixa.decoration as BoxDecoration).color;
+}
+
+Future<void> aguardarFundo(WidgetTester tester, String texto, Color esperado) async {
+  final fim = DateTime.now().add(_limite);
+  while (fundoDoCartao(tester, texto) != esperado) {
+    if (!DateTime.now().isBefore(fim)) fail('O cartão de "$texto" não ficou em $esperado em ${_limite.inSeconds} s');
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
 
 Future<ErroDeAcesso?> erroAoListarMensagens(String canal) async {
   try {
@@ -889,4 +905,45 @@ void main() {
       await aguardar(tester, find.text('E-mail'));
     },
   );
+
+  testWidgets('tocar na referência de uma resposta rola até o original, que fica no meio com um degrau a mais', (
+    tester,
+  ) async {
+    const textoOriginal = 'o original que ficou lá em cima';
+    await abrirGeral(tester);
+    await tester.runAsync(() => Future<void>.delayed(_paraConectarAoVivo));
+    final original = await tester.runAsync(() => falarComoOutra(textoOriginal));
+    await aguardar(tester, find.text(textoOriginal));
+    await tester.runAsync(() async {
+      for (var i = 0; i < 7; i++) {
+        await falarComoOutra('enchimento $i ${'texto comprido ' * 87}');
+      }
+    });
+    await aguardar(tester, find.textContaining('enchimento 6'));
+    await tester.runAsync(() => comoOutra('POST', corpo: {'content': 'a resposta lá embaixo', 'replyToId': original}));
+    await aguardar(tester, find.text('a resposta lá embaixo'));
+    expect(find.text(textoOriginal), findsNothing);
+
+    final referencia = find.byWidgetPredicate(
+      (widget) => widget is MiniCartaoDeReferencia && widget.referencia.resumo == textoOriginal,
+    );
+    expect(tester.getSize(referencia).height, greaterThanOrEqualTo(Medidas.alvoMinimo));
+    await tester.tap(referencia);
+    await aguardar(tester, find.text(textoOriginal));
+    await aguardarFundo(tester, textoOriginal, Cores.overlay);
+
+    final lista = tester.getRect(
+      find.descendant(of: find.byType(ColunaDaConversa), matching: find.byType(Cartao)).first,
+    );
+    final cartao = tester.getRect(cartaoDaMensagem(textoOriginal));
+    expect(
+      lista.contains(cartao.topLeft) && lista.contains(cartao.bottomRight),
+      isTrue,
+      reason: '$cartao fora de $lista',
+    );
+    await aguardarFundo(tester, textoOriginal, Cores.raised);
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
 }

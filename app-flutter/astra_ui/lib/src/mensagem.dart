@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 
 import 'avatar.dart';
@@ -51,6 +52,7 @@ class CartaoDeMensagem extends StatefulWidget {
     this.editada = false,
     this.referencia,
     this.aoAbrirMenu,
+    this.destacada = false,
   });
 
   final String autor;
@@ -60,6 +62,7 @@ class CartaoDeMensagem extends StatefulWidget {
   final bool editada;
   final ReferenciaDaMensagem? referencia;
   final ValueChanged<Offset>? aoAbrirMenu;
+  final bool destacada;
 
   @override
   State<CartaoDeMensagem> createState() => _CartaoDeMensagemState();
@@ -92,6 +95,12 @@ class _CartaoDeMensagemState extends State<CartaoDeMensagem> {
     return Semantics(
       label: referencia == null ? fala : '${referencia.rotulo}. $fala',
       excludeSemantics: true,
+      customSemanticsActions: switch (referencia) {
+        ReferenciaDaMensagem(:final aoIrParaOriginal?, :final rotuloDeIrParaOriginal?) => {
+          CustomSemanticsAction(label: rotuloDeIrParaOriginal): aoIrParaOriginal,
+        },
+        _ => null,
+      },
       focused: ativo ? _comFoco : null,
       onFocus: ativo ? _no.requestFocus : null,
       onTap: ativo ? _abrirDoTeclado : null,
@@ -110,8 +119,11 @@ class _CartaoDeMensagemState extends State<CartaoDeMensagem> {
               borderRadius: Raios.cartaoDeMensagem,
               border: _anel ? Border.all(color: Cores.accent, width: Medidas.anelDeFoco) : null,
             ),
-            child: Cartao(
-              raio: Raios.cartaoDeMensagem,
+            child: TweenAnimationBuilder<Color?>(
+              tween: ColorTween(end: corDaSuperficie(NivelDeSuperficie.of(context) + (widget.destacada ? 2 : 1))),
+              duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Duracoes.estado,
+              curve: Curvas.easeOutStd,
+              builder: (_, fundo, filho) => Cartao(raio: Raios.cartaoDeMensagem, fundo: fundo, child: filho!),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,

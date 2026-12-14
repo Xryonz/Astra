@@ -384,6 +384,97 @@ void main() {
     });
   });
 
+  group('CartaoDeMensagem destacada', () {
+    Widget painel({required bool destacada, bool semMovimento = false}) => Directionality(
+      textDirection: TextDirection.ltr,
+      child: MediaQuery(
+        data: MediaQueryData(disableAnimations: semMovimento),
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 300,
+            child: Cartao(
+              child: CartaoDeMensagem(
+                rotuloDeEditada: 'editada',
+                autor: 'Ana',
+                hora: '14:32',
+                texto: 'oi',
+                destacada: destacada,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    Finder cartaoDaMensagem() => find.byType(Cartao).last;
+
+    testWidgets('sem destaque o cartão fica no degrau do aninhamento, um acima do painel', (tester) async {
+      await tester.pumpWidget(painel(destacada: false));
+
+      expect(fundoDe(tester, cartaoDaMensagem()), Cores.raised);
+    });
+
+    testWidgets('destacado, o cartão sobe um degrau, sem cor nova', (tester) async {
+      await tester.pumpWidget(painel(destacada: false));
+      await tester.pumpWidget(painel(destacada: true));
+      await tester.pump(Duracoes.estado);
+
+      expect(fundoDe(tester, cartaoDaMensagem()), Cores.overlay);
+    });
+
+    testWidgets('o degrau sobe em 160 ms: aos 80 ainda está entre os dois, aos 160 chegou', (tester) async {
+      await tester.pumpWidget(painel(destacada: false));
+      await tester.pumpWidget(painel(destacada: true));
+
+      await tester.pump(const Duration(milliseconds: 80));
+      final meio = fundoDe(tester, cartaoDaMensagem());
+      expect(meio, isNot(Cores.raised));
+      expect(meio, isNot(Cores.overlay));
+
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(fundoDe(tester, cartaoDaMensagem()), Cores.overlay);
+    });
+
+    testWidgets('ao perder o destaque o cartão volta ao degrau de antes, também em 160 ms', (tester) async {
+      await tester.pumpWidget(painel(destacada: true));
+      await tester.pumpWidget(painel(destacada: false));
+
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(fundoDe(tester, cartaoDaMensagem()), isNot(Cores.overlay));
+
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(fundoDe(tester, cartaoDaMensagem()), Cores.raised);
+    });
+
+    testWidgets('com movimento reduzido o degrau aparece e some na hora', (tester) async {
+      await tester.pumpWidget(painel(destacada: false, semMovimento: true));
+      await tester.pumpWidget(painel(destacada: true, semMovimento: true));
+      await tester.pump();
+      expect(fundoDe(tester, cartaoDaMensagem()), Cores.overlay);
+
+      await tester.pumpWidget(painel(destacada: false, semMovimento: true));
+      await tester.pump();
+      expect(fundoDe(tester, cartaoDaMensagem()), Cores.raised);
+    });
+
+    testWidgets('nascer já destacado não anima: o primeiro quadro já está no degrau de cima', (tester) async {
+      await tester.pumpWidget(painel(destacada: true));
+
+      expect(fundoDe(tester, cartaoDaMensagem()), Cores.overlay);
+    });
+
+    testWidgets('o destaque só muda a cor: tamanho e lugar do cartão ficam iguais', (tester) async {
+      await tester.pumpWidget(painel(destacada: false));
+      final antes = tester.getRect(find.byType(CartaoDeMensagem));
+
+      await tester.pumpWidget(painel(destacada: true));
+      await tester.pump(Duracoes.estado);
+
+      expect(tester.getRect(find.byType(CartaoDeMensagem)), antes);
+    });
+  });
+
   group('EntradaDaMensagem', () {
     Widget entrada({bool Function()? consumirEntrada, bool reduzir = false}) => Directionality(
       textDirection: TextDirection.ltr,

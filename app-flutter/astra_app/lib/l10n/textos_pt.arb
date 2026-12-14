@@ -126,6 +126,7 @@
     }
   },
   "conversaOriginalApagado": "Mensagem apagada",
+  "conversaIrParaOriginal": "Ir para a mensagem original",
   "conversaCancelar": "Cancelar",
   "conversaEditada": "editada",
   "conversaRestam": "Restam {quantidade} caracteres",

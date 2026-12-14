@@ -6,6 +6,8 @@ import 'tokens.dart';
 
 const _rampaDeAninhamento = [Cores.vazio, Cores.base, Cores.raised, Cores.overlay];
 
+Color corDaSuperficie(int nivel) => _rampaDeAninhamento[min(nivel, _rampaDeAninhamento.length - 1)];
+
 class NivelDeSuperficie extends InheritedWidget {
   const NivelDeSuperficie({super.key, required this.nivel, required super.child});
 
@@ -40,7 +42,7 @@ class Cartao extends StatelessWidget {
       nivel: nivel,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: fundo ?? _rampaDeAninhamento[nivel],
+          color: fundo ?? corDaSuperficie(nivel),
           borderRadius: raio,
           border: comBorda ? Border.all(color: Cores.borderDim) : null,
         ),

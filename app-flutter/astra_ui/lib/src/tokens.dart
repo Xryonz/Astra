@@ -101,6 +101,8 @@ abstract final class Duracoes {
   static const entradaDaFaixa = entradaDoDialogo;
   static const saidaDaFaixa = saidaDoMenu;
   static const entradaDaMensagem = entradaDoDialogo;
+  static const rolagemAteAMensagem = painel;
+  static const destaqueDaMensagem = Duration(milliseconds: 1200);
 }
 
 abstract final class Curvas {

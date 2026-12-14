@@ -44,4 +44,9 @@ void main() {
       expect(rampa[i].computeLuminance(), greaterThan(rampa[i - 1].computeLuminance()));
     }
   });
+
+  test('a rolagem até a mensagem original dura 220 ms e o destaque fica 1,2 s', () {
+    expect(Duracoes.rolagemAteAMensagem, const Duration(milliseconds: 220));
+    expect(Duracoes.destaqueDaMensagem, const Duration(milliseconds: 1200));
+  });
 }

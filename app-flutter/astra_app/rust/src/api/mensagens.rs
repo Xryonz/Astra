@@ -103,12 +103,22 @@ pub async fn listar_mensagens(
     canal: String,
     antes: Option<String>,
 ) -> Result<PaginaDeMensagens, ErroDeAcesso> {
-    if !identificador_valido(&canal) || !antes.as_deref().is_none_or(identificador_valido) {
+    if !identificador_valido(&canal) {
+        return Err(ErroDeAcesso::DadosInvalidos);
+    }
+    listar_em(&format!("/api/channels/{canal}"), antes).await
+}
+
+pub(crate) async fn listar_em(
+    base: &str,
+    antes: Option<String>,
+) -> Result<PaginaDeMensagens, ErroDeAcesso> {
+    if !antes.as_deref().is_none_or(identificador_valido) {
         return Err(ErroDeAcesso::DadosInvalidos);
     }
     let caminho = match &antes {
-        Some(cursor) => format!("/api/channels/{canal}/messages?cursor={cursor}"),
-        None => format!("/api/channels/{canal}/messages"),
+        Some(cursor) => format!("{base}/messages?cursor={cursor}"),
+        None => format!("{base}/messages"),
     };
     let resposta = autenticada(|acesso| pedido(Method::GET, &caminho).bearer_auth(acesso)).await?;
     let pagina: PaginaRemota = ler_dados(resposta).await?;
@@ -128,16 +138,27 @@ pub async fn enviar_mensagem(
     conteudo: String,
     responde_a: Option<String>,
 ) -> Result<Mensagem, ErroDeAcesso> {
-    let Some(texto) = texto_da_mensagem(&conteudo).filter(|_| {
-        identificador_valido(&canal) && responde_a.as_deref().is_none_or(identificador_valido)
-    }) else {
+    if !identificador_valido(&canal) {
+        return Err(ErroDeAcesso::DadosInvalidos);
+    }
+    enviar_em(&format!("/api/channels/{canal}"), conteudo, responde_a).await
+}
+
+pub(crate) async fn enviar_em(
+    base: &str,
+    conteudo: String,
+    responde_a: Option<String>,
+) -> Result<Mensagem, ErroDeAcesso> {
+    let Some(texto) = texto_da_mensagem(&conteudo)
+        .filter(|_| responde_a.as_deref().is_none_or(identificador_valido))
+    else {
         return Err(ErroDeAcesso::DadosInvalidos);
     };
     let mut corpo = json!({ "content": texto });
     if let Some(original) = &responde_a {
         corpo["replyToId"] = json!(original);
     }
-    let caminho = format!("/api/channels/{canal}/messages");
+    let caminho = format!("{base}/messages");
     let resposta = autenticada(|acesso| {
         pedido(Method::POST, &caminho)
             .bearer_auth(acesso)
@@ -170,10 +191,17 @@ pub async fn editar_mensagem(
 }
 
 pub async fn apagar_mensagem(canal: String, mensagem: String) -> Result<(), ErroDeAcesso> {
-    if !identificador_valido(&canal) || !identificador_valido(&mensagem) {
+    if !identificador_valido(&canal) {
         return Err(ErroDeAcesso::DadosInvalidos);
     }
-    let caminho = format!("/api/channels/{canal}/messages/{mensagem}");
+    apagar_em(&format!("/api/channels/{canal}"), mensagem).await
+}
+
+pub(crate) async fn apagar_em(base: &str, mensagem: String) -> Result<(), ErroDeAcesso> {
+    if !identificador_valido(&mensagem) {
+        return Err(ErroDeAcesso::DadosInvalidos);
+    }
+    let caminho = format!("{base}/messages/{mensagem}");
     let resposta =
         autenticada(|acesso| pedido(Method::DELETE, &caminho).bearer_auth(acesso)).await?;
     match resposta.status() {

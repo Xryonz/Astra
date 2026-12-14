@@ -1,0 +1,224 @@
+use reqwest::Method;
+use serde::Deserialize;
+
+use crate::acesso::{autenticada, identificador_valido, ler_dados, pedido};
+use crate::api::mensagens::{apagar_em, enviar_em, listar_em, Mensagem, PaginaDeMensagens};
+use crate::api::sessao::{nome_para_exibir, ErroDeAcesso};
+
+const PESSOA_DESCONHECIDA: &str = "Usuário";
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Sussurro {
+    pub id: String,
+    pub com: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ParticipanteRemoto {
+    username: String,
+    display_name: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ConversaRemota {
+    id: String,
+    other_user: Option<ParticipanteRemoto>,
+}
+
+impl From<ConversaRemota> for Sussurro {
+    fn from(remota: ConversaRemota) -> Self {
+        let com = match remota.other_user {
+            Some(pessoa) => nome_para_exibir(pessoa.display_name, &pessoa.username),
+            None => PESSOA_DESCONHECIDA.to_owned(),
+        };
+        Self { id: remota.id, com }
+    }
+}
+
+fn base_da_conversa(conversa: &str) -> Result<String, ErroDeAcesso> {
+    identificador_valido(conversa)
+        .then(|| format!("/api/dm/{conversa}"))
+        .ok_or(ErroDeAcesso::DadosInvalidos)
+}
+
+pub async fn listar_sussurros() -> Result<Vec<Sussurro>, ErroDeAcesso> {
+    let resposta = autenticada(|acesso| pedido(Method::GET, "/api/dm").bearer_auth(acesso)).await?;
+    let conversas: Vec<ConversaRemota> = ler_dados(resposta).await?;
+    Ok(conversas.into_iter().map(Sussurro::from).collect())
+}
+
+pub async fn listar_mensagens_do_sussurro(
+    conversa: String,
+    antes: Option<String>,
+) -> Result<PaginaDeMensagens, ErroDeAcesso> {
+    listar_em(&base_da_conversa(&conversa)?, antes).await
+}
+
+pub async fn enviar_no_sussurro(
+    conversa: String,
+    conteudo: String,
+    responde_a: Option<String>,
+) -> Result<Mensagem, ErroDeAcesso> {
+    enviar_em(&base_da_conversa(&conversa)?, conteudo, responde_a).await
+}
+
+pub async fn apagar_no_sussurro(conversa: String, mensagem: String) -> Result<(), ErroDeAcesso> {
+    apagar_em(&base_da_conversa(&conversa)?, mensagem).await
+}
+
+#[cfg(test)]
+mod testes {
+    use serde_json::json;
+
+    use super::*;
+    use crate::acesso::apoio::*;
+    use crate::servidor_falso::{Recebido, Resposta};
+
+    const CONVERSAS: &str = r#"{"data":[
+        {"id":"d1","otherUser":{"id":"u2","username":"outra","displayName":"Outra Pessoa",
+         "avatarUrl":null,"displayFont":null},"lastMessage":null,"updatedAt":"2026-12-14T10:00:00.000Z","muted":false},
+        {"id":"d2","otherUser":{"id":"u3","username":"terceira","displayName":null,
+         "avatarUrl":null,"displayFont":null},"lastMessage":null,"updatedAt":"2026-12-13T10:00:00.000Z","muted":true},
+        {"id":"d3","otherUser":null,"lastMessage":null,"updatedAt":"2026-12-12T10:00:00.000Z","muted":false}
+    ]}"#;
+
+    const MENSAGENS: &str = r#"{"data":{"items":[
+        {"id":"m1","content":"oi","createdAt":"2026-12-14T09:00:00.000Z",
+         "author":{"id":"u2","username":"outra","displayName":"Outra Pessoa","avatarUrl":null}}
+    ],"nextCursor":"cur_1","hasMore":true}}"#;
+
+    const ENVIADA: &str = r#"{"data":{"id":"m9","content":"olá","createdAt":"2026-12-14T10:00:00.000Z",
+        "conversationId":"d1",
+        "author":{"id":"u","username":"pessoa","displayName":"Pessoa Nova","avatarUrl":null},
+        "replyTo":{"id":"m1","content":"oi","authorId":"u2","authorName":"Outra Pessoa"}}}"#;
+
+    fn api_de_sussurros(recebido: &Recebido) -> Resposta {
+        match (
+            recebido.metodo.as_str(),
+            recebido.caminho.as_str(),
+            recebido.portador(),
+        ) {
+            ("GET", "/api/dm", Some("velho")) => Resposta::com(200, CONVERSAS),
+            ("GET", "/api/dm/d1/messages", Some("velho"))
+            | ("GET", "/api/dm/d1/messages?cursor=cur_0", Some("velho")) => {
+                Resposta::com(200, MENSAGENS)
+            }
+            ("POST", "/api/dm/d1/messages", Some("velho")) => Resposta::com(201, ENVIADA),
+            ("DELETE", "/api/dm/d1/messages/m9", Some("velho")) => Resposta::com(204, ""),
+            _ => Resposta::com(401, RECUSADO),
+        }
+    }
+
+    fn sussurro(id: &str, com: &str) -> Sussurro {
+        Sussurro {
+            id: id.into(),
+            com: com.into(),
+        }
+    }
+
+    #[tokio::test]
+    async fn conversas_viram_sussurros_na_ordem_da_api_com_o_nome_da_outra_pessoa() {
+        let (_serie, servidor) = preparar(api_de_sussurros).await;
+        assert_eq!(
+            listar_sussurros().await,
+            Ok(vec![
+                sussurro("d1", "Outra Pessoa"),
+                sussurro("d2", "terceira"),
+                sussurro("d3", "Usuário"),
+            ])
+        );
+        assert_eq!(servidor.quantos("GET", "/api/dm"), 1);
+    }
+
+    #[tokio::test]
+    async fn resposta_sem_lista_de_conversas_vira_erro_do_servidor() {
+        let (_serie, _servidor) = preparar(|_| Resposta::com(200, r#"{"data":{}}"#)).await;
+        assert_eq!(listar_sussurros().await, Err(ErroDeAcesso::Servidor));
+    }
+
+    #[tokio::test]
+    async fn mensagens_do_sussurro_vem_da_rota_de_dm_com_o_cursor_na_consulta() {
+        let (_serie, servidor) = preparar(api_de_sussurros).await;
+        let primeira = listar_mensagens_do_sussurro("d1".into(), None)
+            .await
+            .unwrap();
+        assert_eq!(
+            primeira
+                .mensagens
+                .iter()
+                .map(|m| m.id.as_str())
+                .collect::<Vec<_>>(),
+            ["m1"]
+        );
+        assert_eq!(primeira.proxima.as_deref(), Some("cur_1"));
+        let anterior = listar_mensagens_do_sussurro("d1".into(), Some("cur_0".into())).await;
+        assert!(anterior.is_ok());
+        assert_eq!(servidor.quantos("GET", "/api/dm/d1/messages"), 1);
+        assert_eq!(
+            servidor.quantos("GET", "/api/dm/d1/messages?cursor=cur_0"),
+            1
+        );
+    }
+
+    #[tokio::test]
+    async fn resposta_enviada_no_sussurro_leva_o_id_do_original_e_volta_com_a_referencia() {
+        let (_serie, servidor) = preparar(api_de_sussurros).await;
+        let enviada = enviar_no_sussurro("d1".into(), " olá ".into(), Some("m1".into()))
+            .await
+            .unwrap();
+        assert_eq!(enviada.id, "m9");
+        assert_eq!(enviada.autor, "Pessoa Nova");
+        assert_eq!(
+            enviada.responde_a.map(|referencia| referencia.autor),
+            Some("Outra Pessoa".to_owned())
+        );
+        let recebidos = servidor.recebidos();
+        assert_eq!(recebidos.len(), 1);
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&recebidos[0].corpo).unwrap(),
+            json!({ "content": "olá", "replyToId": "m1" })
+        );
+    }
+
+    #[tokio::test]
+    async fn mensagem_apagada_no_sussurro_vai_em_delete_na_rota_de_dm() {
+        let (_serie, servidor) = preparar(api_de_sussurros).await;
+        assert_eq!(apagar_no_sussurro("d1".into(), "m9".into()).await, Ok(()));
+        assert_eq!(servidor.quantos("DELETE", "/api/dm/d1/messages/m9"), 1);
+    }
+
+    #[tokio::test]
+    async fn identificador_invalido_de_conversa_nunca_chega_ao_servidor() {
+        let (_serie, servidor) = preparar(api_de_sussurros).await;
+        for conversa in ["", "d1/../x", "d1?x=1", "d 1", "d1\n"] {
+            assert_eq!(
+                listar_mensagens_do_sussurro(conversa.into(), None).await,
+                Err(ErroDeAcesso::DadosInvalidos),
+                "{conversa:?}"
+            );
+            assert_eq!(
+                enviar_no_sussurro(conversa.into(), "oi".into(), None).await,
+                Err(ErroDeAcesso::DadosInvalidos),
+                "{conversa:?}"
+            );
+            assert_eq!(
+                apagar_no_sussurro(conversa.into(), "m9".into()).await,
+                Err(ErroDeAcesso::DadosInvalidos),
+                "{conversa:?}"
+            );
+        }
+        assert!(servidor.recebidos().is_empty());
+    }
+
+    #[tokio::test]
+    async fn mensagem_com_id_invalido_nao_e_apagada() {
+        let (_serie, servidor) = preparar(api_de_sussurros).await;
+        assert_eq!(
+            apagar_no_sussurro("d1".into(), "m9/../x".into()).await,
+            Err(ErroDeAcesso::DadosInvalidos)
+        );
+        assert!(servidor.recebidos().is_empty());
+    }
+}

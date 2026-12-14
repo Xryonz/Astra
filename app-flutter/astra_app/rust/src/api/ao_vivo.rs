@@ -1,3 +1,4 @@
+use std::future::Future;
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -12,8 +13,11 @@ use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::{connect_async, MaybeTlsStream, WebSocketStream};
 
 use super::membros::PRESENCA_OFFLINE;
-use super::mensagens::{listar_mensagens, Mensagem, MensagemRemota};
+use super::mensagens::{listar_mensagens, Mensagem, MensagemRemota, PaginaDeMensagens};
+use super::sussurros::listar_mensagens_do_sussurro;
+use super::sussurros_ao_vivo;
 use crate::acesso::{acesso_atual, endereco, renovar};
+use crate::api::sessao::ErroDeAcesso;
 use crate::frb_generated::StreamSink;
 
 const PONG: &str = "3";
@@ -185,6 +189,7 @@ struct Ligacao {
 struct Laco<E, P> {
     url: String,
     canal: watch::Receiver<Option<String>>,
+    sussurro: watch::Receiver<Option<String>>,
     emitir: Arc<E>,
     presenca: Arc<P>,
     tempos: Tempos,
@@ -306,7 +311,14 @@ where
             return false;
         }
         if let Some(canal) = entrado.as_ref() {
-            self.recuperar(canal.clone());
+            self.recuperar(canal.clone(), listar_mensagens(canal.clone(), None));
+        }
+        let sussurro = self.sussurro.borrow().clone();
+        if let Some(conversa) = sussurro {
+            self.recuperar(
+                conversa.clone(),
+                listar_mensagens_do_sussurro(conversa, None),
+            );
         }
         (self.presenca)(PresencaAoVivo {
             tipo: TipoDePresenca::Reconectou,
@@ -378,17 +390,21 @@ where
                 }
                 None
             }
-            _ => None,
+            _ => sussurros_ao_vivo::aviso(nome, dados),
         };
         if let Some(aviso) = aviso {
             (self.emitir)(aviso);
         }
     }
 
-    fn recuperar(&self, canal: String) {
+    fn recuperar(
+        &self,
+        canal: String,
+        ultima_pagina: impl Future<Output = Result<PaginaDeMensagens, ErroDeAcesso>> + Send + 'static,
+    ) {
         let emitir = Arc::clone(&self.emitir);
         tokio::spawn(async move {
-            let Ok(pagina) = listar_mensagens(canal.clone(), None).await else {
+            let Ok(pagina) = ultima_pagina.await else {
                 return;
             };
             for mensagem in pagina.mensagens {
@@ -403,6 +419,8 @@ where
 }
 
 static CANAL_ABERTO: LazyLock<watch::Sender<Option<String>>> =
+    LazyLock::new(|| watch::channel(None).0);
+static SUSSURRO_ABERTO: LazyLock<watch::Sender<Option<String>>> =
     LazyLock::new(|| watch::channel(None).0);
 static TAREFA: Mutex<Option<AbortHandle>> = Mutex::new(None);
 type DestinoDaPresenca = Box<dyn Fn(PresencaAoVivo) + Send>;
@@ -435,6 +453,7 @@ pub async fn iniciar_ao_vivo(mensagens: StreamSink<MensagemAoVivo>) {
     let laco = Laco {
         url: endereco_do_socket(),
         canal: CANAL_ABERTO.subscribe(),
+        sussurro: SUSSURRO_ABERTO.subscribe(),
         emitir: Arc::new(move |mensagem| {
             let _ = mensagens.add(mensagem);
         }),
@@ -458,6 +477,7 @@ pub fn parar_ao_vivo() {
         aberta.abort();
     }
     CANAL_ABERTO.send_replace(None);
+    SUSSURRO_ABERTO.send_replace(None);
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -465,9 +485,13 @@ pub fn acompanhar_canal(canal: Option<String>) {
     CANAL_ABERTO.send_replace(canal);
 }
 
+#[flutter_rust_bridge::frb(sync)]
+pub fn acompanhar_sussurro(conversa: Option<String>) {
+    SUSSURRO_ABERTO.send_replace(conversa);
+}
+
 #[cfg(test)]
 mod testes {
-    use std::future::Future;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use tokio::net::TcpListener;
@@ -524,6 +548,11 @@ mod testes {
         {"id":"m2","content":"oi","createdAt":"2026-12-06T09:01:30.000Z",
          "author":{"id":"u2","username":"outra","displayName":null,"avatarUrl":null}}
     ],"nextCursor":null,"hasMore":false}}"#;
+    const SUSSURRO_NOVO: &str = r#"42["new_dm",{"id":"m5","conversationId":"d1","content":"em segredo",
+        "createdAt":"2026-12-14T10:00:00.000Z","attachments":[],
+        "author":{"id":"u2","username":"outra","displayName":"Outra Pessoa","avatarUrl":null}}]"#;
+    const SUSSURRO_SEM_AUTOR: &str = r#"42["new_dm",{"id":"m6","conversationId":"d1","content":"ligação","createdAt":"2026-12-14T10:01:00.000Z"}]"#;
+    const SUSSURRO_APAGADO: &str = r#"42["dm_deleted",{"messageId":"m5","conversationId":"d1"}]"#;
     const PAGINA_VAZIA: &str = r#"{"data":{"items":[],"nextCursor":null,"hasMore":false}}"#;
     const RENOVADOS: &str = r#"{"data":{"accessToken":"novo","refreshToken":"renovacao-nova"}}"#;
     const RECUSADO: &str = r#"{"error":"recusado"}"#;
@@ -541,6 +570,7 @@ mod testes {
         match (recebido.metodo.as_str(), recebido.caminho.as_str()) {
             ("GET", "/api/channels/c1/messages") => Resposta::com(200, PAGINA),
             ("GET", "/api/channels/c0/messages") => Resposta::com(200, PAGINA_VAZIA),
+            ("GET", "/api/dm/d1/messages") => Resposta::com(200, PAGINA),
             ("POST", "/api/auth/refresh") => Resposta::com(200, RENOVADOS),
             _ => Resposta::com(401, RECUSADO),
         }
@@ -655,6 +685,7 @@ mod testes {
 
     struct Execucao {
         canal: watch::Sender<Option<String>>,
+        _sussurro: watch::Sender<Option<String>>,
         emitidas: Emitidas,
         presencas: Presencas,
         tarefa: JoinHandle<()>,
@@ -680,6 +711,7 @@ mod testes {
         url: &str,
         tempos: Tempos,
         receptor: watch::Receiver<Option<String>>,
+        sussurro_aberto: watch::Receiver<Option<String>>,
     ) -> (Emitidas, Presencas, JoinHandle<()>) {
         let emitidas = Emitidas::default();
         let coletor = Arc::clone(&emitidas);
@@ -688,6 +720,7 @@ mod testes {
         let laco = Laco {
             url: url.into(),
             canal: receptor,
+            sussurro: sussurro_aberto,
             emitir: Arc::new(move |mensagem| coletor.lock().unwrap().push(mensagem)),
             presenca: Arc::new(move |aviso| coletor_de_presenca.lock().unwrap().push(aviso)),
             tempos,
@@ -696,10 +729,21 @@ mod testes {
     }
 
     fn executar(url: &str, tempos: Tempos, canal: Option<&str>) -> Execucao {
+        executar_com_sussurro(url, tempos, canal, None)
+    }
+
+    fn executar_com_sussurro(
+        url: &str,
+        tempos: Tempos,
+        canal: Option<&str>,
+        sussurro: Option<&str>,
+    ) -> Execucao {
         let (canal, receptor) = watch::channel(canal.map(str::to_owned));
-        let (emitidas, presencas, tarefa) = lancar(url, tempos, receptor);
+        let (sussurro, sussurro_aberto) = watch::channel(sussurro.map(str::to_owned));
+        let (emitidas, presencas, tarefa) = lancar(url, tempos, receptor, sussurro_aberto);
         Execucao {
             canal,
+            _sussurro: sussurro,
             emitidas,
             presencas,
             tarefa,
@@ -829,6 +873,74 @@ mod testes {
         assert_eq!(
             anotados_agora(&anotados),
             vec![quadro_de_conexao("velho"), JOIN_C0.to_owned()]
+        );
+    }
+
+    #[tokio::test]
+    async fn sussurro_novo_e_apagado_chegam_sem_entrar_em_sala_nenhuma() {
+        let (_serie, _api) = preparar(api_dos_canais).await;
+        let anotados = Anotados::default();
+        let do_servidor = Arc::clone(&anotados);
+        let (url, _) = soquete_falso(move |mut soquete, _| {
+            let anotados = Arc::clone(&do_servidor);
+            async move {
+                if !receber_conexao(&mut soquete, &anotados, ABERTURA, "velho").await {
+                    return;
+                }
+                dizer(&mut soquete, SUSSURRO_SEM_AUTOR).await;
+                dizer(&mut soquete, SUSSURRO_NOVO).await;
+                dizer(&mut soquete, SUSSURRO_APAGADO).await;
+                ouvir_tudo(&mut soquete, &anotados).await;
+            }
+        })
+        .await;
+        let execucao = executar(&url, TEMPOS_DE_TESTE, None);
+        esperar_ate(|| execucao.emitidas().len() == 2).await;
+        let avisos: Vec<(String, TipoDeAviso, String)> = execucao
+            .emitidas()
+            .into_iter()
+            .map(|aviso| (aviso.canal, aviso.tipo, aviso.mensagem.id))
+            .collect();
+        assert_eq!(
+            avisos,
+            vec![
+                ("d1".to_owned(), TipoDeAviso::Nova, "m5".to_owned()),
+                ("d1".to_owned(), TipoDeAviso::Apagada, "m5".to_owned()),
+            ]
+        );
+        assert_eq!(anotados_agora(&anotados), vec![quadro_de_conexao("velho")]);
+    }
+
+    #[tokio::test]
+    async fn conexao_perdida_recupera_a_ultima_pagina_do_sussurro_aberto_sem_entrar_em_sala() {
+        let (_serie, api) = preparar(api_dos_canais).await;
+        let anotados = Anotados::default();
+        let do_servidor = Arc::clone(&anotados);
+        let (url, conexoes) = soquete_falso(move |mut soquete, numero| {
+            let anotados = Arc::clone(&do_servidor);
+            async move {
+                if !receber_conexao(&mut soquete, &anotados, ABERTURA, "velho").await {
+                    return;
+                }
+                if numero == 0 {
+                    let _ = soquete.close(None).await;
+                    return;
+                }
+                ouvir_tudo(&mut soquete, &anotados).await;
+            }
+        })
+        .await;
+        let execucao = executar_com_sussurro(&url, TEMPOS_DE_TESTE, None, Some("d1"));
+        esperar_ate(|| execucao.emitidas().len() == 4).await;
+        assert_eq!(conexoes.load(Ordering::SeqCst), 2);
+        assert_eq!(api.quantos("GET", "/api/dm/d1/messages"), 2);
+        assert!(execucao
+            .emitidas()
+            .iter()
+            .all(|aviso| aviso.canal == "d1" && aviso.tipo == TipoDeAviso::Nova));
+        assert_eq!(
+            anotados_agora(&anotados),
+            vec![quadro_de_conexao("velho"), quadro_de_conexao("velho")]
         );
     }
 
@@ -1356,7 +1468,8 @@ mod testes {
         .await;
         let (canal, receptor) = watch::channel(None);
         drop(canal);
-        let (_emitidas, _presencas, mut tarefa) = lancar(&url, TEMPOS_DE_TESTE, receptor);
+        let (_emitidas, _presencas, mut tarefa) =
+            lancar(&url, TEMPOS_DE_TESTE, receptor, watch::channel(None).1);
         assert!(timeout(LIMITE_DE_LEITURA, &mut tarefa).await.is_ok());
     }
 
@@ -1416,9 +1529,12 @@ mod testes {
         *tarefa() = Some(pendente.abort_handle());
         acompanhar_canal(Some("c1".into()));
         assert_eq!(*CANAL_ABERTO.borrow(), Some("c1".to_string()));
+        acompanhar_sussurro(Some("d1".into()));
+        assert_eq!(*SUSSURRO_ABERTO.borrow(), Some("d1".to_string()));
         parar_ao_vivo();
         assert!(pendente.await.unwrap_err().is_cancelled());
         assert_eq!(*CANAL_ABERTO.borrow(), None);
+        assert_eq!(*SUSSURRO_ABERTO.borrow(), None);
     }
 
     fn presenca(pessoa: &str, online: bool) -> PresencaAoVivo {

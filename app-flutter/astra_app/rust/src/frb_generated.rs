@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1297396238;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1606540254;
 
 // Section: executor
 
@@ -79,6 +79,38 @@ fn wire__crate__api__ao_vivo__acompanhar_canal_impl(
         },
     )
 }
+fn wire__crate__api__ao_vivo__acompanhar_sussurro_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "acompanhar_sussurro",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_conversa = <Option<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>({
+                    crate::api::ao_vivo::acompanhar_sussurro(api_conversa);
+                })?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__mensagens__apagar_mensagem_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -109,6 +141,45 @@ fn wire__crate__api__mensagens__apagar_mensagem_impl(
                     (move || async move {
                         let output_ok =
                             crate::api::mensagens::apagar_mensagem(api_canal, api_mensagem).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__sussurros__apagar_no_sussurro_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "apagar_no_sussurro",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_conversa = <String>::sse_decode(&mut deserializer);
+            let api_mensagem = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::sessao::ErroDeAcesso>(
+                    (move || async move {
+                        let output_ok =
+                            crate::api::sussurros::apagar_no_sussurro(api_conversa, api_mensagem)
+                                .await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -298,6 +369,49 @@ fn wire__crate__api__mensagens__enviar_mensagem_impl(
                     (move || async move {
                         let output_ok = crate::api::mensagens::enviar_mensagem(
                             api_canal,
+                            api_conteudo,
+                            api_responde_a,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__sussurros__enviar_no_sussurro_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "enviar_no_sussurro",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_conversa = <String>::sse_decode(&mut deserializer);
+            let api_conteudo = <String>::sse_decode(&mut deserializer);
+            let api_responde_a = <Option<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::sessao::ErroDeAcesso>(
+                    (move || async move {
+                        let output_ok = crate::api::sussurros::enviar_no_sussurro(
+                            api_conversa,
                             api_conteudo,
                             api_responde_a,
                         )
@@ -525,6 +639,82 @@ fn wire__crate__api__mensagens__listar_mensagens_impl(
                     (move || async move {
                         let output_ok =
                             crate::api::mensagens::listar_mensagens(api_canal, api_antes).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__sussurros__listar_mensagens_do_sussurro_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "listar_mensagens_do_sussurro",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_conversa = <String>::sse_decode(&mut deserializer);
+            let api_antes = <Option<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::sessao::ErroDeAcesso>(
+                    (move || async move {
+                        let output_ok = crate::api::sussurros::listar_mensagens_do_sussurro(
+                            api_conversa,
+                            api_antes,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__sussurros__listar_sussurros_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "listar_sussurros",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::sessao::ErroDeAcesso>(
+                    (move || async move {
+                        let output_ok = crate::api::sussurros::listar_sussurros().await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -1058,6 +1248,18 @@ impl SseDecode for Vec<u8> {
     }
 }
 
+impl SseDecode for Vec<crate::api::sussurros::Sussurro> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::sussurros::Sussurro>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for crate::api::membros::Membro {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1214,6 +1416,18 @@ impl SseDecode for crate::api::mensagens::Referencia {
     }
 }
 
+impl SseDecode for crate::api::sussurros::Sussurro {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_com = <String>::sse_decode(deserializer);
+        return crate::api::sussurros::Sussurro {
+            id: var_id,
+            com: var_com,
+        };
+    }
+}
+
 impl SseDecode for crate::api::ao_vivo::TipoDeAviso {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1281,30 +1495,43 @@ fn pde_ffi_dispatcher_primary_impl(
 ) {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        2 => wire__crate__api__mensagens__apagar_mensagem_impl(port, ptr, rust_vec_len, data_len),
-        4 => wire__crate__api__sessao__atualizar_perfil_impl(port, ptr, rust_vec_len, data_len),
-        5 => wire__crate__api__mensagens__editar_mensagem_impl(port, ptr, rust_vec_len, data_len),
-        6 => wire__crate__api__sessao__entrar_impl(port, ptr, rust_vec_len, data_len),
-        7 => wire__crate__api__mensagens__enviar_mensagem_impl(port, ptr, rust_vec_len, data_len),
-        8 => wire__crate__api__ao_vivo__iniciar_ao_vivo_impl(port, ptr, rust_vec_len, data_len),
-        9 => wire__crate__api__inicio__iniciar_nucleo_impl(port, ptr, rust_vec_len, data_len),
-        10 => wire__crate__api__ao_vivo__iniciar_presenca_impl(port, ptr, rust_vec_len, data_len),
-        11 => wire__crate__api__constelacoes__listar_constelacoes_impl(
+        3 => wire__crate__api__mensagens__apagar_mensagem_impl(port, ptr, rust_vec_len, data_len),
+        4 => {
+            wire__crate__api__sussurros__apagar_no_sussurro_impl(port, ptr, rust_vec_len, data_len)
+        }
+        6 => wire__crate__api__sessao__atualizar_perfil_impl(port, ptr, rust_vec_len, data_len),
+        7 => wire__crate__api__mensagens__editar_mensagem_impl(port, ptr, rust_vec_len, data_len),
+        8 => wire__crate__api__sessao__entrar_impl(port, ptr, rust_vec_len, data_len),
+        9 => wire__crate__api__mensagens__enviar_mensagem_impl(port, ptr, rust_vec_len, data_len),
+        10 => {
+            wire__crate__api__sussurros__enviar_no_sussurro_impl(port, ptr, rust_vec_len, data_len)
+        }
+        11 => wire__crate__api__ao_vivo__iniciar_ao_vivo_impl(port, ptr, rust_vec_len, data_len),
+        12 => wire__crate__api__inicio__iniciar_nucleo_impl(port, ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__ao_vivo__iniciar_presenca_impl(port, ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__constelacoes__listar_constelacoes_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        12 => wire__crate__api__membros__listar_membros_impl(port, ptr, rust_vec_len, data_len),
-        13 => wire__crate__api__mensagens__listar_mensagens_impl(port, ptr, rust_vec_len, data_len),
-        14 => wire__crate__api__mensagens__mensagem_default_impl(port, ptr, rust_vec_len, data_len),
-        15 => wire__crate__api__perfil__obter_perfil_impl(port, ptr, rust_vec_len, data_len),
-        17 => {
+        15 => wire__crate__api__membros__listar_membros_impl(port, ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__mensagens__listar_mensagens_impl(port, ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__sussurros__listar_mensagens_do_sussurro_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        18 => wire__crate__api__sussurros__listar_sussurros_impl(port, ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__mensagens__mensagem_default_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__perfil__obter_perfil_impl(port, ptr, rust_vec_len, data_len),
+        22 => {
             wire__crate__api__mensagens__referencia_default_impl(port, ptr, rust_vec_len, data_len)
         }
-        18 => wire__crate__api__sessao__restaurar_impl(port, ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__sessao__sair_impl(port, ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__sessao__sessao_encerrada_impl(port, ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__sessao__restaurar_impl(port, ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__sessao__sair_impl(port, ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__sessao__sessao_encerrada_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1318,9 +1545,10 @@ fn pde_ffi_dispatcher_sync_impl(
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
         1 => wire__crate__api__ao_vivo__acompanhar_canal_impl(ptr, rust_vec_len, data_len),
-        3 => wire__crate__api__membros__aplicar_presenca_impl(ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__ao_vivo__parar_ao_vivo_impl(ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__sessao__usuario_atual_impl(ptr, rust_vec_len, data_len),
+        2 => wire__crate__api__ao_vivo__acompanhar_sussurro_impl(ptr, rust_vec_len, data_len),
+        5 => wire__crate__api__membros__aplicar_presenca_impl(ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__ao_vivo__parar_ao_vivo_impl(ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__sessao__usuario_atual_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1625,6 +1853,27 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::mensagens::Referencia>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::sussurros::Sussurro {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.id.into_into_dart().into_dart(),
+            self.com.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::sussurros::Sussurro
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::sussurros::Sussurro>
+    for crate::api::sussurros::Sussurro
+{
+    fn into_into_dart(self) -> crate::api::sussurros::Sussurro {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::ao_vivo::TipoDeAviso {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self {
@@ -1899,6 +2148,16 @@ impl SseEncode for Vec<u8> {
     }
 }
 
+impl SseEncode for Vec<crate::api::sussurros::Sussurro> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::sussurros::Sussurro>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for crate::api::membros::Membro {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -2000,6 +2259,14 @@ impl SseEncode for crate::api::mensagens::Referencia {
         <String>::sse_encode(self.id, serializer);
         <String>::sse_encode(self.autor, serializer);
         <String>::sse_encode(self.resumo, serializer);
+    }
+}
+
+impl SseEncode for crate::api::sussurros::Sussurro {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <String>::sse_encode(self.com, serializer);
     }
 }
 

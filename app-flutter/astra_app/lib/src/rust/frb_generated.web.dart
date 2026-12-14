@@ -12,6 +12,7 @@ import 'api/membros.dart';
 import 'api/mensagens.dart';
 import 'api/perfil.dart';
 import 'api/sessao.dart';
+import 'api/sussurros.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -102,6 +103,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
+  List<Sussurro> dco_decode_list_sussurro(dynamic raw);
+
+  @protected
   Membro dco_decode_membro(dynamic raw);
 
   @protected
@@ -130,6 +134,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Referencia dco_decode_referencia(dynamic raw);
+
+  @protected
+  Sussurro dco_decode_sussurro(dynamic raw);
 
   @protected
   TipoDeAviso dco_decode_tipo_de_aviso(dynamic raw);
@@ -229,6 +236,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
+  List<Sussurro> sse_decode_list_sussurro(SseDeserializer deserializer);
+
+  @protected
   Membro sse_decode_membro(SseDeserializer deserializer);
 
   @protected
@@ -261,6 +271,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Referencia sse_decode_referencia(SseDeserializer deserializer);
+
+  @protected
+  Sussurro sse_decode_sussurro(SseDeserializer deserializer);
 
   @protected
   TipoDeAviso sse_decode_tipo_de_aviso(SseDeserializer deserializer);
@@ -383,6 +396,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_sussurro(List<Sussurro> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_membro(Membro self, SseSerializer serializer);
 
   @protected
@@ -429,6 +445,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_referencia(Referencia self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_sussurro(Sussurro self, SseSerializer serializer);
 
   @protected
   void sse_encode_tipo_de_aviso(TipoDeAviso self, SseSerializer serializer);

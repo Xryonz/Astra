@@ -20,6 +20,9 @@ void pararAoVivo() => RustLib.instance.api.crateApiAoVivoPararAoVivo();
 
 void acompanharCanal({String? canal}) => RustLib.instance.api.crateApiAoVivoAcompanharCanal(canal: canal);
 
+void acompanharSussurro({String? conversa}) =>
+    RustLib.instance.api.crateApiAoVivoAcompanharSussurro(conversa: conversa);
+
 class MensagemAoVivo {
   final String canal;
   final TipoDeAviso tipo;

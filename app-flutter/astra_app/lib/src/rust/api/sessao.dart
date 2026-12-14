@@ -30,6 +30,7 @@ enum ErroDeAcesso {
   muitasTentativas,
   semConexao,
   servidor,
+  recusado,
 }
 
 class Usuario {

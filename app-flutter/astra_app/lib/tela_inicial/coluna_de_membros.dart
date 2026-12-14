@@ -24,12 +24,16 @@ class ColunaDeMembros extends StatefulWidget {
     required this.carregarPerfil,
     required this.presencas,
     required this.aplicarPresenca,
+    required this.meuId,
+    required this.aoSussurrar,
   });
 
   final Future<List<GrupoDeMembros>> Function() carregar;
   final Future<PerfilDaPessoa> Function(String pessoa) carregarPerfil;
   final Stream<PresencaAoVivo> presencas;
   final AplicarPresenca aplicarPresenca;
+  final String meuId;
+  final Future<void> Function(String pessoa) aoSussurrar;
 
   @override
   State<ColunaDeMembros> createState() => _ColunaDeMembrosState();
@@ -130,7 +134,11 @@ class _ColunaDeMembrosState extends State<ColunaDeMembros> {
           titulo: textos.membrosTitulo,
           aoVoltar: _fechar,
           filhos: [
-            PerfilDoMembro(membro: aberto, carregar: () => widget.carregarPerfil(aberto.id)),
+            PerfilDoMembro(
+              membro: aberto,
+              carregar: () => widget.carregarPerfil(aberto.id),
+              aoSussurrar: aberto.id == widget.meuId ? null : () => widget.aoSussurrar(aberto.id),
+            ),
           ],
         ),
       );

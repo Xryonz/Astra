@@ -11,6 +11,7 @@ String mensagemDoErro(Textos textos, ErroDeAcesso erro) => switch (erro) {
   ErroDeAcesso.muitasTentativas => textos.entradaErroMuitasTentativas,
   ErroDeAcesso.semConexao => textos.entradaErroSemConexao,
   ErroDeAcesso.servidor => textos.entradaErroServidor,
+  ErroDeAcesso.recusado => textos.sussurrosRecusado,
 };
 
 class TelaDeEntrada extends StatefulWidget {

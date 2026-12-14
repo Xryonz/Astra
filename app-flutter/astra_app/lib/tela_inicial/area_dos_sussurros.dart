@@ -21,6 +21,7 @@ class AreaDosSussurros extends StatefulWidget {
     required this.novas,
     required this.meuId,
     required this.rascunhos,
+    this.inicial,
   });
 
   final ApiDeSussurros api;
@@ -28,6 +29,7 @@ class AreaDosSussurros extends StatefulWidget {
   final Stream<MensagemAoVivo> novas;
   final String meuId;
   final Map<String, String> rascunhos;
+  final Sussurro? inicial;
 
   @override
   State<AreaDosSussurros> createState() => _AreaDosSussurrosState();
@@ -37,6 +39,12 @@ class _AreaDosSussurrosState extends State<AreaDosSussurros> {
   late Future<List<Sussurro>> _lista = widget.api.listar();
   Sussurro? _aberto;
   Future<PaginaDeMensagens>? _mensagens;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.inicial case final inicial?) _selecionar(inicial);
+  }
 
   @override
   void dispose() {
@@ -50,13 +58,15 @@ class _AreaDosSussurrosState extends State<AreaDosSussurros> {
     });
   }
 
+  void _selecionar(Sussurro sussurro) {
+    widget.aoVivo.acompanharSussurro(conversa: sussurro.id);
+    _aberto = sussurro;
+    _mensagens = widget.api.listarMensagens(conversa: sussurro.id)..ignore();
+  }
+
   void _abrir(Sussurro sussurro) {
     if (sussurro.id == _aberto?.id) return;
-    widget.aoVivo.acompanharSussurro(conversa: sussurro.id);
-    setState(() {
-      _aberto = sussurro;
-      _mensagens = widget.api.listarMensagens(conversa: sussurro.id)..ignore();
-    });
+    setState(() => _selecionar(sussurro));
   }
 
   void _recarregarMensagens(Sussurro sussurro) {

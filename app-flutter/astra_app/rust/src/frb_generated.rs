@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1606540254;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 498840916;
 
 // Section: executor
 
@@ -47,6 +47,42 @@ flutter_rust_bridge::frb_generated_default_handler!();
 
 // Section: wire_funcs
 
+fn wire__crate__api__sussurros__abrir_sussurro_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "abrir_sussurro",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_pessoa = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::sessao::ErroDeAcesso>(
+                    (move || async move {
+                        let output_ok = crate::api::sussurros::abrir_sussurro(api_pessoa).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__ao_vivo__acompanhar_canal_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -1096,6 +1132,7 @@ impl SseDecode for crate::api::sessao::ErroDeAcesso {
             2 => crate::api::sessao::ErroDeAcesso::MuitasTentativas,
             3 => crate::api::sessao::ErroDeAcesso::SemConexao,
             4 => crate::api::sessao::ErroDeAcesso::Servidor,
+            5 => crate::api::sessao::ErroDeAcesso::Recusado,
             _ => unreachable!("Invalid variant for ErroDeAcesso: {}", inner),
         };
     }
@@ -1495,43 +1532,44 @@ fn pde_ffi_dispatcher_primary_impl(
 ) {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        3 => wire__crate__api__mensagens__apagar_mensagem_impl(port, ptr, rust_vec_len, data_len),
-        4 => {
+        1 => wire__crate__api__sussurros__abrir_sussurro_impl(port, ptr, rust_vec_len, data_len),
+        4 => wire__crate__api__mensagens__apagar_mensagem_impl(port, ptr, rust_vec_len, data_len),
+        5 => {
             wire__crate__api__sussurros__apagar_no_sussurro_impl(port, ptr, rust_vec_len, data_len)
         }
-        6 => wire__crate__api__sessao__atualizar_perfil_impl(port, ptr, rust_vec_len, data_len),
-        7 => wire__crate__api__mensagens__editar_mensagem_impl(port, ptr, rust_vec_len, data_len),
-        8 => wire__crate__api__sessao__entrar_impl(port, ptr, rust_vec_len, data_len),
-        9 => wire__crate__api__mensagens__enviar_mensagem_impl(port, ptr, rust_vec_len, data_len),
-        10 => {
+        7 => wire__crate__api__sessao__atualizar_perfil_impl(port, ptr, rust_vec_len, data_len),
+        8 => wire__crate__api__mensagens__editar_mensagem_impl(port, ptr, rust_vec_len, data_len),
+        9 => wire__crate__api__sessao__entrar_impl(port, ptr, rust_vec_len, data_len),
+        10 => wire__crate__api__mensagens__enviar_mensagem_impl(port, ptr, rust_vec_len, data_len),
+        11 => {
             wire__crate__api__sussurros__enviar_no_sussurro_impl(port, ptr, rust_vec_len, data_len)
         }
-        11 => wire__crate__api__ao_vivo__iniciar_ao_vivo_impl(port, ptr, rust_vec_len, data_len),
-        12 => wire__crate__api__inicio__iniciar_nucleo_impl(port, ptr, rust_vec_len, data_len),
-        13 => wire__crate__api__ao_vivo__iniciar_presenca_impl(port, ptr, rust_vec_len, data_len),
-        14 => wire__crate__api__constelacoes__listar_constelacoes_impl(
+        12 => wire__crate__api__ao_vivo__iniciar_ao_vivo_impl(port, ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__inicio__iniciar_nucleo_impl(port, ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__ao_vivo__iniciar_presenca_impl(port, ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__constelacoes__listar_constelacoes_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        15 => wire__crate__api__membros__listar_membros_impl(port, ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__mensagens__listar_mensagens_impl(port, ptr, rust_vec_len, data_len),
-        17 => wire__crate__api__sussurros__listar_mensagens_do_sussurro_impl(
+        16 => wire__crate__api__membros__listar_membros_impl(port, ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__mensagens__listar_mensagens_impl(port, ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__sussurros__listar_mensagens_do_sussurro_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        18 => wire__crate__api__sussurros__listar_sussurros_impl(port, ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__mensagens__mensagem_default_impl(port, ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__perfil__obter_perfil_impl(port, ptr, rust_vec_len, data_len),
-        22 => {
+        19 => wire__crate__api__sussurros__listar_sussurros_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__mensagens__mensagem_default_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__perfil__obter_perfil_impl(port, ptr, rust_vec_len, data_len),
+        23 => {
             wire__crate__api__mensagens__referencia_default_impl(port, ptr, rust_vec_len, data_len)
         }
-        23 => wire__crate__api__sessao__restaurar_impl(port, ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__sessao__sair_impl(port, ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__sessao__sessao_encerrada_impl(port, ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__sessao__restaurar_impl(port, ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__sessao__sair_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__sessao__sessao_encerrada_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1544,11 +1582,11 @@ fn pde_ffi_dispatcher_sync_impl(
 ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        1 => wire__crate__api__ao_vivo__acompanhar_canal_impl(ptr, rust_vec_len, data_len),
-        2 => wire__crate__api__ao_vivo__acompanhar_sussurro_impl(ptr, rust_vec_len, data_len),
-        5 => wire__crate__api__membros__aplicar_presenca_impl(ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__ao_vivo__parar_ao_vivo_impl(ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__sessao__usuario_atual_impl(ptr, rust_vec_len, data_len),
+        2 => wire__crate__api__ao_vivo__acompanhar_canal_impl(ptr, rust_vec_len, data_len),
+        3 => wire__crate__api__ao_vivo__acompanhar_sussurro_impl(ptr, rust_vec_len, data_len),
+        6 => wire__crate__api__membros__aplicar_presenca_impl(ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__ao_vivo__parar_ao_vivo_impl(ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__sessao__usuario_atual_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1610,6 +1648,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::sessao::ErroDeAcesso {
             Self::MuitasTentativas => 2.into_dart(),
             Self::SemConexao => 3.into_dart(),
             Self::Servidor => 4.into_dart(),
+            Self::Recusado => 5.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -2018,6 +2057,7 @@ impl SseEncode for crate::api::sessao::ErroDeAcesso {
                 crate::api::sessao::ErroDeAcesso::MuitasTentativas => 2,
                 crate::api::sessao::ErroDeAcesso::SemConexao => 3,
                 crate::api::sessao::ErroDeAcesso::Servidor => 4,
+                crate::api::sessao::ErroDeAcesso::Recusado => 5,
                 _ => {
                     unimplemented!("");
                 }

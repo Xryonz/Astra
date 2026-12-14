@@ -23,6 +23,7 @@ pub enum ErroDeAcesso {
     MuitasTentativas,
     SemConexao,
     Servidor,
+    Recusado,
 }
 
 #[derive(Deserialize)]

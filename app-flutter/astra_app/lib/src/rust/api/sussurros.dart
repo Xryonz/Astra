@@ -16,6 +16,9 @@ import 'sessao.dart';
 
 Future<List<Sussurro>> listarSussurros() => RustLib.instance.api.crateApiSussurrosListarSussurros();
 
+Future<Sussurro> abrirSussurro({required String pessoa}) =>
+    RustLib.instance.api.crateApiSussurrosAbrirSussurro(pessoa: pessoa);
+
 Future<PaginaDeMensagens> listarMensagensDoSussurro({
   required String conversa,
   String? antes,

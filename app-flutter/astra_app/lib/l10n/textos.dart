@@ -280,6 +280,12 @@ abstract class Textos {
   /// **'Você ainda não tem sussurros.'**
   String get sussurrosVazio;
 
+  /// No description provided for @sussurrosRecusado.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não é possível conversar com essa pessoa.'**
+  String get sussurrosRecusado;
+
   /// No description provided for @sussurrosRotulo.
   ///
   /// In pt, this message translates to:
@@ -327,6 +333,12 @@ abstract class Textos {
   /// In pt, this message translates to:
   /// **'Cargos'**
   String get perfilCargos;
+
+  /// No description provided for @perfilSussurrar.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sussurrar'**
+  String get perfilSussurrar;
 
   /// No description provided for @perfilAmigosEmComum.
   ///

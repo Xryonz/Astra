@@ -68,6 +68,7 @@
   "sussurrosTitulo": "Sussurros",
   "sussurrosCarregando": "Carregando sussurros…",
   "sussurrosVazio": "Você ainda não tem sussurros.",
+  "sussurrosRecusado": "Não é possível conversar com essa pessoa.",
   "sussurrosRotulo": "Sussurro com {nome}",
   "@sussurrosRotulo": {
     "placeholders": {
@@ -86,6 +87,7 @@
   "presencaOffline": "offline",
   "perfilCarregando": "Carregando perfil…",
   "perfilCargos": "Cargos",
+  "perfilSussurrar": "Sussurrar",
   "perfilAmigosEmComum": "{quantidade, plural, =1{1 amigo em comum} other{{quantidade} amigos em comum}}",
   "@perfilAmigosEmComum": {
     "placeholders": {

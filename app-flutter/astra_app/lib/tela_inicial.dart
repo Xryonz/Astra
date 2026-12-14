@@ -12,6 +12,7 @@ import 'package:astra_app/src/rust/api/membros.dart' show GrupoDeMembros;
 import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, PaginaDeMensagens;
 import 'package:astra_app/src/rust/api/perfil.dart' show PerfilDaPessoa;
 import 'package:astra_app/src/rust/api/sessao.dart' show Usuario;
+import 'package:astra_app/src/rust/api/sussurros.dart' show Sussurro;
 import 'package:astra_app/tela_inicial/area_dos_sussurros.dart';
 import 'package:astra_app/tela_inicial/barra_de_constelacoes.dart';
 import 'package:astra_app/tela_inicial/coluna.dart' show larguraDaColunaLateral;
@@ -65,6 +66,7 @@ class _TelaInicialState extends State<TelaInicial> {
   String? _escolhida;
   bool _membrosNoLugarDosCanais = false;
   bool _nosSussurros = false;
+  Sussurro? _sussurroInicial;
   Canal? _canal;
   Future<PaginaDeMensagens>? _mensagens;
   final _novas = StreamController<MensagemAoVivo>.broadcast();
@@ -106,15 +108,21 @@ class _TelaInicialState extends State<TelaInicial> {
     });
   }
 
-  void _abrirSussurros() {
+  void _abrirSussurros({Sussurro? com}) {
     if (_nosSussurros) return;
     widget.aoVivo.acompanhar();
     setState(() {
       _nosSussurros = true;
+      _sussurroInicial = com;
       _membrosNoLugarDosCanais = false;
       _canal = null;
       _mensagens = null;
     });
+  }
+
+  Future<void> _sussurrarCom(String pessoa) async {
+    final sussurro = await widget.sussurros.abrir(pessoa: pessoa);
+    if (mounted) _abrirSussurros(com: sussurro);
   }
 
   void _abrir(Canal canal) {
@@ -152,6 +160,8 @@ class _TelaInicialState extends State<TelaInicial> {
     carregarPerfil: (pessoa) => widget.obterPerfil(pessoa: pessoa),
     presencas: _presencas.stream,
     aplicarPresenca: widget.aplicarPresenca,
+    meuId: widget.usuario.id,
+    aoSussurrar: _sussurrarCom,
   );
 
   ColunaDaConversa? _conversa() {
@@ -257,6 +267,7 @@ class _TelaInicialState extends State<TelaInicial> {
                         novas: _novas.stream,
                         meuId: widget.usuario.id,
                         rascunhos: _rascunhos,
+                        inicial: _sussurroInicial,
                       )
                     : _colunas(resultado, escolhida, larga: larga, membrosAbertos: membrosAbertos),
               ),

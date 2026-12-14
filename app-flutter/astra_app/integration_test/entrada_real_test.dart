@@ -1064,4 +1064,33 @@ void main() {
     await tester.tap(find.text('Sair'));
     await aguardar(tester, find.text('E-mail'));
   });
+
+  testWidgets('sussurrar: o botão do cartão de perfil abre a conversa real, e na própria pessoa ele não existe', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const Aplicativo());
+    await aguardar(tester, find.text('E-mail'));
+    await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
+    await aguardar(tester, find.text('Outra Pessoa'));
+
+    await tester.tap(find.text('Pessoa de Teste'));
+    await aguardar(tester, find.textContaining('@pessoa'));
+    expect(find.text('Sussurrar'), findsNothing);
+    await tester.tap(find.text('← Membros'));
+    await aguardar(tester, find.text('Outra Pessoa'));
+
+    await tester.tap(find.text('Outra Pessoa'));
+    await aguardar(tester, find.text('Sussurrar'));
+    await tester.tap(find.text('Sussurrar'));
+    await aguardar(tester, find.text('oi, você aí?'));
+    expect(find.text('Escreva para Outra Pessoa…'), findsOneWidget);
+    expect(find.text('Terceira Pessoa'), findsOneWidget);
+    expect(find.text('# geral'), findsNothing);
+
+    await enviarPelaCaixa(tester, 'pelo cartão');
+    expect((await mensagensDoSussurro(tester, 'Outra Pessoa')).last.conteudo, 'pelo cartão');
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
 }

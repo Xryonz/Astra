@@ -101,6 +101,7 @@ const dupla = Constelacao(
 
 const semSussurros = ApiDeSussurros(
   listar: _semLista,
+  abrir: _semAbertura,
   listarMensagens: _semPagina,
   enviar: _semEnvioDeSussurro,
   apagar: _semExclusaoDeSussurro,
@@ -113,6 +114,9 @@ const semAoVivo = AoVivo(
   acompanhar: _ninguem,
   acompanharSussurro: _nenhuma,
 );
+
+Future<Sussurro> _semAbertura({required String pessoa}) =>
+    throw StateError('abriu o sussurro com $pessoa sem ninguém esperar');
 
 Future<List<Sussurro>> _semLista() => throw StateError('listou os sussurros sem ninguém esperar');
 
@@ -277,6 +281,7 @@ Future<void> abrirLarga(
   Future<PerfilDaPessoa> Function({required String pessoa}) perfil = semPerfil,
   AoVivo aoVivo = semAoVivo,
   AplicarPresenca aplicarPresenca = presencaDeTeste,
+  ApiDeSussurros sussurros = semSussurros,
 }) async {
   tester.view.physicalSize = Size(largura, 720);
   tester.view.devicePixelRatio = 1;
@@ -288,6 +293,7 @@ Future<void> abrirLarga(
       perfil: perfil,
       aoVivo: aoVivo,
       aplicarPresenca: aplicarPresenca,
+      sussurros: sussurros,
       tamanho: Size(largura, 720),
     ),
   );
@@ -2610,6 +2616,280 @@ void main() {
 
     expect(tester.getRect(tiles.first), barra);
     expect(tester.getRect(find.text('Canais')), titulo);
+  });
+
+  group('sussurrar a partir do perfil', () {
+    const beto = Sussurro(id: 'd9', com: 'Beto');
+    const recusa = 'Não é possível conversar com essa pessoa.';
+
+    late AoVivoFalso aoVivo;
+
+    setUp(() => aoVivo = AoVivoFalso());
+    tearDown(() => aoVivo.eventos.close());
+
+    ApiDeSussurros api({
+      Future<Sussurro> Function({required String pessoa}) abrir = _semAbertura,
+      Future<List<Sussurro>> Function()? listar,
+    }) => ApiDeSussurros(
+      listar: listar ?? () async => [beto],
+      abrir: abrir,
+      listarMensagens: ({required conversa, antes}) async =>
+          PaginaDeMensagens(mensagens: [fala('m1', 'Beto Souza', 'oi, tudo bem?', autorId: 'u2')]),
+      enviar: _semEnvioDeSussurro,
+      apagar: _semExclusaoDeSussurro,
+    );
+
+    Future<void> abrirOPerfil(WidgetTester tester, ApiDeSussurros sussurros, {String nome = 'Beto'}) async {
+      await abrirLarga(tester, sussurros: sussurros, aoVivo: aoVivo.ao, perfil: perfilFixo(perfilCompleto));
+      await tester.tap(find.ancestor(of: find.text(nome), matching: find.byType(ItemDeLista)));
+      await tester.pump();
+      await tester.pump();
+    }
+
+    Future<void> sussurrar(WidgetTester tester) async {
+      await tester.tap(find.text('Sussurrar'));
+      await tester.pump();
+      await tester.pump();
+    }
+
+    testWidgets('o cartão de outra pessoa traz o botão Sussurrar', (tester) async {
+      await abrirOPerfil(tester, api());
+
+      expect(find.widgetWithText(Botao, 'Sussurrar'), findsOneWidget);
+    });
+
+    testWidgets('o cartão da própria pessoa não traz o botão', (tester) async {
+      await abrirOPerfil(tester, api(), nome: 'Pessoa de Teste');
+
+      expect(find.text('Beto Souza'), findsOneWidget);
+      expect(find.text('Sussurrar'), findsNothing);
+    });
+
+    testWidgets('o botão só aparece depois que o perfil carrega', (tester) async {
+      final espera = Completer<PerfilDaPessoa>();
+      await abrirLarga(tester, sussurros: api(), aoVivo: aoVivo.ao, perfil: ({required pessoa}) => espera.future);
+      await tester.tap(find.ancestor(of: find.text('Beto'), matching: find.byType(ItemDeLista)));
+      await tester.pump();
+
+      expect(find.text('Sussurrar'), findsNothing);
+
+      espera.complete(perfilCompleto);
+      await tester.pump();
+
+      expect(find.text('Sussurrar'), findsOneWidget);
+    });
+
+    testWidgets('para o leitor de tela o botão é um item próprio e o resto do cartão não vira botão', (tester) async {
+      final semantica = tester.ensureSemantics();
+      await abrirOPerfil(tester, api());
+
+      expect(
+        tester.getSemantics(find.widgetWithText(Botao, 'Sussurrar')),
+        isSemantics(label: 'Sussurrar', isButton: true),
+      );
+      expect(tester.getSemantics(find.text('Beto Souza')).flagsCollection.isButton, isFalse);
+      semantica.dispose();
+    });
+
+    testWidgets('tocar pede a conversa com o id do membro e abre os sussurros com ela aberta', (tester) async {
+      final pedidos = <String>[];
+      await abrirOPerfil(
+        tester,
+        api(
+          abrir: ({required pessoa}) async {
+            pedidos.add(pessoa);
+            return beto;
+          },
+        ),
+      );
+
+      await sussurrar(tester);
+      await tester.pumpAndSettle();
+
+      expect(pedidos, ['u2']);
+      expect(find.text('Sussurros'), findsOneWidget);
+      expect(find.descendant(of: conversa, matching: find.text('Beto')), findsOneWidget);
+      expect(find.text('Escreva para Beto…'), findsOneWidget);
+      expect(find.text('oi, tudo bem?'), findsOneWidget);
+      expect(aoVivo.acompanhadosDeSussurro, ['d9']);
+      expect(find.text('← Membros'), findsNothing);
+    });
+
+    testWidgets('a lista é lida depois da abertura e a conversa nova aparece nela, selecionada', (tester) async {
+      final ordem = <String>[];
+      await abrirOPerfil(
+        tester,
+        api(
+          abrir: ({required pessoa}) async {
+            ordem.add('abriu');
+            return beto;
+          },
+          listar: () async {
+            ordem.add('listou');
+            return [beto, const Sussurro(id: 'd1', com: 'Maria')];
+          },
+        ),
+      );
+
+      await sussurrar(tester);
+      await tester.pumpAndSettle();
+
+      expect(ordem, ['abriu', 'listou']);
+      final linhas = tester.widgetList<ItemDeLista>(find.byType(ItemDeLista));
+      expect(linhas.map((linha) => linha.selecionado), [true, false]);
+    });
+
+    testWidgets('a recusa do servidor aparece em vermelho sob o botão e o cartão continua aberto', (tester) async {
+      await abrirOPerfil(tester, api(abrir: ({required pessoa}) => Future.error(ErroDeAcesso.recusado)));
+
+      await sussurrar(tester);
+
+      final texto = tester.widget<Text>(find.text(recusa));
+      expect(texto.style?.color, Cores.danger);
+      expect(tester.getTopLeft(find.text(recusa)).dy, greaterThan(tester.getBottomLeft(find.text('Sussurrar')).dy));
+      expect(find.text('← Membros'), findsOneWidget);
+      expect(find.text('Sussurros'), findsNothing);
+      expect(aoVivo.acompanhadosDeSussurro, isEmpty);
+    });
+
+    testWidgets('depois da recusa o botão continua disponível', (tester) async {
+      var pedidos = 0;
+      await abrirOPerfil(
+        tester,
+        api(
+          abrir: ({required pessoa}) {
+            pedidos++;
+            return Future.error(ErroDeAcesso.recusado);
+          },
+        ),
+      );
+
+      await sussurrar(tester);
+      await sussurrar(tester);
+
+      expect(pedidos, 2);
+      expect(find.text(recusa), findsOneWidget);
+    });
+
+    testWidgets('a recusa é anunciada pelo leitor de tela como região viva', (tester) async {
+      final semantica = tester.ensureSemantics();
+      await abrirOPerfil(tester, api(abrir: ({required pessoa}) => Future.error(ErroDeAcesso.recusado)));
+
+      await sussurrar(tester);
+
+      expect(
+        tester.getSemantics(find.text(recusa)),
+        matchesSemantics(label: recusa, isLiveRegion: true),
+      );
+      semantica.dispose();
+    });
+
+    testWidgets('outro tipo de falha mostra o texto do servidor, não o da recusa', (tester) async {
+      await abrirOPerfil(tester, api(abrir: ({required pessoa}) => Future.error(ErroDeAcesso.semConexao)));
+
+      await sussurrar(tester);
+
+      expect(find.textContaining('Não foi possível alcançar o servidor'), findsOneWidget);
+      expect(find.text(recusa), findsNothing);
+    });
+
+    testWidgets('erro que não é do núcleo vira o texto genérico do servidor', (tester) async {
+      await abrirOPerfil(tester, api(abrir: ({required pessoa}) => Future.error(StateError('quebrou'))));
+
+      await sussurrar(tester);
+
+      expect(find.textContaining('O servidor não respondeu como esperado'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('com a abertura em curso o botão não aceita outro toque', (tester) async {
+      final espera = Completer<Sussurro>();
+      var pedidos = 0;
+      await abrirOPerfil(
+        tester,
+        api(
+          abrir: ({required pessoa}) {
+            pedidos++;
+            return espera.future;
+          },
+        ),
+      );
+
+      await sussurrar(tester);
+      await sussurrar(tester);
+
+      expect(pedidos, 1);
+
+      espera.complete(beto);
+      await tester.pumpAndSettle();
+
+      expect(pedidos, 1);
+      expect(find.text('Escreva para Beto…'), findsOneWidget);
+    });
+
+    testWidgets('tentar de novo apaga a recusa anterior enquanto espera', (tester) async {
+      final espera = Completer<Sussurro>();
+      var pedidos = 0;
+      await abrirOPerfil(
+        tester,
+        api(
+          abrir: ({required pessoa}) {
+            pedidos++;
+            return pedidos == 1 ? Future.error(ErroDeAcesso.recusado) : espera.future;
+          },
+        ),
+      );
+
+      await sussurrar(tester);
+      expect(find.text(recusa), findsOneWidget);
+
+      await sussurrar(tester);
+
+      expect(find.text(recusa), findsNothing);
+      espera.complete(beto);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a resposta que chega com a tela já fechada não derruba nada', (tester) async {
+      final espera = Completer<Sussurro>();
+      await abrirOPerfil(tester, api(abrir: ({required pessoa}) => espera.future));
+      await sussurrar(tester);
+
+      await tester.pumpWidget(const SizedBox());
+      espera.complete(beto);
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(aoVivo.acompanhados, isEmpty);
+      expect(aoVivo.acompanhadosDeSussurro, isEmpty);
+    });
+
+    testWidgets('a falha que chega com a tela já fechada não derruba nada', (tester) async {
+      final espera = Completer<Sussurro>();
+      await abrirOPerfil(tester, api(abrir: ({required pessoa}) => espera.future));
+      await sussurrar(tester);
+
+      await tester.pumpWidget(const SizedBox());
+      espera.completeError(ErroDeAcesso.recusado);
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('voltar a uma constelação e reabrir os sussurros não traz a conversa de volta', (tester) async {
+      await abrirOPerfil(tester, api(abrir: ({required pessoa}) async => beto));
+      await sussurrar(tester);
+      await tester.pumpAndSettle();
+      expect(conversa, findsOneWidget);
+
+      await tester.tap(tiles.first);
+      await tester.pumpAndSettle();
+      await tester.tap(tileDeSussurros);
+      await tester.pumpAndSettle();
+
+      expect(conversa, findsNothing);
+      expect(find.text('Sussurros'), findsOneWidget);
+    });
   });
 
   group('sussurros', () {

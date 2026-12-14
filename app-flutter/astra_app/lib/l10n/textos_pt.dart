@@ -126,6 +126,9 @@ class TextosPt extends Textos {
   String get sussurrosVazio => 'Você ainda não tem sussurros.';
 
   @override
+  String get sussurrosRecusado => 'Não é possível conversar com essa pessoa.';
+
+  @override
   String sussurrosRotulo(String nome) {
     return 'Sussurro com $nome';
   }
@@ -152,6 +155,9 @@ class TextosPt extends Textos {
 
   @override
   String get perfilCargos => 'Cargos';
+
+  @override
+  String get perfilSussurrar => 'Sussurrar';
 
   @override
   String perfilAmigosEmComum(int quantidade) {

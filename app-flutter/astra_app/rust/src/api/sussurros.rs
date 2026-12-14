@@ -1,5 +1,6 @@
-use reqwest::Method;
+use reqwest::{Method, StatusCode};
 use serde::Deserialize;
+use serde_json::json;
 
 use crate::acesso::{autenticada, identificador_valido, ler_dados, pedido};
 use crate::api::mensagens::{apagar_em, enviar_em, listar_em, Mensagem, PaginaDeMensagens};
@@ -23,6 +24,7 @@ struct ParticipanteRemoto {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ConversaRemota {
+    #[serde(alias = "conversationId")]
     id: String,
     other_user: Option<ParticipanteRemoto>,
 }
@@ -47,6 +49,23 @@ pub async fn listar_sussurros() -> Result<Vec<Sussurro>, ErroDeAcesso> {
     let resposta = autenticada(|acesso| pedido(Method::GET, "/api/dm").bearer_auth(acesso)).await?;
     let conversas: Vec<ConversaRemota> = ler_dados(resposta).await?;
     Ok(conversas.into_iter().map(Sussurro::from).collect())
+}
+
+pub async fn abrir_sussurro(pessoa: String) -> Result<Sussurro, ErroDeAcesso> {
+    if !identificador_valido(&pessoa) {
+        return Err(ErroDeAcesso::DadosInvalidos);
+    }
+    let resposta = autenticada(|acesso| {
+        pedido(Method::POST, "/api/dm/open")
+            .bearer_auth(acesso)
+            .json(&json!({ "userId": pessoa }))
+    })
+    .await?;
+    if resposta.status() == StatusCode::FORBIDDEN {
+        return Err(ErroDeAcesso::Recusado);
+    }
+    let aberta: ConversaRemota = ler_dados(resposta).await?;
+    Ok(Sussurro::from(aberta))
 }
 
 pub async fn listar_mensagens_do_sussurro(
@@ -107,6 +126,30 @@ mod testes {
             }
             ("POST", "/api/dm/d1/messages", Some("velho")) => Resposta::com(201, ENVIADA),
             ("DELETE", "/api/dm/d1/messages/m9", Some("velho")) => Resposta::com(204, ""),
+            _ => Resposta::com(401, RECUSADO),
+        }
+    }
+
+    const ABERTA: &str = r#"{"data":{"conversationId":"d7","otherUser":{"id":"u9","username":"nova",
+        "displayName":"Pessoa Nova","avatarUrl":null,"bio":null}}}"#;
+
+    fn api_de_abertura(recebido: &Recebido) -> Resposta {
+        match (
+            recebido.metodo.as_str(),
+            recebido.caminho.as_str(),
+            recebido.portador(),
+        ) {
+            ("POST", "/api/dm/open", Some("velho")) => match recebido.corpo.as_str() {
+                r#"{"userId":"u9"}"# => Resposta::com(200, ABERTA),
+                r#"{"userId":"bloqueou"}"# => Resposta::com(
+                    403,
+                    r#"{"error":"Não é possível conversar com essa pessoa"}"#,
+                ),
+                r#"{"userId":"eu"}"# => {
+                    Resposta::com(400, r#"{"error":"Não pode abrir DM consigo mesmo"}"#)
+                }
+                _ => Resposta::com(404, r#"{"error":"Usuário não encontrado"}"#),
+            },
             _ => Resposta::com(401, RECUSADO),
         }
     }
@@ -219,6 +262,46 @@ mod testes {
             apagar_no_sussurro("d1".into(), "m9/../x".into()).await,
             Err(ErroDeAcesso::DadosInvalidos)
         );
+        assert!(servidor.recebidos().is_empty());
+    }
+
+    #[tokio::test]
+    async fn sussurro_aberto_vai_em_post_com_o_id_da_pessoa_e_volta_com_o_nome_dela() {
+        let (_serie, servidor) = preparar(api_de_abertura).await;
+        assert_eq!(
+            abrir_sussurro("u9".into()).await,
+            Ok(sussurro("d7", "Pessoa Nova"))
+        );
+        assert_eq!(servidor.quantos("POST", "/api/dm/open"), 1);
+    }
+
+    #[tokio::test]
+    async fn recusa_de_privacidade_vira_recusado_e_os_outros_erros_seguem_o_status() {
+        let (_serie, _servidor) = preparar(api_de_abertura).await;
+        assert_eq!(
+            abrir_sussurro("bloqueou".into()).await,
+            Err(ErroDeAcesso::Recusado)
+        );
+        assert_eq!(
+            abrir_sussurro("eu".into()).await,
+            Err(ErroDeAcesso::DadosInvalidos)
+        );
+        assert_eq!(
+            abrir_sussurro("sumiu".into()).await,
+            Err(ErroDeAcesso::Servidor)
+        );
+    }
+
+    #[tokio::test]
+    async fn pessoa_com_id_invalido_nunca_chega_ao_servidor() {
+        let (_serie, servidor) = preparar(api_de_abertura).await;
+        for pessoa in ["", "u9\"}", "u 9", "u9/../x"] {
+            assert_eq!(
+                abrir_sussurro(pessoa.into()).await,
+                Err(ErroDeAcesso::DadosInvalidos),
+                "{pessoa:?}"
+            );
+        }
         assert!(servidor.recebidos().is_empty());
     }
 }

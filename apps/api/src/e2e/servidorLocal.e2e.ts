@@ -11,9 +11,12 @@ vi.mock('../db', async () => {
 })
 vi.mock('../lib/redis', async () => {
   const { default: RedisMock } = await import('ioredis-mock')
+  const redis = new RedisMock()
+  const chaveDaPresenca = (id: string) => `presence:user:${id}`
   return {
-    redis: new RedisMock(),
-    presenceKeys: { user: (id: string) => `presence:user:${id}` },
+    redis,
+    presenceKeys: { user: chaveDaPresenca },
+    getUserStatus: async (id: string) => (await redis.get(chaveDaPresenca(id))) ?? null,
     isTokenBlacklisted: async () => false,
     blacklistToken: async () => {},
     isSessaoEncerrada: async () => false,

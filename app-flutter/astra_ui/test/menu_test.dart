@@ -75,7 +75,7 @@ void main() {
       expect(retangulo.bottom, tela.height - Espacos.rodapeDoDialogo);
     });
 
-    testWidgets('o painel é overlay, sem borda, com cantos de 16 dp e a sombra do menu', (tester) async {
+    testWidgets('o painel é overlay, sem borda, com cantos de 10 dp e a sombra do menu', (tester) async {
       await tester.pumpWidget(app());
 
       await abrir(tester);
@@ -256,7 +256,7 @@ void main() {
       expect(corFundoDe(tester, 'Apagar'), Cores.perigoFraco);
     });
 
-    testWidgets('em repouso só os cantos que encostam no painel são de 12 dp; com o mouse o item todo vai a 12 dp', (
+    testWidgets('em repouso só os cantos que encostam no painel são de 6 dp; com o mouse o item todo vai a 6 dp', (
       tester,
     ) async {
       await tester.pumpWidget(app());

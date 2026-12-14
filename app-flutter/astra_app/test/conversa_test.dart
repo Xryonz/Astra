@@ -1069,7 +1069,7 @@ void main() {
       expect(opacidadeDe(tester, 'minha'), 1);
     });
 
-    testWidgets('o painel das mensagens tem cantos de 16 dp e cada mensagem, 12 dp', (tester) async {
+    testWidgets('o painel das mensagens tem cantos de 10 dp e cada mensagem, 8 dp', (tester) async {
       await tester.pumpWidget(
         conversa(Future.value([fala('1', 'Ana', 'oi', hojeAs(9, 0))]), aoVivo: chegadas.stream),
       );
@@ -1083,8 +1083,8 @@ void main() {
       }
 
       final daMensagem = find.descendant(of: find.byType(CartaoDeMensagem), matching: find.byType(Cartao));
-      expect(raioDe(find.byType(Cartao).first), BorderRadius.circular(16));
-      expect(raioDe(daMensagem), BorderRadius.circular(12));
+      expect(raioDe(find.byType(Cartao).first), BorderRadius.circular(10));
+      expect(raioDe(daMensagem), BorderRadius.circular(8));
     });
   });
 

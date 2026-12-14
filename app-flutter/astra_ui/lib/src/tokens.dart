@@ -33,9 +33,9 @@ abstract final class Raios {
   static const itemDePainel = BorderRadius.all(Radius.circular(6));
   static const chave = BorderRadius.all(Radius.circular(11));
   static const pilula = BorderRadius.all(Radius.circular(999));
-  static const painelDeMenu = BorderRadius.all(Radius.circular(16));
+  static const painelDeMenu = BorderRadius.all(Radius.circular(10));
   static const itemDeMenu = Radius.circular(4);
-  static const itemDeMenuArredondado = Radius.circular(12);
+  static const itemDeMenuArredondado = Radius.circular(6);
   static const painelDeDialogo = painelDeMenu;
   static const faixaDeEdicao = painelDeMenu;
   static const campoDeTexto = painelDeMenu;
@@ -45,7 +45,7 @@ abstract final class Raios {
   static const itemDaBarra = cartaoDeMensagem;
   static const balao = cartaoDeMensagem;
   static const listaDeMensagens = painelDeMenu;
-  static const cartaoDeMensagem = BorderRadius.all(Radius.circular(12));
+  static const cartaoDeMensagem = BorderRadius.all(Radius.circular(8));
 }
 
 abstract final class Sombras {

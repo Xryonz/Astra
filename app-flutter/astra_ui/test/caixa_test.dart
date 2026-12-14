@@ -291,15 +291,15 @@ void main() {
       semantica.dispose();
     });
 
-    testWidgets('o campo é um cartão de 16 dp, sem borda em repouso, com um anel de 2 dp por cima', (tester) async {
+    testWidgets('o campo é um cartão de 10 dp, sem borda em repouso, com um anel de 2 dp por cima', (tester) async {
       await tester.pumpWidget(app(caixaDeMensagem(dica: 'x', controle: TextEditingController(), aoEnviar: () {})));
 
       final fundo = fundoDoCampo(tester).decoration as BoxDecoration;
       final anel = anelDoCampo(tester).decoration as BoxDecoration;
-      expect(fundo.borderRadius, BorderRadius.circular(16));
+      expect(fundo.borderRadius, BorderRadius.circular(10));
       expect(fundo.border, isNull);
       expect(fundo.color, Cores.base);
-      expect(anel.borderRadius, BorderRadius.circular(16));
+      expect(anel.borderRadius, BorderRadius.circular(10));
       expect(anel.border!.top.width, 2);
       expect(corDoAnel(tester), Cores.anelApagado);
     });
@@ -611,14 +611,14 @@ void main() {
 
     Finder opacidadeDaFaixa() => find.ancestor(of: find.text('Editando mensagem'), matching: find.byType(Opacity));
 
-    testWidgets('a faixa é um cartão de 16 dp, sem borda, um degrau acima do fundo', (tester) async {
+    testWidgets('a faixa é um cartão de 10 dp, sem borda, um degrau acima do fundo', (tester) async {
       await tester.pumpWidget(cena(TextEditingController(text: 'olá'), aoCancelar: () {}));
 
       final cartao = tester.widget<DecoratedBox>(
         find.ancestor(of: find.text('Editando mensagem'), matching: find.byType(DecoratedBox)).first,
       );
       final decoracao = cartao.decoration as BoxDecoration;
-      expect(decoracao.borderRadius, BorderRadius.circular(16));
+      expect(decoracao.borderRadius, BorderRadius.circular(10));
       expect(decoracao.border, isNull);
       expect(decoracao.color, Cores.base);
     });

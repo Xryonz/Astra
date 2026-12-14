@@ -229,7 +229,7 @@ void main() {
     await mouse.removePointer();
   });
 
-  testWidgets('o item tem 12 dp de raio no fundo e no anel de foco', (tester) async {
+  testWidgets('o item tem 8 dp de raio no fundo e no anel de foco', (tester) async {
     await tester.pumpWidget(app(ItemDeLista(aoToque: () {}, child: const Text('Órbita'))));
 
     final caixas = tester.widgetList<DecoratedBox>(
@@ -237,8 +237,8 @@ void main() {
     );
     final fundo = caixas.firstWhere((caixa) => caixa.position == DecorationPosition.background).decoration;
     final anel = caixas.firstWhere((caixa) => caixa.position == DecorationPosition.foreground).decoration;
-    expect((fundo as BoxDecoration).borderRadius, BorderRadius.circular(12));
-    expect((anel as BoxDecoration).borderRadius, BorderRadius.circular(12));
+    expect((fundo as BoxDecoration).borderRadius, BorderRadius.circular(8));
+    expect((anel as BoxDecoration).borderRadius, BorderRadius.circular(8));
   });
 
   testWidgets('item selecionado ganha borda e o leitor de tela o anuncia como botão selecionado', (tester) async {

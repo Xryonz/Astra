@@ -119,7 +119,7 @@ void main() {
       expect(tester.getSize(circulo), const Size.square(Medidas.alvoDoIcone));
     });
 
-    testWidgets('o cartão da fala tem cantos de 12 dp, um degrau abaixo dos 16 dp do painel', (tester) async {
+    testWidgets('o cartão da fala tem cantos de 8 dp, um degrau abaixo dos 10 dp do painel', (tester) async {
       await tester.pumpWidget(app(Cartao(raio: Raios.listaDeMensagens, child: cartao())));
 
       final externo = tester.widget<DecoratedBox>(
@@ -128,8 +128,8 @@ void main() {
       final interno = tester.widget<DecoratedBox>(
         find.descendant(of: find.byType(Cartao).last, matching: find.byType(DecoratedBox)).first,
       );
-      expect((externo.decoration as BoxDecoration).borderRadius, BorderRadius.circular(16));
-      expect((interno.decoration as BoxDecoration).borderRadius, BorderRadius.circular(12));
+      expect((externo.decoration as BoxDecoration).borderRadius, BorderRadius.circular(10));
+      expect((interno.decoration as BoxDecoration).borderRadius, BorderRadius.circular(8));
     });
 
     testWidgets('com texto de várias linhas o círculo fica no topo e a 8 dp do texto', (tester) async {
@@ -282,7 +282,7 @@ void main() {
       expect(posicoes, [cartaoInteiro.bottomLeft]);
     });
 
-    testWidgets('o anel de foco acompanha os cantos de 12 dp do cartão', (tester) async {
+    testWidgets('o anel de foco acompanha os cantos de 8 dp do cartão', (tester) async {
       await tester.pumpWidget(
         appComTeclado(
           CartaoDeMensagem(rotuloDeEditada: 'editada', autor: 'Ana', hora: '14:32', texto: 'oi', aoAbrirMenu: (_) {}),
@@ -299,7 +299,7 @@ void main() {
           .map((caixa) => caixa.decoration)
           .whereType<BoxDecoration>()
           .singleWhere((decoracao) => decoracao.border == anel);
-      expect(decoracao.borderRadius, BorderRadius.circular(12));
+      expect(decoracao.borderRadius, BorderRadius.circular(8));
     });
 
     testWidgets('o anel não aparece quando o cartão ganha foco pelo toque', (tester) async {

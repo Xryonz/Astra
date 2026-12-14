@@ -60,14 +60,14 @@ void main() {
 
     Color? corDoAnel(WidgetTester tester) => camada(tester, DecorationPosition.foreground).border?.top.color;
 
-    testWidgets('é um cartão de 16 dp sem borda em repouso, com um anel de 2 dp apagado por cima', (tester) async {
+    testWidgets('é um cartão de 10 dp sem borda em repouso, com um anel de 2 dp apagado por cima', (tester) async {
       await tester.pumpWidget(campo(focado: false));
 
       final fundo = camada(tester, DecorationPosition.background);
       final anel = camada(tester, DecorationPosition.foreground);
-      expect(fundo.borderRadius, BorderRadius.circular(16));
+      expect(fundo.borderRadius, BorderRadius.circular(10));
       expect(fundo.border, isNull);
-      expect(anel.borderRadius, BorderRadius.circular(16));
+      expect(anel.borderRadius, BorderRadius.circular(10));
       expect(anel.border!.top.width, 2);
       expect(corDoAnel(tester), Cores.anelApagado);
     });

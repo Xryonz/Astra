@@ -148,27 +148,27 @@ void main() {
   });
 
   for (final variante in VarianteDeBotao.values) {
-    testWidgets('o botão ${variante.name} é uma pílula: 16 dp de raio em 32 dp de altura, no fundo e no anel', (
+    testWidgets('o botão ${variante.name} tem 10 dp de raio em 32 dp de altura, e não é pílula, no fundo e no anel', (
       tester,
     ) async {
       await tester.pumpWidget(app(Botao(texto: 'Enviar', aoToque: () {}, variante: variante)));
 
       expect(tester.getSize(find.byType(Botao)).height, 32);
-      expect(camada(tester, find.byType(Botao), DecorationPosition.background).borderRadius, BorderRadius.circular(16));
-      expect(camada(tester, find.byType(Botao), DecorationPosition.foreground).borderRadius, BorderRadius.circular(16));
+      expect(camada(tester, find.byType(Botao), DecorationPosition.background).borderRadius, BorderRadius.circular(10));
+      expect(camada(tester, find.byType(Botao), DecorationPosition.foreground).borderRadius, BorderRadius.circular(10));
     });
   }
 
-  testWidgets('o botão de ícone tem 16 dp de raio no fundo e no anel', (tester) async {
+  testWidgets('o botão de ícone tem 10 dp de raio no fundo e no anel', (tester) async {
     await tester.pumpWidget(app(BotaoIcone(rotulo: 'Silenciar', icone: const SizedBox(), aoToque: () {})));
 
     expect(
       camada(tester, find.byType(BotaoIcone), DecorationPosition.background).borderRadius,
-      BorderRadius.circular(16),
+      BorderRadius.circular(10),
     );
     expect(
       camada(tester, find.byType(BotaoIcone), DecorationPosition.foreground).borderRadius,
-      BorderRadius.circular(16),
+      BorderRadius.circular(10),
     );
   });
 

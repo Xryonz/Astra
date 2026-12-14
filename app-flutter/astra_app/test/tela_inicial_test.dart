@@ -687,7 +687,7 @@ void main() {
     expect(linha.bottom - texto.bottom, Espacos.cartaoY);
   });
 
-  testWidgets('a coluna de canais é um cartão de 16 dp e cada canal fica um degrau acima, com 12 dp', (tester) async {
+  testWidgets('a coluna de canais é um cartão de 10 dp e cada canal fica um degrau acima, com 8 dp', (tester) async {
     await tester.pumpWidget(tela(listar: () async => [orbita]));
     await tester.pump();
 
@@ -700,8 +700,8 @@ void main() {
     final fundoDoCanal = tester.widget<DecoratedBox>(
       find.descendant(of: canal, matching: find.byType(DecoratedBox)).first,
     );
-    expect((fundoDaColuna.decoration as BoxDecoration).borderRadius, BorderRadius.circular(16));
-    expect((fundoDoCanal.decoration as BoxDecoration).borderRadius, BorderRadius.circular(12));
+    expect((fundoDaColuna.decoration as BoxDecoration).borderRadius, BorderRadius.circular(10));
+    expect((fundoDoCanal.decoration as BoxDecoration).borderRadius, BorderRadius.circular(8));
     expect((fundoDaColuna.decoration as BoxDecoration).color, Cores.base);
     expect((fundoDoCanal.decoration as BoxDecoration).color, Cores.raised);
   });

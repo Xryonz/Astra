@@ -87,7 +87,7 @@ void main() {
       );
     });
 
-    testWidgets('o painel é overlay, sem borda, com cantos de 16 dp, a sombra do menu e 20 dp por dentro', (
+    testWidgets('o painel é overlay, sem borda, com cantos de 10 dp, a sombra do menu e 20 dp por dentro', (
       tester,
     ) async {
       await tester.pumpWidget(app());
@@ -96,7 +96,7 @@ void main() {
 
       final forma = tester.widget<DecoratedBox>(painel).decoration as BoxDecoration;
       expect(forma.color, Cores.overlay);
-      expect(forma.borderRadius, const BorderRadius.all(Radius.circular(16)));
+      expect(forma.borderRadius, const BorderRadius.all(Radius.circular(10)));
       expect(forma.border, isNull);
       expect(forma.boxShadow, Sombras.menu);
       final retangulo = tester.getRect(painel);

@@ -112,10 +112,10 @@ void main() {
       expect(tester.getRect(indicador), tester.getRect(find.byKey(const ValueKey(1))));
     });
 
-    testWidgets('o indicador da seleção tem cantos de 12 dp', (tester) async {
+    testWidgets('o indicador da seleção tem cantos de 8 dp', (tester) async {
       await tester.pumpWidget(app(barra(selecionado: 1)));
 
-      expect(raioDoIndicador(tester), 12);
+      expect(raioDoIndicador(tester), 8);
     });
 
     testWidgets('sem seleção não há indicador', (tester) async {
@@ -345,7 +345,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('fora de seleção é círculo e ao selecionar vira quadrado de cantos de 12 dp em 160 ms', (tester) async {
+    testWidgets('fora de seleção é círculo e ao selecionar vira quadrado de cantos de 8 dp em 160 ms', (tester) async {
       Widget tela({required bool selecionado}) => app(
         SizedBox.square(
           dimension: Medidas.alvoDoIcone,
@@ -358,10 +358,10 @@ void main() {
       await tester.pumpWidget(tela(selecionado: true));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 60));
-      expect(raio(tester), inExclusiveRange(12, Medidas.alvoDoIcone / 2));
+      expect(raio(tester), inExclusiveRange(8, Medidas.alvoDoIcone / 2));
 
       await tester.pump(const Duration(milliseconds: 120));
-      expect(raio(tester), 12);
+      expect(raio(tester), 8);
     });
 
     testWidgets('o balão só aparece 90 ms depois de o mouse chegar e some quando ele sai', (tester) async {
@@ -387,7 +387,7 @@ void main() {
       expect(find.text('Órbita'), findsNothing);
     });
 
-    testWidgets('o balão tem cantos de 12 dp', (tester) async {
+    testWidgets('o balão tem cantos de 8 dp', (tester) async {
       await tester.pumpWidget(
         app(
           SizedBox.square(
@@ -412,7 +412,7 @@ void main() {
           ),
         ),
       );
-      expect(((caixa.decoration as BoxDecoration).borderRadius! as BorderRadius).topLeft.x, 12);
+      expect(((caixa.decoration as BoxDecoration).borderRadius! as BorderRadius).topLeft.x, 8);
     });
 
     testWidgets('o balão fica 8 dp à direita do item, centrado na altura dele', (tester) async {

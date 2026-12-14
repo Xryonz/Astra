@@ -4,6 +4,7 @@ import 'package:astra_app/conversa/erros_da_conversa.dart';
 import 'package:astra_app/conversa/falha_no_canto.dart';
 import 'package:astra_app/conversa/linhas_do_dia.dart';
 import 'package:astra_app/conversa/lista_de_mensagens.dart';
+import 'package:astra_app/conversa/mensagens_visiveis.dart';
 import 'package:astra_app/conversa/referencia_da_resposta.dart';
 import 'package:astra_app/l10n/textos.dart';
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, TipoDeAviso;
@@ -285,20 +286,6 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
       return FalhaNoCanto(erro: erro, tentarDeNovo: widget.tentarDeNovo);
     }
     final pagina = resultado.requireData;
-    final vistas = <String>{};
-    bool visivel(Mensagem m) => !_apagadas.contains(m.id) && vistas.add(m.id);
-    Mensagem ajustada(Mensagem m) => switch (_editadas[m.id]) {
-      final texto? => Mensagem(
-        id: m.id,
-        autor: m.autor,
-        autorId: m.autorId,
-        conteudo: texto,
-        criadaEm: m.criadaEm,
-        editada: true,
-        respondeA: m.respondeA,
-      ),
-      null => m,
-    };
     Widget cartao(Mensagem m, String hora) => EntradaDaMensagem(
       key: ValueKey(m.id),
       consumirEntrada: () => _entrando.remove(m.id),
@@ -312,15 +299,17 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
         aoAbrirMenu: (posicao) => _abrirMenu(m, posicao),
       ),
     );
-    final principal = [
-      ..._antigas,
-      ...pagina.mensagens,
-      ...porHora(_novas),
-    ].where(visivel).map(ajustada).toList();
-    final aoFim = porHora(_pendentes).where(visivel).map(ajustada).toList();
+    final visiveis = mensagensVisiveis(
+      anteriores: _antigas,
+      carregadas: pagina.mensagens,
+      novas: _novas,
+      pendentes: _pendentes,
+      apagadas: _apagadas,
+      editadas: _editadas,
+    );
     final hoje = DateTime.now();
-    final base = linhasPorDia(textos, principal, hoje, cartao);
-    final fim = linhasPorDia(textos, aoFim, hoje, cartao, base.dia);
+    final base = linhasPorDia(textos, visiveis.principal, hoje, cartao);
+    final fim = linhasPorDia(textos, visiveis.aoFim, hoje, cartao, base.dia);
     if (base.linhas.isEmpty && fim.linhas.isEmpty) {
       return Text(textos.conversaVazia, style: Tipos.apoio);
     }

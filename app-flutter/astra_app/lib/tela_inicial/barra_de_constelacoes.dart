@@ -13,6 +13,8 @@ class BarraDeConstelacoes extends StatelessWidget {
     required this.escolhida,
     required this.dica,
     required this.aoEscolher,
+    required this.nosSussurros,
+    required this.aoAbrirSussurros,
   });
 
   final Usuario usuario;
@@ -21,17 +23,20 @@ class BarraDeConstelacoes extends StatelessWidget {
   final Constelacao? escolhida;
   final String? dica;
   final ValueChanged<String> aoEscolher;
+  final bool nosSussurros;
+  final VoidCallback aoAbrirSussurros;
 
   ItemDaBarra _item(Textos textos, Constelacao constelacao) {
     final contagem = textos.barraMembros(constelacao.membros, constelacao.online);
-    final aviso = constelacao.id == escolhida?.id ? dica : null;
+    final marcada = !nosSussurros && constelacao.id == escolhida?.id;
+    final aviso = marcada ? dica : null;
     return ItemDaBarra(
       rotulo: [
         constelacao.nome,
         contagem,
         if (aviso != null) aviso.toLowerCase(),
       ].join(', '),
-      selecionado: constelacao.id == escolhida?.id,
+      selecionado: marcada,
       aoToque: () => aoEscolher(constelacao.id),
       balao: Column(
         mainAxisSize: MainAxisSize.min,
@@ -51,13 +56,26 @@ class BarraDeConstelacoes extends StatelessWidget {
     final textos = Textos.of(context);
     return Column(
       children: [
+        BarraLateral(
+          selecionado: nosSussurros ? 0 : null,
+          filhos: [
+            ItemDaBarra(
+              rotulo: textos.sussurrosTitulo,
+              selecionado: nosSussurros,
+              aoToque: aoAbrirSussurros,
+              balao: Text(textos.sussurrosTitulo, style: Tipos.corpo),
+              child: Text(inicialDoNome(textos.sussurrosTitulo), style: Tipos.corpo),
+            ),
+          ],
+        ),
+        const SizedBox(height: Espacos.rodapeDoDialogo),
         Expanded(
           child: Align(
             alignment: Alignment.topCenter,
             child: lista.isEmpty
                 ? null
                 : BarraLateral(
-                    selecionado: lista.indexWhere((item) => item.id == escolhida?.id),
+                    selecionado: nosSussurros ? null : lista.indexWhere((item) => item.id == escolhida?.id),
                     filhos: [for (final constelacao in lista) _item(textos, constelacao)],
                   ),
           ),

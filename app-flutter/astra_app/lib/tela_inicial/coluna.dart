@@ -2,6 +2,8 @@ import 'package:astra_app/l10n/textos.dart';
 import 'package:astra_ui/astra_ui.dart';
 import 'package:flutter/widgets.dart';
 
+const larguraDaColunaLateral = 320.0;
+
 class Coluna extends StatelessWidget {
   const Coluna({super.key, required this.titulo, required this.filhos, this.aoVoltar});
 

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:astra_app/ao_vivo.dart';
+import 'package:astra_app/api_de_sussurros.dart';
 import 'package:astra_app/conversa.dart';
 import 'package:astra_app/falha.dart';
 import 'package:astra_app/l10n/textos.dart';
@@ -11,7 +12,9 @@ import 'package:astra_app/src/rust/api/membros.dart' show GrupoDeMembros;
 import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, PaginaDeMensagens;
 import 'package:astra_app/src/rust/api/perfil.dart' show PerfilDaPessoa;
 import 'package:astra_app/src/rust/api/sessao.dart' show Usuario;
+import 'package:astra_app/tela_inicial/area_dos_sussurros.dart';
 import 'package:astra_app/tela_inicial/barra_de_constelacoes.dart';
+import 'package:astra_app/tela_inicial/coluna.dart' show larguraDaColunaLateral;
 import 'package:astra_app/tela_inicial/coluna_de_canais.dart';
 import 'package:astra_app/tela_inicial/coluna_de_membros.dart';
 import 'package:astra_ui/astra_ui.dart';
@@ -19,7 +22,6 @@ import 'package:flutter/widgets.dart';
 
 export 'package:astra_app/tela_inicial/coluna_de_membros.dart' show AplicarPresenca;
 
-const _larguraDaColuna = 320.0;
 const _larguraDaColunaDeMembros = 280.0;
 const _larguraDaJanelaComMembros = 1280.0;
 
@@ -37,6 +39,7 @@ class TelaInicial extends StatefulWidget {
     required this.editarMensagem,
     required this.apagarMensagem,
     required this.aoVivo,
+    required this.sussurros,
   });
 
   final Usuario usuario;
@@ -51,6 +54,7 @@ class TelaInicial extends StatefulWidget {
   editarMensagem;
   final Future<void> Function({required String canal, required String mensagem}) apagarMensagem;
   final AoVivo aoVivo;
+  final ApiDeSussurros sussurros;
 
   @override
   State<TelaInicial> createState() => _TelaInicialState();
@@ -60,6 +64,7 @@ class _TelaInicialState extends State<TelaInicial> {
   late Future<List<Constelacao>> _constelacoes = widget.listarConstelacoes();
   String? _escolhida;
   bool _membrosNoLugarDosCanais = false;
+  bool _nosSussurros = false;
   Canal? _canal;
   Future<PaginaDeMensagens>? _mensagens;
   final _novas = StreamController<MensagemAoVivo>.broadcast();
@@ -94,6 +99,18 @@ class _TelaInicialState extends State<TelaInicial> {
     widget.aoVivo.acompanhar();
     setState(() {
       _escolhida = id;
+      _membrosNoLugarDosCanais = false;
+      _nosSussurros = false;
+      _canal = null;
+      _mensagens = null;
+    });
+  }
+
+  void _abrirSussurros() {
+    if (_nosSussurros) return;
+    widget.aoVivo.acompanhar();
+    setState(() {
+      _nosSussurros = true;
       _membrosNoLugarDosCanais = false;
       _canal = null;
       _mensagens = null;
@@ -158,6 +175,43 @@ class _TelaInicialState extends State<TelaInicial> {
     );
   }
 
+  Widget _colunas(
+    AsyncSnapshot<List<Constelacao>> resultado,
+    Constelacao? escolhida, {
+    required bool larga,
+    required bool membrosAbertos,
+  }) => LayoutBuilder(
+    builder: (context, area) {
+      final conversa = _conversa();
+      final espaco = conversa == null ? area.maxWidth : (area.maxWidth - Espacos.respiroDoDialogo) / 2;
+      final comMembros = escolhida != null && larga;
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: min(larguraDaColunaLateral, espaco),
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: membrosAbertos && escolhida != null ? _membros(escolhida) : _corpo(resultado, escolhida),
+            ),
+          ),
+          if (conversa != null) ...[
+            const SizedBox(width: Espacos.respiroDoDialogo),
+            Expanded(child: conversa),
+          ] else if (comMembros)
+            const Spacer(),
+          if (comMembros) ...[
+            const SizedBox(width: Espacos.respiroDoDialogo),
+            SizedBox(
+              width: _larguraDaColunaDeMembros,
+              child: Align(alignment: Alignment.topLeft, child: _membros(escolhida)),
+            ),
+          ],
+        ],
+      );
+    },
+  );
+
   @override
   Widget build(BuildContext context) => Overlay.wrap(
     child: Padding(
@@ -184,8 +238,10 @@ class _TelaInicialState extends State<TelaInicial> {
                     : membrosAbertos
                     ? textos.telaInicialDicaCanais
                     : textos.telaInicialDicaMembros,
+                nosSussurros: _nosSussurros,
+                aoAbrirSussurros: _abrirSussurros,
                 aoEscolher: (id) {
-                  if (id != escolhida?.id) {
+                  if (_nosSussurros || id != escolhida?.id) {
                     _escolher(id);
                   } else if (!larga) {
                     setState(() => _membrosNoLugarDosCanais = !_membrosNoLugarDosCanais);
@@ -194,37 +250,15 @@ class _TelaInicialState extends State<TelaInicial> {
               ),
               const SizedBox(width: Espacos.respiroDoDialogo),
               Expanded(
-                child: LayoutBuilder(
-                  builder: (context, area) {
-                    final conversa = _conversa();
-                    final espaco = conversa == null ? area.maxWidth : (area.maxWidth - Espacos.respiroDoDialogo) / 2;
-                    final comMembros = escolhida != null && larga;
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SizedBox(
-                          width: min(_larguraDaColuna, espaco),
-                          child: Align(
-                            alignment: Alignment.topLeft,
-                            child: membrosAbertos ? _membros(escolhida) : _corpo(resultado, escolhida),
-                          ),
-                        ),
-                        if (conversa != null) ...[
-                          const SizedBox(width: Espacos.respiroDoDialogo),
-                          Expanded(child: conversa),
-                        ] else if (comMembros)
-                          const Spacer(),
-                        if (comMembros) ...[
-                          const SizedBox(width: Espacos.respiroDoDialogo),
-                          SizedBox(
-                            width: _larguraDaColunaDeMembros,
-                            child: Align(alignment: Alignment.topLeft, child: _membros(escolhida)),
-                          ),
-                        ],
-                      ],
-                    );
-                  },
-                ),
+                child: _nosSussurros
+                    ? AreaDosSussurros(
+                        api: widget.sussurros,
+                        aoVivo: widget.aoVivo,
+                        novas: _novas.stream,
+                        meuId: widget.usuario.id,
+                        rascunhos: _rascunhos,
+                      )
+                    : _colunas(resultado, escolhida, larga: larga, membrosAbertos: membrosAbertos),
               ),
             ],
           );

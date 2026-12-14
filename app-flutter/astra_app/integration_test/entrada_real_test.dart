@@ -8,9 +8,11 @@ import 'package:astra_app/src/rust/api/constelacoes.dart';
 import 'package:astra_app/src/rust/api/membros.dart';
 import 'package:astra_app/src/rust/api/mensagens.dart';
 import 'package:astra_app/src/rust/api/sessao.dart';
+import 'package:astra_app/src/rust/api/sussurros.dart';
 import 'package:astra_app/src/rust/frb_generated.dart';
 import 'package:astra_app/tela_de_entrada.dart';
-import 'package:astra_ui/astra_ui.dart' show Botao, Cartao, CartaoDeMensagem, Cores, Medidas, MiniCartaoDeReferencia;
+import 'package:astra_ui/astra_ui.dart'
+    show Botao, Cartao, CartaoDeMensagem, Cores, ItemDaBarra, Medidas, MiniCartaoDeReferencia;
 import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -123,14 +125,18 @@ Future<Object?> pedirJson(String metodo, String url, {String? token, Object? cor
   }
 }
 
-Future<Object?> comoOutra(String metodo, {String? mensagem, Object? corpo}) async {
-  final servidor = Platform.environment['ASTRA_API']!;
+Future<String> acessoDaOutra(String servidor) async {
   final entrada = await pedirJson(
     'POST',
     '$servidor/api/auth/login',
     corpo: {'email': 'outra@exemplo.com', 'password': 'Senha1234'},
   ) as Map<String, dynamic>;
-  final acesso = (entrada['data'] as Map<String, dynamic>)['accessToken'] as String;
+  return (entrada['data'] as Map<String, dynamic>)['accessToken'] as String;
+}
+
+Future<Object?> comoOutra(String metodo, {String? mensagem, Object? corpo}) async {
+  final servidor = Platform.environment['ASTRA_API']!;
+  final acesso = await acessoDaOutra(servidor);
   final constelacoes = (await pedirJson('GET', '$servidor/api/servers', token: acesso) as Map<String, dynamic>)['data'];
   final geral = [
     for (final constelacao in constelacoes as List<dynamic>)
@@ -139,6 +145,45 @@ Future<Object?> comoOutra(String metodo, {String? mensagem, Object? corpo}) asyn
   ].first;
   final fim = mensagem == null ? '' : '/$mensagem';
   return pedirJson(metodo, '$servidor/api/channels/$geral/messages$fim', token: acesso, corpo: corpo);
+}
+
+Future<Object?> noSussurroComoOutra(String metodo, {String? mensagem, Object? corpo}) async {
+  final servidor = Platform.environment['ASTRA_API']!;
+  final acesso = await acessoDaOutra(servidor);
+  final conversas = (await pedirJson('GET', '$servidor/api/dm', token: acesso) as Map<String, dynamic>)['data'];
+  final comPessoa = [
+    for (final conversa in conversas as List<dynamic>)
+      if (((conversa as Map<String, dynamic>)['otherUser'] as Map<String, dynamic>)['username'] == 'pessoa')
+        conversa['id'] as String,
+  ].first;
+  final fim = mensagem == null ? '' : '/$mensagem';
+  return pedirJson(metodo, '$servidor/api/dm/$comPessoa/messages$fim', token: acesso, corpo: corpo);
+}
+
+Future<String> sussurrarComoOutra(String texto) async {
+  final resposta = await noSussurroComoOutra('POST', corpo: {'content': texto}) as Map<String, dynamic>;
+  return (resposta['data'] as Map<String, dynamic>)['id'] as String;
+}
+
+Future<void> apagarSussurroComoOutra(String mensagem) async {
+  await noSussurroComoOutra('DELETE', mensagem: mensagem);
+}
+
+Finder get botaoDosSussurros =>
+    find.byWidgetPredicate((widget) => widget is ItemDaBarra && widget.rotulo == 'Sussurros');
+
+Future<void> abrirSussurros(WidgetTester tester) async {
+  await tester.pumpWidget(const Aplicativo());
+  await aguardar(tester, find.text('E-mail'));
+  await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
+  await aguardar(tester, find.text('# geral'));
+  await tester.tap(botaoDosSussurros);
+  await aguardar(tester, find.text('Outra Pessoa'));
+}
+
+Future<List<Mensagem>> mensagensDoSussurro(WidgetTester tester, String com) async {
+  final conversa = (await tester.runAsync(listarSussurros))!.firstWhere((sussurro) => sussurro.com == com);
+  return (await tester.runAsync(() => listarMensagensDoSussurro(conversa: conversa.id)))!.mensagens;
 }
 
 Future<String> falarComoOutra(String texto) async {
@@ -316,7 +361,11 @@ void main() {
     expect(find.text('Carregando constelações…'), findsNothing);
     expect(sala, findsOneWidget);
     expect(find.text('Ó'), findsOneWidget);
-    expect(find.text('S'), findsOneWidget);
+    final daSala = find.byWidgetPredicate(
+      (widget) => widget is ItemDaBarra && widget.rotulo.startsWith('sala dos três'),
+    );
+    expect(find.descendant(of: daSala, matching: find.text('S')), findsOneWidget);
+    expect(find.descendant(of: botaoDosSussurros, matching: find.text('S')), findsOneWidget);
     expect(tester.getTopLeft(orbita).dy, lessThan(tester.getTopLeft(sala).dy));
 
     await tester.tap(find.text('Sair'));
@@ -942,6 +991,75 @@ void main() {
       reason: '$cartao fora de $lista',
     );
     await aguardarFundo(tester, textoOriginal, Cores.raised);
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('sussurros: a lista traz as conversas reais e a conversa aberta recebe e envia mensagens ao vivo', (
+    tester,
+  ) async {
+    await abrirSussurros(tester);
+    expect(find.text('# geral'), findsNothing);
+    expect(find.text('Terceira Pessoa'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Outra Pessoa')).dy,
+      lessThan(tester.getTopLeft(find.text('Terceira Pessoa')).dy),
+    );
+
+    await tester.tap(find.text('Outra Pessoa'));
+    await aguardar(tester, find.text('estou sim'));
+    expect(find.text('oi, você aí?'), findsOneWidget);
+    expect(find.text('Escreva para Outra Pessoa…'), findsOneWidget);
+    await tester.runAsync(() => Future<void>.delayed(_paraConectarAoVivo));
+
+    await tester.runAsync(() => sussurrarComoOutra('chegou em segredo'));
+    await aguardar(tester, find.text('chegou em segredo'));
+
+    await enviarPelaCaixa(tester, 'resposta em segredo');
+    expect((await mensagensDoSussurro(tester, 'Outra Pessoa')).last.conteudo, 'resposta em segredo');
+
+    await abrirMenuDaMensagem(tester, 'chegou em segredo');
+    await tester.tap(find.text('Responder'));
+    await aguardar(tester, find.text('Respondendo a Outra Pessoa'));
+    await tester.enterText(find.byType(EditableText), 'tréplica');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await aguardar(tester, find.text('tréplica'));
+    final resposta = (await mensagensDoSussurro(tester, 'Outra Pessoa')).singleWhere((m) => m.conteudo == 'tréplica');
+    expect(resposta.respondeA?.autor, 'Outra Pessoa');
+    expect(resposta.respondeA?.resumo, 'chegou em segredo');
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('sussurros: apagar a própria mensagem a tira da API, a da outra pessoa some ao vivo, e dá para voltar', (
+    tester,
+  ) async {
+    await abrirSussurros(tester);
+    await tester.tap(find.text('Outra Pessoa'));
+    await aguardar(tester, find.text('estou sim'));
+    await tester.runAsync(() => Future<void>.delayed(_paraConectarAoVivo));
+    final dela = await tester.runAsync(() => sussurrarComoOutra('vai sumir'));
+    await aguardar(tester, find.text('vai sumir'));
+
+    await abrirMenuDaMensagem(tester, 'estou sim');
+    expect(find.text('Editar'), findsNothing);
+    await tester.tap(find.text('Apagar'));
+    await aguardar(tester, find.text('Apagar mensagem'));
+    await tester.tap(find.widgetWithText(Botao, 'Apagar'));
+    await aguardarAusente(tester, find.text('estou sim'));
+    expect((await mensagensDoSussurro(tester, 'Outra Pessoa')).any((m) => m.conteudo == 'estou sim'), isFalse);
+
+    await tester.runAsync(() => apagarSussurroComoOutra(dela!));
+    await aguardarAusente(tester, find.text('vai sumir'));
+    expect(find.text('oi, você aí?'), findsOneWidget);
+
+    await tester.tap(
+      find.byWidgetPredicate((widget) => widget is ItemDaBarra && widget.rotulo.startsWith('Órbita')),
+    );
+    await aguardar(tester, find.text('# geral'));
+    expect(find.text('Sussurros'), findsNothing);
 
     await tester.tap(find.text('Sair'));
     await aguardar(tester, find.text('E-mail'));

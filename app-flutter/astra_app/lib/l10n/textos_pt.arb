@@ -65,6 +65,15 @@
       "nome": {"type": "String"}
     }
   },
+  "sussurrosTitulo": "Sussurros",
+  "sussurrosCarregando": "Carregando sussurros…",
+  "sussurrosVazio": "Você ainda não tem sussurros.",
+  "sussurrosRotulo": "Sussurro com {nome}",
+  "@sussurrosRotulo": {
+    "placeholders": {
+      "nome": {"type": "String"}
+    }
+  },
   "colunaVoltarPara": "Voltar para {destino}",
   "@colunaVoltarPara": {
     "placeholders": {
@@ -105,6 +114,12 @@
   "conversaVazia": "Esta conversa ainda não tem mensagens.",
   "conversaDica": "Escreva em #{nome}…",
   "@conversaDica": {
+    "placeholders": {
+      "nome": {"type": "String"}
+    }
+  },
+  "conversaDicaSussurro": "Escreva para {nome}…",
+  "@conversaDicaSussurro": {
     "placeholders": {
       "nome": {"type": "String"}
     }

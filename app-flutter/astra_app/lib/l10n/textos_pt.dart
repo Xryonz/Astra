@@ -117,6 +117,20 @@ class TextosPt extends Textos {
   }
 
   @override
+  String get sussurrosTitulo => 'Sussurros';
+
+  @override
+  String get sussurrosCarregando => 'Carregando sussurros…';
+
+  @override
+  String get sussurrosVazio => 'Você ainda não tem sussurros.';
+
+  @override
+  String sussurrosRotulo(String nome) {
+    return 'Sussurro com $nome';
+  }
+
+  @override
   String colunaVoltarPara(String destino) {
     return 'Voltar para $destino';
   }
@@ -196,6 +210,11 @@ class TextosPt extends Textos {
   @override
   String conversaDica(String nome) {
     return 'Escreva em #$nome…';
+  }
+
+  @override
+  String conversaDicaSussurro(String nome) {
+    return 'Escreva para $nome…';
   }
 
   @override

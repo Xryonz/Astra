@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:astra_app/ao_vivo.dart' show AoVivo;
+import 'package:astra_app/api_de_sussurros.dart' show ApiDeSussurros;
 import 'package:astra_app/conversa.dart' show ColunaDaConversa;
 import 'package:astra_app/falha.dart' show Falha;
 import 'package:astra_app/l10n/textos.dart' show Textos;
@@ -10,6 +11,7 @@ import 'package:astra_app/src/rust/api/membros.dart' show GrupoDeMembros, Membro
 import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, PaginaDeMensagens;
 import 'package:astra_app/src/rust/api/perfil.dart' show EstadoDePresenca, PerfilDaPessoa;
 import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso, Usuario;
+import 'package:astra_app/src/rust/api/sussurros.dart' show Sussurro;
 import 'package:astra_app/tela_inicial.dart';
 import 'package:astra_ui/astra_ui.dart'
     show
@@ -97,12 +99,31 @@ const dupla = Constelacao(
   ],
 );
 
+const semSussurros = ApiDeSussurros(
+  listar: _semLista,
+  listarMensagens: _semPagina,
+  enviar: _semEnvioDeSussurro,
+  apagar: _semExclusaoDeSussurro,
+);
+
 const semAoVivo = AoVivo(
   iniciar: _semEventos,
   iniciarPresenca: _semPresencas,
   parar: _nada,
   acompanhar: _ninguem,
+  acompanharSussurro: _nenhuma,
 );
+
+Future<List<Sussurro>> _semLista() => throw StateError('listou os sussurros sem ninguém esperar');
+
+Future<PaginaDeMensagens> _semPagina({required String conversa, String? antes}) =>
+    throw StateError('leu o sussurro $conversa sem ninguém esperar');
+
+Future<Mensagem> _semEnvioDeSussurro({required String conversa, required String conteudo, String? respondeA}) =>
+    throw StateError('enviou "$conteudo" no sussurro $conversa sem ninguém esperar');
+
+Future<void> _semExclusaoDeSussurro({required String conversa, required String mensagem}) =>
+    throw StateError('apagou $mensagem no sussurro $conversa sem ninguém esperar');
 
 Stream<MensagemAoVivo> _semEventos() => const Stream.empty();
 
@@ -137,10 +158,13 @@ void _nada() {}
 
 void _ninguem({String? canal}) {}
 
+void _nenhuma({String? conversa}) {}
+
 class AoVivoFalso {
   final eventos = StreamController<MensagemAoVivo>();
   final presencas = StreamController<PresencaAoVivo>();
   final acompanhados = <String?>[];
+  final acompanhadosDeSussurro = <String?>[];
   var iniciadas = 0;
   var paradas = 0;
 
@@ -152,6 +176,7 @@ class AoVivoFalso {
     iniciarPresenca: () => presencas.stream,
     parar: () => paradas++,
     acompanhar: ({canal}) => acompanhados.add(canal),
+    acompanharSussurro: ({conversa}) => acompanhadosDeSussurro.add(conversa),
   );
 }
 
@@ -183,6 +208,7 @@ Widget tela({
   Future<void> Function({required String canal, required String mensagem}) exclusao = semExclusao,
   VoidCallback? sair,
   AoVivo aoVivo = semAoVivo,
+  ApiDeSussurros sussurros = semSussurros,
   Size tamanho = const Size(800, 600),
 }) => comTextos(
   Directionality(
@@ -205,13 +231,18 @@ Widget tela({
           editarMensagem: edicao,
           apagarMensagem: exclusao,
           aoVivo: aoVivo,
+          sussurros: sussurros,
         ),
       ),
     ),
   ),
 );
 
-Finder get tiles => find.byType(ItemDaBarra);
+Finder get tileDeSussurros => find.byWidgetPredicate((item) => item is ItemDaBarra && item.rotulo == 'Sussurros');
+
+Finder get tiles => find.byWidgetPredicate((item) => item is ItemDaBarra && item.rotulo != 'Sussurros');
+
+Finder get barras => find.byType(BarraLateral);
 
 Future<void> passarMouse(WidgetTester tester, Finder alvo) async {
   final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
@@ -506,7 +537,7 @@ void main() {
     expect(tiles.at(39).hitTestable(), findsNothing);
     expect(find.text('Sair').hitTestable(), findsOneWidget);
 
-    await tester.drag(find.byType(ListView).first, const Offset(0, -20000));
+    await tester.drag(find.byType(ListView).at(1), const Offset(0, -20000));
     await tester.pump();
 
     expect(tiles.at(39).hitTestable(), findsOneWidget);
@@ -574,11 +605,13 @@ void main() {
     await tester.pumpWidget(tela(listar: () async => [orbita, sala], tamanho: const Size(800, 600)));
     await tester.pump();
 
-    final barras = find.byType(BarraLateral);
-    final constelacoes = tester.getRect(barras.at(0));
-    final rodape = tester.getRect(barras.at(1));
+    final sussurros = tester.getRect(barras.at(0));
+    final constelacoes = tester.getRect(barras.at(1));
+    final rodape = tester.getRect(barras.at(2));
+    expect(sussurros.left, Espacos.margemDaJanela);
+    expect(sussurros.top, Espacos.margemDaJanela);
     expect(constelacoes.left, Espacos.margemDaJanela);
-    expect(constelacoes.top, Espacos.margemDaJanela);
+    expect(constelacoes.top, sussurros.bottom + Espacos.rodapeDoDialogo);
     expect(rodape.left, Espacos.margemDaJanela);
     expect(rodape.bottom, 600 - Espacos.margemDaJanela);
     expect(tester.getRect(find.text('Canais')).left, constelacoes.right + Espacos.respiroDoDialogo);
@@ -606,12 +639,13 @@ void main() {
           editarMensagem: semEdicao,
           apagarMensagem: semExclusao,
           aoVivo: semAoVivo,
+          sussurros: semSussurros,
         ),
       ),
     );
     await tester.pump();
 
-    double posicao() => tester.state<ScrollableState>(find.byType(Scrollable).first).position.pixels;
+    double posicao() => tester.state<ScrollableState>(find.byType(Scrollable).at(1)).position.pixels;
     final antes = posicao();
     await tester.tap(tiles.at(1));
     await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
@@ -630,7 +664,7 @@ void main() {
     expect(find.text('Encontros'), findsOneWidget);
     expect(find.text('voz · Sala de estar'), findsOneWidget);
     expect(find.text('# papo'), findsNothing);
-    expect(tester.widgetList<BarraLateral>(find.byType(BarraLateral)).first.selecionado, 0);
+    expect(tester.widgetList<BarraLateral>(barras).elementAt(1).selecionado, 0);
     final alturas = [
       for (final texto in ['# geral', 'Encontros', 'voz · Sala de estar']) tester.getTopLeft(find.text(texto)).dy,
     ];
@@ -648,7 +682,7 @@ void main() {
 
     expect(find.text('# papo'), findsOneWidget);
     expect(find.text('# geral'), findsNothing);
-    expect(tester.widgetList<BarraLateral>(find.byType(BarraLateral)).first.selecionado, 1);
+    expect(tester.widgetList<BarraLateral>(barras).elementAt(1).selecionado, 1);
     expect(
       tester.getSemantics(find.bySemanticsLabel(RegExp('^Sala'))),
       matchesSemantics(
@@ -2576,5 +2610,374 @@ void main() {
 
     expect(tester.getRect(tiles.first), barra);
     expect(tester.getRect(find.text('Canais')), titulo);
+  });
+
+  group('sussurros', () {
+    const maria = Sussurro(id: 'd1', com: 'Maria');
+    const joao = Sussurro(id: 'd2', com: 'João');
+
+    late AoVivoFalso aoVivo;
+
+    setUp(() => aoVivo = AoVivoFalso());
+    tearDown(() => aoVivo.eventos.close());
+
+    Future<PaginaDeMensagens> duas({required String conversa, String? antes}) async => PaginaDeMensagens(
+      mensagens: [
+        fala('m1', 'Pessoa de Teste', 'minha fala', autorId: 'u1'),
+        fala('m2', 'Maria', 'fala dela', autorId: 'u2'),
+      ],
+    );
+
+    ApiDeSussurros api({
+      Future<List<Sussurro>> Function()? listar,
+      Future<PaginaDeMensagens> Function({required String conversa, String? antes})? paginas,
+      Future<Mensagem> Function({required String conversa, required String conteudo, String? respondeA})? envio,
+      Future<void> Function({required String conversa, required String mensagem})? exclusao,
+    }) => ApiDeSussurros(
+      listar: listar ?? () async => [maria, joao],
+      listarMensagens: paginas ?? duas,
+      enviar: envio ?? _semEnvioDeSussurro,
+      apagar: exclusao ?? _semExclusaoDeSussurro,
+    );
+
+    Future<void> abrirSussurros(WidgetTester tester, ApiDeSussurros sussurros) async {
+      await tester.pumpWidget(tela(listar: () async => [orbita, sala], sussurros: sussurros, aoVivo: aoVivo.ao));
+      await tester.pump();
+      await tester.tap(tileDeSussurros);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> abrirConversa(WidgetTester tester, String nome) async {
+      await tester.tap(find.text(nome).first);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> botaoDireito(WidgetTester tester, String texto) async {
+      await tester.tapAt(tester.getCenter(find.text(texto)), buttons: kSecondaryButton);
+      await tester.pump();
+    }
+
+    String escrito(WidgetTester tester) => tester.widget<EditableText>(find.byType(EditableText)).controller.text;
+
+    MensagemAoVivo aviso(String conversa, Mensagem mensagem, {TipoDeAviso tipo = TipoDeAviso.nova}) =>
+        MensagemAoVivo(canal: conversa, tipo: tipo, mensagem: mensagem);
+
+    testWidgets('o botão fica no topo da barra, com a inicial e o nome "Sussurros" para o leitor de tela', (
+      tester,
+    ) async {
+      final semantica = tester.ensureSemantics();
+      await tester.pumpWidget(tela(listar: () async => [orbita, sala], aoVivo: aoVivo.ao));
+      await tester.pump();
+
+      expect(tester.getTopLeft(tileDeSussurros).dy, lessThan(tester.getTopLeft(tiles.first).dy));
+      expect(find.descendant(of: tileDeSussurros, matching: find.text('S')), findsOneWidget);
+      expect(find.bySemanticsLabel('Sussurros'), findsOneWidget);
+      semantica.dispose();
+    });
+
+    testWidgets('tocar no botão troca os canais pela lista de conversas e passa a seleção para ele', (tester) async {
+      await tester.pumpWidget(tela(listar: () async => [orbita, sala], sussurros: api(), aoVivo: aoVivo.ao));
+      await tester.pump();
+      expect(find.text('# geral'), findsOneWidget);
+
+      await tester.tap(tileDeSussurros);
+      await tester.pumpAndSettle();
+
+      expect(find.text('# geral'), findsNothing);
+      expect(find.text('Sussurros'), findsOneWidget);
+      expect(find.text('Maria'), findsOneWidget);
+      expect(find.text('João'), findsOneWidget);
+      expect(tester.widgetList<BarraLateral>(barras).elementAt(0).selecionado, 0);
+      expect(tester.widgetList<BarraLateral>(barras).elementAt(1).selecionado, isNull);
+      expect(tester.widgetList<ItemDaBarra>(tiles).where((tile) => tile.selecionado), isEmpty);
+    });
+
+    testWidgets('as linhas seguem a ordem da API e o leitor de tela lê "Sussurro com" e o nome', (tester) async {
+      final semantica = tester.ensureSemantics();
+      await abrirSussurros(tester, api());
+
+      expect(tester.getTopLeft(find.text('Maria')).dy, lessThan(tester.getTopLeft(find.text('João')).dy));
+      expect(find.bySemanticsLabel('Sussurro com Maria'), findsOneWidget);
+      expect(find.bySemanticsLabel('Sussurro com João'), findsOneWidget);
+      semantica.dispose();
+    });
+
+    testWidgets('enquanto a lista carrega aparece o aviso, e sem conversas o texto de estado vazio', (tester) async {
+      final chegada = Completer<List<Sussurro>>();
+      await tester.pumpWidget(
+        tela(
+          listar: () async => [orbita],
+          sussurros: api(listar: () => chegada.future),
+          aoVivo: aoVivo.ao,
+        ),
+      );
+      await tester.pump();
+      await tester.tap(tileDeSussurros);
+      await tester.pump();
+      expect(find.text('Carregando sussurros…'), findsOneWidget);
+
+      chegada.complete(const []);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Carregando sussurros…'), findsNothing);
+      expect(find.text('Você ainda não tem sussurros.'), findsOneWidget);
+    });
+
+    testWidgets('lista que falha mostra o erro e tentar de novo lê outra vez', (tester) async {
+      var leituras = 0;
+      await abrirSussurros(
+        tester,
+        api(
+          listar: () async {
+            leituras++;
+            if (leituras == 1) throw ErroDeAcesso.semConexao;
+            return [maria];
+          },
+        ),
+      );
+      expect(find.byType(Falha), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(Botao, 'Tentar de novo'));
+      await tester.pumpAndSettle();
+
+      expect(leituras, 2);
+      expect(find.text('Maria'), findsOneWidget);
+    });
+
+    testWidgets('abrir uma conversa mostra o nome sem "#", a dica "Escreva para" e passa a acompanhá-la', (
+      tester,
+    ) async {
+      await abrirSussurros(tester, api());
+
+      await abrirConversa(tester, 'Maria');
+
+      final titulo = find.descendant(of: conversa, matching: find.text('Maria')).first;
+      expect(tester.getTopLeft(titulo).dy, tester.getTopLeft(conversa).dy);
+      expect(find.text('# Maria'), findsNothing);
+      expect(find.text('Escreva para Maria…'), findsOneWidget);
+      expect(find.text('fala dela'), findsOneWidget);
+      expect(aoVivo.acompanhadosDeSussurro, ['d1']);
+    });
+
+    testWidgets('tocar de novo na conversa aberta não repete a leitura nem o acompanhamento', (tester) async {
+      var leituras = 0;
+      await abrirSussurros(
+        tester,
+        api(
+          paginas: ({required conversa, antes}) {
+            leituras++;
+            return duas(conversa: conversa);
+          },
+        ),
+      );
+
+      await abrirConversa(tester, 'Maria');
+      await tester.tap(find.text('Maria').first);
+      await tester.pumpAndSettle();
+
+      expect(leituras, 1);
+      expect(aoVivo.acompanhadosDeSussurro, ['d1']);
+    });
+
+    testWidgets('trocar de conversa lê as mensagens da nova e passa a acompanhá-la', (tester) async {
+      final lidas = <String>[];
+      await abrirSussurros(
+        tester,
+        api(
+          paginas: ({required conversa, antes}) {
+            lidas.add(conversa);
+            return duas(conversa: conversa);
+          },
+        ),
+      );
+
+      await abrirConversa(tester, 'Maria');
+      await abrirConversa(tester, 'João');
+
+      expect(lidas, ['d1', 'd2']);
+      expect(aoVivo.acompanhadosDeSussurro, ['d1', 'd2']);
+      expect(find.text('Escreva para João…'), findsOneWidget);
+    });
+
+    testWidgets('enviar manda a conversa aberta e o texto, e a mensagem enviada aparece', (tester) async {
+      final envios = <(String, String, String?)>[];
+      await abrirSussurros(
+        tester,
+        api(
+          envio: ({required conversa, required conteudo, respondeA}) async {
+            envios.add((conversa, conteudo, respondeA));
+            return fala('n1', 'Pessoa de Teste', conteudo, autorId: 'u1');
+          },
+        ),
+      );
+      await abrirConversa(tester, 'João');
+
+      await tester.tap(find.byType(EditableText));
+      await tester.enterText(find.byType(EditableText), 'em segredo');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+
+      expect(envios, [('d2', 'em segredo', null)]);
+      expect(find.text('em segredo'), findsOneWidget);
+    });
+
+    testWidgets('responder leva o id da mensagem original', (tester) async {
+      final envios = <(String, String, String?)>[];
+      await abrirSussurros(
+        tester,
+        api(
+          envio: ({required conversa, required conteudo, respondeA}) async {
+            envios.add((conversa, conteudo, respondeA));
+            return fala('n1', 'Pessoa de Teste', conteudo, autorId: 'u1');
+          },
+        ),
+      );
+      await abrirConversa(tester, 'Maria');
+
+      await botaoDireito(tester, 'fala dela');
+      await tester.tap(find.text('Responder'));
+      await tester.pump();
+      await tester.pump();
+      await tester.enterText(find.byType(EditableText), 'concordo');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+
+      expect(envios, [('d1', 'concordo', 'm2')]);
+    });
+
+    testWidgets('a mensagem própria traz Responder e Apagar, sem Editar', (tester) async {
+      await abrirSussurros(tester, api());
+      await abrirConversa(tester, 'Maria');
+
+      await botaoDireito(tester, 'minha fala');
+
+      expect(find.text('Responder'), findsOneWidget);
+      expect(find.text('Apagar'), findsOneWidget);
+      expect(find.text('Editar'), findsNothing);
+    });
+
+    testWidgets('a mensagem da outra pessoa traz só Responder', (tester) async {
+      await abrirSussurros(tester, api());
+      await abrirConversa(tester, 'Maria');
+
+      await botaoDireito(tester, 'fala dela');
+
+      expect(find.text('Responder'), findsOneWidget);
+      expect(find.text('Apagar'), findsNothing);
+      expect(find.text('Editar'), findsNothing);
+    });
+
+    testWidgets('apagar manda a conversa aberta e o id da mensagem só depois da confirmação', (tester) async {
+      final exclusoes = <(String, String)>[];
+      await abrirSussurros(
+        tester,
+        api(exclusao: ({required conversa, required mensagem}) async => exclusoes.add((conversa, mensagem))),
+      );
+      await abrirConversa(tester, 'Maria');
+
+      await botaoDireito(tester, 'minha fala');
+      await tester.tap(find.text('Apagar'));
+      await tester.pump();
+      await tester.pump();
+      expect(exclusoes, isEmpty);
+      await tester.tap(find.widgetWithText(Botao, 'Apagar'));
+      await tester.pumpAndSettle();
+
+      expect(exclusoes, [('d1', 'm1')]);
+      expect(find.text('minha fala'), findsNothing);
+    });
+
+    testWidgets('mensagem ao vivo da conversa aberta aparece e a de outra conversa não', (tester) async {
+      await abrirSussurros(tester, api());
+      await abrirConversa(tester, 'Maria');
+
+      aoVivo.eventos
+        ..add(aviso('d1', fala('a1', 'Maria', 'chegou agora', autorId: 'u2')))
+        ..add(aviso('d2', fala('b1', 'João', 'em outra conversa', autorId: 'u3')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('chegou agora'), findsOneWidget);
+      expect(find.text('em outra conversa'), findsNothing);
+    });
+
+    testWidgets('mensagem apagada ao vivo some da conversa aberta', (tester) async {
+      await abrirSussurros(tester, api());
+      await abrirConversa(tester, 'Maria');
+
+      aoVivo.eventos.add(aviso('d1', fala('m2', '', ''), tipo: TipoDeAviso.apagada));
+      await tester.pumpAndSettle();
+
+      expect(find.text('fala dela'), findsNothing);
+      expect(find.text('minha fala'), findsOneWidget);
+    });
+
+    testWidgets('o rascunho de cada conversa fica guardado enquanto se troca de conversa', (tester) async {
+      await abrirSussurros(tester, api());
+      await abrirConversa(tester, 'Maria');
+      await tester.enterText(find.byType(EditableText), 'a meio com a Maria');
+      await tester.pump();
+
+      await abrirConversa(tester, 'João');
+      expect(escrito(tester), '');
+      await abrirConversa(tester, 'Maria');
+
+      expect(escrito(tester), 'a meio com a Maria');
+    });
+
+    testWidgets('abrir os sussurros deixa de acompanhar o canal que estava aberto', (tester) async {
+      await tester.pumpWidget(tela(listar: () async => [orbita], sussurros: api(), aoVivo: aoVivo.ao));
+      await tester.pump();
+      await tester.tap(find.text('# geral'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(tileDeSussurros);
+      await tester.pumpAndSettle();
+
+      expect(aoVivo.acompanhados, ['ch1', null]);
+      expect(find.text('# geral'), findsNothing);
+    });
+
+    testWidgets('voltar a uma constelação deixa de acompanhar a conversa e mostra os canais dela', (tester) async {
+      await abrirSussurros(tester, api());
+      await abrirConversa(tester, 'Maria');
+
+      await tester.tap(tiles.at(0));
+      await tester.pumpAndSettle();
+
+      expect(aoVivo.acompanhadosDeSussurro, ['d1', null]);
+      expect(find.text('# geral'), findsOneWidget);
+      expect(find.text('Maria'), findsNothing);
+      expect(tester.widgetList<BarraLateral>(barras).elementAt(0).selecionado, isNull);
+      expect(tester.widgetList<BarraLateral>(barras).elementAt(1).selecionado, 0);
+    });
+
+    testWidgets('sair da tela deixa de acompanhar a conversa aberta', (tester) async {
+      await abrirSussurros(tester, api());
+      await abrirConversa(tester, 'Maria');
+
+      await tester.pumpWidget(const SizedBox());
+
+      expect(aoVivo.acompanhadosDeSussurro, ['d1', null]);
+    });
+
+    testWidgets('entrar de novo nos sussurros lê a lista outra vez', (tester) async {
+      var leituras = 0;
+      await abrirSussurros(
+        tester,
+        api(
+          listar: () async {
+            leituras++;
+            return [maria];
+          },
+        ),
+      );
+      await tester.tap(tiles.at(0));
+      await tester.pumpAndSettle();
+
+      await tester.tap(tileDeSussurros);
+      await tester.pumpAndSettle();
+
+      expect(leituras, 2);
+    });
   });
 }

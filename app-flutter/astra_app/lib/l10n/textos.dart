@@ -262,6 +262,30 @@ abstract class Textos {
   /// **'{nome}, offline'**
   String membrosRotuloOffline(String nome);
 
+  /// No description provided for @sussurrosTitulo.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sussurros'**
+  String get sussurrosTitulo;
+
+  /// No description provided for @sussurrosCarregando.
+  ///
+  /// In pt, this message translates to:
+  /// **'Carregando sussurros…'**
+  String get sussurrosCarregando;
+
+  /// No description provided for @sussurrosVazio.
+  ///
+  /// In pt, this message translates to:
+  /// **'Você ainda não tem sussurros.'**
+  String get sussurrosVazio;
+
+  /// No description provided for @sussurrosRotulo.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sussurro com {nome}'**
+  String sussurrosRotulo(String nome);
+
   /// No description provided for @colunaVoltarPara.
   ///
   /// In pt, this message translates to:
@@ -375,6 +399,12 @@ abstract class Textos {
   /// In pt, this message translates to:
   /// **'Escreva em #{nome}…'**
   String conversaDica(String nome);
+
+  /// No description provided for @conversaDicaSussurro.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escreva para {nome}…'**
+  String conversaDicaSussurro(String nome);
 
   /// No description provided for @conversaEnviar.
   ///

@@ -28,10 +28,11 @@ class ColunaDaConversa extends StatefulWidget {
     required this.tentarDeNovo,
     required this.enviar,
     required this.meuId,
-    required this.editar,
     required this.apagar,
     required this.rascunho,
     required this.guardarRascunho,
+    this.editar,
+    this.sussurro = false,
   });
 
   final String canal;
@@ -42,10 +43,11 @@ class ColunaDaConversa extends StatefulWidget {
   final VoidCallback tentarDeNovo;
   final Future<Mensagem> Function(String texto, String? respondeA) enviar;
   final String meuId;
-  final Future<String> Function(String mensagem, String texto) editar;
+  final Future<String> Function(String mensagem, String texto)? editar;
   final Future<void> Function(String mensagem) apagar;
   final String rascunho;
   final ValueChanged<String> guardarRascunho;
+  final bool sussurro;
 
   @override
   State<ColunaDaConversa> createState() => _ColunaDaConversaState();
@@ -179,7 +181,8 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
       itens: [
         ItemDeMenu(rotulo: textos.conversaResponder, aoEscolher: () => _comecarResposta(mensagem)),
         if (mensagem.autorId == widget.meuId) ...[
-          ItemDeMenu(rotulo: textos.conversaEditar, aoEscolher: () => _comecarEdicao(mensagem)),
+          if (widget.editar != null)
+            ItemDeMenu(rotulo: textos.conversaEditar, aoEscolher: () => _comecarEdicao(mensagem)),
           ItemDeMenu(
             rotulo: textos.conversaApagar,
             perigo: true,
@@ -263,8 +266,8 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
         setState(() => _respondendo = null);
         _receber(enviada, propria: true);
         _irParaOFim();
-      } else {
-        final conteudo = await widget.editar(editando.id, _texto.text);
+      } else if (widget.editar case final editar?) {
+        final conteudo = await editar(editando.id, _texto.text);
         if (!mounted) return;
         final continua = _editando?.id == editando.id;
         setState(() {
@@ -352,10 +355,11 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
   @override
   Widget build(BuildContext context) {
     final textos = Textos.of(context);
+    final titulo = widget.sussurro ? widget.nome : '# ${widget.nome}';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('# ${widget.nome}', style: Tipos.rotulo, maxLines: 1, overflow: TextOverflow.ellipsis),
+        Text(titulo, style: Tipos.rotulo, maxLines: 1, overflow: TextOverflow.ellipsis),
         const SizedBox(height: Espacos.rodapeDoDialogo),
         Expanded(
           child: Cartao(
@@ -375,7 +379,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
           const SizedBox(height: Espacos.rodapeDoDialogo),
         ],
         CaixaDeMensagem(
-          dica: textos.conversaDica(widget.nome),
+          dica: widget.sussurro ? textos.conversaDicaSussurro(widget.nome) : textos.conversaDica(widget.nome),
           rotuloDoBotao: _editando == null ? textos.conversaEnviar : textos.conversaSalvar,
           rotuloDaFaixa: switch ((_editando, _respondendo)) {
             (Mensagem(), _) => textos.conversaEditando,

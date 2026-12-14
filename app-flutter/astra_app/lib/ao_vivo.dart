@@ -7,10 +7,12 @@ class AoVivo {
     this.iniciarPresenca = nucleo.iniciarPresenca,
     this.parar = nucleo.pararAoVivo,
     this.acompanhar = nucleo.acompanharCanal,
+    this.acompanharSussurro = nucleo.acompanharSussurro,
   });
 
   final Stream<MensagemAoVivo> Function() iniciar;
   final Stream<PresencaAoVivo> Function() iniciarPresenca;
   final void Function() parar;
   final void Function({String? canal}) acompanhar;
+  final void Function({String? conversa}) acompanharSussurro;
 }

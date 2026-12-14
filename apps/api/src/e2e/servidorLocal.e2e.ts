@@ -49,9 +49,21 @@ import authRouter from '../routes/auth'
 import { serversRouter } from '../routes/servers'
 import profileRouter from '../routes/profile'
 import { createMessagesRouter } from '../routes/messages'
+import { createDMRouter } from '../routes/dm'
 import { sanitizeInputs } from '../middleware/sanitize'
 import { db } from '../db'
-import { servers, serverMembers, channels, channelCategories, messages, users } from '../db/schema'
+import {
+  servers,
+  serverMembers,
+  channels,
+  channelCategories,
+  messages,
+  users,
+  dmConversations,
+  directMessages,
+} from '../db/schema'
+import { getOrCreateConversation } from '../lib/dmCore'
+import { eq } from 'drizzle-orm'
 import { BOT_USERNAME } from '../lib/bot'
 import { redis } from '../lib/redis'
 import { setupSocket } from '../config/socket'
@@ -84,6 +96,7 @@ describe('servidor local para o app Flutter', () => {
     setupSocket(io)
     attachRealtime(io)
     app.use('/api/channels/:channelId/messages', createMessagesRouter(io))
+    app.use('/api/dm', createDMRouter(io))
     servidor.listen(PORTA, '127.0.0.1')
     await new Promise<void>((pronto) => servidor.once('listening', () => pronto()))
 
@@ -141,6 +154,36 @@ describe('servidor local para o app Flutter', () => {
         createdAt: new Date(agora - 10_000_000 + i * 1000),
       })),
     )
+
+    const comOutra = await getOrCreateConversation(pessoa, outra)
+    await db.insert(directMessages).values([
+      {
+        content: 'oi, você aí?',
+        senderId: outra,
+        receiverId: pessoa,
+        conversationId: comOutra.id,
+        createdAt: new Date(agora - 120_000),
+      },
+      {
+        content: 'estou sim',
+        senderId: pessoa,
+        receiverId: outra,
+        conversationId: comOutra.id,
+        createdAt: new Date(agora - 60_000),
+      },
+    ])
+    const comTerceira = await getOrCreateConversation(pessoa, terceira)
+    await db.insert(directMessages).values({
+      content: 'uma conversa mais antiga',
+      senderId: terceira,
+      receiverId: pessoa,
+      conversationId: comTerceira.id,
+      createdAt: new Date(agora - 7_200_000),
+    })
+    await db
+      .update(dmConversations)
+      .set({ updatedAt: new Date(agora - 7_200_000) })
+      .where(eq(dmConversations.id, comTerceira.id))
 
     const [fechada] = await db.insert(servers).values({ name: 'fechada', ownerId: outra }).returning()
     await db.insert(serverMembers).values({ userId: outra, serverId: fechada.id, role: 'OWNER' })

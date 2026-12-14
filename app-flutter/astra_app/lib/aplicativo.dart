@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:astra_app/ao_vivo.dart';
+import 'package:astra_app/api_de_sussurros.dart';
 import 'package:astra_app/l10n/textos.dart';
 import 'package:astra_app/src/rust/api/constelacoes.dart' as nucleo;
 import 'package:astra_app/src/rust/api/constelacoes.dart' show Constelacao;
@@ -52,6 +53,7 @@ class Aplicativo extends StatefulWidget {
     this.editarMensagem = nucleo.editarMensagem,
     this.apagarMensagem = nucleo.apagarMensagem,
     this.aoVivo = const AoVivo(),
+    this.sussurros = const ApiDeSussurros(),
   });
 
   final Future<Usuario?> Function() restaurar;
@@ -69,6 +71,7 @@ class Aplicativo extends StatefulWidget {
   editarMensagem;
   final Future<void> Function({required String canal, required String mensagem}) apagarMensagem;
   final AoVivo aoVivo;
+  final ApiDeSussurros sussurros;
 
   @override
   State<Aplicativo> createState() => _AplicativoState();
@@ -141,6 +144,7 @@ class _AplicativoState extends State<Aplicativo> {
             editarMensagem: widget.editarMensagem,
             apagarMensagem: widget.apagarMensagem,
             aoVivo: widget.aoVivo,
+            sussurros: widget.sussurros,
           ),
         },
       ),

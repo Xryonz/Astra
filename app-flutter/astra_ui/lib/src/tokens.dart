@@ -94,6 +94,10 @@ abstract final class Medidas {
   static const larguraDoConteudoDeConfiguracao = 640.0;
   static const larguraMaximaDoPainelDeAbas = 1180.0;
   static const alturaDaLinhaDeConfiguracao = 58.0;
+  static const larguraDoTrilho = 38.0;
+  static const alturaDoTrilho = 22.0;
+  static const bolinhaDoTrilho = 16.0;
+  static const margemDaBolinha = 3.0;
 }
 
 abstract final class Duracoes {

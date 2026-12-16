@@ -11,6 +11,7 @@ import 'package:astra_app/src/rust/api/conta.dart';
 import 'package:astra_app/src/rust/api/inicio.dart' show versaoDoAplicativo;
 import 'package:astra_app/src/rust/api/membros.dart';
 import 'package:astra_app/src/rust/api/mensagens.dart';
+import 'package:astra_app/src/rust/api/preferencias.dart';
 import 'package:astra_app/src/rust/api/sessao.dart';
 import 'package:astra_app/src/rust/api/sussurros.dart';
 import 'package:astra_app/src/rust/frb_generated.dart';
@@ -23,6 +24,7 @@ import 'package:astra_ui/astra_ui.dart'
         Cores,
         ItemDaBarra,
         ItemDeLista,
+        LinhaDeChave,
         Medidas,
         MiniCartaoDeReferencia,
         PainelDeAbas;
@@ -1513,6 +1515,52 @@ void main() {
     await aguardarAusente(tester, find.byType(PainelDeAbas));
     expect(find.text('# geral'), findsOneWidget);
 
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('preferências: o núcleo grava a escolha em disco e a relê', (tester) async {
+    await definirReduzirMovimento(valor: false);
+    expect(carregarPreferencias().reduzirMovimento, isFalse);
+
+    await definirReduzirMovimento(valor: true);
+    expect(carregarPreferencias().reduzirMovimento, isTrue);
+
+    await definirReduzirMovimento(valor: false);
+    expect(carregarPreferencias().reduzirMovimento, isFalse);
+  });
+
+  testWidgets('configurações: a chave de Reduzir movimento grava no disco e vale na próxima abertura', (tester) async {
+    final textos = lookupTextos(const Locale('pt'));
+    await definirReduzirMovimento(valor: false);
+    await tester.pumpWidget(const Aplicativo());
+    await aguardar(tester, find.text('E-mail'));
+    await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
+    await aguardar(tester, find.text('# geral'));
+    expect(MediaQuery.disableAnimationsOf(tester.element(find.text('# geral'))), isFalse);
+
+    await tester.tap(
+      find.byWidgetPredicate((item) => item is ItemDaBarra && item.rotulo == textos.configuracoesTitulo),
+    );
+    await aguardar(tester, find.text('@pessoa'));
+    await tester.tap(find.widgetWithText(ItemDeLista, textos.configuracoesAbaAcessibilidade));
+    await aguardar(tester, find.byType(LinhaDeChave));
+    expect(tester.widget<LinhaDeChave>(find.byType(LinhaDeChave)).ligada, isFalse);
+
+    await tester.tap(find.text(textos.configuracoesAcessibilidadeReduzirMovimento));
+    final fim = DateTime.now().add(_limite);
+    while (!carregarPreferencias().reduzirMovimento && DateTime.now().isBefore(fim)) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(carregarPreferencias().reduzirMovimento, isTrue);
+    expect(MediaQuery.disableAnimationsOf(tester.element(find.byType(LinhaDeChave))), isTrue);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(const Aplicativo());
+    await aguardar(tester, find.text('# geral'));
+    expect(MediaQuery.disableAnimationsOf(tester.element(find.text('# geral'))), isTrue);
+
+    await definirReduzirMovimento(valor: false);
     await tester.tap(find.text('Sair'));
     await aguardar(tester, find.text('E-mail'));
   });

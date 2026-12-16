@@ -19,11 +19,15 @@ pub fn identificador() -> &'static str {
 }
 
 fn caminho() -> PathBuf {
+    pasta_do_aplicativo().join(ARQUIVO)
+}
+
+pub fn pasta_do_aplicativo() -> PathBuf {
     let pasta = match vaga_de_teste() {
         Some(vaga) => format!("{PASTA}-teste{vaga}"),
         None => PASTA.to_string(),
     };
-    pasta_de_dados().join(pasta).join(ARQUIVO)
+    pasta_de_dados().join(pasta)
 }
 
 fn pasta_de_dados() -> PathBuf {

@@ -694,6 +694,12 @@ abstract class Textos {
   /// **'Conta'**
   String get configuracoesAbaConta;
 
+  /// No description provided for @configuracoesAbaAcessibilidade.
+  ///
+  /// In pt, this message translates to:
+  /// **'Acessibilidade'**
+  String get configuracoesAbaAcessibilidade;
+
   /// No description provided for @configuracoesAbaSobre.
   ///
   /// In pt, this message translates to:
@@ -747,6 +753,18 @@ abstract class Textos {
   /// In pt, this message translates to:
   /// **'{data}'**
   String configuracoesContaDesdeData(DateTime data);
+
+  /// No description provided for @configuracoesAcessibilidadeReduzirMovimento.
+  ///
+  /// In pt, this message translates to:
+  /// **'Reduzir movimento'**
+  String get configuracoesAcessibilidadeReduzirMovimento;
+
+  /// No description provided for @configuracoesAcessibilidadeReduzirMovimentoDescricao.
+  ///
+  /// In pt, this message translates to:
+  /// **'Desliga cascatas, pulsos e transições'**
+  String get configuracoesAcessibilidadeReduzirMovimentoDescricao;
 
   /// No description provided for @configuracoesSobreVersao.
   ///

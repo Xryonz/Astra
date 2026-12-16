@@ -14,6 +14,7 @@ import 'package:astra_app/src/rust/api/conta.dart' show DadosDaConta;
 import 'package:astra_app/src/rust/api/membros.dart' show GrupoDeMembros;
 import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, PaginaDeMensagens;
 import 'package:astra_app/src/rust/api/perfil.dart' show PerfilDaPessoa;
+import 'package:astra_app/src/rust/api/preferencias.dart' show Preferencias;
 import 'package:astra_app/src/rust/api/sessao.dart' show Usuario;
 import 'package:astra_app/src/rust/api/sussurros.dart' show Sussurro;
 import 'package:astra_app/tela_inicial/area_dos_sussurros.dart';
@@ -22,6 +23,7 @@ import 'package:astra_app/tela_inicial/coluna.dart' show larguraDaColunaLateral;
 import 'package:astra_app/tela_inicial/coluna_de_canais.dart';
 import 'package:astra_app/tela_inicial/coluna_de_membros.dart';
 import 'package:astra_ui/astra_ui.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
 
 export 'package:astra_app/tela_inicial/coluna_de_membros.dart' show AplicarPresenca;
@@ -46,6 +48,8 @@ class TelaInicial extends StatefulWidget {
     required this.sussurros,
     required this.obterConta,
     required this.versao,
+    required this.preferencias,
+    required this.aoMudarReduzirMovimento,
     this.anexos,
   });
 
@@ -64,6 +68,8 @@ class TelaInicial extends StatefulWidget {
   final ApiDeSussurros sussurros;
   final Future<DadosDaConta> Function() obterConta;
   final String Function() versao;
+  final ValueListenable<Preferencias> preferencias;
+  final ValueChanged<bool> aoMudarReduzirMovimento;
   final ApiDeAnexos? anexos;
 
   @override
@@ -296,6 +302,8 @@ class _TelaInicialState extends State<TelaInicial> {
           PainelDeConfiguracoes(
             obterConta: widget.obterConta,
             versao: widget.versao,
+            preferencias: widget.preferencias,
+            aoMudarReduzirMovimento: widget.aoMudarReduzirMovimento,
             aoFechar: () => setState(() => _configuracoes = false),
           ),
       ],

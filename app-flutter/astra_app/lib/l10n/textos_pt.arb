@@ -269,6 +269,7 @@
   "configuracoesTitulo": "Configurações",
   "configuracoesFechar": "Fechar configurações",
   "configuracoesAbaConta": "Conta",
+  "configuracoesAbaAcessibilidade": "Acessibilidade",
   "configuracoesAbaSobre": "Sobre",
   "configuracoesContaCarregando": "Carregando conta…",
   "configuracoesContaUsuario": "Nome de usuário",
@@ -283,5 +284,7 @@
       "data": {"type": "DateTime", "format": "MMMM 'de' y", "isCustomDateFormat": "true"}
     }
   },
+  "configuracoesAcessibilidadeReduzirMovimento": "Reduzir movimento",
+  "configuracoesAcessibilidadeReduzirMovimentoDescricao": "Desliga cascatas, pulsos e transições",
   "configuracoesSobreVersao": "Versão"
 }

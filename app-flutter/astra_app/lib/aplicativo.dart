@@ -15,6 +15,8 @@ import 'package:astra_app/src/rust/api/mensagens.dart' as nucleo;
 import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, PaginaDeMensagens;
 import 'package:astra_app/src/rust/api/perfil.dart' as nucleo;
 import 'package:astra_app/src/rust/api/perfil.dart' show PerfilDaPessoa;
+import 'package:astra_app/src/rust/api/preferencias.dart' as nucleo;
+import 'package:astra_app/src/rust/api/preferencias.dart' show Preferencias;
 import 'package:astra_app/src/rust/api/sessao.dart' as nucleo;
 import 'package:astra_app/src/rust/api/sessao.dart' show Usuario;
 import 'package:astra_app/tela_de_entrada.dart';
@@ -61,6 +63,8 @@ class Aplicativo extends StatefulWidget {
     this.anexos = const ApiDeAnexos(),
     this.obterConta = nucleo.obterConta,
     this.versao = nucleo.versaoDoAplicativo,
+    this.carregarPreferencias = nucleo.carregarPreferencias,
+    this.definirReduzirMovimento = nucleo.definirReduzirMovimento,
   });
 
   final Future<Usuario?> Function() restaurar;
@@ -82,6 +86,8 @@ class Aplicativo extends StatefulWidget {
   final ApiDeAnexos anexos;
   final Future<DadosDaConta> Function() obterConta;
   final String Function() versao;
+  final Preferencias Function() carregarPreferencias;
+  final Future<void> Function({required bool valor}) definirReduzirMovimento;
 
   @override
   State<Aplicativo> createState() => _AplicativoState();
@@ -89,11 +95,14 @@ class Aplicativo extends StatefulWidget {
 
 class _AplicativoState extends State<Aplicativo> {
   final _acesso = ValueNotifier<Acesso>(const Restaurando());
+  late final ValueNotifier<Preferencias> _preferencias;
   late final StreamSubscription<void> _encerramentos;
+  var _gravacoes = Future<void>.value();
 
   @override
   void initState() {
     super.initState();
+    _preferencias = ValueNotifier(widget.carregarPreferencias());
     _encerramentos = widget.sessaoEncerrada().listen((_) => _sincronizar());
     _restaurar();
   }
@@ -102,6 +111,7 @@ class _AplicativoState extends State<Aplicativo> {
   void dispose() {
     unawaited(_encerramentos.cancel());
     _acesso.dispose();
+    _preferencias.dispose();
     super.dispose();
   }
 
@@ -120,6 +130,17 @@ class _AplicativoState extends State<Aplicativo> {
     _sincronizar();
   }
 
+  void _mudarReduzirMovimento(bool valor) {
+    _preferencias.value = Preferencias(reduzirMovimento: valor);
+    _gravacoes = _gravacoes.then((_) async {
+      try {
+        await widget.definirReduzirMovimento(valor: valor);
+      } on Object {
+        if (mounted) _preferencias.value = widget.carregarPreferencias();
+      }
+    });
+  }
+
   void _sincronizar() {
     if (!mounted) return;
     _acesso.value = switch (widget.usuarioAtual()) {
@@ -135,31 +156,42 @@ class _AplicativoState extends State<Aplicativo> {
     supportedLocales: Textos.supportedLocales,
     color: Cores.vazio,
     textStyle: Tipos.corpo,
-    builder: (context, _) => ColoredBox(
-      color: Cores.vazio,
-      child: ValueListenableBuilder<Acesso>(
-        valueListenable: _acesso,
-        builder: (context, acesso, _) => switch (acesso) {
-          Restaurando() => Center(child: Text(Textos.of(context).aplicativoConectando, style: Tipos.apoio)),
-          Fora() => TelaDeEntrada(entrar: _entrar),
-          Dentro(:final usuario) => TelaInicial(
-            usuario: usuario,
-            sair: _sair,
-            listarConstelacoes: widget.listarConstelacoes,
-            listarMembros: widget.listarMembros,
-            obterPerfil: widget.obterPerfil,
-            aplicarPresenca: widget.aplicarPresenca,
-            listarMensagens: widget.listarMensagens,
-            enviarMensagem: widget.enviarMensagem,
-            editarMensagem: widget.editarMensagem,
-            apagarMensagem: widget.apagarMensagem,
-            aoVivo: widget.aoVivo,
-            sussurros: widget.sussurros,
-            obterConta: widget.obterConta,
-            versao: widget.versao,
-            anexos: widget.anexos,
-          ),
-        },
+    builder: (context, _) => ValueListenableBuilder<Preferencias>(
+      valueListenable: _preferencias,
+      builder: (context, preferencias, filho) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          disableAnimations: MediaQuery.disableAnimationsOf(context) || preferencias.reduzirMovimento,
+        ),
+        child: filho!,
+      ),
+      child: ColoredBox(
+        color: Cores.vazio,
+        child: ValueListenableBuilder<Acesso>(
+          valueListenable: _acesso,
+          builder: (context, acesso, _) => switch (acesso) {
+            Restaurando() => Center(child: Text(Textos.of(context).aplicativoConectando, style: Tipos.apoio)),
+            Fora() => TelaDeEntrada(entrar: _entrar),
+            Dentro(:final usuario) => TelaInicial(
+              usuario: usuario,
+              sair: _sair,
+              listarConstelacoes: widget.listarConstelacoes,
+              listarMembros: widget.listarMembros,
+              obterPerfil: widget.obterPerfil,
+              aplicarPresenca: widget.aplicarPresenca,
+              listarMensagens: widget.listarMensagens,
+              enviarMensagem: widget.enviarMensagem,
+              editarMensagem: widget.editarMensagem,
+              apagarMensagem: widget.apagarMensagem,
+              aoVivo: widget.aoVivo,
+              sussurros: widget.sussurros,
+              obterConta: widget.obterConta,
+              versao: widget.versao,
+              preferencias: _preferencias,
+              aoMudarReduzirMovimento: _mudarReduzirMovimento,
+              anexos: widget.anexos,
+            ),
+          },
+        ),
       ),
     ),
   );

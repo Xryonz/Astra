@@ -15,6 +15,7 @@ import 'api/inicio.dart';
 import 'api/membros.dart';
 import 'api/mensagens.dart';
 import 'api/perfil.dart';
+import 'api/preferencias.dart';
 import 'api/sessao.dart';
 import 'api/sussurros.dart';
 
@@ -179,6 +180,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PerfilDaPessoa dco_decode_perfil_da_pessoa(dynamic raw);
+
+  @protected
+  Preferencias dco_decode_preferencias(dynamic raw);
 
   @protected
   PresencaAoVivo dco_decode_presenca_ao_vivo(dynamic raw);
@@ -374,6 +378,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PerfilDaPessoa sse_decode_perfil_da_pessoa(SseDeserializer deserializer);
+
+  @protected
+  Preferencias sse_decode_preferencias(SseDeserializer deserializer);
 
   @protected
   PresencaAoVivo sse_decode_presenca_ao_vivo(SseDeserializer deserializer);
@@ -614,6 +621,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     PerfilDaPessoa self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_preferencias(Preferencias self, SseSerializer serializer);
 
   @protected
   void sse_encode_presenca_ao_vivo(

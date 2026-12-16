@@ -422,6 +422,9 @@ class TextosPt extends Textos {
   String get configuracoesAbaConta => 'Conta';
 
   @override
+  String get configuracoesAbaAcessibilidade => 'Acessibilidade';
+
+  @override
   String get configuracoesAbaSobre => 'Sobre';
 
   @override
@@ -452,6 +455,12 @@ class TextosPt extends Textos {
 
     return '$dataString';
   }
+
+  @override
+  String get configuracoesAcessibilidadeReduzirMovimento => 'Reduzir movimento';
+
+  @override
+  String get configuracoesAcessibilidadeReduzirMovimentoDescricao => 'Desliga cascatas, pulsos e transições';
 
   @override
   String get configuracoesSobreVersao => 'Versão';

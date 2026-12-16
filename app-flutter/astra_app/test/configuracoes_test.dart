@@ -2,14 +2,16 @@ import 'dart:async';
 
 import 'package:astra_app/configuracoes/painel_de_configuracoes.dart';
 import 'package:astra_app/src/rust/api/conta.dart' show DadosDaConta;
+import 'package:astra_app/src/rust/api/preferencias.dart' show Preferencias;
 import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso;
-import 'package:astra_ui/astra_ui.dart' show Botao, ItemDaBarra, ItemDeLista, LinhaDeConfiguracao, PainelDeAbas;
+import 'package:astra_ui/astra_ui.dart'
+    show Botao, ItemDaBarra, ItemDeLista, LinhaDeChave, LinhaDeConfiguracao, PainelDeAbas;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'apoio/textos_de_teste.dart';
-import 'tela_inicial_test.dart' show orbita, semConta, tela, tiles;
+import 'tela_inicial_test.dart' show orbita, semConta, semGravar, semPreferencias, tela, tiles;
 
 const conferida = DadosDaConta(
   usuario: 'ana',
@@ -28,6 +30,8 @@ const naoConferida = DadosDaConta(
 Widget painel({
   Future<DadosDaConta> Function()? obterConta,
   String versao = '0.1.0',
+  ValueNotifier<Preferencias>? preferencias,
+  ValueChanged<bool> aoMudarReduzirMovimento = semGravar,
   VoidCallback? aoFechar,
 }) => comTextos(
   Directionality(
@@ -41,6 +45,8 @@ Widget painel({
           child: PainelDeConfiguracoes(
             obterConta: obterConta ?? () async => conferida,
             versao: () => versao,
+            preferencias: preferencias ?? semPreferencias,
+            aoMudarReduzirMovimento: aoMudarReduzirMovimento,
             aoFechar: aoFechar ?? () {},
           ),
         ),
@@ -49,7 +55,7 @@ Widget painel({
   ),
 );
 
-Finder get aba => find.byType(ItemDeLista);
+Finder get aba => find.descendant(of: find.byType(PainelDeAbas), matching: find.byType(ItemDeLista));
 
 Finder get itemDeConfiguracoes =>
     find.byWidgetPredicate((item) => item is ItemDaBarra && item.rotulo == textosPt.configuracoesTitulo);
@@ -134,7 +140,7 @@ void main() {
       );
       await tester.pump();
 
-      await tester.tap(aba.at(1));
+      await tester.tap(aba.at(2));
       await tester.pump();
       await tester.tap(aba.at(0));
       await tester.pump();
@@ -148,12 +154,83 @@ void main() {
       await tester.pumpWidget(painel(versao: '1.2.3'));
       await tester.pump();
 
-      await tester.tap(aba.at(1));
+      await tester.tap(aba.at(2));
       await tester.pump();
 
       expect(find.text(textosPt.configuracoesSobreVersao), findsOneWidget);
       expect(find.text('1.2.3'), findsOneWidget);
       expect(find.text('@ana'), findsNothing);
+    });
+
+    testWidgets('as abas são Conta, Acessibilidade e Sobre, nessa ordem', (tester) async {
+      await tester.pumpWidget(painel());
+      await tester.pump();
+
+      final nomes = [
+        for (final item in tester.widgetList<ItemDeLista>(aba))
+          tester.widget<Text>(find.descendant(of: find.byWidget(item), matching: find.byType(Text))).data,
+      ];
+
+      expect(nomes, [
+        textosPt.configuracoesAbaConta,
+        textosPt.configuracoesAbaAcessibilidade,
+        textosPt.configuracoesAbaSobre,
+      ]);
+    });
+
+    testWidgets('a aba Acessibilidade mostra Reduzir movimento desligado por padrão', (tester) async {
+      await tester.pumpWidget(painel());
+      await tester.pump();
+
+      await tester.tap(aba.at(1));
+      await tester.pump();
+
+      expect(find.text(textosPt.configuracoesAcessibilidadeReduzirMovimento), findsOneWidget);
+      expect(find.text(textosPt.configuracoesAcessibilidadeReduzirMovimentoDescricao), findsOneWidget);
+      expect(tester.widget<LinhaDeChave>(find.byType(LinhaDeChave)).ligada, isFalse);
+      expect(find.text('@ana'), findsNothing);
+    });
+
+    testWidgets('com a preferência ligada a chave aparece ligada', (tester) async {
+      await tester.pumpWidget(painel(preferencias: ValueNotifier(const Preferencias(reduzirMovimento: true))));
+      await tester.pump();
+
+      await tester.tap(aba.at(1));
+      await tester.pump();
+
+      expect(tester.widget<LinhaDeChave>(find.byType(LinhaDeChave)).ligada, isTrue);
+    });
+
+    testWidgets('tocar na chave pede a mudança para o valor oposto, sem mexer na preferência sozinha', (tester) async {
+      final pedidos = <bool>[];
+      final preferencias = ValueNotifier(const Preferencias(reduzirMovimento: false));
+      await tester.pumpWidget(painel(preferencias: preferencias, aoMudarReduzirMovimento: pedidos.add));
+      await tester.pump();
+      await tester.tap(aba.at(1));
+      await tester.pump();
+
+      await tester.tap(find.text(textosPt.configuracoesAcessibilidadeReduzirMovimento));
+      await tester.pump();
+
+      expect(pedidos, [true]);
+      expect(preferencias.value.reduzirMovimento, isFalse);
+      expect(tester.widget<LinhaDeChave>(find.byType(LinhaDeChave)).ligada, isFalse);
+    });
+
+    testWidgets('a chave aberta acompanha a preferência quando ela muda por fora', (tester) async {
+      final preferencias = ValueNotifier(const Preferencias(reduzirMovimento: false));
+      await tester.pumpWidget(painel(preferencias: preferencias));
+      await tester.pump();
+      await tester.tap(aba.at(1));
+      await tester.pump();
+
+      preferencias.value = const Preferencias(reduzirMovimento: true);
+      await tester.pump();
+      expect(tester.widget<LinhaDeChave>(find.byType(LinhaDeChave)).ligada, isTrue);
+
+      preferencias.value = const Preferencias(reduzirMovimento: false);
+      await tester.pump();
+      expect(tester.widget<LinhaDeChave>(find.byType(LinhaDeChave)).ligada, isFalse);
     });
 
     testWidgets('Esc fecha o painel', (tester) async {
@@ -209,6 +286,27 @@ void main() {
       expect(pedidos, 1);
       expect(find.byType(PainelDeAbas), findsOneWidget);
       expect(find.text('@ana'), findsOneWidget);
+    });
+
+    testWidgets('pela tela inicial a chave da Acessibilidade pede a gravação', (tester) async {
+      final pedidos = <bool>[];
+      await tester.pumpWidget(
+        tela(
+          listar: () async => [orbita],
+          obterConta: () async => conferida,
+          aoMudarReduzirMovimento: pedidos.add,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(itemDeConfiguracoes);
+      await tester.pumpAndSettle();
+
+      await tester.tap(aba.at(1));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(textosPt.configuracoesAcessibilidadeReduzirMovimento));
+      await tester.pumpAndSettle();
+
+      expect(pedidos, [true]);
     });
 
     testWidgets('Esc fecha o painel e a barra de constelações continua lá', (tester) async {

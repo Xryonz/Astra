@@ -8,6 +8,7 @@ export 'src/campo.dart';
 export 'src/dialogo.dart';
 export 'src/etiqueta.dart';
 export 'src/item.dart';
+export 'src/linha_de_chave.dart';
 export 'src/linhas_de_configuracao.dart';
 export 'src/mensagem.dart';
 export 'src/menu.dart';

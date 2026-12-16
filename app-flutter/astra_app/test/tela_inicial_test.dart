@@ -11,6 +11,7 @@ import 'package:astra_app/src/rust/api/conta.dart' show DadosDaConta;
 import 'package:astra_app/src/rust/api/membros.dart' show GrupoDeMembros, Membro;
 import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, PaginaDeMensagens;
 import 'package:astra_app/src/rust/api/perfil.dart' show EstadoDePresenca, PerfilDaPessoa;
+import 'package:astra_app/src/rust/api/preferencias.dart' show Preferencias;
 import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso, Usuario;
 import 'package:astra_app/src/rust/api/sussurros.dart' show Sussurro;
 import 'package:astra_app/tela_inicial.dart';
@@ -109,6 +110,10 @@ const semSussurros = ApiDeSussurros(
 );
 
 Future<DadosDaConta> semConta() => throw StateError('leu a conta sem ninguém esperar');
+
+final semPreferencias = ValueNotifier(const Preferencias(reduzirMovimento: false));
+
+void semGravar(bool valor) => throw StateError('gravou a preferência sem ninguém esperar');
 
 const semAoVivo = AoVivo(
   iniciar: _semEventos,
@@ -218,6 +223,8 @@ Widget tela({
   AoVivo aoVivo = semAoVivo,
   ApiDeSussurros sussurros = semSussurros,
   Future<DadosDaConta> Function() obterConta = semConta,
+  ValueNotifier<Preferencias>? preferencias,
+  ValueChanged<bool> aoMudarReduzirMovimento = semGravar,
   Size tamanho = const Size(800, 600),
 }) => comTextos(
   Directionality(
@@ -243,6 +250,8 @@ Widget tela({
           sussurros: sussurros,
           obterConta: obterConta,
           versao: () => '0.1.0',
+          preferencias: preferencias ?? semPreferencias,
+          aoMudarReduzirMovimento: aoMudarReduzirMovimento,
         ),
       ),
     ),
@@ -657,6 +666,8 @@ void main() {
           sussurros: semSussurros,
           obterConta: semConta,
           versao: () => '0.1.0',
+          preferencias: semPreferencias,
+          aoMudarReduzirMovimento: semGravar,
         ),
       ),
     );

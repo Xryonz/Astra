@@ -627,6 +627,54 @@ abstract class Textos {
   /// In pt, this message translates to:
   /// **'Muitas ações seguidas. Aguarde alguns segundos e tente de novo.'**
   String get conversaErroExclusaoMuitas;
+
+  /// No description provided for @conversaAnexar.
+  ///
+  /// In pt, this message translates to:
+  /// **'Anexar'**
+  String get conversaAnexar;
+
+  /// No description provided for @conversaRemoverAnexo.
+  ///
+  /// In pt, this message translates to:
+  /// **'Remover'**
+  String get conversaRemoverAnexo;
+
+  /// No description provided for @conversaAnexoEnviando.
+  ///
+  /// In pt, this message translates to:
+  /// **'{percentual} %'**
+  String conversaAnexoEnviando(int percentual);
+
+  /// No description provided for @conversaErroSeletor.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não foi possível abrir a seleção de arquivos. Tente de novo.'**
+  String get conversaErroSeletor;
+
+  /// No description provided for @conversaErroAnexoIndisponivel.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não foi possível ler “{nome}”. Confira se o arquivo ainda existe e tente de novo.'**
+  String conversaErroAnexoIndisponivel(String nome);
+
+  /// No description provided for @conversaErroAnexoGrande.
+  ///
+  /// In pt, this message translates to:
+  /// **'“{nome}” passa de 25 MB. Remova o arquivo ou escolha um menor.'**
+  String conversaErroAnexoGrande(String nome);
+
+  /// No description provided for @conversaErroAnexoTipo.
+  ///
+  /// In pt, this message translates to:
+  /// **'O tipo de “{nome}” não é aceito. Remova o arquivo e escolha outro.'**
+  String conversaErroAnexoTipo(String nome);
+
+  /// No description provided for @conversaErroAnexosDemais.
+  ///
+  /// In pt, this message translates to:
+  /// **'Cada mensagem aceita até 10 arquivos. Remova alguns e tente de novo.'**
+  String get conversaErroAnexosDemais;
 }
 
 class _TextosDelegate extends LocalizationsDelegate<Textos> {

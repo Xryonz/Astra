@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:astra_app/ao_vivo.dart';
+import 'package:astra_app/api_de_anexos.dart';
 import 'package:astra_app/api_de_sussurros.dart';
 import 'package:astra_app/conversa.dart';
 import 'package:astra_app/falha.dart';
@@ -22,6 +23,7 @@ class AreaDosSussurros extends StatefulWidget {
     required this.meuId,
     required this.rascunhos,
     this.inicial,
+    this.anexos,
   });
 
   final ApiDeSussurros api;
@@ -30,6 +32,7 @@ class AreaDosSussurros extends StatefulWidget {
   final String meuId;
   final Map<String, String> rascunhos;
   final Sussurro? inicial;
+  final ApiDeAnexos? anexos;
 
   @override
   State<AreaDosSussurros> createState() => _AreaDosSussurrosState();
@@ -147,6 +150,7 @@ class _AreaDosSussurrosState extends State<AreaDosSussurros> {
       apagar: (mensagem) => api.apagar(conversa: sussurro.id, mensagem: mensagem),
       rascunho: widget.rascunhos[sussurro.id] ?? '',
       guardarRascunho: (texto) => widget.rascunhos[sussurro.id] = texto,
+      anexos: widget.anexos?.paraSussurro(sussurro.id),
     );
   }
 

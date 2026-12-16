@@ -10,7 +10,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'sessao.dart';
 
-// These functions are ignored because they are not marked as `pub`: `apagar_em`, `enviar_em`, `listar_em`, `texto_da_mensagem`
+// These functions are ignored because they are not marked as `pub`: `apagar_em`, `enviar_com_anexos_em`, `enviar_em`, `listar_em`, `texto_com_anexos`, `texto_da_mensagem`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AutorRemoto`, `MensagemRemota`, `PaginaRemota`, `ReferenciaRemota`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `from`, `from`
 

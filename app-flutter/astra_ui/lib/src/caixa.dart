@@ -21,6 +21,10 @@ class CaixaDeMensagem extends StatefulWidget {
     this.rotuloDaFaixa,
     this.autofoco = false,
     this.aoCancelar,
+    this.rotuloDoAnexar,
+    this.aoAnexar,
+    this.pendentes,
+    this.temAnexos = false,
   });
 
   final String dica;
@@ -32,6 +36,10 @@ class CaixaDeMensagem extends StatefulWidget {
   final String? rotuloDaFaixa;
   final bool autofoco;
   final VoidCallback? aoCancelar;
+  final String? rotuloDoAnexar;
+  final VoidCallback? aoAnexar;
+  final Widget? pendentes;
+  final bool temAnexos;
 
   @override
   State<CaixaDeMensagem> createState() => _CaixaDeMensagemState();
@@ -64,7 +72,8 @@ class _CaixaDeMensagemState extends State<CaixaDeMensagem> {
 
   bool get _podeEnviar {
     final texto = widget.controle.text;
-    return widget.aoEnviar != null && texto.trim().isNotEmpty && texto.length <= limiteDaMensagem;
+    final preenchido = texto.trim().isNotEmpty || widget.temAnexos;
+    return widget.aoEnviar != null && preenchido && texto.length <= limiteDaMensagem;
   }
 
   void _enviar() {
@@ -91,11 +100,14 @@ class _CaixaDeMensagemState extends State<CaixaDeMensagem> {
     listenable: Listenable.merge([widget.controle, _foco]),
     builder: (context, _) {
       final tamanho = widget.controle.text.length;
-      final restante = limiteDaMensagem - tamanho;
       final cancelar = widget.aoCancelar;
       final caixa = Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
+          if (widget.rotuloDoAnexar case final rotulo?) ...[
+            Botao(texto: rotulo, aoToque: widget.aoAnexar, variante: VarianteDeBotao.secundario),
+            const SizedBox(width: Espacos.rodapeDoDialogo),
+          ],
           Expanded(
             child: CartaoDeCampo(
               focado: _foco.hasFocus,
@@ -130,23 +142,11 @@ class _CaixaDeMensagemState extends State<CaixaDeMensagem> {
             ),
           ),
           const SizedBox(width: Espacos.rodapeDoDialogo),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              if (tamanho > _contadorAPartirDe) ...[
-                Semantics(
-                  label: widget.rotuloDoContador(restante),
-                  excludeSemantics: true,
-                  child: Text(
-                    '$restante',
-                    style: Tipos.apoio.copyWith(color: restante < 0 ? Cores.danger : Cores.text3),
-                  ),
-                ),
-                const SizedBox(height: Espacos.rodapeDoDialogo),
-              ],
-              Botao(texto: widget.rotuloDoBotao, aoToque: _podeEnviar ? _enviar : null),
-            ],
+          _EnvioComContador(
+            tamanho: tamanho,
+            rotuloDoBotao: widget.rotuloDoBotao,
+            rotuloDoContador: widget.rotuloDoContador,
+            aoEnviar: _podeEnviar ? _enviar : null,
           ),
         ],
       );
@@ -159,11 +159,46 @@ class _CaixaDeMensagemState extends State<CaixaDeMensagem> {
             rotuloDeCancelar: widget.rotuloDeCancelar,
             aoCancelar: cancelar,
           ),
+          if (widget.pendentes case final pendentes?) ...[pendentes, const SizedBox(height: Espacos.rodapeDoDialogo)],
           caixa,
         ],
       );
     },
   );
+}
+
+class _EnvioComContador extends StatelessWidget {
+  const _EnvioComContador({
+    required this.tamanho,
+    required this.rotuloDoBotao,
+    required this.rotuloDoContador,
+    required this.aoEnviar,
+  });
+
+  final int tamanho;
+  final String rotuloDoBotao;
+  final String Function(int restante) rotuloDoContador;
+  final VoidCallback? aoEnviar;
+
+  @override
+  Widget build(BuildContext context) {
+    final restante = limiteDaMensagem - tamanho;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        if (tamanho > _contadorAPartirDe) ...[
+          Semantics(
+            label: rotuloDoContador(restante),
+            excludeSemantics: true,
+            child: Text('$restante', style: Tipos.apoio.copyWith(color: restante < 0 ? Cores.danger : Cores.text3)),
+          ),
+          const SizedBox(height: Espacos.rodapeDoDialogo),
+        ],
+        Botao(texto: rotuloDoBotao, aoToque: aoEnviar),
+      ],
+    );
+  }
 }
 
 class _FaixaDaCaixa extends StatefulWidget {

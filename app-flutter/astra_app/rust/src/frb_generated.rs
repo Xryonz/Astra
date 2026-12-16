@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 498840916;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1969711512;
 
 // Section: executor
 
@@ -417,6 +417,58 @@ fn wire__crate__api__mensagens__enviar_mensagem_impl(
         },
     )
 }
+fn wire__crate__api__envio_de_anexos__enviar_mensagem_com_anexos_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "enviar_mensagem_com_anexos",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_canal = <String>::sse_decode(&mut deserializer);
+            let api_conteudo = <String>::sse_decode(&mut deserializer);
+            let api_responde_a = <Option<String>>::sse_decode(&mut deserializer);
+            let api_caminhos = <Vec<String>>::sse_decode(&mut deserializer);
+            let api_eventos = <StreamSink<
+                crate::api::envio_de_anexos::EventoDoEnvio,
+                flutter_rust_bridge::for_generated::SseCodec,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, ()>(
+                    (move || async move {
+                        let output_ok = Ok::<_, ()>({
+                            crate::api::envio_de_anexos::enviar_mensagem_com_anexos(
+                                api_canal,
+                                api_conteudo,
+                                api_responde_a,
+                                api_caminhos,
+                                api_eventos,
+                            )
+                            .await;
+                        })?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__sussurros__enviar_no_sussurro_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -452,6 +504,58 @@ fn wire__crate__api__sussurros__enviar_no_sussurro_impl(
                             api_responde_a,
                         )
                         .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__envio_de_anexos__enviar_no_sussurro_com_anexos_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "enviar_no_sussurro_com_anexos",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_conversa = <String>::sse_decode(&mut deserializer);
+            let api_conteudo = <String>::sse_decode(&mut deserializer);
+            let api_responde_a = <Option<String>>::sse_decode(&mut deserializer);
+            let api_caminhos = <Vec<String>>::sse_decode(&mut deserializer);
+            let api_eventos = <StreamSink<
+                crate::api::envio_de_anexos::EventoDoEnvio,
+                flutter_rust_bridge::for_generated::SseCodec,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, ()>(
+                    (move || async move {
+                        let output_ok = Ok::<_, ()>({
+                            crate::api::envio_de_anexos::enviar_no_sussurro_com_anexos(
+                                api_conversa,
+                                api_conteudo,
+                                api_responde_a,
+                                api_caminhos,
+                                api_eventos,
+                            )
+                            .await;
+                        })?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -1042,6 +1146,19 @@ impl SseDecode for flutter_rust_bridge::for_generated::anyhow::Error {
 
 impl SseDecode
     for StreamSink<
+        crate::api::envio_de_anexos::EventoDoEnvio,
+        flutter_rust_bridge::for_generated::SseCodec,
+    >
+{
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <String>::sse_decode(deserializer);
+        return StreamSink::deserialize(inner);
+    }
+}
+
+impl SseDecode
+    for StreamSink<
         crate::api::ao_vivo::MensagemAoVivo,
         flutter_rust_bridge::for_generated::SseCodec,
     >
@@ -1187,6 +1304,25 @@ impl SseDecode for crate::api::perfil::EstadoDePresenca {
             2 => crate::api::perfil::EstadoDePresenca::NaoPerturbe,
             3 => crate::api::perfil::EstadoDePresenca::Offline,
             _ => unreachable!("Invalid variant for EstadoDePresenca: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::envio_de_anexos::EventoDoEnvio {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_indice = <u32>::sse_decode(deserializer);
+        let mut var_enviados = <u64>::sse_decode(deserializer);
+        let mut var_total = <u64>::sse_decode(deserializer);
+        let mut var_enviada = <Option<crate::api::mensagens::Mensagem>>::sse_decode(deserializer);
+        let mut var_falha =
+            <Option<crate::api::envio_de_anexos::MotivoDaFalha>>::sse_decode(deserializer);
+        return crate::api::envio_de_anexos::EventoDoEnvio {
+            indice: var_indice,
+            enviados: var_enviados,
+            total: var_total,
+            enviada: var_enviada,
+            falha: var_falha,
         };
     }
 }
@@ -1403,6 +1539,26 @@ impl SseDecode for crate::api::ao_vivo::MensagemAoVivo {
     }
 }
 
+impl SseDecode for crate::api::envio_de_anexos::MotivoDaFalha {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::envio_de_anexos::MotivoDaFalha::DadosInvalidos,
+            1 => crate::api::envio_de_anexos::MotivoDaFalha::Credenciais,
+            2 => crate::api::envio_de_anexos::MotivoDaFalha::MuitasTentativas,
+            3 => crate::api::envio_de_anexos::MotivoDaFalha::SemConexao,
+            4 => crate::api::envio_de_anexos::MotivoDaFalha::Servidor,
+            5 => crate::api::envio_de_anexos::MotivoDaFalha::Recusado,
+            6 => crate::api::envio_de_anexos::MotivoDaFalha::ArquivoIndisponivel,
+            7 => crate::api::envio_de_anexos::MotivoDaFalha::ArquivoGrande,
+            8 => crate::api::envio_de_anexos::MotivoDaFalha::TipoNaoPermitido,
+            9 => crate::api::envio_de_anexos::MotivoDaFalha::ArquivosDemais,
+            _ => unreachable!("Invalid variant for MotivoDaFalha: {}", inner),
+        };
+    }
+}
+
 impl SseDecode for Option<String> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1419,6 +1575,30 @@ impl SseDecode for Option<crate::api::anexos::AnexoDoOriginal> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<crate::api::anexos::AnexoDoOriginal>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::mensagens::Mensagem> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::mensagens::Mensagem>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::envio_de_anexos::MotivoDaFalha> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::envio_de_anexos::MotivoDaFalha>::sse_decode(
                 deserializer,
             ));
         } else {
@@ -1577,6 +1757,13 @@ impl SseDecode for u32 {
     }
 }
 
+impl SseDecode for u64 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        deserializer.cursor.read_u64::<NativeEndian>().unwrap()
+    }
+}
+
 impl SseDecode for u8 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1621,35 +1808,47 @@ fn pde_ffi_dispatcher_primary_impl(
         8 => wire__crate__api__mensagens__editar_mensagem_impl(port, ptr, rust_vec_len, data_len),
         9 => wire__crate__api__sessao__entrar_impl(port, ptr, rust_vec_len, data_len),
         10 => wire__crate__api__mensagens__enviar_mensagem_impl(port, ptr, rust_vec_len, data_len),
-        11 => {
+        11 => wire__crate__api__envio_de_anexos__enviar_mensagem_com_anexos_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        12 => {
             wire__crate__api__sussurros__enviar_no_sussurro_impl(port, ptr, rust_vec_len, data_len)
         }
-        12 => wire__crate__api__ao_vivo__iniciar_ao_vivo_impl(port, ptr, rust_vec_len, data_len),
-        13 => wire__crate__api__inicio__iniciar_nucleo_impl(port, ptr, rust_vec_len, data_len),
-        14 => wire__crate__api__ao_vivo__iniciar_presenca_impl(port, ptr, rust_vec_len, data_len),
-        15 => wire__crate__api__constelacoes__listar_constelacoes_impl(
+        13 => wire__crate__api__envio_de_anexos__enviar_no_sussurro_com_anexos_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        16 => wire__crate__api__membros__listar_membros_impl(port, ptr, rust_vec_len, data_len),
-        17 => wire__crate__api__mensagens__listar_mensagens_impl(port, ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__sussurros__listar_mensagens_do_sussurro_impl(
+        14 => wire__crate__api__ao_vivo__iniciar_ao_vivo_impl(port, ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__inicio__iniciar_nucleo_impl(port, ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__ao_vivo__iniciar_presenca_impl(port, ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__constelacoes__listar_constelacoes_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        19 => wire__crate__api__sussurros__listar_sussurros_impl(port, ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__mensagens__mensagem_default_impl(port, ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__perfil__obter_perfil_impl(port, ptr, rust_vec_len, data_len),
-        23 => {
+        18 => wire__crate__api__membros__listar_membros_impl(port, ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__mensagens__listar_mensagens_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__sussurros__listar_mensagens_do_sussurro_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        21 => wire__crate__api__sussurros__listar_sussurros_impl(port, ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__mensagens__mensagem_default_impl(port, ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__perfil__obter_perfil_impl(port, ptr, rust_vec_len, data_len),
+        25 => {
             wire__crate__api__mensagens__referencia_default_impl(port, ptr, rust_vec_len, data_len)
         }
-        24 => wire__crate__api__sessao__restaurar_impl(port, ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__sessao__sair_impl(port, ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__sessao__sessao_encerrada_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__sessao__restaurar_impl(port, ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__sessao__sair_impl(port, ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__sessao__sessao_encerrada_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1665,8 +1864,8 @@ fn pde_ffi_dispatcher_sync_impl(
         2 => wire__crate__api__ao_vivo__acompanhar_canal_impl(ptr, rust_vec_len, data_len),
         3 => wire__crate__api__ao_vivo__acompanhar_sussurro_impl(ptr, rust_vec_len, data_len),
         6 => wire__crate__api__membros__aplicar_presenca_impl(ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__ao_vivo__parar_ao_vivo_impl(ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__sessao__usuario_atual_impl(ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__ao_vivo__parar_ao_vivo_impl(ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__sessao__usuario_atual_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1813,6 +2012,30 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::perfil::EstadoDePresenca>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::envio_de_anexos::EventoDoEnvio {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.indice.into_into_dart().into_dart(),
+            self.enviados.into_into_dart().into_dart(),
+            self.total.into_into_dart().into_dart(),
+            self.enviada.into_into_dart().into_dart(),
+            self.falha.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::envio_de_anexos::EventoDoEnvio
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::envio_de_anexos::EventoDoEnvio>
+    for crate::api::envio_de_anexos::EventoDoEnvio
+{
+    fn into_into_dart(self) -> crate::api::envio_de_anexos::EventoDoEnvio {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::constelacoes::GrupoDeCanais {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -1920,6 +2143,35 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::ao_vivo::MensagemAoVivo>
     for crate::api::ao_vivo::MensagemAoVivo
 {
     fn into_into_dart(self) -> crate::api::ao_vivo::MensagemAoVivo {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::envio_de_anexos::MotivoDaFalha {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::DadosInvalidos => 0.into_dart(),
+            Self::Credenciais => 1.into_dart(),
+            Self::MuitasTentativas => 2.into_dart(),
+            Self::SemConexao => 3.into_dart(),
+            Self::Servidor => 4.into_dart(),
+            Self::Recusado => 5.into_dart(),
+            Self::ArquivoIndisponivel => 6.into_dart(),
+            Self::ArquivoGrande => 7.into_dart(),
+            Self::TipoNaoPermitido => 8.into_dart(),
+            Self::ArquivosDemais => 9.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::envio_de_anexos::MotivoDaFalha
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::envio_de_anexos::MotivoDaFalha>
+    for crate::api::envio_de_anexos::MotivoDaFalha
+{
+    fn into_into_dart(self) -> crate::api::envio_de_anexos::MotivoDaFalha {
         self
     }
 }
@@ -2111,6 +2363,18 @@ impl SseEncode for flutter_rust_bridge::for_generated::anyhow::Error {
 
 impl SseEncode
     for StreamSink<
+        crate::api::envio_de_anexos::EventoDoEnvio,
+        flutter_rust_bridge::for_generated::SseCodec,
+    >
+{
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        unimplemented!("")
+    }
+}
+
+impl SseEncode
+    for StreamSink<
         crate::api::ao_vivo::MensagemAoVivo,
         flutter_rust_bridge::for_generated::SseCodec,
     >
@@ -2241,6 +2505,17 @@ impl SseEncode for crate::api::perfil::EstadoDePresenca {
             },
             serializer,
         );
+    }
+}
+
+impl SseEncode for crate::api::envio_de_anexos::EventoDoEnvio {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u32>::sse_encode(self.indice, serializer);
+        <u64>::sse_encode(self.enviados, serializer);
+        <u64>::sse_encode(self.total, serializer);
+        <Option<crate::api::mensagens::Mensagem>>::sse_encode(self.enviada, serializer);
+        <Option<crate::api::envio_de_anexos::MotivoDaFalha>>::sse_encode(self.falha, serializer);
     }
 }
 
@@ -2400,6 +2675,30 @@ impl SseEncode for crate::api::ao_vivo::MensagemAoVivo {
     }
 }
 
+impl SseEncode for crate::api::envio_de_anexos::MotivoDaFalha {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::envio_de_anexos::MotivoDaFalha::DadosInvalidos => 0,
+                crate::api::envio_de_anexos::MotivoDaFalha::Credenciais => 1,
+                crate::api::envio_de_anexos::MotivoDaFalha::MuitasTentativas => 2,
+                crate::api::envio_de_anexos::MotivoDaFalha::SemConexao => 3,
+                crate::api::envio_de_anexos::MotivoDaFalha::Servidor => 4,
+                crate::api::envio_de_anexos::MotivoDaFalha::Recusado => 5,
+                crate::api::envio_de_anexos::MotivoDaFalha::ArquivoIndisponivel => 6,
+                crate::api::envio_de_anexos::MotivoDaFalha::ArquivoGrande => 7,
+                crate::api::envio_de_anexos::MotivoDaFalha::TipoNaoPermitido => 8,
+                crate::api::envio_de_anexos::MotivoDaFalha::ArquivosDemais => 9,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
 impl SseEncode for Option<String> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -2416,6 +2715,26 @@ impl SseEncode for Option<crate::api::anexos::AnexoDoOriginal> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::anexos::AnexoDoOriginal>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::mensagens::Mensagem> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::mensagens::Mensagem>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::envio_de_anexos::MotivoDaFalha> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::envio_de_anexos::MotivoDaFalha>::sse_encode(value, serializer);
         }
     }
 }
@@ -2541,6 +2860,13 @@ impl SseEncode for u32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         serializer.cursor.write_u32::<NativeEndian>(self).unwrap();
+    }
+}
+
+impl SseEncode for u64 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        serializer.cursor.write_u64::<NativeEndian>(self).unwrap();
     }
 }
 

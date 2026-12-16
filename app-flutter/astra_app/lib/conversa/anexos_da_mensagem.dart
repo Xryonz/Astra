@@ -14,7 +14,7 @@ AnexoDaMensagem _anexo(Textos textos, Anexo anexo) {
   final tipo = anexo.tipo.toLowerCase();
   if (!_imagemQueSeDesenha(tipo)) {
     final tamanho = switch (anexo.tamanho) {
-      final bytes? => _tamanho(textos, bytes),
+      final bytes? => tamanhoDoArquivo(textos, bytes),
       null => null,
     };
     return ArquivoDeAnexo(
@@ -44,7 +44,7 @@ AnexoDaMensagem _anexo(Textos textos, Anexo anexo) {
 
 bool _imagemQueSeDesenha(String tipo) => tipo.startsWith('image/') && tipo != 'image/svg+xml';
 
-String _tamanho(Textos textos, int bytes) => switch (bytes) {
+String tamanhoDoArquivo(Textos textos, int bytes) => switch (bytes) {
   < _bytesPorKilobyte => textos.anexoBytes(bytes),
   < _bytesPorMegabyte => textos.anexoKilobytes(bytes / _bytesPorKilobyte),
   _ => textos.anexoMegabytes(bytes / _bytesPorMegabyte),

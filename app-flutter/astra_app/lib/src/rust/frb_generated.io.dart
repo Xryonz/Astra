@@ -6,6 +6,7 @@
 import 'api/anexos.dart';
 import 'api/ao_vivo.dart';
 import 'api/constelacoes.dart';
+import 'api/envio_de_anexos.dart';
 import 'api/membros.dart';
 import 'api/mensagens.dart';
 import 'api/perfil.dart';
@@ -30,6 +31,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   AnyhowException dco_decode_AnyhowException(dynamic raw);
+
+  @protected
+  RustStreamSink<EventoDoEnvio> dco_decode_StreamSink_evento_do_envio_Sse(
+    dynamic raw,
+  );
 
   @protected
   RustStreamSink<MensagemAoVivo> dco_decode_StreamSink_mensagem_ao_vivo_Sse(
@@ -60,6 +66,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AnexoDoOriginal dco_decode_box_autoadd_anexo_do_original(dynamic raw);
 
   @protected
+  Mensagem dco_decode_box_autoadd_mensagem(dynamic raw);
+
+  @protected
+  MotivoDaFalha dco_decode_box_autoadd_motivo_da_falha(dynamic raw);
+
+  @protected
   Referencia dco_decode_box_autoadd_referencia(dynamic raw);
 
   @protected
@@ -79,6 +91,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   EstadoDePresenca dco_decode_estado_de_presenca(dynamic raw);
+
+  @protected
+  EventoDoEnvio dco_decode_evento_do_envio(dynamic raw);
 
   @protected
   GrupoDeCanais dco_decode_grupo_de_canais(dynamic raw);
@@ -129,10 +144,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MensagemAoVivo dco_decode_mensagem_ao_vivo(dynamic raw);
 
   @protected
+  MotivoDaFalha dco_decode_motivo_da_falha(dynamic raw);
+
+  @protected
   String? dco_decode_opt_String(dynamic raw);
 
   @protected
   AnexoDoOriginal? dco_decode_opt_box_autoadd_anexo_do_original(dynamic raw);
+
+  @protected
+  Mensagem? dco_decode_opt_box_autoadd_mensagem(dynamic raw);
+
+  @protected
+  MotivoDaFalha? dco_decode_opt_box_autoadd_motivo_da_falha(dynamic raw);
 
   @protected
   Referencia? dco_decode_opt_box_autoadd_referencia(dynamic raw);
@@ -168,6 +192,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int dco_decode_u_32(dynamic raw);
 
   @protected
+  BigInt dco_decode_u_64(dynamic raw);
+
+  @protected
   int dco_decode_u_8(dynamic raw);
 
   @protected
@@ -178,6 +205,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
+
+  @protected
+  RustStreamSink<EventoDoEnvio> sse_decode_StreamSink_evento_do_envio_Sse(
+    SseDeserializer deserializer,
+  );
 
   @protected
   RustStreamSink<MensagemAoVivo> sse_decode_StreamSink_mensagem_ao_vivo_Sse(
@@ -212,6 +244,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  Mensagem sse_decode_box_autoadd_mensagem(SseDeserializer deserializer);
+
+  @protected
+  MotivoDaFalha sse_decode_box_autoadd_motivo_da_falha(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   Referencia sse_decode_box_autoadd_referencia(SseDeserializer deserializer);
 
   @protected
@@ -231,6 +271,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   EstadoDePresenca sse_decode_estado_de_presenca(SseDeserializer deserializer);
+
+  @protected
+  EventoDoEnvio sse_decode_evento_do_envio(SseDeserializer deserializer);
 
   @protected
   GrupoDeCanais sse_decode_grupo_de_canais(SseDeserializer deserializer);
@@ -285,10 +328,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MensagemAoVivo sse_decode_mensagem_ao_vivo(SseDeserializer deserializer);
 
   @protected
+  MotivoDaFalha sse_decode_motivo_da_falha(SseDeserializer deserializer);
+
+  @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
   AnexoDoOriginal? sse_decode_opt_box_autoadd_anexo_do_original(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  Mensagem? sse_decode_opt_box_autoadd_mensagem(SseDeserializer deserializer);
+
+  @protected
+  MotivoDaFalha? sse_decode_opt_box_autoadd_motivo_da_falha(
     SseDeserializer deserializer,
   );
 
@@ -330,6 +384,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int sse_decode_u_32(SseDeserializer deserializer);
 
   @protected
+  BigInt sse_decode_u_64(SseDeserializer deserializer);
+
+  @protected
   int sse_decode_u_8(SseDeserializer deserializer);
 
   @protected
@@ -341,6 +398,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_AnyhowException(
     AnyhowException self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_StreamSink_evento_do_envio_Sse(
+    RustStreamSink<EventoDoEnvio> self,
     SseSerializer serializer,
   );
 
@@ -384,6 +447,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_mensagem(Mensagem self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_motivo_da_falha(
+    MotivoDaFalha self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_referencia(
     Referencia self,
     SseSerializer serializer,
@@ -409,6 +481,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     EstadoDePresenca self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_evento_do_envio(EventoDoEnvio self, SseSerializer serializer);
 
   @protected
   void sse_encode_grupo_de_canais(GrupoDeCanais self, SseSerializer serializer);
@@ -477,11 +552,26 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_motivo_da_falha(MotivoDaFalha self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_anexo_do_original(
     AnexoDoOriginal? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_mensagem(
+    Mensagem? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_motivo_da_falha(
+    MotivoDaFalha? self,
     SseSerializer serializer,
   );
 
@@ -535,6 +625,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_u_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_u_64(BigInt self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_8(int self, SseSerializer serializer);

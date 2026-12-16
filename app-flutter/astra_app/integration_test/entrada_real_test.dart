@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:astra_app/api_de_anexos.dart' show ApiDeAnexos, ArquivoEscolhido;
 import 'package:astra_app/aplicativo.dart';
 import 'package:astra_app/conversa.dart' show ColunaDaConversa;
 import 'package:astra_app/l10n/textos.dart' show lookupTextos;
@@ -197,6 +198,44 @@ Future<void> abrirSussurros(WidgetTester tester) async {
 Future<List<Mensagem>> mensagensDoSussurro(WidgetTester tester, String com) async {
   final conversa = (await tester.runAsync(listarSussurros))!.firstWhere((sussurro) => sussurro.com == com);
   return (await tester.runAsync(() => listarMensagensDoSussurro(conversa: conversa.id)))!.mensagens;
+}
+
+Finder naLista(String texto) => find.descendant(of: find.byType(CartaoDeMensagem), matching: find.text(texto));
+
+File arquivoTemporario(String nome, String conteudo) {
+  final pasta = Directory.systemTemp.createTempSync('astra-e2e-anexo');
+  addTearDown(() => pasta.deleteSync(recursive: true));
+  return File('${pasta.path}/$nome')..writeAsStringSync(conteudo);
+}
+
+Aplicativo aplicativoQueEscolhe(List<File> arquivos) => Aplicativo(
+  anexos: ApiDeAnexos(
+    selecionar: () async => [
+      for (final arquivo in arquivos)
+        ArquivoEscolhido(
+          caminho: arquivo.path,
+          nome: arquivo.path.split('/').last,
+          tamanho: arquivo.lengthSync(),
+        ),
+    ],
+  ),
+);
+
+Future<void> entrarNoGeralComArquivos(WidgetTester tester, List<File> arquivos) async {
+  await tester.pumpWidget(aplicativoQueEscolhe(arquivos));
+  await aguardar(tester, find.text('E-mail'));
+  await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
+  await aguardar(tester, find.text('# geral'));
+  await tester.tap(find.text('# geral'));
+  await aguardar(tester, find.text('Escreva em #geral…'));
+}
+
+Future<void> anexarEEnviar(WidgetTester tester, String texto) async {
+  await tester.tap(find.widgetWithText(Botao, 'Anexar'));
+  await tester.pump();
+  await tester.enterText(find.byType(EditableText), texto);
+  await tester.pump();
+  await tester.tap(find.widgetWithText(Botao, 'Enviar'));
 }
 
 String arquivoDoServidor(String nome) => '${Platform.environment['ASTRA_API']}/arquivos/$nome';
@@ -1303,6 +1342,112 @@ void main() {
 
     final historico = await mensagensDoSussurro(tester, 'Outra Pessoa');
     expect(historico.last.respondeA?.anexoDoOriginal, AnexoDoOriginal.gif);
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('anexar: o arquivo escolhido sobe pelo núcleo à API real, vai com a mensagem e volta na leitura', (
+    tester,
+  ) async {
+    final relatorio = arquivoTemporario('relatório de ação.txt', 'conteúdo do relatório');
+    await entrarNoGeralComArquivos(tester, [relatorio]);
+
+    await tester.tap(find.widgetWithText(Botao, 'Anexar'));
+    await aguardar(tester, find.text('relatório de ação.txt'));
+    await tester.enterText(find.byType(EditableText), 'segue o relatório');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(Botao, 'Enviar'));
+    await aguardar(tester, naLista('segue o relatório'));
+    await aguardarAusente(tester, find.widgetWithText(Botao, 'Remover'));
+
+    final enviada = (await ultimasDoGeral(tester)).last;
+    expect(enviada.conteudo, 'segue o relatório');
+    expect(enviada.anexos.single.nome, 'relatório de ação.txt');
+    expect(enviada.anexos.single.tamanho, relatorio.lengthSync());
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('anexar: só o arquivo, sem texto, também é enviado', (tester) async {
+    final planilha = arquivoTemporario('so-anexo.json', '{"a": 1}');
+    await entrarNoGeralComArquivos(tester, [planilha]);
+
+    await tester.tap(find.widgetWithText(Botao, 'Anexar'));
+    await aguardar(tester, find.text('so-anexo.json'));
+    await tester.tap(find.widgetWithText(Botao, 'Enviar'));
+    await aguardarAusente(tester, find.widgetWithText(Botao, 'Remover'));
+
+    final enviada = (await ultimasDoGeral(tester)).last;
+    expect(enviada.conteudo, '');
+    expect(enviada.anexos.single.nome, 'so-anexo.json');
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('anexar: tipo não aceito é recusado pelo núcleo com o nome na tela, e sem ele o envio segue', (
+    tester,
+  ) async {
+    final programa = arquivoTemporario('programa.exe', 'MZ');
+    await entrarNoGeralComArquivos(tester, [programa]);
+    final textos = lookupTextos(const Locale('pt'));
+
+    await anexarEEnviar(tester, 'com o programa');
+    await aguardar(tester, find.text(textos.conversaErroAnexoTipo('programa.exe')));
+    expect(naLista('com o programa'), findsNothing);
+    expect(tester.widget<EditableText>(find.byType(EditableText)).controller.text, 'com o programa');
+
+    await tester.tap(find.widgetWithText(Botao, 'Remover'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(Botao, 'Enviar'));
+    await aguardar(tester, naLista('com o programa'));
+    expect(find.text(textos.conversaErroAnexoTipo('programa.exe')), findsNothing);
+    expect((await ultimasDoGeral(tester)).last.anexos, isEmpty);
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('anexar: arquivo que sumiu entre a escolha e o envio avisa pelo nome e mantém o texto', (tester) async {
+    final efemero = arquivoTemporario('efemero.txt', 'vai sumir');
+    await entrarNoGeralComArquivos(tester, [efemero]);
+    final textos = lookupTextos(const Locale('pt'));
+
+    await tester.tap(find.widgetWithText(Botao, 'Anexar'));
+    await aguardar(tester, find.text('efemero.txt'));
+    efemero.deleteSync();
+    await tester.enterText(find.byType(EditableText), 'depois que apagou');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(Botao, 'Enviar'));
+
+    await aguardar(tester, find.text(textos.conversaErroAnexoIndisponivel('efemero.txt')));
+    expect(find.text('efemero.txt'), findsOneWidget);
+    expect(tester.widget<EditableText>(find.byType(EditableText)).controller.text, 'depois que apagou');
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('anexar: no sussurro o arquivo sobe pelo mesmo núcleo e chega à conversa da API', (tester) async {
+    final bilhete = arquivoTemporario('bilhete.txt', 'só entre nós');
+    await tester.pumpWidget(aplicativoQueEscolhe([bilhete]));
+    await aguardar(tester, find.text('E-mail'));
+    await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
+    await aguardar(tester, find.text('# geral'));
+    await tester.tap(botaoDosSussurros);
+    await aguardar(tester, find.text('Outra Pessoa'));
+    await tester.tap(find.text('Outra Pessoa'));
+    await aguardar(tester, find.text('Escreva para Outra Pessoa…'));
+
+    await anexarEEnviar(tester, 'segue o bilhete');
+    await aguardar(tester, naLista('segue o bilhete'));
+    await aguardarAusente(tester, find.widgetWithText(Botao, 'Remover'));
+
+    final enviada = (await mensagensDoSussurro(tester, 'Outra Pessoa')).last;
+    expect(enviada.conteudo, 'segue o bilhete');
+    expect(enviada.anexos.single.nome, 'bilhete.txt');
 
     await tester.tap(find.text('Sair'));
     await aguardar(tester, find.text('E-mail'));

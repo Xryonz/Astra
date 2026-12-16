@@ -379,4 +379,36 @@ class TextosPt extends Textos {
 
   @override
   String get conversaErroExclusaoMuitas => 'Muitas ações seguidas. Aguarde alguns segundos e tente de novo.';
+
+  @override
+  String get conversaAnexar => 'Anexar';
+
+  @override
+  String get conversaRemoverAnexo => 'Remover';
+
+  @override
+  String conversaAnexoEnviando(int percentual) {
+    return '$percentual %';
+  }
+
+  @override
+  String get conversaErroSeletor => 'Não foi possível abrir a seleção de arquivos. Tente de novo.';
+
+  @override
+  String conversaErroAnexoIndisponivel(String nome) {
+    return 'Não foi possível ler “$nome”. Confira se o arquivo ainda existe e tente de novo.';
+  }
+
+  @override
+  String conversaErroAnexoGrande(String nome) {
+    return '“$nome” passa de 25 MB. Remova o arquivo ou escolha um menor.';
+  }
+
+  @override
+  String conversaErroAnexoTipo(String nome) {
+    return 'O tipo de “$nome” não é aceito. Remova o arquivo e escolha outro.';
+  }
+
+  @override
+  String get conversaErroAnexosDemais => 'Cada mensagem aceita até 10 arquivos. Remova alguns e tente de novo.';
 }

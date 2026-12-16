@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:astra_app/ao_vivo.dart';
+import 'package:astra_app/api_de_anexos.dart';
 import 'package:astra_app/api_de_sussurros.dart';
 import 'package:astra_app/conversa.dart';
 import 'package:astra_app/falha.dart';
@@ -41,6 +42,7 @@ class TelaInicial extends StatefulWidget {
     required this.apagarMensagem,
     required this.aoVivo,
     required this.sussurros,
+    this.anexos,
   });
 
   final Usuario usuario;
@@ -56,6 +58,7 @@ class TelaInicial extends StatefulWidget {
   final Future<void> Function({required String canal, required String mensagem}) apagarMensagem;
   final AoVivo aoVivo;
   final ApiDeSussurros sussurros;
+  final ApiDeAnexos? anexos;
 
   @override
   State<TelaInicial> createState() => _TelaInicialState();
@@ -182,6 +185,7 @@ class _TelaInicialState extends State<TelaInicial> {
       apagar: (mensagem) => widget.apagarMensagem(canal: canal.id, mensagem: mensagem),
       rascunho: _rascunhos[canal.id] ?? '',
       guardarRascunho: (texto) => _rascunhos[canal.id] = texto,
+      anexos: widget.anexos?.paraCanal(canal.id),
     );
   }
 
@@ -263,6 +267,7 @@ class _TelaInicialState extends State<TelaInicial> {
                 child: _nosSussurros
                     ? AreaDosSussurros(
                         api: widget.sussurros,
+                        anexos: widget.anexos,
                         aoVivo: widget.aoVivo,
                         novas: _novas.stream,
                         meuId: widget.usuario.id,

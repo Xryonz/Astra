@@ -86,6 +86,7 @@ const PASTA_DOS_ENVIOS = path.join(os.tmpdir(), 'astra-envios')
 
 const upload = multer({
   dest: PASTA_DOS_ENVIOS,
+  defParamCharset: 'utf8',
   limits: { fileSize: MAX_FILE_SIZE, files: MAX_PER_REQUEST },
   fileFilter: (_req, file, cb) => {
     if (!isMimeAllowed(file.mimetype)) return cb(new Error('TYPE_NOT_ALLOWED'))

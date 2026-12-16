@@ -1,6 +1,11 @@
 import 'dart:async';
 
+import 'package:astra_app/api_de_anexos.dart' show EnvioDeAnexos;
+import 'package:astra_app/conversa/anexos_a_enviar.dart';
 import 'package:astra_app/conversa/anexos_da_mensagem.dart';
+import 'package:astra_app/conversa/aviso_da_conversa.dart';
+import 'package:astra_app/conversa/caixa_da_conversa.dart';
+import 'package:astra_app/conversa/confirmar_exclusao.dart';
 import 'package:astra_app/conversa/erros_da_conversa.dart';
 import 'package:astra_app/conversa/falha_no_canto.dart';
 import 'package:astra_app/conversa/linhas_do_dia.dart';
@@ -35,6 +40,7 @@ class ColunaDaConversa extends StatefulWidget {
     required this.guardarRascunho,
     this.editar,
     this.sussurro = false,
+    this.anexos,
   });
 
   final String canal;
@@ -50,6 +56,7 @@ class ColunaDaConversa extends StatefulWidget {
   final String rascunho;
   final ValueChanged<String> guardarRascunho;
   final bool sussurro;
+  final EnvioDeAnexos? anexos;
 
   @override
   State<ColunaDaConversa> createState() => _ColunaDaConversaState();
@@ -73,6 +80,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
   Mensagem? _editando;
   Mensagem? _respondendo;
   var _rascunhoSalvo = '';
+  late final _anexos = widget.anexos == null ? null : AnexosAEnviar(widget.anexos!);
   var _enviando = false;
   String? _erro;
 
@@ -89,6 +97,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
     _pulo.dispose();
     widget.guardarRascunho(_editando == null ? _texto.text : _rascunhoSalvo);
     _texto.dispose();
+    _anexos?.dispose();
     _rolagem.dispose();
     super.dispose();
   }
@@ -225,13 +234,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
   Future<void> _confirmarExclusao(Mensagem mensagem) async {
     if (!mounted) return;
     final textos = Textos.of(context);
-    final confirmou = await pedirConfirmacao(
-      context,
-      titulo: textos.conversaApagarTitulo,
-      texto: textos.conversaApagarTexto,
-      rotuloDeConfirmar: textos.conversaApagar,
-      rotuloDeCancelar: textos.conversaCancelar,
-    );
+    final confirmou = await confirmarExclusao(context);
     if (!confirmou || !mounted) return;
     setState(() => _erro = null);
     try {
@@ -244,6 +247,16 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
     }
   }
 
+  Future<void> _anexar() async {
+    final textos = Textos.of(context);
+    setState(() => _erro = null);
+    try {
+      await _anexos?.escolher();
+    } catch (_) {
+      if (mounted) setState(() => _erro = textos.conversaErroSeletor);
+    }
+  }
+
   Future<void> _enviar() async {
     final textos = Textos.of(context);
     final editando = _editando;
@@ -253,7 +266,9 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
     });
     try {
       if (editando == null) {
-        final enviada = await widget.enviar(_texto.text, _respondendo?.id);
+        final enviada = _anexos == null || _anexos.vazio
+            ? await widget.enviar(_texto.text, _respondendo?.id)
+            : await _anexos.enviar(_texto.text, _respondendo?.id);
         if (!mounted) return;
         _texto.clear();
         setState(() => _respondendo = null);
@@ -271,7 +286,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
       }
     } catch (erro) {
       if (mounted) {
-        setState(() => _erro = mensagemDoErroDeEnvio(textos, erro is ErroDeAcesso ? erro : ErroDeAcesso.servidor));
+        setState(() => _erro = mensagemDaFalhaNoEnvio(textos, erro));
       }
     } finally {
       if (mounted) setState(() => _enviando = false);
@@ -348,7 +363,6 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
 
   @override
   Widget build(BuildContext context) {
-    final textos = Textos.of(context);
     final titulo = widget.sussurro ? widget.nome : '# ${widget.nome}';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -365,28 +379,18 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
           ),
         ),
         const SizedBox(height: Espacos.rodapeDoDialogo),
-        if (_erro case final erro?) ...[
-          Semantics(
-            liveRegion: true,
-            child: Text(erro, style: Tipos.rotulo.copyWith(color: Cores.danger)),
-          ),
-          const SizedBox(height: Espacos.rodapeDoDialogo),
-        ],
-        CaixaDeMensagem(
-          dica: widget.sussurro ? textos.conversaDicaSussurro(widget.nome) : textos.conversaDica(widget.nome),
-          rotuloDoBotao: _editando == null ? textos.conversaEnviar : textos.conversaSalvar,
-          rotuloDaFaixa: switch ((_editando, _respondendo)) {
-            (Mensagem(), _) => textos.conversaEditando,
-            (_, final Mensagem alvo) => textos.conversaRespondendoA(alvo.autor),
-            _ => null,
-          },
-          rotuloDeCancelar: textos.conversaCancelar,
-          rotuloDoContador: (restante) =>
-              restante < 0 ? textos.conversaExcede(-restante) : textos.conversaRestam(restante),
+        if (_erro case final erro?) AvisoDaConversa(texto: erro),
+        CaixaDaConversa(
+          nome: widget.nome,
+          sussurro: widget.sussurro,
           controle: _texto,
-          aoEnviar: _enviando ? null : _enviar,
-          autofoco: true,
+          editando: _editando,
+          respondendo: _respondendo,
+          enviando: _enviando,
+          aoEnviar: _enviar,
           aoCancelar: _aoCancelar,
+          aoAnexar: _anexar,
+          anexos: _anexos,
         ),
       ],
     );

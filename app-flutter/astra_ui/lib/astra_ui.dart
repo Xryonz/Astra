@@ -1,4 +1,5 @@
 export 'src/anexos.dart';
+export 'src/anexos_pendentes.dart';
 export 'src/avatar.dart';
 export 'src/barra.dart';
 export 'src/botao.dart';

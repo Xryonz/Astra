@@ -237,5 +237,33 @@
   "conversaErroEnvioSessao": "A sessão terminou. Entre de novo para enviar mensagens.",
   "conversaErroEnvioMuitas": "Muitas mensagens seguidas. Aguarde alguns segundos e tente de novo.",
   "conversaErroExclusaoSessao": "A sessão terminou. Entre de novo para apagar mensagens.",
-  "conversaErroExclusaoMuitas": "Muitas ações seguidas. Aguarde alguns segundos e tente de novo."
+  "conversaErroExclusaoMuitas": "Muitas ações seguidas. Aguarde alguns segundos e tente de novo.",
+  "conversaAnexar": "Anexar",
+  "conversaRemoverAnexo": "Remover",
+  "conversaAnexoEnviando": "{percentual} %",
+  "@conversaAnexoEnviando": {
+    "placeholders": {
+      "percentual": {"type": "int"}
+    }
+  },
+  "conversaErroSeletor": "Não foi possível abrir a seleção de arquivos. Tente de novo.",
+  "conversaErroAnexoIndisponivel": "Não foi possível ler “{nome}”. Confira se o arquivo ainda existe e tente de novo.",
+  "@conversaErroAnexoIndisponivel": {
+    "placeholders": {
+      "nome": {"type": "String"}
+    }
+  },
+  "conversaErroAnexoGrande": "“{nome}” passa de 25 MB. Remova o arquivo ou escolha um menor.",
+  "@conversaErroAnexoGrande": {
+    "placeholders": {
+      "nome": {"type": "String"}
+    }
+  },
+  "conversaErroAnexoTipo": "O tipo de “{nome}” não é aceito. Remova o arquivo e escolha outro.",
+  "@conversaErroAnexoTipo": {
+    "placeholders": {
+      "nome": {"type": "String"}
+    }
+  },
+  "conversaErroAnexosDemais": "Cada mensagem aceita até 10 arquivos. Remova alguns e tente de novo."
 }

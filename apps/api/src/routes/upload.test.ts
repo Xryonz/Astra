@@ -88,6 +88,13 @@ describe('envio de arquivos pelo disco', () => {
     expect(temporarios()).toEqual(antes)
   })
 
+  it('o nome com acento volta como foi enviado, sem virar caracteres trocados', async () => {
+    const resposta = await enviar([{ nome: 'relatório de ação.txt', tipo: 'text/plain', bytes: 'conteúdo' }])
+    expect(resposta.status).toBe(200)
+    const { data } = (await resposta.json()) as { data: { attachments: Array<Record<string, unknown>> } }
+    expect(data.attachments[0]).toMatchObject({ name: 'relatório de ação.txt' })
+  })
+
   it('vários arquivos são guardados um de cada vez, para só um ficar inteiro na memória', async () => {
     const resposta = await enviar([
       { nome: 'c.txt', tipo: 'text/plain', bytes: 'primeiro' },

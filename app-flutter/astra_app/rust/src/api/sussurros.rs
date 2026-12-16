@@ -39,7 +39,7 @@ impl From<ConversaRemota> for Sussurro {
     }
 }
 
-fn base_da_conversa(conversa: &str) -> Result<String, ErroDeAcesso> {
+pub(crate) fn base_da_conversa(conversa: &str) -> Result<String, ErroDeAcesso> {
     identificador_valido(conversa)
         .then(|| format!("/api/dm/{conversa}"))
         .ok_or(ErroDeAcesso::DadosInvalidos)

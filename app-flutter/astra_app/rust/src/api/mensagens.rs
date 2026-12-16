@@ -158,12 +158,29 @@ pub async fn enviar_mensagem(
     enviar_em(&format!("/api/channels/{canal}"), conteudo, responde_a).await
 }
 
+pub(crate) fn texto_com_anexos(conteudo: &str, ha_anexos: bool) -> Option<&str> {
+    let texto = conteudo.trim();
+    if texto.is_empty() {
+        return ha_anexos.then_some(texto);
+    }
+    texto_da_mensagem(texto)
+}
+
 pub(crate) async fn enviar_em(
     base: &str,
     conteudo: String,
     responde_a: Option<String>,
 ) -> Result<Mensagem, ErroDeAcesso> {
-    let Some(texto) = texto_da_mensagem(&conteudo)
+    enviar_com_anexos_em(base, conteudo, responde_a, Vec::new()).await
+}
+
+pub(crate) async fn enviar_com_anexos_em(
+    base: &str,
+    conteudo: String,
+    responde_a: Option<String>,
+    anexos: Vec<Value>,
+) -> Result<Mensagem, ErroDeAcesso> {
+    let Some(texto) = texto_com_anexos(&conteudo, !anexos.is_empty())
         .filter(|_| responde_a.as_deref().is_none_or(identificador_valido))
     else {
         return Err(ErroDeAcesso::DadosInvalidos);
@@ -171,6 +188,9 @@ pub(crate) async fn enviar_em(
     let mut corpo = json!({ "content": texto });
     if let Some(original) = &responde_a {
         corpo["replyToId"] = json!(original);
+    }
+    if !anexos.is_empty() {
+        corpo["attachments"] = Value::Array(anexos);
     }
     let caminho = format!("{base}/messages");
     let resposta = autenticada(|acesso| {

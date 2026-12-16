@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1156043340;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1799449387;
 
 // Section: executor
 
@@ -323,7 +323,7 @@ fn wire__crate__api__preferencias__carregar_preferencias_impl(
         },
     )
 }
-fn wire__crate__api__preferencias__definir_reduzir_movimento_impl(
+fn wire__crate__api__preferencias__definir_preferencias_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -331,7 +331,7 @@ fn wire__crate__api__preferencias__definir_reduzir_movimento_impl(
 ) {
     FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "definir_reduzir_movimento",
+            debug_name: "definir_preferencias",
             port: Some(port_),
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
@@ -345,11 +345,11 @@ fn wire__crate__api__preferencias__definir_reduzir_movimento_impl(
             };
             let mut deserializer =
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_valor = <bool>::sse_decode(&mut deserializer);
+            let api_novas = <crate::api::preferencias::Preferencias>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, String>((move || {
-                    let output_ok = crate::api::preferencias::definir_reduzir_movimento(api_valor)?;
+                    let output_ok = crate::api::preferencias::definir_preferencias(api_novas)?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -1420,6 +1420,19 @@ impl SseDecode for crate::api::conta::DadosDaConta {
     }
 }
 
+impl SseDecode for crate::api::preferencias::Densidade {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::preferencias::Densidade::Compacta,
+            1 => crate::api::preferencias::Densidade::Confortavel,
+            2 => crate::api::preferencias::Densidade::Espacosa,
+            _ => unreachable!("Invalid variant for Densidade: {}", inner),
+        };
+    }
+}
+
 impl SseDecode for crate::api::sessao::ErroDeAcesso {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1828,8 +1841,13 @@ impl SseDecode for crate::api::preferencias::Preferencias {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_reduzirMovimento = <bool>::sse_decode(deserializer);
+        let mut var_tamanhoDaFonte =
+            <crate::api::preferencias::TamanhoDaFonte>::sse_decode(deserializer);
+        let mut var_densidade = <crate::api::preferencias::Densidade>::sse_decode(deserializer);
         return crate::api::preferencias::Preferencias {
             reduzir_movimento: var_reduzirMovimento,
+            tamanho_da_fonte: var_tamanhoDaFonte,
+            densidade: var_densidade,
         };
     }
 }
@@ -1873,6 +1891,20 @@ impl SseDecode for crate::api::sussurros::Sussurro {
         return crate::api::sussurros::Sussurro {
             id: var_id,
             com: var_com,
+        };
+    }
+}
+
+impl SseDecode for crate::api::preferencias::TamanhoDaFonte {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::preferencias::TamanhoDaFonte::Pequena,
+            1 => crate::api::preferencias::TamanhoDaFonte::Padrao,
+            2 => crate::api::preferencias::TamanhoDaFonte::Grande,
+            3 => crate::api::preferencias::TamanhoDaFonte::Maior,
+            _ => unreachable!("Invalid variant for TamanhoDaFonte: {}", inner),
         };
     }
 }
@@ -1957,7 +1989,7 @@ fn pde_ffi_dispatcher_primary_impl(
             wire__crate__api__sussurros__apagar_no_sussurro_impl(port, ptr, rust_vec_len, data_len)
         }
         7 => wire__crate__api__sessao__atualizar_perfil_impl(port, ptr, rust_vec_len, data_len),
-        9 => wire__crate__api__preferencias__definir_reduzir_movimento_impl(
+        9 => wire__crate__api__preferencias__definir_preferencias_impl(
             port,
             ptr,
             rust_vec_len,
@@ -2146,6 +2178,28 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::conta::DadosDaConta>
     for crate::api::conta::DadosDaConta
 {
     fn into_into_dart(self) -> crate::api::conta::DadosDaConta {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::preferencias::Densidade {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Compacta => 0.into_dart(),
+            Self::Confortavel => 1.into_dart(),
+            Self::Espacosa => 2.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::preferencias::Densidade
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::preferencias::Densidade>
+    for crate::api::preferencias::Densidade
+{
+    fn into_into_dart(self) -> crate::api::preferencias::Densidade {
         self
     }
 }
@@ -2414,7 +2468,12 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::perfil::PerfilDaPessoa>
 // Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::preferencias::Preferencias {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        [self.reduzir_movimento.into_into_dart().into_dart()].into_dart()
+        [
+            self.reduzir_movimento.into_into_dart().into_dart(),
+            self.tamanho_da_fonte.into_into_dart().into_dart(),
+            self.densidade.into_into_dart().into_dart(),
+        ]
+        .into_dart()
     }
 }
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
@@ -2491,6 +2550,29 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::sussurros::Sussurro>
     for crate::api::sussurros::Sussurro
 {
     fn into_into_dart(self) -> crate::api::sussurros::Sussurro {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::preferencias::TamanhoDaFonte {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Pequena => 0.into_dart(),
+            Self::Padrao => 1.into_dart(),
+            Self::Grande => 2.into_dart(),
+            Self::Maior => 3.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::preferencias::TamanhoDaFonte
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::preferencias::TamanhoDaFonte>
+    for crate::api::preferencias::TamanhoDaFonte
+{
+    fn into_into_dart(self) -> crate::api::preferencias::TamanhoDaFonte {
         self
     }
 }
@@ -2680,6 +2762,23 @@ impl SseEncode for crate::api::conta::DadosDaConta {
         <String>::sse_encode(self.email, serializer);
         <bool>::sse_encode(self.email_verificado, serializer);
         <String>::sse_encode(self.criado_em, serializer);
+    }
+}
+
+impl SseEncode for crate::api::preferencias::Densidade {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::preferencias::Densidade::Compacta => 0,
+                crate::api::preferencias::Densidade::Confortavel => 1,
+                crate::api::preferencias::Densidade::Espacosa => 2,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
     }
 }
 
@@ -3010,6 +3109,8 @@ impl SseEncode for crate::api::preferencias::Preferencias {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <bool>::sse_encode(self.reduzir_movimento, serializer);
+        <crate::api::preferencias::TamanhoDaFonte>::sse_encode(self.tamanho_da_fonte, serializer);
+        <crate::api::preferencias::Densidade>::sse_encode(self.densidade, serializer);
     }
 }
 
@@ -3040,6 +3141,24 @@ impl SseEncode for crate::api::sussurros::Sussurro {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.id, serializer);
         <String>::sse_encode(self.com, serializer);
+    }
+}
+
+impl SseEncode for crate::api::preferencias::TamanhoDaFonte {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::preferencias::TamanhoDaFonte::Pequena => 0,
+                crate::api::preferencias::TamanhoDaFonte::Padrao => 1,
+                crate::api::preferencias::TamanhoDaFonte::Grande => 2,
+                crate::api::preferencias::TamanhoDaFonte::Maior => 3,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
     }
 }
 

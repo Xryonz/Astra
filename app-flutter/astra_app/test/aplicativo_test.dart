@@ -2,12 +2,13 @@ import 'dart:async';
 
 import 'package:astra_app/ao_vivo.dart' show AoVivo;
 import 'package:astra_app/aplicativo.dart';
+import 'package:astra_app/preferencias.dart';
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, PresencaAoVivo;
 import 'package:astra_app/src/rust/api/constelacoes.dart' show Constelacao;
 import 'package:astra_app/src/rust/api/conta.dart' show DadosDaConta;
-import 'package:astra_app/src/rust/api/preferencias.dart' show Preferencias;
+import 'package:astra_app/src/rust/api/preferencias.dart' show Densidade, Preferencias, TamanhoDaFonte;
 import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso, Usuario;
-import 'package:astra_ui/astra_ui.dart' show ItemDaBarra, ItemDeLista, LinhaDeChave, PainelDeAbas;
+import 'package:astra_ui/astra_ui.dart' show ItemDaBarra, ItemDeLista, LinhaDeChave, LinhaDeOpcoes, PainelDeAbas;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -23,18 +24,18 @@ class NucleoFalso {
   final encerramentos = StreamController<void>.broadcast(sync: true);
   var saidas = 0;
   Future<List<Constelacao>> Function() listaDeConstelacoes = () async => [];
-  var preferenciasNoDisco = const Preferencias(reduzirMovimento: false);
-  final gravacoes = <bool>[];
+  var preferenciasNoDisco = preferenciasPadrao;
+  final gravacoes = <Preferencias>[];
   Future<void> Function() esperaDaGravacao = () async {};
   Object? erroAoGravar;
 
   Preferencias carregarPreferencias() => preferenciasNoDisco;
 
-  Future<void> definirReduzirMovimento({required bool valor}) async {
-    gravacoes.add(valor);
+  Future<void> definirPreferencias({required Preferencias novas}) async {
+    gravacoes.add(novas);
     await esperaDaGravacao();
     if (erroAoGravar case final erro?) throw erro;
-    preferenciasNoDisco = Preferencias(reduzirMovimento: valor);
+    preferenciasNoDisco = novas;
   }
 
   Future<DadosDaConta> obterConta() async => const DadosDaConta(
@@ -72,7 +73,7 @@ class NucleoFalso {
     obterConta: obterConta,
     versao: () => '0.1.0',
     carregarPreferencias: carregarPreferencias,
-    definirReduzirMovimento: definirReduzirMovimento,
+    definirPreferencias: definirPreferencias,
     aoVivo: AoVivo(
       iniciar: () => const Stream<MensagemAoVivo>.empty(),
       iniciarPresenca: () => const Stream<PresencaAoVivo>.empty(),
@@ -222,7 +223,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  group('reduzir movimento', () {
+  group('acessibilidade', () {
+    final ligada = preferenciasPadrao.com(reduzirMovimento: true);
+    final desligada = preferenciasPadrao;
     final configuracoes = find.byWidgetPredicate((item) => item is ItemDaBarra && item.rotulo == 'Configurações');
 
     bool semAnimacoes(WidgetTester tester, Finder dentro) => MediaQuery.disableAnimationsOf(tester.element(dentro));
@@ -255,7 +258,7 @@ void main() {
     testWidgets('a preferência gravada como ligada faz o aplicativo nascer sem animações', (tester) async {
       final nucleo = NucleoFalso()
         ..esperaDaRestauracao = Completer<void>()
-        ..preferenciasNoDisco = const Preferencias(reduzirMovimento: true);
+        ..preferenciasNoDisco = preferenciasPadrao.com(reduzirMovimento: true);
       await tester.pumpWidget(nucleo.aplicativo());
 
       expect(semAnimacoes(tester, find.text('Conectando…')), isTrue);
@@ -273,7 +276,7 @@ void main() {
     });
 
     testWidgets('a aba Acessibilidade mostra a chave como está no disco', (tester) async {
-      final nucleo = dentro()..preferenciasNoDisco = const Preferencias(reduzirMovimento: true);
+      final nucleo = dentro()..preferenciasNoDisco = preferenciasPadrao.com(reduzirMovimento: true);
       await abrirAcessibilidade(tester, nucleo);
 
       expect(chaveLigada(tester), isTrue);
@@ -287,20 +290,20 @@ void main() {
       await alternar(tester);
       await tester.pump();
 
-      expect(nucleo.gravacoes, [true]);
+      expect(nucleo.gravacoes, [ligada]);
       expect(nucleo.preferenciasNoDisco.reduzirMovimento, isTrue);
       expect(chaveLigada(tester), isTrue);
       expect(semAnimacoes(tester, find.byType(LinhaDeChave)), isTrue);
     });
 
     testWidgets('desligar a chave devolve as animações', (tester) async {
-      final nucleo = dentro()..preferenciasNoDisco = const Preferencias(reduzirMovimento: true);
+      final nucleo = dentro()..preferenciasNoDisco = preferenciasPadrao.com(reduzirMovimento: true);
       await abrirAcessibilidade(tester, nucleo);
 
       await alternar(tester);
       await tester.pumpAndSettle();
 
-      expect(nucleo.gravacoes, [false]);
+      expect(nucleo.gravacoes, [desligada]);
       expect(chaveLigada(tester), isFalse);
       expect(semAnimacoes(tester, find.byType(LinhaDeChave)), isFalse);
     });
@@ -327,10 +330,114 @@ void main() {
       await alternar(tester);
       await tester.pumpAndSettle();
 
-      expect(nucleo.gravacoes, [true]);
+      expect(nucleo.gravacoes, [ligada]);
       expect(chaveLigada(tester), isFalse);
       expect(semAnimacoes(tester, find.byType(LinhaDeChave)), isFalse);
       expect(tester.takeException(), isNull);
+    });
+
+    TamanhoDaFonte fonteEscolhida(WidgetTester tester) =>
+        tester.widget<LinhaDeOpcoes<TamanhoDaFonte>>(find.byType(LinhaDeOpcoes<TamanhoDaFonte>)).escolhida;
+
+    Densidade densidadeEscolhida(WidgetTester tester) =>
+        tester.widget<LinhaDeOpcoes<Densidade>>(find.byType(LinhaDeOpcoes<Densidade>)).escolhida;
+
+    testWidgets('a aba mostra fonte e densidade como estão no disco', (tester) async {
+      final nucleo = dentro()
+        ..preferenciasNoDisco = preferenciasPadrao.com(
+          tamanhoDaFonte: TamanhoDaFonte.maior,
+          densidade: Densidade.compacta,
+        );
+      await abrirAcessibilidade(tester, nucleo);
+
+      expect(fonteEscolhida(tester), TamanhoDaFonte.maior);
+      expect(densidadeEscolhida(tester), Densidade.compacta);
+    });
+
+    testWidgets('escolher uma fonte grava o conjunto inteiro e guarda o movimento e a densidade', (tester) async {
+      final nucleo = dentro()
+        ..preferenciasNoDisco = preferenciasPadrao.com(reduzirMovimento: true, densidade: Densidade.espacosa);
+      await abrirAcessibilidade(tester, nucleo);
+
+      await tester.tap(find.text('Maior'));
+      await tester.pumpAndSettle();
+
+      expect(nucleo.gravacoes, [
+        const Preferencias(reduzirMovimento: true, tamanhoDaFonte: TamanhoDaFonte.maior, densidade: Densidade.espacosa),
+      ]);
+      expect(nucleo.preferenciasNoDisco.tamanhoDaFonte, TamanhoDaFonte.maior);
+    });
+
+    testWidgets('escolher uma densidade grava o conjunto inteiro e guarda a fonte', (tester) async {
+      final nucleo = dentro()..preferenciasNoDisco = preferenciasPadrao.com(tamanhoDaFonte: TamanhoDaFonte.pequena);
+      await abrirAcessibilidade(tester, nucleo);
+
+      await tester.tap(find.text('Compacta'));
+      await tester.pumpAndSettle();
+
+      expect(nucleo.gravacoes, [
+        const Preferencias(
+          reduzirMovimento: false,
+          tamanhoDaFonte: TamanhoDaFonte.pequena,
+          densidade: Densidade.compacta,
+        ),
+      ]);
+    });
+
+    testWidgets('a escolha vale na hora, antes de a gravação terminar', (tester) async {
+      final fim = Completer<void>();
+      final nucleo = dentro()..esperaDaGravacao = () => fim.future;
+      await abrirAcessibilidade(tester, nucleo);
+
+      await tester.tap(find.text('Grande'));
+      await tester.pump();
+
+      expect(fonteEscolhida(tester), TamanhoDaFonte.grande);
+      expect(
+        PreferenciasDoAplicativo.of(tester.element(find.byType(PainelDeAbas))).tamanhoDaFonte,
+        TamanhoDaFonte.grande,
+      );
+      expect(nucleo.preferenciasNoDisco.tamanhoDaFonte, TamanhoDaFonte.padrao);
+      fim.complete();
+      await tester.pumpAndSettle();
+      expect(nucleo.preferenciasNoDisco.tamanhoDaFonte, TamanhoDaFonte.grande);
+    });
+
+    testWidgets('se a gravação falha, as opções voltam ao que está no disco', (tester) async {
+      final nucleo = dentro()..erroAoGravar = StateError('disco cheio');
+      await abrirAcessibilidade(tester, nucleo);
+
+      await tester.tap(find.text('Espaçosa'));
+      await tester.pumpAndSettle();
+
+      expect(nucleo.gravacoes.length, 1);
+      expect(densidadeEscolhida(tester), Densidade.confortavel);
+      expect(PreferenciasDoAplicativo.of(tester.element(find.byType(PainelDeAbas))), preferenciasPadrao);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('três trocas seguidas gravam na ordem e cada uma parte da anterior', (tester) async {
+      final primeira = Completer<void>();
+      var chamadas = 0;
+      final nucleo = dentro()..esperaDaGravacao = () => ++chamadas == 1 ? primeira.future : Future<void>.value();
+      await abrirAcessibilidade(tester, nucleo);
+
+      await tester.tap(find.text('Maior'));
+      await tester.pump();
+      await tester.tap(find.text('Compacta'));
+      await tester.pump();
+      await alternar(tester);
+
+      expect(nucleo.gravacoes.length, 1);
+      primeira.complete();
+      await tester.pumpAndSettle();
+
+      expect(nucleo.gravacoes, [
+        preferenciasPadrao.com(tamanhoDaFonte: TamanhoDaFonte.maior),
+        preferenciasPadrao.com(tamanhoDaFonte: TamanhoDaFonte.maior, densidade: Densidade.compacta),
+        const Preferencias(reduzirMovimento: true, tamanhoDaFonte: TamanhoDaFonte.maior, densidade: Densidade.compacta),
+      ]);
+      expect(nucleo.preferenciasNoDisco, nucleo.gravacoes.last);
     });
 
     testWidgets('duas trocas seguidas gravam na ordem em que foram feitas, uma de cada vez', (tester) async {
@@ -342,10 +449,10 @@ void main() {
       await alternar(tester);
       await alternar(tester);
 
-      expect(nucleo.gravacoes, [true]);
+      expect(nucleo.gravacoes, [ligada]);
       primeira.complete();
       await tester.pumpAndSettle();
-      expect(nucleo.gravacoes, [true, false]);
+      expect(nucleo.gravacoes, [ligada, desligada]);
       expect(nucleo.preferenciasNoDisco.reduzirMovimento, isFalse);
     });
   });

@@ -80,7 +80,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 1156043340;
+  int get rustContentHash => -1799449387;
 
   static const kDefaultExternalLibraryLoaderConfig = ExternalLibraryLoaderConfig(
     stem: 'astra_nucleo',
@@ -117,8 +117,8 @@ abstract class RustLibApi extends BaseApi {
 
   Preferencias crateApiPreferenciasCarregarPreferencias();
 
-  Future<void> crateApiPreferenciasDefinirReduzirMovimento({
-    required bool valor,
+  Future<void> crateApiPreferenciasDefinirPreferencias({
+    required Preferencias novas,
   });
 
   Future<String> crateApiMensagensEditarMensagem({
@@ -444,14 +444,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
-  Future<void> crateApiPreferenciasDefinirReduzirMovimento({
-    required bool valor,
+  Future<void> crateApiPreferenciasDefinirPreferencias({
+    required Preferencias novas,
   }) {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_bool(valor, serializer);
+          sse_encode_box_autoadd_preferencias(novas, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -463,16 +463,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_String,
         ),
-        constMeta: kCrateApiPreferenciasDefinirReduzirMovimentoConstMeta,
-        argValues: [valor],
+        constMeta: kCrateApiPreferenciasDefinirPreferenciasConstMeta,
+        argValues: [novas],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiPreferenciasDefinirReduzirMovimentoConstMeta => const TaskConstMeta(
-    debugName: "definir_reduzir_movimento",
-    argNames: ["valor"],
+  TaskConstMeta get kCrateApiPreferenciasDefinirPreferenciasConstMeta => const TaskConstMeta(
+    debugName: "definir_preferencias",
+    argNames: ["novas"],
   );
 
   @override
@@ -1330,6 +1330,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Preferencias dco_decode_box_autoadd_preferencias(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_preferencias(raw);
+  }
+
+  @protected
   Referencia dco_decode_box_autoadd_referencia(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_referencia(raw);
@@ -1384,6 +1390,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       emailVerificado: dco_decode_bool(arr[2]),
       criadoEm: dco_decode_String(arr[3]),
     );
+  }
+
+  @protected
+  Densidade dco_decode_densidade(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return Densidade.values[raw as int];
   }
 
   @protected
@@ -1624,9 +1636,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Preferencias dco_decode_preferencias(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 1) throw Exception('unexpected arr length: expect 1 but see ${arr.length}');
+    if (arr.length != 3) throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
     return Preferencias(
       reduzirMovimento: dco_decode_bool(arr[0]),
+      tamanhoDaFonte: dco_decode_tamanho_da_fonte(arr[1]),
+      densidade: dco_decode_densidade(arr[2]),
     );
   }
 
@@ -1664,6 +1678,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       id: dco_decode_String(arr[0]),
       com: dco_decode_String(arr[1]),
     );
+  }
+
+  @protected
+  TamanhoDaFonte dco_decode_tamanho_da_fonte(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return TamanhoDaFonte.values[raw as int];
   }
 
   @protected
@@ -1821,6 +1841,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Preferencias sse_decode_box_autoadd_preferencias(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_preferencias(deserializer));
+  }
+
+  @protected
   Referencia sse_decode_box_autoadd_referencia(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_referencia(deserializer));
@@ -1877,6 +1905,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       emailVerificado: var_emailVerificado,
       criadoEm: var_criadoEm,
     );
+  }
+
+  @protected
+  Densidade sse_decode_densidade(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return Densidade.values[inner];
   }
 
   @protected
@@ -2233,7 +2268,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Preferencias sse_decode_preferencias(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_reduzirMovimento = sse_decode_bool(deserializer);
-    return Preferencias(reduzirMovimento: var_reduzirMovimento);
+    var var_tamanhoDaFonte = sse_decode_tamanho_da_fonte(deserializer);
+    var var_densidade = sse_decode_densidade(deserializer);
+    return Preferencias(
+      reduzirMovimento: var_reduzirMovimento,
+      tamanhoDaFonte: var_tamanhoDaFonte,
+      densidade: var_densidade,
+    );
   }
 
   @protected
@@ -2272,6 +2313,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_id = sse_decode_String(deserializer);
     var var_com = sse_decode_String(deserializer);
     return Sussurro(id: var_id, com: var_com);
+  }
+
+  @protected
+  TamanhoDaFonte sse_decode_tamanho_da_fonte(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return TamanhoDaFonte.values[inner];
   }
 
   @protected
@@ -2464,6 +2512,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_preferencias(
+    Preferencias self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_preferencias(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_referencia(
     Referencia self,
     SseSerializer serializer,
@@ -2509,6 +2566,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.email, serializer);
     sse_encode_bool(self.emailVerificado, serializer);
     sse_encode_String(self.criadoEm, serializer);
+  }
+
+  @protected
+  void sse_encode_densidade(Densidade self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
   }
 
   @protected
@@ -2824,6 +2887,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_preferencias(Preferencias self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_bool(self.reduzirMovimento, serializer);
+    sse_encode_tamanho_da_fonte(self.tamanhoDaFonte, serializer);
+    sse_encode_densidade(self.densidade, serializer);
   }
 
   @protected
@@ -2854,6 +2919,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.id, serializer);
     sse_encode_String(self.com, serializer);
+  }
+
+  @protected
+  void sse_encode_tamanho_da_fonte(
+    TamanhoDaFonte self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
   }
 
   @protected

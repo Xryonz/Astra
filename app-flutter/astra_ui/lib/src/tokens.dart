@@ -63,6 +63,10 @@ abstract final class Espacos {
   static const cartaoY = 10.0;
   static const cartaoYCompacto = 5.0;
   static const rodapeDoDialogo = 8.0;
+  static const entreMensagensCompactas = 4.0;
+  static const entreMensagensConfortaveis = 8.0;
+  static const entreMensagensEspacosas = 16.0;
+  static const encaixeDoSegmento = 3.0;
   static const rotuloAoCampo = 6.0;
   static const respiroDoMenu = 4.0;
   static const dicaX = 9.0;
@@ -98,6 +102,10 @@ abstract final class Medidas {
   static const alturaDoTrilho = 22.0;
   static const bolinhaDoTrilho = 16.0;
   static const margemDaBolinha = 3.0;
+  static const escalaDaFontePequena = 0.9;
+  static const escalaDaFontePadrao = 1.0;
+  static const escalaDaFonteGrande = 1.12;
+  static const escalaDaFonteMaior = 1.25;
 }
 
 abstract final class Duracoes {

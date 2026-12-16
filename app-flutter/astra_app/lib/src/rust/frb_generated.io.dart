@@ -75,6 +75,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MotivoDaFalha dco_decode_box_autoadd_motivo_da_falha(dynamic raw);
 
   @protected
+  Preferencias dco_decode_box_autoadd_preferencias(dynamic raw);
+
+  @protected
   Referencia dco_decode_box_autoadd_referencia(dynamic raw);
 
   @protected
@@ -91,6 +94,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DadosDaConta dco_decode_dados_da_conta(dynamic raw);
+
+  @protected
+  Densidade dco_decode_densidade(dynamic raw);
 
   @protected
   ErroDeAcesso dco_decode_erro_de_acesso(dynamic raw);
@@ -192,6 +198,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Sussurro dco_decode_sussurro(dynamic raw);
 
   @protected
+  TamanhoDaFonte dco_decode_tamanho_da_fonte(dynamic raw);
+
+  @protected
   TipoDeAviso dco_decode_tipo_de_aviso(dynamic raw);
 
   @protected
@@ -261,6 +270,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  Preferencias sse_decode_box_autoadd_preferencias(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   Referencia sse_decode_box_autoadd_referencia(SseDeserializer deserializer);
 
   @protected
@@ -277,6 +291,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DadosDaConta sse_decode_dados_da_conta(SseDeserializer deserializer);
+
+  @protected
+  Densidade sse_decode_densidade(SseDeserializer deserializer);
 
   @protected
   ErroDeAcesso sse_decode_erro_de_acesso(SseDeserializer deserializer);
@@ -390,6 +407,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Sussurro sse_decode_sussurro(SseDeserializer deserializer);
 
   @protected
+  TamanhoDaFonte sse_decode_tamanho_da_fonte(SseDeserializer deserializer);
+
+  @protected
   TipoDeAviso sse_decode_tipo_de_aviso(SseDeserializer deserializer);
 
   @protected
@@ -471,6 +491,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_preferencias(
+    Preferencias self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_referencia(
     Referencia self,
     SseSerializer serializer,
@@ -490,6 +516,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_dados_da_conta(DadosDaConta self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_densidade(Densidade self, SseSerializer serializer);
 
   @protected
   void sse_encode_erro_de_acesso(ErroDeAcesso self, SseSerializer serializer);
@@ -634,6 +663,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_sussurro(Sussurro self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tamanho_da_fonte(
+    TamanhoDaFonte self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_tipo_de_aviso(TipoDeAviso self, SseSerializer serializer);

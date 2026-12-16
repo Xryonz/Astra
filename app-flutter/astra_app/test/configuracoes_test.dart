@@ -1,11 +1,12 @@
 import 'dart:async';
 
 import 'package:astra_app/configuracoes/painel_de_configuracoes.dart';
+import 'package:astra_app/preferencias.dart';
 import 'package:astra_app/src/rust/api/conta.dart' show DadosDaConta;
-import 'package:astra_app/src/rust/api/preferencias.dart' show Preferencias;
+import 'package:astra_app/src/rust/api/preferencias.dart' show Densidade, Preferencias, TamanhoDaFonte;
 import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso;
 import 'package:astra_ui/astra_ui.dart'
-    show Botao, ItemDaBarra, ItemDeLista, LinhaDeChave, LinhaDeConfiguracao, PainelDeAbas;
+    show Botao, ItemDaBarra, ItemDeLista, LinhaDeChave, LinhaDeConfiguracao, LinhaDeOpcoes, PainelDeAbas;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,7 +32,7 @@ Widget painel({
   Future<DadosDaConta> Function()? obterConta,
   String versao = '0.1.0',
   ValueNotifier<Preferencias>? preferencias,
-  ValueChanged<bool> aoMudarReduzirMovimento = semGravar,
+  ValueChanged<Preferencias> aoMudarPreferencias = semGravar,
   VoidCallback? aoFechar,
 }) => comTextos(
   Directionality(
@@ -46,7 +47,7 @@ Widget painel({
             obterConta: obterConta ?? () async => conferida,
             versao: () => versao,
             preferencias: preferencias ?? semPreferencias,
-            aoMudarReduzirMovimento: aoMudarReduzirMovimento,
+            aoMudarPreferencias: aoMudarPreferencias,
             aoFechar: aoFechar ?? () {},
           ),
         ),
@@ -192,7 +193,7 @@ void main() {
     });
 
     testWidgets('com a preferência ligada a chave aparece ligada', (tester) async {
-      await tester.pumpWidget(painel(preferencias: ValueNotifier(const Preferencias(reduzirMovimento: true))));
+      await tester.pumpWidget(painel(preferencias: ValueNotifier(preferenciasPadrao.com(reduzirMovimento: true))));
       await tester.pump();
 
       await tester.tap(aba.at(1));
@@ -202,9 +203,9 @@ void main() {
     });
 
     testWidgets('tocar na chave pede a mudança para o valor oposto, sem mexer na preferência sozinha', (tester) async {
-      final pedidos = <bool>[];
-      final preferencias = ValueNotifier(const Preferencias(reduzirMovimento: false));
-      await tester.pumpWidget(painel(preferencias: preferencias, aoMudarReduzirMovimento: pedidos.add));
+      final pedidos = <Preferencias>[];
+      final preferencias = ValueNotifier(preferenciasPadrao);
+      await tester.pumpWidget(painel(preferencias: preferencias, aoMudarPreferencias: pedidos.add));
       await tester.pump();
       await tester.tap(aba.at(1));
       await tester.pump();
@@ -212,25 +213,148 @@ void main() {
       await tester.tap(find.text(textosPt.configuracoesAcessibilidadeReduzirMovimento));
       await tester.pump();
 
-      expect(pedidos, [true]);
+      expect(pedidos, [preferenciasPadrao.com(reduzirMovimento: true)]);
       expect(preferencias.value.reduzirMovimento, isFalse);
       expect(tester.widget<LinhaDeChave>(find.byType(LinhaDeChave)).ligada, isFalse);
     });
 
     testWidgets('a chave aberta acompanha a preferência quando ela muda por fora', (tester) async {
-      final preferencias = ValueNotifier(const Preferencias(reduzirMovimento: false));
+      final preferencias = ValueNotifier(preferenciasPadrao);
       await tester.pumpWidget(painel(preferencias: preferencias));
       await tester.pump();
       await tester.tap(aba.at(1));
       await tester.pump();
 
-      preferencias.value = const Preferencias(reduzirMovimento: true);
+      preferencias.value = preferenciasPadrao.com(reduzirMovimento: true);
       await tester.pump();
       expect(tester.widget<LinhaDeChave>(find.byType(LinhaDeChave)).ligada, isTrue);
 
-      preferencias.value = const Preferencias(reduzirMovimento: false);
+      preferencias.value = preferenciasPadrao;
       await tester.pump();
       expect(tester.widget<LinhaDeChave>(find.byType(LinhaDeChave)).ligada, isFalse);
+    });
+
+    Future<void> abrirAcessibilidade(
+      WidgetTester tester, {
+      ValueNotifier<Preferencias>? preferencias,
+      ValueChanged<Preferencias>? aoMudar,
+    }) async {
+      await tester.pumpWidget(painel(preferencias: preferencias, aoMudarPreferencias: aoMudar ?? semGravar));
+      await tester.pump();
+      await tester.tap(aba.at(1));
+      await tester.pump();
+    }
+
+    LinhaDeOpcoes<TamanhoDaFonte> linhaDaFonte(WidgetTester tester) =>
+        tester.widget<LinhaDeOpcoes<TamanhoDaFonte>>(find.byType(LinhaDeOpcoes<TamanhoDaFonte>));
+
+    LinhaDeOpcoes<Densidade> linhaDaDensidade(WidgetTester tester) =>
+        tester.widget<LinhaDeOpcoes<Densidade>>(find.byType(LinhaDeOpcoes<Densidade>));
+
+    testWidgets('a aba Acessibilidade lista fonte, densidade e movimento, nessa ordem', (tester) async {
+      await abrirAcessibilidade(tester);
+
+      final fonte = tester.getTopLeft(find.byType(LinhaDeOpcoes<TamanhoDaFonte>)).dy;
+      final densidade = tester.getTopLeft(find.byType(LinhaDeOpcoes<Densidade>)).dy;
+      final movimento = tester.getTopLeft(find.byType(LinhaDeChave)).dy;
+      expect(fonte, lessThan(densidade));
+      expect(densidade, lessThan(movimento));
+    });
+
+    testWidgets('a fonte tem quatro opções e a densidade três, com os textos da casa', (tester) async {
+      await abrirAcessibilidade(tester);
+
+      expect(find.text(textosPt.configuracoesAcessibilidadeFonte), findsOneWidget);
+      expect(find.text(textosPt.configuracoesAcessibilidadeFonteDescricao), findsOneWidget);
+      expect([for (final opcao in linhaDaFonte(tester).opcoes) opcao.rotulo], ['Pequena', 'Padrão', 'Grande', 'Maior']);
+      expect(find.text(textosPt.configuracoesAcessibilidadeDensidade), findsOneWidget);
+      expect(find.text(textosPt.configuracoesAcessibilidadeDensidadeDescricao), findsOneWidget);
+      expect(
+        [for (final opcao in linhaDaDensidade(tester).opcoes) opcao.rotulo],
+        ['Compacta', 'Confortável', 'Espaçosa'],
+      );
+    });
+
+    testWidgets('por padrão estão escolhidos Padrão e Confortável', (tester) async {
+      await abrirAcessibilidade(tester);
+
+      expect(linhaDaFonte(tester).escolhida, TamanhoDaFonte.padrao);
+      expect(linhaDaDensidade(tester).escolhida, Densidade.confortavel);
+    });
+
+    testWidgets('as escolhas aparecem como estão nas preferências', (tester) async {
+      final preferencias = ValueNotifier(
+        preferenciasPadrao.com(tamanhoDaFonte: TamanhoDaFonte.maior, densidade: Densidade.espacosa),
+      );
+      await abrirAcessibilidade(tester, preferencias: preferencias);
+
+      expect(linhaDaFonte(tester).escolhida, TamanhoDaFonte.maior);
+      expect(linhaDaDensidade(tester).escolhida, Densidade.espacosa);
+    });
+
+    testWidgets('tocar numa fonte pede o conjunto com ela e conserva o resto', (tester) async {
+      final pedidos = <Preferencias>[];
+      final preferencias = ValueNotifier(
+        preferenciasPadrao.com(reduzirMovimento: true, densidade: Densidade.compacta),
+      );
+      await abrirAcessibilidade(tester, preferencias: preferencias, aoMudar: pedidos.add);
+
+      await tester.tap(find.text('Maior'));
+      await tester.pump();
+
+      expect(pedidos, [
+        const Preferencias(reduzirMovimento: true, tamanhoDaFonte: TamanhoDaFonte.maior, densidade: Densidade.compacta),
+      ]);
+      expect(linhaDaFonte(tester).escolhida, TamanhoDaFonte.padrao);
+    });
+
+    testWidgets('tocar numa densidade pede o conjunto com ela e conserva o resto', (tester) async {
+      final pedidos = <Preferencias>[];
+      final preferencias = ValueNotifier(
+        preferenciasPadrao.com(reduzirMovimento: true, tamanhoDaFonte: TamanhoDaFonte.pequena),
+      );
+      await abrirAcessibilidade(tester, preferencias: preferencias, aoMudar: pedidos.add);
+
+      await tester.tap(find.text('Espaçosa'));
+      await tester.pump();
+
+      expect(pedidos, [
+        const Preferencias(
+          reduzirMovimento: true,
+          tamanhoDaFonte: TamanhoDaFonte.pequena,
+          densidade: Densidade.espacosa,
+        ),
+      ]);
+    });
+
+    testWidgets('a chave de movimento conserva a fonte e a densidade escolhidas', (tester) async {
+      final pedidos = <Preferencias>[];
+      final preferencias = ValueNotifier(
+        preferenciasPadrao.com(tamanhoDaFonte: TamanhoDaFonte.grande, densidade: Densidade.espacosa),
+      );
+      await abrirAcessibilidade(tester, preferencias: preferencias, aoMudar: pedidos.add);
+
+      await tester.tap(find.text(textosPt.configuracoesAcessibilidadeReduzirMovimento));
+      await tester.pump();
+
+      expect(pedidos, [
+        const Preferencias(
+          reduzirMovimento: true,
+          tamanhoDaFonte: TamanhoDaFonte.grande,
+          densidade: Densidade.espacosa,
+        ),
+      ]);
+    });
+
+    testWidgets('as opções acompanham a preferência quando ela muda por fora', (tester) async {
+      final preferencias = ValueNotifier(preferenciasPadrao);
+      await abrirAcessibilidade(tester, preferencias: preferencias);
+
+      preferencias.value = preferenciasPadrao.com(tamanhoDaFonte: TamanhoDaFonte.grande, densidade: Densidade.compacta);
+      await tester.pump();
+
+      expect(linhaDaFonte(tester).escolhida, TamanhoDaFonte.grande);
+      expect(linhaDaDensidade(tester).escolhida, Densidade.compacta);
     });
 
     testWidgets('Esc fecha o painel', (tester) async {
@@ -289,12 +413,12 @@ void main() {
     });
 
     testWidgets('pela tela inicial a chave da Acessibilidade pede a gravação', (tester) async {
-      final pedidos = <bool>[];
+      final pedidos = <Preferencias>[];
       await tester.pumpWidget(
         tela(
           listar: () async => [orbita],
           obterConta: () async => conferida,
-          aoMudarReduzirMovimento: pedidos.add,
+          aoMudarPreferencias: pedidos.add,
         ),
       );
       await tester.pumpAndSettle();
@@ -306,7 +430,24 @@ void main() {
       await tester.tap(find.text(textosPt.configuracoesAcessibilidadeReduzirMovimento));
       await tester.pumpAndSettle();
 
-      expect(pedidos, [true]);
+      expect(pedidos, [preferenciasPadrao.com(reduzirMovimento: true)]);
+    });
+
+    testWidgets('pela tela inicial a escolha de uma fonte pede a gravação do conjunto', (tester) async {
+      final pedidos = <Preferencias>[];
+      await tester.pumpWidget(
+        tela(listar: () async => [orbita], obterConta: () async => conferida, aoMudarPreferencias: pedidos.add),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(itemDeConfiguracoes);
+      await tester.pumpAndSettle();
+
+      await tester.tap(aba.at(1));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Grande'));
+      await tester.pumpAndSettle();
+
+      expect(pedidos, [preferenciasPadrao.com(tamanhoDaFonte: TamanhoDaFonte.grande)]);
     });
 
     testWidgets('Esc fecha o painel e a barra de constelações continua lá', (tester) async {

@@ -14,14 +14,14 @@ class PainelDeConfiguracoes extends StatefulWidget {
     required this.obterConta,
     required this.versao,
     required this.preferencias,
-    required this.aoMudarReduzirMovimento,
+    required this.aoMudarPreferencias,
     required this.aoFechar,
   });
 
   final Future<DadosDaConta> Function() obterConta;
   final String Function() versao;
   final ValueListenable<Preferencias> preferencias;
-  final ValueChanged<bool> aoMudarReduzirMovimento;
+  final ValueChanged<Preferencias> aoMudarPreferencias;
   final VoidCallback aoFechar;
 
   @override
@@ -52,10 +52,8 @@ class _PainelDeConfiguracoesState extends State<PainelDeConfiguracoes> {
         0 => AbaDaConta(conta: _conta, tentarDeNovo: _recarregarConta),
         1 => ValueListenableBuilder<Preferencias>(
           valueListenable: widget.preferencias,
-          builder: (context, preferencias, _) => AbaDeAcessibilidade(
-            reduzirMovimento: preferencias.reduzirMovimento,
-            aoMudarReduzirMovimento: widget.aoMudarReduzirMovimento,
-          ),
+          builder: (context, preferencias, _) =>
+              AbaDeAcessibilidade(preferencias: preferencias, aoMudar: widget.aoMudarPreferencias),
         ),
         _ => AbaSobre(versao: widget.versao()),
       },

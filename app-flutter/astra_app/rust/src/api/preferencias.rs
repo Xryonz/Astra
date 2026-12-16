@@ -13,15 +13,46 @@ const EXTENSAO_DO_TEMPORARIO: &str = "json.tmp";
 
 static GRAVACAO: Mutex<()> = Mutex::new(());
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TamanhoDaFonte {
+    Pequena,
+    Padrao,
+    Grande,
+    Maior,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Densidade {
+    Compacta,
+    Confortavel,
+    Espacosa,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Preferencias {
     #[serde(default)]
     pub reduzir_movimento: bool,
+    #[serde(default = "tamanho_da_fonte_padrao")]
+    pub tamanho_da_fonte: TamanhoDaFonte,
+    #[serde(default = "densidade_padrao")]
+    pub densidade: Densidade,
+}
+
+fn tamanho_da_fonte_padrao() -> TamanhoDaFonte {
+    TamanhoDaFonte::Padrao
+}
+
+fn densidade_padrao() -> Densidade {
+    Densidade::Confortavel
 }
 
 fn padrao() -> Preferencias {
     Preferencias {
         reduzir_movimento: false,
+        tamanho_da_fonte: tamanho_da_fonte_padrao(),
+        densidade: densidade_padrao(),
     }
 }
 
@@ -36,6 +67,7 @@ fn ler(arquivo: &Path) -> Preferencias {
 }
 
 fn gravar(arquivo: &Path, preferencias: &Preferencias) -> io::Result<()> {
+    let _trava = GRAVACAO.lock().unwrap_or_else(PoisonError::into_inner);
     if let Some(pasta) = arquivo.parent() {
         fs::create_dir_all(pasta)?;
     }
@@ -44,26 +76,13 @@ fn gravar(arquivo: &Path, preferencias: &Preferencias) -> io::Result<()> {
     fs::rename(&temporario, arquivo)
 }
 
-fn alterar(arquivo: &Path, mudanca: impl FnOnce(&mut Preferencias)) -> io::Result<()> {
-    let _trava = GRAVACAO.lock().unwrap_or_else(PoisonError::into_inner);
-    let mut preferencias = ler(arquivo);
-    mudanca(&mut preferencias);
-    gravar(arquivo, &preferencias)
-}
-
 #[flutter_rust_bridge::frb(sync)]
 pub fn carregar_preferencias() -> Preferencias {
     ler(&aparelho::pasta_do_aplicativo().join(ARQUIVO))
 }
 
-pub fn definir_reduzir_movimento(valor: bool) -> Result<(), String> {
-    alterar(
-        &aparelho::pasta_do_aplicativo().join(ARQUIVO),
-        |preferencias| {
-            preferencias.reduzir_movimento = valor;
-        },
-    )
-    .map_err(|erro| erro.to_string())
+pub fn definir_preferencias(novas: Preferencias) -> Result<(), String> {
+    gravar(&aparelho::pasta_do_aplicativo().join(ARQUIVO), &novas).map_err(|erro| erro.to_string())
 }
 
 #[cfg(test)]
@@ -90,20 +109,80 @@ mod testes {
         fs::write(arquivo, conteudo).unwrap();
     }
 
+    fn com_movimento_reduzido(valor: bool) -> Preferencias {
+        Preferencias {
+            reduzir_movimento: valor,
+            ..padrao()
+        }
+    }
+
     #[test]
     fn sem_arquivo_valem_os_padroes() {
         let arquivo = arquivo_do_teste("sem-arquivo");
         assert_eq!(ler(&arquivo), padrao());
-        assert!(!padrao().reduzir_movimento);
+    }
+
+    #[test]
+    fn os_padroes_sao_o_tamanho_padrao_a_densidade_confortavel_e_o_movimento_normal() {
+        let esperado = Preferencias {
+            reduzir_movimento: false,
+            tamanho_da_fonte: TamanhoDaFonte::Padrao,
+            densidade: Densidade::Confortavel,
+        };
+        assert_eq!(padrao(), esperado);
     }
 
     #[test]
     fn o_que_foi_gravado_volta_na_leitura() {
         let arquivo = arquivo_do_teste("volta");
-        alterar(&arquivo, |p| p.reduzir_movimento = true).unwrap();
+        gravar(&arquivo, &com_movimento_reduzido(true)).unwrap();
         assert!(ler(&arquivo).reduzir_movimento);
-        alterar(&arquivo, |p| p.reduzir_movimento = false).unwrap();
+        gravar(&arquivo, &com_movimento_reduzido(false)).unwrap();
         assert!(!ler(&arquivo).reduzir_movimento);
+        limpar(&arquivo);
+    }
+
+    #[test]
+    fn todas_as_combinacoes_de_fonte_e_densidade_voltam_iguais() {
+        let arquivo = arquivo_do_teste("combinacoes");
+        let tamanhos = [
+            TamanhoDaFonte::Pequena,
+            TamanhoDaFonte::Padrao,
+            TamanhoDaFonte::Grande,
+            TamanhoDaFonte::Maior,
+        ];
+        let densidades = [
+            Densidade::Compacta,
+            Densidade::Confortavel,
+            Densidade::Espacosa,
+        ];
+        for tamanho_da_fonte in tamanhos {
+            for densidade in densidades {
+                let gravadas = Preferencias {
+                    reduzir_movimento: true,
+                    tamanho_da_fonte,
+                    densidade,
+                };
+                gravar(&arquivo, &gravadas).unwrap();
+                assert_eq!(ler(&arquivo), gravadas);
+            }
+        }
+        limpar(&arquivo);
+    }
+
+    #[test]
+    fn o_arquivo_guarda_os_nomes_em_snake_case() {
+        let arquivo = arquivo_do_teste("nomes");
+        let gravadas = Preferencias {
+            reduzir_movimento: true,
+            tamanho_da_fonte: TamanhoDaFonte::Maior,
+            densidade: Densidade::Espacosa,
+        };
+        gravar(&arquivo, &gravadas).unwrap();
+        let texto = fs::read_to_string(&arquivo).unwrap();
+        assert!(texto.contains(r#""reduzir_movimento": true"#));
+        assert!(texto.contains(r#""tamanho_da_fonte": "maior""#));
+        assert!(texto.contains(r#""densidade": "espacosa""#));
         limpar(&arquivo);
     }
 
@@ -112,7 +191,7 @@ mod testes {
         let arquivo = arquivo_do_teste("pasta-nova");
         limpar(&arquivo);
         assert!(!arquivo.parent().unwrap().exists());
-        alterar(&arquivo, |p| p.reduzir_movimento = true).unwrap();
+        gravar(&arquivo, &com_movimento_reduzido(true)).unwrap();
         assert!(arquivo.exists());
         limpar(&arquivo);
     }
@@ -120,13 +199,13 @@ mod testes {
     #[test]
     fn a_gravacao_nao_deixa_o_temporario_para_tras() {
         let arquivo = arquivo_do_teste("temporario");
-        alterar(&arquivo, |p| p.reduzir_movimento = true).unwrap();
+        gravar(&arquivo, &com_movimento_reduzido(true)).unwrap();
         assert!(!arquivo.with_extension(EXTENSAO_DO_TEMPORARIO).exists());
         limpar(&arquivo);
     }
 
     #[test]
-    fn campo_ausente_no_arquivo_cai_no_padrao() {
+    fn arquivo_vazio_de_campos_cai_nos_padroes_sem_virar_bak() {
         let arquivo = arquivo_do_teste("campo-ausente");
         escrever(&arquivo, b"{}");
         assert_eq!(ler(&arquivo), padrao());
@@ -135,10 +214,46 @@ mod testes {
     }
 
     #[test]
+    fn arquivo_da_fatia_anterior_mantem_o_movimento_e_ganha_os_padroes_novos() {
+        let arquivo = arquivo_do_teste("fatia-anterior");
+        escrever(&arquivo, br#"{"reduzir_movimento": true}"#);
+        let lidas = ler(&arquivo);
+        assert!(lidas.reduzir_movimento);
+        assert_eq!(lidas.tamanho_da_fonte, TamanhoDaFonte::Padrao);
+        assert_eq!(lidas.densidade, Densidade::Confortavel);
+        assert!(!arquivo.with_extension(EXTENSAO_DO_ARQUIVO_RUIM).exists());
+        limpar(&arquivo);
+    }
+
+    #[test]
+    fn campo_ausente_cai_no_padrao_so_dele() {
+        let arquivo = arquivo_do_teste("so-a-densidade");
+        escrever(&arquivo, br#"{"densidade": "compacta"}"#);
+        let lidas = ler(&arquivo);
+        assert_eq!(lidas.densidade, Densidade::Compacta);
+        assert_eq!(lidas.tamanho_da_fonte, TamanhoDaFonte::Padrao);
+        assert!(!lidas.reduzir_movimento);
+        limpar(&arquivo);
+    }
+
+    #[test]
     fn campo_desconhecido_e_ignorado_sem_perder_o_conhecido() {
         let arquivo = arquivo_do_teste("campo-desconhecido");
         escrever(&arquivo, br#"{"reduzir_movimento": true, "tema": "solar"}"#);
         assert!(ler(&arquivo).reduzir_movimento);
+        limpar(&arquivo);
+    }
+
+    #[test]
+    fn variante_desconhecida_vira_bak_e_parte_dos_padroes() {
+        let arquivo = arquivo_do_teste("variante-desconhecida");
+        escrever(
+            &arquivo,
+            br#"{"reduzir_movimento": true, "tamanho_da_fonte": "gigante"}"#,
+        );
+        assert_eq!(ler(&arquivo), padrao());
+        assert!(arquivo.with_extension(EXTENSAO_DO_ARQUIVO_RUIM).exists());
+        assert!(!arquivo.exists());
         limpar(&arquivo);
     }
 
@@ -175,18 +290,10 @@ mod testes {
     fn depois_do_bak_a_proxima_gravacao_recria_o_arquivo() {
         let arquivo = arquivo_do_teste("recria");
         escrever(&arquivo, b"lixo");
-        alterar(&arquivo, |p| p.reduzir_movimento = true).unwrap();
+        assert_eq!(ler(&arquivo), padrao());
+        gravar(&arquivo, &com_movimento_reduzido(true)).unwrap();
         assert!(ler(&arquivo).reduzir_movimento);
         assert!(arquivo.with_extension(EXTENSAO_DO_ARQUIVO_RUIM).exists());
-        limpar(&arquivo);
-    }
-
-    #[test]
-    fn a_alteracao_parte_do_que_ja_esta_no_arquivo() {
-        let arquivo = arquivo_do_teste("parte-do-arquivo");
-        escrever(&arquivo, br#"{"reduzir_movimento": true}"#);
-        alterar(&arquivo, |_| {}).unwrap();
-        assert!(ler(&arquivo).reduzir_movimento);
         limpar(&arquivo);
     }
 
@@ -197,14 +304,21 @@ mod testes {
             .map(|indice| {
                 let alvo = arquivo.clone();
                 std::thread::spawn(move || {
-                    alterar(&alvo, |p| p.reduzir_movimento = indice % 2 == 0).unwrap();
+                    let gravadas = Preferencias {
+                        reduzir_movimento: indice % 2 == 0,
+                        tamanho_da_fonte: TamanhoDaFonte::Grande,
+                        densidade: Densidade::Compacta,
+                    };
+                    gravar(&alvo, &gravadas).unwrap();
                 })
             })
             .collect();
         for fio in fios {
             fio.join().unwrap();
         }
-        assert!(serde_json::from_slice::<Preferencias>(&fs::read(&arquivo).unwrap()).is_ok());
+        let final_lido = ler(&arquivo);
+        assert_eq!(final_lido.tamanho_da_fonte, TamanhoDaFonte::Grande);
+        assert_eq!(final_lido.densidade, Densidade::Compacta);
         assert!(!arquivo.with_extension(EXTENSAO_DO_ARQUIVO_RUIM).exists());
         limpar(&arquivo);
     }
@@ -214,7 +328,7 @@ mod testes {
         let ocupado = arquivo_do_teste("impossivel");
         escrever(&ocupado, b"x");
         let dentro_de_arquivo = ocupado.join("filho").join(ARQUIVO);
-        assert!(alterar(&dentro_de_arquivo, |p| p.reduzir_movimento = true).is_err());
+        assert!(gravar(&dentro_de_arquivo, &padrao()).is_err());
         limpar(&ocupado);
     }
 }

@@ -9,6 +9,7 @@ export 'src/dialogo.dart';
 export 'src/etiqueta.dart';
 export 'src/item.dart';
 export 'src/linha_de_chave.dart';
+export 'src/linha_de_opcoes.dart';
 export 'src/linhas_de_configuracao.dart';
 export 'src/mensagem.dart';
 export 'src/menu.dart';

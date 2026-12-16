@@ -457,6 +457,39 @@ class TextosPt extends Textos {
   }
 
   @override
+  String get configuracoesAcessibilidadeFonte => 'Tamanho da fonte das mensagens';
+
+  @override
+  String get configuracoesAcessibilidadeFonteDescricao => 'Muda só o texto das mensagens na conversa';
+
+  @override
+  String get configuracoesFontePequena => 'Pequena';
+
+  @override
+  String get configuracoesFontePadrao => 'Padrão';
+
+  @override
+  String get configuracoesFonteGrande => 'Grande';
+
+  @override
+  String get configuracoesFonteMaior => 'Maior';
+
+  @override
+  String get configuracoesAcessibilidadeDensidade => 'Densidade das mensagens';
+
+  @override
+  String get configuracoesAcessibilidadeDensidadeDescricao => 'Espaço entre uma mensagem e a seguinte';
+
+  @override
+  String get configuracoesDensidadeCompacta => 'Compacta';
+
+  @override
+  String get configuracoesDensidadeConfortavel => 'Confortável';
+
+  @override
+  String get configuracoesDensidadeEspacosa => 'Espaçosa';
+
+  @override
   String get configuracoesAcessibilidadeReduzirMovimento => 'Reduzir movimento';
 
   @override

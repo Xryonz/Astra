@@ -5,6 +5,7 @@ import 'package:astra_app/api_de_anexos.dart' show ApiDeAnexos, ArquivoEscolhido
 import 'package:astra_app/aplicativo.dart';
 import 'package:astra_app/conversa.dart' show ColunaDaConversa;
 import 'package:astra_app/l10n/textos.dart' show lookupTextos;
+import 'package:astra_app/preferencias.dart' show preferenciasPadrao;
 import 'package:astra_app/src/rust/api/anexos.dart' show AnexoDoOriginal;
 import 'package:astra_app/src/rust/api/constelacoes.dart';
 import 'package:astra_app/src/rust/api/conta.dart';
@@ -1519,20 +1520,25 @@ void main() {
     await aguardar(tester, find.text('E-mail'));
   });
 
-  testWidgets('preferências: o núcleo grava a escolha em disco e a relê', (tester) async {
-    await definirReduzirMovimento(valor: false);
-    expect(carregarPreferencias().reduzirMovimento, isFalse);
+  testWidgets('preferências: o núcleo grava o conjunto em disco e o relê inteiro', (tester) async {
+    const alterada = Preferencias(
+      reduzirMovimento: true,
+      tamanhoDaFonte: TamanhoDaFonte.maior,
+      densidade: Densidade.espacosa,
+    );
+    await definirPreferencias(novas: preferenciasPadrao);
+    expect(carregarPreferencias(), preferenciasPadrao);
 
-    await definirReduzirMovimento(valor: true);
-    expect(carregarPreferencias().reduzirMovimento, isTrue);
+    await definirPreferencias(novas: alterada);
+    expect(carregarPreferencias(), alterada);
 
-    await definirReduzirMovimento(valor: false);
-    expect(carregarPreferencias().reduzirMovimento, isFalse);
+    await definirPreferencias(novas: preferenciasPadrao);
+    expect(carregarPreferencias(), preferenciasPadrao);
   });
 
   testWidgets('configurações: a chave de Reduzir movimento grava no disco e vale na próxima abertura', (tester) async {
     final textos = lookupTextos(const Locale('pt'));
-    await definirReduzirMovimento(valor: false);
+    await definirPreferencias(novas: preferenciasPadrao);
     await tester.pumpWidget(const Aplicativo());
     await aguardar(tester, find.text('E-mail'));
     await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
@@ -1560,7 +1566,67 @@ void main() {
     await aguardar(tester, find.text('# geral'));
     expect(MediaQuery.disableAnimationsOf(tester.element(find.text('# geral'))), isTrue);
 
-    await definirReduzirMovimento(valor: false);
+    await definirPreferencias(novas: preferenciasPadrao);
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('configurações: a fonte e a densidade mudam a conversa real, vão ao disco e valem na próxima abertura', (
+    tester,
+  ) async {
+    final textos = lookupTextos(const Locale('pt'));
+    await definirPreferencias(novas: preferenciasPadrao);
+    await tester.pumpWidget(const Aplicativo());
+    await aguardar(tester, find.text('E-mail'));
+    await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
+    await aguardar(tester, find.text('# geral'));
+    final geral = await canalGeral(tester);
+    expect(await tester.runAsync(() => erroAoEnviar(geral.id, 'fonte um')), isNull);
+    expect(await tester.runAsync(() => erroAoEnviar(geral.id, 'fonte dois')), isNull);
+    await tester.tap(find.text('# geral'));
+    await aguardar(tester, find.text('fonte dois'));
+
+    double alturaDoTexto() => tester.getSize(find.text('fonte dois')).height;
+    double espacoEntreCartoes() =>
+        tester.getTopLeft(cartaoDaMensagem('fonte dois')).dy - tester.getBottomLeft(cartaoDaMensagem('fonte um')).dy;
+    Future<void> aguardarNoDisco(bool Function(Preferencias) pronta) async {
+      final fim = DateTime.now().add(_limite);
+      while (!pronta(carregarPreferencias()) && DateTime.now().isBefore(fim)) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(pronta(carregarPreferencias()), isTrue);
+    }
+
+    final alturaPadrao = alturaDoTexto();
+    expect(espacoEntreCartoes(), 8);
+
+    await tester.tap(
+      find.byWidgetPredicate((item) => item is ItemDaBarra && item.rotulo == textos.configuracoesTitulo),
+    );
+    await aguardar(tester, find.text('@pessoa'));
+    await tester.tap(find.widgetWithText(ItemDeLista, textos.configuracoesAbaAcessibilidade));
+    await aguardar(tester, find.text(textos.configuracoesAcessibilidadeFonte));
+
+    await tester.tap(find.text(textos.configuracoesFonteMaior));
+    await aguardarNoDisco((preferencias) => preferencias.tamanhoDaFonte == TamanhoDaFonte.maior);
+    await tester.pump();
+    expect(alturaDoTexto(), closeTo(alturaPadrao * 1.25, 1));
+
+    await tester.tap(find.text(textos.configuracoesDensidadeEspacosa));
+    await aguardarNoDisco((preferencias) => preferencias.densidade == Densidade.espacosa);
+    await tester.pump();
+    expect(espacoEntreCartoes(), 16);
+    expect(carregarPreferencias().reduzirMovimento, isFalse);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(const Aplicativo());
+    await aguardar(tester, find.text('# geral'));
+    await tester.tap(find.text('# geral'));
+    await aguardar(tester, find.text('fonte dois'));
+    expect(alturaDoTexto(), closeTo(alturaPadrao * 1.25, 1));
+    expect(espacoEntreCartoes(), 16);
+
+    await definirPreferencias(novas: preferenciasPadrao);
     await tester.tap(find.text('Sair'));
     await aguardar(tester, find.text('E-mail'));
   });

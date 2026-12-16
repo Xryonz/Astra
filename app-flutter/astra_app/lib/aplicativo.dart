@@ -4,6 +4,7 @@ import 'package:astra_app/ao_vivo.dart';
 import 'package:astra_app/api_de_anexos.dart';
 import 'package:astra_app/api_de_sussurros.dart';
 import 'package:astra_app/l10n/textos.dart';
+import 'package:astra_app/preferencias.dart';
 import 'package:astra_app/src/rust/api/constelacoes.dart' as nucleo;
 import 'package:astra_app/src/rust/api/constelacoes.dart' show Constelacao;
 import 'package:astra_app/src/rust/api/conta.dart' as nucleo;
@@ -64,7 +65,7 @@ class Aplicativo extends StatefulWidget {
     this.obterConta = nucleo.obterConta,
     this.versao = nucleo.versaoDoAplicativo,
     this.carregarPreferencias = nucleo.carregarPreferencias,
-    this.definirReduzirMovimento = nucleo.definirReduzirMovimento,
+    this.definirPreferencias = nucleo.definirPreferencias,
   });
 
   final Future<Usuario?> Function() restaurar;
@@ -87,7 +88,7 @@ class Aplicativo extends StatefulWidget {
   final Future<DadosDaConta> Function() obterConta;
   final String Function() versao;
   final Preferencias Function() carregarPreferencias;
-  final Future<void> Function({required bool valor}) definirReduzirMovimento;
+  final Future<void> Function({required Preferencias novas}) definirPreferencias;
 
   @override
   State<Aplicativo> createState() => _AplicativoState();
@@ -130,11 +131,11 @@ class _AplicativoState extends State<Aplicativo> {
     _sincronizar();
   }
 
-  void _mudarReduzirMovimento(bool valor) {
-    _preferencias.value = Preferencias(reduzirMovimento: valor);
+  void _mudarPreferencias(Preferencias novas) {
+    _preferencias.value = novas;
     _gravacoes = _gravacoes.then((_) async {
       try {
-        await widget.definirReduzirMovimento(valor: valor);
+        await widget.definirPreferencias(novas: novas);
       } on Object {
         if (mounted) _preferencias.value = widget.carregarPreferencias();
       }
@@ -158,11 +159,14 @@ class _AplicativoState extends State<Aplicativo> {
     textStyle: Tipos.corpo,
     builder: (context, _) => ValueListenableBuilder<Preferencias>(
       valueListenable: _preferencias,
-      builder: (context, preferencias, filho) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(
-          disableAnimations: MediaQuery.disableAnimationsOf(context) || preferencias.reduzirMovimento,
+      builder: (context, preferencias, filho) => PreferenciasDoAplicativo(
+        preferencias: preferencias,
+        child: MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            disableAnimations: MediaQuery.disableAnimationsOf(context) || preferencias.reduzirMovimento,
+          ),
+          child: filho!,
         ),
-        child: filho!,
       ),
       child: ColoredBox(
         color: Cores.vazio,
@@ -187,7 +191,7 @@ class _AplicativoState extends State<Aplicativo> {
               obterConta: widget.obterConta,
               versao: widget.versao,
               preferencias: _preferencias,
-              aoMudarReduzirMovimento: _mudarReduzirMovimento,
+              aoMudarPreferencias: _mudarPreferencias,
               anexos: widget.anexos,
             ),
           },

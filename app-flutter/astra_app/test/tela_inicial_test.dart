@@ -5,6 +5,7 @@ import 'package:astra_app/api_de_sussurros.dart' show ApiDeSussurros;
 import 'package:astra_app/conversa.dart' show ColunaDaConversa;
 import 'package:astra_app/falha.dart' show Falha;
 import 'package:astra_app/l10n/textos.dart' show Textos;
+import 'package:astra_app/preferencias.dart';
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, PresencaAoVivo, TipoDeAviso, TipoDePresenca;
 import 'package:astra_app/src/rust/api/constelacoes.dart' show Canal, Constelacao, GrupoDeCanais;
 import 'package:astra_app/src/rust/api/conta.dart' show DadosDaConta;
@@ -111,9 +112,9 @@ const semSussurros = ApiDeSussurros(
 
 Future<DadosDaConta> semConta() => throw StateError('leu a conta sem ninguém esperar');
 
-final semPreferencias = ValueNotifier(const Preferencias(reduzirMovimento: false));
+final semPreferencias = ValueNotifier(preferenciasPadrao);
 
-void semGravar(bool valor) => throw StateError('gravou a preferência sem ninguém esperar');
+void semGravar(Preferencias novas) => throw StateError('gravou a preferência sem ninguém esperar');
 
 const semAoVivo = AoVivo(
   iniciar: _semEventos,
@@ -224,7 +225,7 @@ Widget tela({
   ApiDeSussurros sussurros = semSussurros,
   Future<DadosDaConta> Function() obterConta = semConta,
   ValueNotifier<Preferencias>? preferencias,
-  ValueChanged<bool> aoMudarReduzirMovimento = semGravar,
+  ValueChanged<Preferencias> aoMudarPreferencias = semGravar,
   Size tamanho = const Size(800, 600),
 }) => comTextos(
   Directionality(
@@ -251,7 +252,7 @@ Widget tela({
           obterConta: obterConta,
           versao: () => '0.1.0',
           preferencias: preferencias ?? semPreferencias,
-          aoMudarReduzirMovimento: aoMudarReduzirMovimento,
+          aoMudarPreferencias: aoMudarPreferencias,
         ),
       ),
     ),
@@ -667,7 +668,7 @@ void main() {
           obterConta: semConta,
           versao: () => '0.1.0',
           preferencias: semPreferencias,
-          aoMudarReduzirMovimento: semGravar,
+          aoMudarPreferencias: semGravar,
         ),
       ),
     );

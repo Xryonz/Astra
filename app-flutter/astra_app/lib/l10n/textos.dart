@@ -754,6 +754,72 @@ abstract class Textos {
   /// **'{data}'**
   String configuracoesContaDesdeData(DateTime data);
 
+  /// No description provided for @configuracoesAcessibilidadeFonte.
+  ///
+  /// In pt, this message translates to:
+  /// **'Tamanho da fonte das mensagens'**
+  String get configuracoesAcessibilidadeFonte;
+
+  /// No description provided for @configuracoesAcessibilidadeFonteDescricao.
+  ///
+  /// In pt, this message translates to:
+  /// **'Muda só o texto das mensagens na conversa'**
+  String get configuracoesAcessibilidadeFonteDescricao;
+
+  /// No description provided for @configuracoesFontePequena.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pequena'**
+  String get configuracoesFontePequena;
+
+  /// No description provided for @configuracoesFontePadrao.
+  ///
+  /// In pt, this message translates to:
+  /// **'Padrão'**
+  String get configuracoesFontePadrao;
+
+  /// No description provided for @configuracoesFonteGrande.
+  ///
+  /// In pt, this message translates to:
+  /// **'Grande'**
+  String get configuracoesFonteGrande;
+
+  /// No description provided for @configuracoesFonteMaior.
+  ///
+  /// In pt, this message translates to:
+  /// **'Maior'**
+  String get configuracoesFonteMaior;
+
+  /// No description provided for @configuracoesAcessibilidadeDensidade.
+  ///
+  /// In pt, this message translates to:
+  /// **'Densidade das mensagens'**
+  String get configuracoesAcessibilidadeDensidade;
+
+  /// No description provided for @configuracoesAcessibilidadeDensidadeDescricao.
+  ///
+  /// In pt, this message translates to:
+  /// **'Espaço entre uma mensagem e a seguinte'**
+  String get configuracoesAcessibilidadeDensidadeDescricao;
+
+  /// No description provided for @configuracoesDensidadeCompacta.
+  ///
+  /// In pt, this message translates to:
+  /// **'Compacta'**
+  String get configuracoesDensidadeCompacta;
+
+  /// No description provided for @configuracoesDensidadeConfortavel.
+  ///
+  /// In pt, this message translates to:
+  /// **'Confortável'**
+  String get configuracoesDensidadeConfortavel;
+
+  /// No description provided for @configuracoesDensidadeEspacosa.
+  ///
+  /// In pt, this message translates to:
+  /// **'Espaçosa'**
+  String get configuracoesDensidadeEspacosa;
+
   /// No description provided for @configuracoesAcessibilidadeReduzirMovimento.
   ///
   /// In pt, this message translates to:

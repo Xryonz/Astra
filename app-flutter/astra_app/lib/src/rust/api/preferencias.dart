@@ -7,26 +7,47 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `alterar`, `gravar`, `ler`, `padrao`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `eq`, `fmt`
+// These functions are ignored because they are not marked as `pub`: `densidade_padrao`, `gravar`, `ler`, `padrao`, `tamanho_da_fonte_padrao`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`
 
 Preferencias carregarPreferencias() => RustLib.instance.api.crateApiPreferenciasCarregarPreferencias();
 
-Future<void> definirReduzirMovimento({required bool valor}) =>
-    RustLib.instance.api.crateApiPreferenciasDefinirReduzirMovimento(valor: valor);
+Future<void> definirPreferencias({required Preferencias novas}) =>
+    RustLib.instance.api.crateApiPreferenciasDefinirPreferencias(novas: novas);
+
+enum Densidade {
+  compacta,
+  confortavel,
+  espacosa,
+}
 
 class Preferencias {
   final bool reduzirMovimento;
+  final TamanhoDaFonte tamanhoDaFonte;
+  final Densidade densidade;
 
   const Preferencias({
     required this.reduzirMovimento,
+    required this.tamanhoDaFonte,
+    required this.densidade,
   });
 
   @override
-  int get hashCode => reduzirMovimento.hashCode;
+  int get hashCode => reduzirMovimento.hashCode ^ tamanhoDaFonte.hashCode ^ densidade.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is Preferencias && runtimeType == other.runtimeType && reduzirMovimento == other.reduzirMovimento;
+      other is Preferencias &&
+          runtimeType == other.runtimeType &&
+          reduzirMovimento == other.reduzirMovimento &&
+          tamanhoDaFonte == other.tamanhoDaFonte &&
+          densidade == other.densidade;
+}
+
+enum TamanhoDaFonte {
+  pequena,
+  padrao,
+  grande,
+  maior,
 }

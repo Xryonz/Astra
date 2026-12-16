@@ -284,6 +284,17 @@
       "data": {"type": "DateTime", "format": "MMMM 'de' y", "isCustomDateFormat": "true"}
     }
   },
+  "configuracoesAcessibilidadeFonte": "Tamanho da fonte das mensagens",
+  "configuracoesAcessibilidadeFonteDescricao": "Muda só o texto das mensagens na conversa",
+  "configuracoesFontePequena": "Pequena",
+  "configuracoesFontePadrao": "Padrão",
+  "configuracoesFonteGrande": "Grande",
+  "configuracoesFonteMaior": "Maior",
+  "configuracoesAcessibilidadeDensidade": "Densidade das mensagens",
+  "configuracoesAcessibilidadeDensidadeDescricao": "Espaço entre uma mensagem e a seguinte",
+  "configuracoesDensidadeCompacta": "Compacta",
+  "configuracoesDensidadeConfortavel": "Confortável",
+  "configuracoesDensidadeEspacosa": "Espaçosa",
   "configuracoesAcessibilidadeReduzirMovimento": "Reduzir movimento",
   "configuracoesAcessibilidadeReduzirMovimentoDescricao": "Desliga cascatas, pulsos e transições",
   "configuracoesSobreVersao": "Versão"

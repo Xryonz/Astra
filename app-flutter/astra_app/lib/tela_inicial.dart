@@ -49,7 +49,7 @@ class TelaInicial extends StatefulWidget {
     required this.obterConta,
     required this.versao,
     required this.preferencias,
-    required this.aoMudarReduzirMovimento,
+    required this.aoMudarPreferencias,
     this.anexos,
   });
 
@@ -69,7 +69,7 @@ class TelaInicial extends StatefulWidget {
   final Future<DadosDaConta> Function() obterConta;
   final String Function() versao;
   final ValueListenable<Preferencias> preferencias;
-  final ValueChanged<bool> aoMudarReduzirMovimento;
+  final ValueChanged<Preferencias> aoMudarPreferencias;
   final ApiDeAnexos? anexos;
 
   @override
@@ -303,7 +303,7 @@ class _TelaInicialState extends State<TelaInicial> {
             obterConta: widget.obterConta,
             versao: widget.versao,
             preferencias: widget.preferencias,
-            aoMudarReduzirMovimento: widget.aoMudarReduzirMovimento,
+            aoMudarPreferencias: widget.aoMudarPreferencias,
             aoFechar: () => setState(() => _configuracoes = false),
           ),
       ],

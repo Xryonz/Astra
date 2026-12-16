@@ -527,6 +527,7 @@ mod testes {
         }
     }
 
+    #[cfg(unix)]
     #[tokio::test]
     async fn aspas_e_quebras_de_linha_no_nome_viram_sublinhado_no_multipart() {
         let (_serie, servidor) = preparar(api_de_envio).await;

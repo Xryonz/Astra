@@ -6,7 +6,9 @@
 import 'api/anexos.dart';
 import 'api/ao_vivo.dart';
 import 'api/constelacoes.dart';
+import 'api/conta.dart';
 import 'api/envio_de_anexos.dart';
+import 'api/inicio.dart';
 import 'api/membros.dart';
 import 'api/mensagens.dart';
 import 'api/perfil.dart';
@@ -85,6 +87,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Constelacao dco_decode_constelacao(dynamic raw);
+
+  @protected
+  DadosDaConta dco_decode_dados_da_conta(dynamic raw);
 
   @protected
   ErroDeAcesso dco_decode_erro_de_acesso(dynamic raw);
@@ -265,6 +270,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Constelacao sse_decode_constelacao(SseDeserializer deserializer);
+
+  @protected
+  DadosDaConta sse_decode_dados_da_conta(SseDeserializer deserializer);
 
   @protected
   ErroDeAcesso sse_decode_erro_de_acesso(SseDeserializer deserializer);
@@ -472,6 +480,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_constelacao(Constelacao self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_dados_da_conta(DadosDaConta self, SseSerializer serializer);
 
   @protected
   void sse_encode_erro_de_acesso(ErroDeAcesso self, SseSerializer serializer);

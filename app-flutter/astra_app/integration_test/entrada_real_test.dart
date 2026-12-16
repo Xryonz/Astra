@@ -7,6 +7,8 @@ import 'package:astra_app/conversa.dart' show ColunaDaConversa;
 import 'package:astra_app/l10n/textos.dart' show lookupTextos;
 import 'package:astra_app/src/rust/api/anexos.dart' show AnexoDoOriginal;
 import 'package:astra_app/src/rust/api/constelacoes.dart';
+import 'package:astra_app/src/rust/api/conta.dart';
+import 'package:astra_app/src/rust/api/inicio.dart' show versaoDoAplicativo;
 import 'package:astra_app/src/rust/api/membros.dart';
 import 'package:astra_app/src/rust/api/mensagens.dart';
 import 'package:astra_app/src/rust/api/sessao.dart';
@@ -14,7 +16,16 @@ import 'package:astra_app/src/rust/api/sussurros.dart';
 import 'package:astra_app/src/rust/frb_generated.dart';
 import 'package:astra_app/tela_de_entrada.dart';
 import 'package:astra_ui/astra_ui.dart'
-    show Botao, Cartao, CartaoDeMensagem, Cores, ItemDaBarra, ItemDeLista, Medidas, MiniCartaoDeReferencia;
+    show
+        Botao,
+        Cartao,
+        CartaoDeMensagem,
+        Cores,
+        ItemDaBarra,
+        ItemDeLista,
+        Medidas,
+        MiniCartaoDeReferencia,
+        PainelDeAbas;
 import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -1448,6 +1459,59 @@ void main() {
     final enviada = (await mensagensDoSussurro(tester, 'Outra Pessoa')).last;
     expect(enviada.conteudo, 'segue o bilhete');
     expect(enviada.anexos.single.nome, 'bilhete.txt');
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('o núcleo lê a conta real da pessoa e sem sessão recusa', (tester) async {
+    await tester.pumpWidget(const Aplicativo());
+    await aguardar(tester, find.text('E-mail'));
+    await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
+    await aguardar(tester, find.text('# geral'));
+
+    final conta = (await tester.runAsync(obterConta))!;
+
+    expect(conta.usuario, 'pessoa');
+    expect(conta.email, 'pessoa@exemplo.com');
+    expect(DateTime.tryParse(conta.criadoEm), isNotNull);
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+    ErroDeAcesso? recusa;
+    await tester.runAsync(() async {
+      try {
+        await obterConta();
+      } on ErroDeAcesso catch (erro) {
+        recusa = erro;
+      }
+    });
+    expect(recusa, ErroDeAcesso.credenciais);
+  });
+
+  testWidgets('configurações: o item da barra abre a conta real, Sobre mostra a versão e Esc fecha', (tester) async {
+    final textos = lookupTextos(const Locale('pt'));
+    await tester.pumpWidget(const Aplicativo());
+    await aguardar(tester, find.text('E-mail'));
+    await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
+    await aguardar(tester, find.text('# geral'));
+
+    await tester.tap(
+      find.byWidgetPredicate((item) => item is ItemDaBarra && item.rotulo == textos.configuracoesTitulo),
+    );
+    await aguardar(tester, find.text('@pessoa'));
+
+    expect(find.text('pessoa@exemplo.com'), findsOneWidget);
+    expect(find.text(textos.configuracoesContaDesde), findsOneWidget);
+    expect(find.byType(PainelDeAbas), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(ItemDeLista, textos.configuracoesAbaSobre));
+    await aguardar(tester, find.text(versaoDoAplicativo()));
+    expect(find.text('@pessoa'), findsNothing);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await aguardarAusente(tester, find.byType(PainelDeAbas));
+    expect(find.text('# geral'), findsOneWidget);
 
     await tester.tap(find.text('Sair'));
     await aguardar(tester, find.text('E-mail'));

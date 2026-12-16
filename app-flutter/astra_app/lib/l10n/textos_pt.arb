@@ -265,5 +265,23 @@
       "nome": {"type": "String"}
     }
   },
-  "conversaErroAnexosDemais": "Cada mensagem aceita até 10 arquivos. Remova alguns e tente de novo."
+  "conversaErroAnexosDemais": "Cada mensagem aceita até 10 arquivos. Remova alguns e tente de novo.",
+  "configuracoesTitulo": "Configurações",
+  "configuracoesFechar": "Fechar configurações",
+  "configuracoesAbaConta": "Conta",
+  "configuracoesAbaSobre": "Sobre",
+  "configuracoesContaCarregando": "Carregando conta…",
+  "configuracoesContaUsuario": "Nome de usuário",
+  "configuracoesContaEmail": "E-mail",
+  "configuracoesContaVerificacao": "Verificação",
+  "configuracoesContaConferido": "E-mail conferido",
+  "configuracoesContaNaoConferido": "E-mail não conferido",
+  "configuracoesContaDesde": "Membro desde",
+  "configuracoesContaDesdeData": "{data}",
+  "@configuracoesContaDesdeData": {
+    "placeholders": {
+      "data": {"type": "DateTime", "format": "MMMM 'de' y", "isCustomDateFormat": "true"}
+    }
+  },
+  "configuracoesSobreVersao": "Versão"
 }

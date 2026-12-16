@@ -675,6 +675,84 @@ abstract class Textos {
   /// In pt, this message translates to:
   /// **'Cada mensagem aceita até 10 arquivos. Remova alguns e tente de novo.'**
   String get conversaErroAnexosDemais;
+
+  /// No description provided for @configuracoesTitulo.
+  ///
+  /// In pt, this message translates to:
+  /// **'Configurações'**
+  String get configuracoesTitulo;
+
+  /// No description provided for @configuracoesFechar.
+  ///
+  /// In pt, this message translates to:
+  /// **'Fechar configurações'**
+  String get configuracoesFechar;
+
+  /// No description provided for @configuracoesAbaConta.
+  ///
+  /// In pt, this message translates to:
+  /// **'Conta'**
+  String get configuracoesAbaConta;
+
+  /// No description provided for @configuracoesAbaSobre.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sobre'**
+  String get configuracoesAbaSobre;
+
+  /// No description provided for @configuracoesContaCarregando.
+  ///
+  /// In pt, this message translates to:
+  /// **'Carregando conta…'**
+  String get configuracoesContaCarregando;
+
+  /// No description provided for @configuracoesContaUsuario.
+  ///
+  /// In pt, this message translates to:
+  /// **'Nome de usuário'**
+  String get configuracoesContaUsuario;
+
+  /// No description provided for @configuracoesContaEmail.
+  ///
+  /// In pt, this message translates to:
+  /// **'E-mail'**
+  String get configuracoesContaEmail;
+
+  /// No description provided for @configuracoesContaVerificacao.
+  ///
+  /// In pt, this message translates to:
+  /// **'Verificação'**
+  String get configuracoesContaVerificacao;
+
+  /// No description provided for @configuracoesContaConferido.
+  ///
+  /// In pt, this message translates to:
+  /// **'E-mail conferido'**
+  String get configuracoesContaConferido;
+
+  /// No description provided for @configuracoesContaNaoConferido.
+  ///
+  /// In pt, this message translates to:
+  /// **'E-mail não conferido'**
+  String get configuracoesContaNaoConferido;
+
+  /// No description provided for @configuracoesContaDesde.
+  ///
+  /// In pt, this message translates to:
+  /// **'Membro desde'**
+  String get configuracoesContaDesde;
+
+  /// No description provided for @configuracoesContaDesdeData.
+  ///
+  /// In pt, this message translates to:
+  /// **'{data}'**
+  String configuracoesContaDesdeData(DateTime data);
+
+  /// No description provided for @configuracoesSobreVersao.
+  ///
+  /// In pt, this message translates to:
+  /// **'Versão'**
+  String get configuracoesSobreVersao;
 }
 
 class _TextosDelegate extends LocalizationsDelegate<Textos> {

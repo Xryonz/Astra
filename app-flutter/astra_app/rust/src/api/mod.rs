@@ -1,6 +1,7 @@
 pub mod anexos;
 pub mod ao_vivo;
 pub mod constelacoes;
+pub mod conta;
 pub mod envio_de_anexos;
 pub mod inicio;
 pub mod membros;

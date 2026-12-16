@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1969711512;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 289575608;
 
 // Section: executor
 
@@ -895,6 +895,41 @@ fn wire__crate__api__mensagens__mensagem_default_impl(
         },
     )
 }
+fn wire__crate__api__conta__obter_conta_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "obter_conta",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::sessao::ErroDeAcesso>(
+                    (move || async move {
+                        let output_ok = crate::api::conta::obter_conta().await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__perfil__obter_perfil_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -1133,6 +1168,35 @@ fn wire__crate__api__sessao__usuario_atual_impl(
         },
     )
 }
+fn wire__crate__api__inicio__versao_do_aplicativo_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "versao_do_aplicativo",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::inicio::versao_do_aplicativo())?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 
 // Section: dart2rust
 
@@ -1274,6 +1338,22 @@ impl SseDecode for crate::api::constelacoes::Constelacao {
             membros: var_membros,
             online: var_online,
             grupos: var_grupos,
+        };
+    }
+}
+
+impl SseDecode for crate::api::conta::DadosDaConta {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_usuario = <String>::sse_decode(deserializer);
+        let mut var_email = <String>::sse_decode(deserializer);
+        let mut var_emailVerificado = <bool>::sse_decode(deserializer);
+        let mut var_criadoEm = <String>::sse_decode(deserializer);
+        return crate::api::conta::DadosDaConta {
+            usuario: var_usuario,
+            email: var_email,
+            email_verificado: var_emailVerificado,
+            criado_em: var_criadoEm,
         };
     }
 }
@@ -1842,13 +1922,14 @@ fn pde_ffi_dispatcher_primary_impl(
         ),
         21 => wire__crate__api__sussurros__listar_sussurros_impl(port, ptr, rust_vec_len, data_len),
         22 => wire__crate__api__mensagens__mensagem_default_impl(port, ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__perfil__obter_perfil_impl(port, ptr, rust_vec_len, data_len),
-        25 => {
+        23 => wire__crate__api__conta__obter_conta_impl(port, ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__perfil__obter_perfil_impl(port, ptr, rust_vec_len, data_len),
+        26 => {
             wire__crate__api__mensagens__referencia_default_impl(port, ptr, rust_vec_len, data_len)
         }
-        26 => wire__crate__api__sessao__restaurar_impl(port, ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__sessao__sair_impl(port, ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__sessao__sessao_encerrada_impl(port, ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__sessao__restaurar_impl(port, ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__sessao__sair_impl(port, ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__sessao__sessao_encerrada_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1864,8 +1945,9 @@ fn pde_ffi_dispatcher_sync_impl(
         2 => wire__crate__api__ao_vivo__acompanhar_canal_impl(ptr, rust_vec_len, data_len),
         3 => wire__crate__api__ao_vivo__acompanhar_sussurro_impl(ptr, rust_vec_len, data_len),
         6 => wire__crate__api__membros__aplicar_presenca_impl(ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__ao_vivo__parar_ao_vivo_impl(ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__sessao__usuario_atual_impl(ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__ao_vivo__parar_ao_vivo_impl(ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__sessao__usuario_atual_impl(ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__inicio__versao_do_aplicativo_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1960,6 +2042,29 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::constelacoes::Constelacao>
     for crate::api::constelacoes::Constelacao
 {
     fn into_into_dart(self) -> crate::api::constelacoes::Constelacao {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::conta::DadosDaConta {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.usuario.into_into_dart().into_dart(),
+            self.email.into_into_dart().into_dart(),
+            self.email_verificado.into_into_dart().into_dart(),
+            self.criado_em.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::conta::DadosDaConta
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::conta::DadosDaConta>
+    for crate::api::conta::DadosDaConta
+{
+    fn into_into_dart(self) -> crate::api::conta::DadosDaConta {
         self
     }
 }
@@ -2467,6 +2572,16 @@ impl SseEncode for crate::api::constelacoes::Constelacao {
         <u32>::sse_encode(self.membros, serializer);
         <u32>::sse_encode(self.online, serializer);
         <Vec<crate::api::constelacoes::GrupoDeCanais>>::sse_encode(self.grupos, serializer);
+    }
+}
+
+impl SseEncode for crate::api::conta::DadosDaConta {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.usuario, serializer);
+        <String>::sse_encode(self.email, serializer);
+        <bool>::sse_encode(self.email_verificado, serializer);
+        <String>::sse_encode(self.criado_em, serializer);
     }
 }
 

@@ -411,4 +411,48 @@ class TextosPt extends Textos {
 
   @override
   String get conversaErroAnexosDemais => 'Cada mensagem aceita até 10 arquivos. Remova alguns e tente de novo.';
+
+  @override
+  String get configuracoesTitulo => 'Configurações';
+
+  @override
+  String get configuracoesFechar => 'Fechar configurações';
+
+  @override
+  String get configuracoesAbaConta => 'Conta';
+
+  @override
+  String get configuracoesAbaSobre => 'Sobre';
+
+  @override
+  String get configuracoesContaCarregando => 'Carregando conta…';
+
+  @override
+  String get configuracoesContaUsuario => 'Nome de usuário';
+
+  @override
+  String get configuracoesContaEmail => 'E-mail';
+
+  @override
+  String get configuracoesContaVerificacao => 'Verificação';
+
+  @override
+  String get configuracoesContaConferido => 'E-mail conferido';
+
+  @override
+  String get configuracoesContaNaoConferido => 'E-mail não conferido';
+
+  @override
+  String get configuracoesContaDesde => 'Membro desde';
+
+  @override
+  String configuracoesContaDesdeData(DateTime data) {
+    final intl.DateFormat dataDateFormat = intl.DateFormat('MMMM \'de\' y', localeName);
+    final String dataString = dataDateFormat.format(data);
+
+    return '$dataString';
+  }
+
+  @override
+  String get configuracoesSobreVersao => 'Versão';
 }

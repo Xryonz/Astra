@@ -15,6 +15,7 @@ class BarraDeConstelacoes extends StatelessWidget {
     required this.aoEscolher,
     required this.nosSussurros,
     required this.aoAbrirSussurros,
+    required this.aoAbrirConfiguracoes,
   });
 
   final Usuario usuario;
@@ -25,6 +26,7 @@ class BarraDeConstelacoes extends StatelessWidget {
   final ValueChanged<String> aoEscolher;
   final bool nosSussurros;
   final VoidCallback aoAbrirSussurros;
+  final VoidCallback aoAbrirConfiguracoes;
 
   ItemDaBarra _item(Textos textos, Constelacao constelacao) {
     final contagem = textos.barraMembros(constelacao.membros, constelacao.online);
@@ -83,6 +85,12 @@ class BarraDeConstelacoes extends StatelessWidget {
         const SizedBox(height: Espacos.rodapeDoDialogo),
         BarraLateral(
           filhos: [
+            ItemDaBarra(
+              rotulo: textos.configuracoesTitulo,
+              aoToque: aoAbrirConfiguracoes,
+              balao: Text(textos.configuracoesTitulo, style: Tipos.corpo),
+              child: Text(inicialDoNome(textos.configuracoesTitulo), style: Tipos.corpo),
+            ),
             ItemDaBarra(
               rotulo: textos.barraConectadoComo(usuario.nomeDeExibicao),
               balao: Column(

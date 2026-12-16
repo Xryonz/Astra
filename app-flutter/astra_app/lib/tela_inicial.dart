@@ -4,11 +4,13 @@ import 'dart:math';
 import 'package:astra_app/ao_vivo.dart';
 import 'package:astra_app/api_de_anexos.dart';
 import 'package:astra_app/api_de_sussurros.dart';
+import 'package:astra_app/configuracoes/painel_de_configuracoes.dart';
 import 'package:astra_app/conversa.dart';
 import 'package:astra_app/falha.dart';
 import 'package:astra_app/l10n/textos.dart';
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, PresencaAoVivo;
 import 'package:astra_app/src/rust/api/constelacoes.dart' show Canal, Constelacao;
+import 'package:astra_app/src/rust/api/conta.dart' show DadosDaConta;
 import 'package:astra_app/src/rust/api/membros.dart' show GrupoDeMembros;
 import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, PaginaDeMensagens;
 import 'package:astra_app/src/rust/api/perfil.dart' show PerfilDaPessoa;
@@ -42,6 +44,8 @@ class TelaInicial extends StatefulWidget {
     required this.apagarMensagem,
     required this.aoVivo,
     required this.sussurros,
+    required this.obterConta,
+    required this.versao,
     this.anexos,
   });
 
@@ -58,6 +62,8 @@ class TelaInicial extends StatefulWidget {
   final Future<void> Function({required String canal, required String mensagem}) apagarMensagem;
   final AoVivo aoVivo;
   final ApiDeSussurros sussurros;
+  final Future<DadosDaConta> Function() obterConta;
+  final String Function() versao;
   final ApiDeAnexos? anexos;
 
   @override
@@ -69,6 +75,7 @@ class _TelaInicialState extends State<TelaInicial> {
   String? _escolhida;
   bool _membrosNoLugarDosCanais = false;
   bool _nosSussurros = false;
+  bool _configuracoes = false;
   Sussurro? _sussurroInicial;
   Canal? _canal;
   Future<PaginaDeMensagens>? _mensagens;
@@ -228,58 +235,70 @@ class _TelaInicialState extends State<TelaInicial> {
 
   @override
   Widget build(BuildContext context) => Overlay.wrap(
-    child: Padding(
-      padding: const EdgeInsets.all(Espacos.margemDaJanela),
-      child: FutureBuilder<List<Constelacao>>(
-        future: _constelacoes,
-        builder: (context, resultado) {
-          final textos = Textos.of(context);
-          final pronta = resultado.connectionState == ConnectionState.done && resultado.error == null;
-          final lista = pronta ? resultado.requireData : const <Constelacao>[];
-          final escolhida = lista.where((item) => item.id == _escolhida).firstOrNull ?? lista.firstOrNull;
-          final larga = MediaQuery.sizeOf(context).width >= _larguraDaJanelaComMembros;
-          final membrosAbertos = escolhida != null && !larga && _membrosNoLugarDosCanais;
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              BarraDeConstelacoes(
-                usuario: widget.usuario,
-                sair: widget.sair,
-                lista: lista,
-                escolhida: escolhida,
-                dica: escolhida == null || larga
-                    ? null
-                    : membrosAbertos
-                    ? textos.telaInicialDicaCanais
-                    : textos.telaInicialDicaMembros,
-                nosSussurros: _nosSussurros,
-                aoAbrirSussurros: _abrirSussurros,
-                aoEscolher: (id) {
-                  if (_nosSussurros || id != escolhida?.id) {
-                    _escolher(id);
-                  } else if (!larga) {
-                    setState(() => _membrosNoLugarDosCanais = !_membrosNoLugarDosCanais);
-                  }
-                },
-              ),
-              const SizedBox(width: Espacos.respiroDoDialogo),
-              Expanded(
-                child: _nosSussurros
-                    ? AreaDosSussurros(
-                        api: widget.sussurros,
-                        anexos: widget.anexos,
-                        aoVivo: widget.aoVivo,
-                        novas: _novas.stream,
-                        meuId: widget.usuario.id,
-                        rascunhos: _rascunhos,
-                        inicial: _sussurroInicial,
-                      )
-                    : _colunas(resultado, escolhida, larga: larga, membrosAbertos: membrosAbertos),
-              ),
-            ],
-          );
-        },
-      ),
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(Espacos.margemDaJanela),
+          child: FutureBuilder<List<Constelacao>>(
+            future: _constelacoes,
+            builder: (context, resultado) {
+              final textos = Textos.of(context);
+              final pronta = resultado.connectionState == ConnectionState.done && resultado.error == null;
+              final lista = pronta ? resultado.requireData : const <Constelacao>[];
+              final escolhida = lista.where((item) => item.id == _escolhida).firstOrNull ?? lista.firstOrNull;
+              final larga = MediaQuery.sizeOf(context).width >= _larguraDaJanelaComMembros;
+              final membrosAbertos = escolhida != null && !larga && _membrosNoLugarDosCanais;
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  BarraDeConstelacoes(
+                    usuario: widget.usuario,
+                    sair: widget.sair,
+                    lista: lista,
+                    escolhida: escolhida,
+                    dica: escolhida == null || larga
+                        ? null
+                        : membrosAbertos
+                        ? textos.telaInicialDicaCanais
+                        : textos.telaInicialDicaMembros,
+                    nosSussurros: _nosSussurros,
+                    aoAbrirSussurros: _abrirSussurros,
+                    aoAbrirConfiguracoes: () => setState(() => _configuracoes = true),
+                    aoEscolher: (id) {
+                      if (_nosSussurros || id != escolhida?.id) {
+                        _escolher(id);
+                      } else if (!larga) {
+                        setState(() => _membrosNoLugarDosCanais = !_membrosNoLugarDosCanais);
+                      }
+                    },
+                  ),
+                  const SizedBox(width: Espacos.respiroDoDialogo),
+                  Expanded(
+                    child: _nosSussurros
+                        ? AreaDosSussurros(
+                            api: widget.sussurros,
+                            anexos: widget.anexos,
+                            aoVivo: widget.aoVivo,
+                            novas: _novas.stream,
+                            meuId: widget.usuario.id,
+                            rascunhos: _rascunhos,
+                            inicial: _sussurroInicial,
+                          )
+                        : _colunas(resultado, escolhida, larga: larga, membrosAbertos: membrosAbertos),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+        if (_configuracoes)
+          PainelDeConfiguracoes(
+            obterConta: widget.obterConta,
+            versao: widget.versao,
+            aoFechar: () => setState(() => _configuracoes = false),
+          ),
+      ],
     ),
   );
 }

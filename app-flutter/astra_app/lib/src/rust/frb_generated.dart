@@ -6,7 +6,9 @@
 import 'api/anexos.dart';
 import 'api/ao_vivo.dart';
 import 'api/constelacoes.dart';
+import 'api/conta.dart';
 import 'api/envio_de_anexos.dart';
+import 'api/inicio.dart';
 import 'api/membros.dart';
 import 'api/mensagens.dart';
 import 'api/perfil.dart';
@@ -77,7 +79,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1969711512;
+  int get rustContentHash => 289575608;
 
   static const kDefaultExternalLibraryLoaderConfig = ExternalLibraryLoaderConfig(
     stem: 'astra_nucleo',
@@ -175,6 +177,8 @@ abstract class RustLibApi extends BaseApi {
 
   Future<Mensagem> crateApiMensagensMensagemDefault();
 
+  Future<DadosDaConta> crateApiContaObterConta();
+
   Future<PerfilDaPessoa> crateApiPerfilObterPerfil({required String pessoa});
 
   void crateApiAoVivoPararAoVivo();
@@ -188,6 +192,8 @@ abstract class RustLibApi extends BaseApi {
   Stream<void> crateApiSessaoSessaoEncerrada();
 
   Usuario? crateApiSessaoUsuarioAtual();
+
+  String crateApiInicioVersaoDoAplicativo();
 }
 
 class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
@@ -919,6 +925,35 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<DadosDaConta> crateApiContaObterConta() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 23,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_dados_da_conta,
+          decodeErrorData: sse_decode_erro_de_acesso,
+        ),
+        constMeta: kCrateApiContaObterContaConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiContaObterContaConstMeta => const TaskConstMeta(
+    debugName: "obter_conta",
+    argNames: [],
+  );
+
+  @override
   Future<PerfilDaPessoa> crateApiPerfilObterPerfil({required String pessoa}) {
     return handler.executeNormal(
       NormalTask(
@@ -928,7 +963,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 23,
+            funcId: 24,
             port: port_,
           );
         },
@@ -954,7 +989,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 24)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 25)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -981,7 +1016,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 25,
+            funcId: 26,
             port: port_,
           );
         },
@@ -1010,7 +1045,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 26,
+            funcId: 27,
             port: port_,
           );
         },
@@ -1039,7 +1074,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 27,
+            funcId: 28,
             port: port_,
           );
         },
@@ -1071,7 +1106,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 28,
+              funcId: 29,
               port: port_,
             );
           },
@@ -1099,7 +1134,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 29)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 30)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_box_autoadd_usuario,
@@ -1114,6 +1149,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiSessaoUsuarioAtualConstMeta => const TaskConstMeta(
     debugName: "usuario_atual",
+    argNames: [],
+  );
+
+  @override
+  String crateApiInicioVersaoDoAplicativo() {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 31)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiInicioVersaoDoAplicativoConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiInicioVersaoDoAplicativoConstMeta => const TaskConstMeta(
+    debugName: "versao_do_aplicativo",
     argNames: [],
   );
 
@@ -1248,6 +1307,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       membros: dco_decode_u_32(arr[2]),
       online: dco_decode_u_32(arr[3]),
       grupos: dco_decode_list_grupo_de_canais(arr[4]),
+    );
+  }
+
+  @protected
+  DadosDaConta dco_decode_dados_da_conta(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4) throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return DadosDaConta(
+      usuario: dco_decode_String(arr[0]),
+      email: dco_decode_String(arr[1]),
+      emailVerificado: dco_decode_bool(arr[2]),
+      criadoEm: dco_decode_String(arr[3]),
     );
   }
 
@@ -1716,6 +1788,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       membros: var_membros,
       online: var_online,
       grupos: var_grupos,
+    );
+  }
+
+  @protected
+  DadosDaConta sse_decode_dados_da_conta(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_usuario = sse_decode_String(deserializer);
+    var var_email = sse_decode_String(deserializer);
+    var var_emailVerificado = sse_decode_bool(deserializer);
+    var var_criadoEm = sse_decode_String(deserializer);
+    return DadosDaConta(
+      usuario: var_usuario,
+      email: var_email,
+      emailVerificado: var_emailVerificado,
+      criadoEm: var_criadoEm,
     );
   }
 
@@ -2333,6 +2420,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_32(self.membros, serializer);
     sse_encode_u_32(self.online, serializer);
     sse_encode_list_grupo_de_canais(self.grupos, serializer);
+  }
+
+  @protected
+  void sse_encode_dados_da_conta(DadosDaConta self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.usuario, serializer);
+    sse_encode_String(self.email, serializer);
+    sse_encode_bool(self.emailVerificado, serializer);
+    sse_encode_String(self.criadoEm, serializer);
   }
 
   @protected

@@ -90,6 +90,10 @@ abstract final class Medidas {
   static const imagemMaximaAltura = 240.0;
   static const figurinha = 150.0;
   static const nomeDeArquivoMaximo = 220.0;
+  static const larguraDasAbas = 220.0;
+  static const larguraDoConteudoDeConfiguracao = 640.0;
+  static const larguraMaximaDoPainelDeAbas = 1180.0;
+  static const alturaDaLinhaDeConfiguracao = 58.0;
 }
 
 abstract final class Duracoes {

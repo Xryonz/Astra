@@ -6,6 +6,9 @@ import 'package:astra_app/api_de_sussurros.dart';
 import 'package:astra_app/l10n/textos.dart';
 import 'package:astra_app/src/rust/api/constelacoes.dart' as nucleo;
 import 'package:astra_app/src/rust/api/constelacoes.dart' show Constelacao;
+import 'package:astra_app/src/rust/api/conta.dart' as nucleo;
+import 'package:astra_app/src/rust/api/conta.dart' show DadosDaConta;
+import 'package:astra_app/src/rust/api/inicio.dart' as nucleo;
 import 'package:astra_app/src/rust/api/membros.dart' as nucleo;
 import 'package:astra_app/src/rust/api/membros.dart' show GrupoDeMembros;
 import 'package:astra_app/src/rust/api/mensagens.dart' as nucleo;
@@ -56,6 +59,8 @@ class Aplicativo extends StatefulWidget {
     this.aoVivo = const AoVivo(),
     this.sussurros = const ApiDeSussurros(),
     this.anexos = const ApiDeAnexos(),
+    this.obterConta = nucleo.obterConta,
+    this.versao = nucleo.versaoDoAplicativo,
   });
 
   final Future<Usuario?> Function() restaurar;
@@ -75,6 +80,8 @@ class Aplicativo extends StatefulWidget {
   final AoVivo aoVivo;
   final ApiDeSussurros sussurros;
   final ApiDeAnexos anexos;
+  final Future<DadosDaConta> Function() obterConta;
+  final String Function() versao;
 
   @override
   State<Aplicativo> createState() => _AplicativoState();
@@ -148,6 +155,8 @@ class _AplicativoState extends State<Aplicativo> {
             apagarMensagem: widget.apagarMensagem,
             aoVivo: widget.aoVivo,
             sussurros: widget.sussurros,
+            obterConta: widget.obterConta,
+            versao: widget.versao,
             anexos: widget.anexos,
           ),
         },

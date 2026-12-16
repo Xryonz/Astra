@@ -11,7 +11,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `avisar`, `concluido`, `conferir`, `enviar_com_arquivos`, `executar`, `falhou`, `fluxo_do_arquivo`, `indice_de`, `mime_da_extensao`, `motivo_e_indice`, `parte_do_arquivo`, `progresso`, `subir`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Escolhido`, `FalhaDoEnvio`, `Leitura`, `Subidos`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`
 
 Stream<EventoDoEnvio> enviarMensagemComAnexos({
   required String canal,

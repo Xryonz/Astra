@@ -7,6 +7,7 @@ import 'package:astra_app/falha.dart' show Falha;
 import 'package:astra_app/l10n/textos.dart' show Textos;
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, PresencaAoVivo, TipoDeAviso, TipoDePresenca;
 import 'package:astra_app/src/rust/api/constelacoes.dart' show Canal, Constelacao, GrupoDeCanais;
+import 'package:astra_app/src/rust/api/conta.dart' show DadosDaConta;
 import 'package:astra_app/src/rust/api/membros.dart' show GrupoDeMembros, Membro;
 import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, PaginaDeMensagens;
 import 'package:astra_app/src/rust/api/perfil.dart' show EstadoDePresenca, PerfilDaPessoa;
@@ -106,6 +107,8 @@ const semSussurros = ApiDeSussurros(
   enviar: _semEnvioDeSussurro,
   apagar: _semExclusaoDeSussurro,
 );
+
+Future<DadosDaConta> semConta() => throw StateError('leu a conta sem ninguém esperar');
 
 const semAoVivo = AoVivo(
   iniciar: _semEventos,
@@ -214,6 +217,7 @@ Widget tela({
   VoidCallback? sair,
   AoVivo aoVivo = semAoVivo,
   ApiDeSussurros sussurros = semSussurros,
+  Future<DadosDaConta> Function() obterConta = semConta,
   Size tamanho = const Size(800, 600),
 }) => comTextos(
   Directionality(
@@ -237,6 +241,8 @@ Widget tela({
           apagarMensagem: exclusao,
           aoVivo: aoVivo,
           sussurros: sussurros,
+          obterConta: obterConta,
+          versao: () => '0.1.0',
         ),
       ),
     ),
@@ -245,7 +251,9 @@ Widget tela({
 
 Finder get tileDeSussurros => find.byWidgetPredicate((item) => item is ItemDaBarra && item.rotulo == 'Sussurros');
 
-Finder get tiles => find.byWidgetPredicate((item) => item is ItemDaBarra && item.rotulo != 'Sussurros');
+Finder get tiles => find.byWidgetPredicate(
+  (item) => item is ItemDaBarra && item.rotulo != 'Sussurros' && item.rotulo != 'Configurações',
+);
 
 Finder get barras => find.byType(BarraLateral);
 
@@ -647,6 +655,8 @@ void main() {
           apagarMensagem: semExclusao,
           aoVivo: semAoVivo,
           sussurros: semSussurros,
+          obterConta: semConta,
+          versao: () => '0.1.0',
         ),
       ),
     );

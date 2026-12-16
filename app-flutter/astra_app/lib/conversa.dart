@@ -296,7 +296,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
   Widget _conteudo(AsyncSnapshot<PaginaDeMensagens> resultado) {
     final textos = Textos.of(context);
     if (resultado.connectionState != ConnectionState.done) {
-      return Text(textos.conversaCarregando, style: Tipos.apoio);
+      return Text(textos.conversaCarregando, style: context.tema.apoio);
     }
     if (resultado.error case final erro?) {
       return FalhaNoCanto(erro: erro, tentarDeNovo: widget.tentarDeNovo);
@@ -338,7 +338,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
     final base = linhasPorDia(textos, visiveis.principal, hoje, cartao);
     final fim = linhasPorDia(textos, visiveis.aoFim, hoje, cartao, base.dia);
     if (base.linhas.isEmpty && fim.linhas.isEmpty) {
-      return Text(textos.conversaVazia, style: Tipos.apoio);
+      return Text(textos.conversaVazia, style: context.tema.apoio);
     }
     final Widget? topo = switch (_erroAntes) {
       final erro? => FalhaNoCanto(
@@ -348,7 +348,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
           unawaited(_carregarAnteriores(pagina));
         },
       ),
-      _ when _carregandoAntes => Text(textos.conversaCarregandoAnteriores, style: Tipos.apoio),
+      _ when _carregandoAntes => Text(textos.conversaCarregandoAnteriores, style: context.tema.apoio),
       _ => null,
     };
     final historia = [...base.linhas.reversed, ?topo];
@@ -367,7 +367,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(titulo, style: Tipos.rotulo, maxLines: 1, overflow: TextOverflow.ellipsis),
+        Text(titulo, style: context.tema.rotulo, maxLines: 1, overflow: TextOverflow.ellipsis),
         const SizedBox(height: Espacos.rodapeDoDialogo),
         Expanded(
           child: Cartao(

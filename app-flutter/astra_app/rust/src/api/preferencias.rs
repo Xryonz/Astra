@@ -34,6 +34,8 @@ pub enum Densidade {
 pub struct Preferencias {
     #[serde(default)]
     pub reduzir_movimento: bool,
+    #[serde(default)]
+    pub alto_contraste: bool,
     #[serde(default = "tamanho_da_fonte_padrao")]
     pub tamanho_da_fonte: TamanhoDaFonte,
     #[serde(default = "densidade_padrao")]
@@ -51,6 +53,7 @@ fn densidade_padrao() -> Densidade {
 fn padrao() -> Preferencias {
     Preferencias {
         reduzir_movimento: false,
+        alto_contraste: false,
         tamanho_da_fonte: tamanho_da_fonte_padrao(),
         densidade: densidade_padrao(),
     }
@@ -123,9 +126,10 @@ mod testes {
     }
 
     #[test]
-    fn os_padroes_sao_o_tamanho_padrao_a_densidade_confortavel_e_o_movimento_normal() {
+    fn os_padroes_sao_tamanho_padrao_densidade_confortavel_movimento_e_contraste_normais() {
         let esperado = Preferencias {
             reduzir_movimento: false,
+            alto_contraste: false,
             tamanho_da_fonte: TamanhoDaFonte::Padrao,
             densidade: Densidade::Confortavel,
         };
@@ -143,7 +147,7 @@ mod testes {
     }
 
     #[test]
-    fn todas_as_combinacoes_de_fonte_e_densidade_voltam_iguais() {
+    fn todas_as_combinacoes_de_contraste_fonte_e_densidade_voltam_iguais() {
         let arquivo = arquivo_do_teste("combinacoes");
         let tamanhos = [
             TamanhoDaFonte::Pequena,
@@ -156,15 +160,18 @@ mod testes {
             Densidade::Confortavel,
             Densidade::Espacosa,
         ];
-        for tamanho_da_fonte in tamanhos {
-            for densidade in densidades {
-                let gravadas = Preferencias {
-                    reduzir_movimento: true,
-                    tamanho_da_fonte,
-                    densidade,
-                };
-                gravar(&arquivo, &gravadas).unwrap();
-                assert_eq!(ler(&arquivo), gravadas);
+        for alto_contraste in [false, true] {
+            for tamanho_da_fonte in tamanhos {
+                for densidade in densidades {
+                    let gravadas = Preferencias {
+                        reduzir_movimento: true,
+                        alto_contraste,
+                        tamanho_da_fonte,
+                        densidade,
+                    };
+                    gravar(&arquivo, &gravadas).unwrap();
+                    assert_eq!(ler(&arquivo), gravadas);
+                }
             }
         }
         limpar(&arquivo);
@@ -175,12 +182,14 @@ mod testes {
         let arquivo = arquivo_do_teste("nomes");
         let gravadas = Preferencias {
             reduzir_movimento: true,
+            alto_contraste: true,
             tamanho_da_fonte: TamanhoDaFonte::Maior,
             densidade: Densidade::Espacosa,
         };
         gravar(&arquivo, &gravadas).unwrap();
         let texto = fs::read_to_string(&arquivo).unwrap();
         assert!(texto.contains(r#""reduzir_movimento": true"#));
+        assert!(texto.contains(r#""alto_contraste": true"#));
         assert!(texto.contains(r#""tamanho_da_fonte": "maior""#));
         assert!(texto.contains(r#""densidade": "espacosa""#));
         limpar(&arquivo);
@@ -221,6 +230,22 @@ mod testes {
         assert!(lidas.reduzir_movimento);
         assert_eq!(lidas.tamanho_da_fonte, TamanhoDaFonte::Padrao);
         assert_eq!(lidas.densidade, Densidade::Confortavel);
+        assert!(!arquivo.with_extension(EXTENSAO_DO_ARQUIVO_RUIM).exists());
+        limpar(&arquivo);
+    }
+
+    #[test]
+    fn arquivo_da_fatia_anterior_ganha_o_contraste_normal_sem_perder_o_resto() {
+        let arquivo = arquivo_do_teste("sem-contraste");
+        escrever(
+            &arquivo,
+            br#"{"reduzir_movimento": true, "tamanho_da_fonte": "grande", "densidade": "espacosa"}"#,
+        );
+        let lidas = ler(&arquivo);
+        assert!(!lidas.alto_contraste);
+        assert!(lidas.reduzir_movimento);
+        assert_eq!(lidas.tamanho_da_fonte, TamanhoDaFonte::Grande);
+        assert_eq!(lidas.densidade, Densidade::Espacosa);
         assert!(!arquivo.with_extension(EXTENSAO_DO_ARQUIVO_RUIM).exists());
         limpar(&arquivo);
     }
@@ -306,6 +331,7 @@ mod testes {
                 std::thread::spawn(move || {
                     let gravadas = Preferencias {
                         reduzir_movimento: indice % 2 == 0,
+                        alto_contraste: indice % 2 == 1,
                         tamanho_da_fonte: TamanhoDaFonte::Grande,
                         densidade: Densidade::Compacta,
                     };
@@ -317,6 +343,7 @@ mod testes {
             fio.join().unwrap();
         }
         let final_lido = ler(&arquivo);
+        assert_ne!(final_lido.reduzir_movimento, final_lido.alto_contraste);
         assert_eq!(final_lido.tamanho_da_fonte, TamanhoDaFonte::Grande);
         assert_eq!(final_lido.densidade, Densidade::Compacta);
         assert!(!arquivo.with_extension(EXTENSAO_DO_ARQUIVO_RUIM).exists());

@@ -28,7 +28,7 @@ class BarraDeConstelacoes extends StatelessWidget {
   final VoidCallback aoAbrirSussurros;
   final VoidCallback aoAbrirConfiguracoes;
 
-  ItemDaBarra _item(Textos textos, Constelacao constelacao) {
+  ItemDaBarra _item(BuildContext context, Textos textos, Constelacao constelacao) {
     final contagem = textos.barraMembros(constelacao.membros, constelacao.online);
     final marcada = !nosSussurros && constelacao.id == escolhida?.id;
     final aviso = marcada ? dica : null;
@@ -44,12 +44,12 @@ class BarraDeConstelacoes extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(constelacao.nome, style: Tipos.corpo, maxLines: 1, overflow: TextOverflow.ellipsis),
-          Text(contagem, style: Tipos.apoio),
-          if (aviso != null) Text(aviso, style: Tipos.apoio),
+          Text(constelacao.nome, style: context.tema.corpo, maxLines: 1, overflow: TextOverflow.ellipsis),
+          Text(contagem, style: context.tema.apoio),
+          if (aviso != null) Text(aviso, style: context.tema.apoio),
         ],
       ),
-      child: Text(inicialDoNome(constelacao.nome), style: Tipos.corpo),
+      child: Text(inicialDoNome(constelacao.nome), style: context.tema.corpo),
     );
   }
 
@@ -65,8 +65,8 @@ class BarraDeConstelacoes extends StatelessWidget {
               rotulo: textos.sussurrosTitulo,
               selecionado: nosSussurros,
               aoToque: aoAbrirSussurros,
-              balao: Text(textos.sussurrosTitulo, style: Tipos.corpo),
-              child: Text(inicialDoNome(textos.sussurrosTitulo), style: Tipos.corpo),
+              balao: Text(textos.sussurrosTitulo, style: context.tema.corpo),
+              child: Text(inicialDoNome(textos.sussurrosTitulo), style: context.tema.corpo),
             ),
           ],
         ),
@@ -78,7 +78,7 @@ class BarraDeConstelacoes extends StatelessWidget {
                 ? null
                 : BarraLateral(
                     selecionado: nosSussurros ? null : lista.indexWhere((item) => item.id == escolhida?.id),
-                    filhos: [for (final constelacao in lista) _item(textos, constelacao)],
+                    filhos: [for (final constelacao in lista) _item(context, textos, constelacao)],
                   ),
           ),
         ),
@@ -88,8 +88,8 @@ class BarraDeConstelacoes extends StatelessWidget {
             ItemDaBarra(
               rotulo: textos.configuracoesTitulo,
               aoToque: aoAbrirConfiguracoes,
-              balao: Text(textos.configuracoesTitulo, style: Tipos.corpo),
-              child: Text(inicialDoNome(textos.configuracoesTitulo), style: Tipos.corpo),
+              balao: Text(textos.configuracoesTitulo, style: context.tema.corpo),
+              child: Text(inicialDoNome(textos.configuracoesTitulo), style: context.tema.corpo),
             ),
             ItemDaBarra(
               rotulo: textos.barraConectadoComo(usuario.nomeDeExibicao),
@@ -97,16 +97,16 @@ class BarraDeConstelacoes extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(usuario.nomeDeExibicao, style: Tipos.corpo, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  Text(textos.barraConectado, style: Tipos.apoio),
+                  Text(usuario.nomeDeExibicao, style: context.tema.corpo, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(textos.barraConectado, style: context.tema.apoio),
                 ],
               ),
-              child: Text(inicialDoNome(usuario.nomeDeExibicao), style: Tipos.corpo),
+              child: Text(inicialDoNome(usuario.nomeDeExibicao), style: context.tema.corpo),
             ),
             ItemDaBarra(
               rotulo: textos.barraSair,
               aoToque: sair,
-              child: Text(textos.barraSair, style: Tipos.apoio.copyWith(color: Cores.danger)),
+              child: Text(textos.barraSair, style: context.tema.apoio.copyWith(color: Cores.danger)),
             ),
           ],
         ),

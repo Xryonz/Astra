@@ -21,7 +21,7 @@ class Falha extends StatelessWidget {
           liveRegion: true,
           child: Text(
             mensagemDoErro(textos, erro is ErroDeAcesso ? erro as ErroDeAcesso : ErroDeAcesso.servidor),
-            style: Tipos.rotulo.copyWith(color: Cores.danger),
+            style: context.tema.rotulo.copyWith(color: Cores.danger),
           ),
         ),
         const SizedBox(height: Espacos.rodapeDoDialogo),

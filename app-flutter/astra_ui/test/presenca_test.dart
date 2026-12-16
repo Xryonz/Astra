@@ -67,6 +67,22 @@ void main() {
     expect(pintura(tester), isNot(paints..path()));
   });
 
+  testWidgets('offline pinta o anel com o texto do tema e pede repintura quando o tema muda', (tester) async {
+    const sinal = SinalDePresenca(presenca: Presenca.offline, rotulo: 'offline');
+    CustomPainter pintor() => tester
+        .widget<CustomPaint>(find.descendant(of: find.byType(SinalDePresenca), matching: find.byType(CustomPaint)))
+        .painter!;
+
+    await tester.pumpWidget(app(const TemaDoAstra(tema: Tema.fabrica, child: sinal)));
+    final antes = pintor();
+    expect(pintura(tester), paints..circle(color: Cores.text3, style: PaintingStyle.stroke));
+
+    await tester.pumpWidget(app(const TemaDoAstra(tema: Tema.altoContraste, child: sinal)));
+
+    expect(pintura(tester), paints..circle(color: Cores.text3Alto, style: PaintingStyle.stroke));
+    expect(pintor().shouldRepaint(antes), isTrue);
+  });
+
   testWidgets('trocar de estado repinta com a cor do novo', (tester) async {
     await tester.pumpWidget(app(const SinalDePresenca(presenca: Presenca.online, rotulo: 'online')));
     await tester.pumpWidget(app(const SinalDePresenca(presenca: Presenca.naoPerturbe, rotulo: 'não perturbe')));

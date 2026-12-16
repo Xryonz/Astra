@@ -39,6 +39,12 @@ class AbaDeAcessibilidade extends StatelessWidget {
           aoEscolher: (valor) => aoMudar(preferencias.com(densidade: valor)),
         ),
         LinhaDeChave(
+          rotulo: textos.configuracoesAcessibilidadeAltoContraste,
+          descricao: textos.configuracoesAcessibilidadeAltoContrasteDescricao,
+          ligada: preferencias.altoContraste,
+          aoMudar: (valor) => aoMudar(preferencias.com(altoContraste: valor)),
+        ),
+        LinhaDeChave(
           rotulo: textos.configuracoesAcessibilidadeReduzirMovimento,
           descricao: textos.configuracoesAcessibilidadeReduzirMovimentoDescricao,
           ligada: preferencias.reduzirMovimento,

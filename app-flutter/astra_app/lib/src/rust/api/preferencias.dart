@@ -23,17 +23,19 @@ enum Densidade {
 
 class Preferencias {
   final bool reduzirMovimento;
+  final bool altoContraste;
   final TamanhoDaFonte tamanhoDaFonte;
   final Densidade densidade;
 
   const Preferencias({
     required this.reduzirMovimento,
+    required this.altoContraste,
     required this.tamanhoDaFonte,
     required this.densidade,
   });
 
   @override
-  int get hashCode => reduzirMovimento.hashCode ^ tamanhoDaFonte.hashCode ^ densidade.hashCode;
+  int get hashCode => reduzirMovimento.hashCode ^ altoContraste.hashCode ^ tamanhoDaFonte.hashCode ^ densidade.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -41,6 +43,7 @@ class Preferencias {
       other is Preferencias &&
           runtimeType == other.runtimeType &&
           reduzirMovimento == other.reduzirMovimento &&
+          altoContraste == other.altoContraste &&
           tamanhoDaFonte == other.tamanhoDaFonte &&
           densidade == other.densidade;
 }

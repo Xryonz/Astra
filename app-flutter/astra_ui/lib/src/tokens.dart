@@ -17,6 +17,11 @@ abstract final class Cores {
   static const text1 = Color(0xFFE4E4EB);
   static const text2 = Color(0xFFC0C0C6);
   static const text3 = Color(0xFF93939B);
+  static const borderDimAlto = Color(0xFF656565);
+  static const borderMidAlto = Color(0xFF808080);
+  static const text1Alto = Color(0xFFF7F7FA);
+  static const text2Alto = Color(0xFFE0E0E6);
+  static const text3Alto = Color(0xFFB8B8C0);
   static const textInv = Color(0xFF09091A);
   static const danger = Color(0xFFE07A7A);
   static const success = Color(0xFF6FCFA0);

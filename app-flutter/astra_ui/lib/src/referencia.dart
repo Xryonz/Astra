@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import 'item.dart';
+import 'tema.dart';
 import 'tokens.dart';
 
 class ReferenciaDaMensagem {
@@ -35,9 +36,9 @@ class MiniCartaoDeReferencia extends StatelessWidget {
           children: [
             TextSpan(
               text: referencia.autor,
-              style: Tipos.rotulo.copyWith(color: Cores.text1),
+              style: context.tema.rotulo.copyWith(color: context.tema.text1),
             ),
-            TextSpan(text: '  ${referencia.resumo}', style: Tipos.apoio),
+            TextSpan(text: '  ${referencia.resumo}', style: context.tema.apoio),
           ],
         ),
         maxLines: 1,

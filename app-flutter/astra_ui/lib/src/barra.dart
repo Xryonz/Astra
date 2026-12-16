@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
+import 'tema.dart';
 import 'tokens.dart';
 
 const _passo = Medidas.alvoDoIcone + Espacos.respiroDoMenu;
@@ -38,8 +39,14 @@ class _BarraLateralState extends State<BarraLateral> {
       width: Medidas.alvoDoIcone + Espacos.respiroDoMenu * 2,
       child: ClipRRect(
         borderRadius: Raios.pilula,
-        child: ColoredBox(
-          color: Cores.raised,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: context.tema.raised,
+            borderRadius: Raios.pilula,
+            border: context.tema.comBordaDeRepouso
+                ? Border.all(color: context.tema.borderMid, width: Medidas.bordaFina)
+                : null,
+          ),
           child: ListView(
             shrinkWrap: true,
             padding: const EdgeInsets.all(Espacos.respiroDoMenu),
@@ -70,12 +77,12 @@ class _BarraLateralState extends State<BarraLateral> {
                             right: 0,
                             top: topo,
                             height: base - topo,
-                            child: const IgnorePointer(
+                            child: IgnorePointer(
                               child: DecoratedBox(
                                 decoration: BoxDecoration(
                                   borderRadius: Raios.itemDaBarra,
                                   border: Border.fromBorderSide(
-                                    BorderSide(color: Cores.accent, width: Medidas.bordaFina),
+                                    BorderSide(color: context.tema.accent, width: Medidas.bordaFina),
                                   ),
                                 ),
                               ),
@@ -158,9 +165,9 @@ class _ItemDaBarraState extends State<ItemDaBarra> {
               constraints: const BoxConstraints(maxWidth: _larguraMaximaDoBalao),
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: Cores.overlay,
+                  color: context.tema.overlay,
                   borderRadius: Raios.balao,
-                  border: Border.all(color: Cores.borderDim, width: Medidas.bordaFina),
+                  border: Border.all(color: context.tema.borderDim, width: Medidas.bordaFina),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: Espacos.dicaX, vertical: Espacos.dicaY),
@@ -221,15 +228,18 @@ class _ItemDaBarraState extends State<ItemDaBarra> {
                   position: DecorationPosition.foreground,
                   decoration: BoxDecoration(
                     borderRadius: forma,
-                    border: _anel ? Border.all(color: Cores.accent, width: Medidas.anelDeFoco) : null,
+                    border: _anel ? Border.all(color: context.tema.accent, width: Medidas.anelDeFoco) : null,
                   ),
                   child: AnimatedContainer(
                     duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Duracoes.estado,
                     curve: Curvas.easeOutStd,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: _sobre && ativo ? Cores.hover : Cores.overlay,
+                      color: _sobre && ativo ? context.tema.hover : context.tema.overlay,
                       borderRadius: forma,
+                      border: context.tema.comBordaDeRepouso
+                          ? Border.all(color: context.tema.borderMid, width: Medidas.bordaFina)
+                          : null,
                     ),
                     child: widget.child,
                   ),

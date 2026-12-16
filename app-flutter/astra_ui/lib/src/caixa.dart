@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import 'botao.dart';
 import 'superficie.dart';
+import 'tema.dart';
 import 'tokens.dart';
 
 const limiteDaMensagem = 4000;
@@ -118,7 +119,7 @@ class _CaixaDeMensagemState extends State<CaixaDeMensagem> {
                     ExcludeSemantics(
                       child: Text(
                         widget.dica,
-                        style: Tipos.corpo.copyWith(color: Cores.text3),
+                        style: context.tema.corpo.copyWith(color: context.tema.text3),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -128,10 +129,10 @@ class _CaixaDeMensagemState extends State<CaixaDeMensagem> {
                     child: EditableText(
                       controller: widget.controle,
                       focusNode: _foco,
-                      style: Tipos.corpo,
-                      cursorColor: Cores.accent,
-                      backgroundCursorColor: Cores.active,
-                      selectionColor: Cores.accentDim,
+                      style: context.tema.corpo,
+                      cursorColor: context.tema.accent,
+                      backgroundCursorColor: context.tema.active,
+                      selectionColor: context.tema.accentDim,
                       minLines: 1,
                       maxLines: _linhasVisiveis,
                       readOnly: widget.aoEnviar == null,
@@ -191,7 +192,10 @@ class _EnvioComContador extends StatelessWidget {
           Semantics(
             label: rotuloDoContador(restante),
             excludeSemantics: true,
-            child: Text('$restante', style: Tipos.apoio.copyWith(color: restante < 0 ? Cores.danger : Cores.text3)),
+            child: Text(
+              '$restante',
+              style: context.tema.apoio.copyWith(color: restante < 0 ? Cores.danger : context.tema.text3),
+            ),
           ),
           const SizedBox(height: Espacos.rodapeDoDialogo),
         ],
@@ -241,7 +245,7 @@ class _FaixaDaCaixaState extends State<_FaixaDaCaixa> {
               Expanded(
                 child: Semantics(
                   liveRegion: true,
-                  child: Text(_rotuloRetido, style: Tipos.rotulo, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  child: Text(_rotuloRetido, style: context.tema.rotulo, maxLines: 1, overflow: TextOverflow.ellipsis),
                 ),
               ),
               Botao(texto: widget.rotuloDeCancelar, aoToque: widget.aoCancelar, variante: VarianteDeBotao.secundario),

@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/widgets.dart';
 
 import 'superficie.dart';
+import 'tema.dart';
 import 'tokens.dart';
 
 typedef FabricaDeImagem = ImageProvider Function(String url);
@@ -147,7 +148,7 @@ class _Imagem extends StatelessWidget {
     if (figurinha) return caixa;
     return ClipRRect(
       borderRadius: Raios.padrao,
-      child: ColoredBox(color: corDaSuperficie(NivelDeSuperficie.of(context) + 1), child: caixa),
+      child: ColoredBox(color: corDaSuperficie(context.tema, NivelDeSuperficie.of(context) + 1), child: caixa),
     );
   }
 }
@@ -273,7 +274,7 @@ class _AlvoDoGifState extends State<_AlvoDoGif> {
           position: DecorationPosition.foreground,
           decoration: BoxDecoration(
             borderRadius: Raios.padrao,
-            border: _foco ? Border.all(color: Cores.accent, width: Medidas.anelDeFoco) : null,
+            border: _foco ? Border.all(color: context.tema.accent, width: Medidas.anelDeFoco) : null,
           ),
           child: widget.child,
         ),
@@ -289,10 +290,10 @@ class _Selo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(color: Cores.veu, borderRadius: Raios.pilula),
+    decoration: BoxDecoration(color: context.tema.veu, borderRadius: Raios.pilula),
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: Espacos.etiquetaX, vertical: Espacos.etiquetaY),
-      child: Text(texto, style: Tipos.rotulo.copyWith(color: Cores.text1)),
+      child: Text(texto, style: context.tema.rotulo.copyWith(color: context.tema.text1)),
     ),
   );
 }
@@ -306,7 +307,7 @@ class _Falha extends StatelessWidget {
   Widget build(BuildContext context) => Center(
     child: Padding(
       padding: const EdgeInsets.all(Espacos.rodapeDoDialogo),
-      child: Text(texto, style: Tipos.apoio, textAlign: TextAlign.center),
+      child: Text(texto, style: context.tema.apoio, textAlign: TextAlign.center),
     ),
   );
 }
@@ -325,12 +326,12 @@ class _Arquivo extends StatelessWidget {
         Flexible(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: Medidas.nomeDeArquivoMaximo),
-            child: Text(arquivo.nome, style: Tipos.corpo, maxLines: 1, overflow: TextOverflow.ellipsis),
+            child: Text(arquivo.nome, style: context.tema.corpo, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
         ),
         if (arquivo.detalhe case final detalhe?) ...[
           const SizedBox(width: Espacos.rodapeDoDialogo),
-          Text(detalhe, style: Tipos.apoio),
+          Text(detalhe, style: context.tema.apoio),
         ],
       ],
     ),

@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'tema.dart';
 import 'tokens.dart';
 
 enum VarianteDeBotao { principal, secundario, perigo }
@@ -80,7 +81,7 @@ class _AlvoState extends State<_Alvo> {
               position: DecorationPosition.foreground,
               decoration: BoxDecoration(
                 borderRadius: widget.forma,
-                border: _foco ? Border.all(color: Cores.accent, width: Medidas.anelDeFoco) : null,
+                border: _foco ? Border.all(color: context.tema.accent, width: Medidas.anelDeFoco) : null,
               ),
               child: widget.construir(context, _sobre && ativo),
             ),
@@ -113,8 +114,11 @@ class Botao extends StatelessWidget {
     autofoco: autofoco,
     construir: (contexto, sobre) {
       final (fundo, cor) = switch (variante) {
-        VarianteDeBotao.principal => (sobre ? Cores.active : Cores.hover, Cores.text1),
-        VarianteDeBotao.secundario => (sobre ? Cores.hover : Cores.transparente, sobre ? Cores.text1 : Cores.text2),
+        VarianteDeBotao.principal => (sobre ? context.tema.active : context.tema.hover, context.tema.text1),
+        VarianteDeBotao.secundario => (
+          sobre ? context.tema.hover : Cores.transparente,
+          sobre ? context.tema.text1 : context.tema.text2,
+        ),
         VarianteDeBotao.perigo => (sobre ? Cores.perigoFracoSobre : Cores.perigoFraco, Cores.danger),
       };
       return AnimatedContainer(
@@ -125,7 +129,7 @@ class Botao extends StatelessWidget {
         decoration: BoxDecoration(color: fundo, borderRadius: Raios.botao),
         child: Center(
           widthFactor: 1,
-          child: Text(texto, style: Tipos.corpo.copyWith(color: aoToque == null ? Cores.text3 : cor)),
+          child: Text(texto, style: context.tema.corpo.copyWith(color: aoToque == null ? context.tema.text3 : cor)),
         ),
       );
     },
@@ -150,9 +154,9 @@ class BotaoIcone extends StatelessWidget {
       width: Medidas.alvoDoIcone,
       height: Medidas.alvoDoIcone,
       alignment: Alignment.center,
-      decoration: BoxDecoration(color: sobre ? Cores.hover : Cores.transparente, borderRadius: Raios.botao),
+      decoration: BoxDecoration(color: sobre ? context.tema.hover : Cores.transparente, borderRadius: Raios.botao),
       child: IconTheme(
-        data: IconThemeData(color: sobre ? Cores.text1 : Cores.text2, size: Medidas.icone),
+        data: IconThemeData(color: sobre ? context.tema.text1 : context.tema.text2, size: Medidas.icone),
         child: icone,
       ),
     ),
@@ -187,7 +191,7 @@ class BotaoDeVoltar extends StatelessWidget {
         child: AnimatedDefaultTextStyle(
           duration: _duracaoDeResposta(contexto),
           curve: Curvas.easeOutStd,
-          style: Tipos.rotulo.copyWith(color: sobre ? Cores.text1 : Cores.text2),
+          style: context.tema.rotulo.copyWith(color: sobre ? context.tema.text1 : context.tema.text2),
           child: Text('← $destino'),
         ),
       ),

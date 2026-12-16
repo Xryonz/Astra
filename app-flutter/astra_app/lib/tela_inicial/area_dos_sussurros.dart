@@ -118,8 +118,8 @@ class _AreaDosSussurrosState extends State<AreaDosSussurros> {
     final textos = Textos.of(context);
     if (_erro case final erro?) return Falha(erro: erro, tentarDeNovo: _recarregarLista);
     final lista = _conversas;
-    if (lista == null) return Text(textos.sussurrosCarregando, style: Tipos.apoio);
-    if (lista.isEmpty) return Text(textos.sussurrosVazio, style: Tipos.apoio);
+    if (lista == null) return Text(textos.sussurrosCarregando, style: context.tema.apoio);
+    if (lista.isEmpty) return Text(textos.sussurrosVazio, style: context.tema.apoio);
     return Coluna(
       titulo: textos.sussurrosTitulo,
       filhos: [
@@ -196,7 +196,7 @@ class _LinhaDeSussurro extends StatelessWidget {
           AvatarDeInicial(nome: sussurro.com),
           const SizedBox(width: Espacos.rodapeDoDialogo),
           Expanded(
-            child: Text(sussurro.com, style: Tipos.corpo, maxLines: 1, overflow: TextOverflow.ellipsis),
+            child: Text(sussurro.com, style: context.tema.corpo, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
         ],
       ),

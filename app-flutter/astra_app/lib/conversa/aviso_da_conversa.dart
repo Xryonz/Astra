@@ -12,7 +12,7 @@ class AvisoDaConversa extends StatelessWidget {
     children: [
       Semantics(
         liveRegion: true,
-        child: Text(texto, style: Tipos.rotulo.copyWith(color: Cores.danger)),
+        child: Text(texto, style: context.tema.rotulo.copyWith(color: Cores.danger)),
       ),
       const SizedBox(height: Espacos.rodapeDoDialogo),
     ],

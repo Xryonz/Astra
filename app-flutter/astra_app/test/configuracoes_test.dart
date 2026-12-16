@@ -61,6 +61,10 @@ Finder get aba => find.descendant(of: find.byType(PainelDeAbas), matching: find.
 Finder get itemDeConfiguracoes =>
     find.byWidgetPredicate((item) => item is ItemDaBarra && item.rotulo == textosPt.configuracoesTitulo);
 
+Finder get chaveDoMovimento => find.widgetWithText(LinhaDeChave, textosPt.configuracoesAcessibilidadeReduzirMovimento);
+
+Finder get chaveDoContraste => find.widgetWithText(LinhaDeChave, textosPt.configuracoesAcessibilidadeAltoContraste);
+
 void main() {
   setUpAll(prepararDatas);
 
@@ -188,7 +192,7 @@ void main() {
 
       expect(find.text(textosPt.configuracoesAcessibilidadeReduzirMovimento), findsOneWidget);
       expect(find.text(textosPt.configuracoesAcessibilidadeReduzirMovimentoDescricao), findsOneWidget);
-      expect(tester.widget<LinhaDeChave>(find.byType(LinhaDeChave)).ligada, isFalse);
+      expect(tester.widget<LinhaDeChave>(chaveDoMovimento).ligada, isFalse);
       expect(find.text('@ana'), findsNothing);
     });
 
@@ -199,7 +203,7 @@ void main() {
       await tester.tap(aba.at(1));
       await tester.pump();
 
-      expect(tester.widget<LinhaDeChave>(find.byType(LinhaDeChave)).ligada, isTrue);
+      expect(tester.widget<LinhaDeChave>(chaveDoMovimento).ligada, isTrue);
     });
 
     testWidgets('tocar na chave pede a mudança para o valor oposto, sem mexer na preferência sozinha', (tester) async {
@@ -215,7 +219,7 @@ void main() {
 
       expect(pedidos, [preferenciasPadrao.com(reduzirMovimento: true)]);
       expect(preferencias.value.reduzirMovimento, isFalse);
-      expect(tester.widget<LinhaDeChave>(find.byType(LinhaDeChave)).ligada, isFalse);
+      expect(tester.widget<LinhaDeChave>(chaveDoMovimento).ligada, isFalse);
     });
 
     testWidgets('a chave aberta acompanha a preferência quando ela muda por fora', (tester) async {
@@ -227,11 +231,11 @@ void main() {
 
       preferencias.value = preferenciasPadrao.com(reduzirMovimento: true);
       await tester.pump();
-      expect(tester.widget<LinhaDeChave>(find.byType(LinhaDeChave)).ligada, isTrue);
+      expect(tester.widget<LinhaDeChave>(chaveDoMovimento).ligada, isTrue);
 
       preferencias.value = preferenciasPadrao;
       await tester.pump();
-      expect(tester.widget<LinhaDeChave>(find.byType(LinhaDeChave)).ligada, isFalse);
+      expect(tester.widget<LinhaDeChave>(chaveDoMovimento).ligada, isFalse);
     });
 
     Future<void> abrirAcessibilidade(
@@ -251,14 +255,80 @@ void main() {
     LinhaDeOpcoes<Densidade> linhaDaDensidade(WidgetTester tester) =>
         tester.widget<LinhaDeOpcoes<Densidade>>(find.byType(LinhaDeOpcoes<Densidade>));
 
-    testWidgets('a aba Acessibilidade lista fonte, densidade e movimento, nessa ordem', (tester) async {
+    testWidgets('a aba Acessibilidade lista fonte, densidade, contraste e movimento, nessa ordem', (tester) async {
       await abrirAcessibilidade(tester);
 
       final fonte = tester.getTopLeft(find.byType(LinhaDeOpcoes<TamanhoDaFonte>)).dy;
       final densidade = tester.getTopLeft(find.byType(LinhaDeOpcoes<Densidade>)).dy;
-      final movimento = tester.getTopLeft(find.byType(LinhaDeChave)).dy;
+      final contraste = tester.getTopLeft(chaveDoContraste).dy;
+      final movimento = tester.getTopLeft(chaveDoMovimento).dy;
       expect(fonte, lessThan(densidade));
-      expect(densidade, lessThan(movimento));
+      expect(densidade, lessThan(contraste));
+      expect(contraste, lessThan(movimento));
+    });
+
+    testWidgets('o alto contraste vem desligado, com rótulo e descrição da casa', (tester) async {
+      await abrirAcessibilidade(tester);
+
+      expect(find.text(textosPt.configuracoesAcessibilidadeAltoContraste), findsOneWidget);
+      expect(find.text(textosPt.configuracoesAcessibilidadeAltoContrasteDescricao), findsOneWidget);
+      expect(tester.widget<LinhaDeChave>(chaveDoContraste).ligada, isFalse);
+    });
+
+    testWidgets('a chave do contraste aparece ligada quando a preferência está ligada', (tester) async {
+      await abrirAcessibilidade(tester, preferencias: ValueNotifier(preferenciasPadrao.com(altoContraste: true)));
+
+      expect(tester.widget<LinhaDeChave>(chaveDoContraste).ligada, isTrue);
+      expect(tester.widget<LinhaDeChave>(chaveDoMovimento).ligada, isFalse);
+    });
+
+    testWidgets('tocar no alto contraste pede o conjunto com ele e conserva o resto', (tester) async {
+      final pedidos = <Preferencias>[];
+      final preferencias = ValueNotifier(
+        preferenciasPadrao.com(
+          reduzirMovimento: true,
+          tamanhoDaFonte: TamanhoDaFonte.maior,
+          densidade: Densidade.compacta,
+        ),
+      );
+      await abrirAcessibilidade(tester, preferencias: preferencias, aoMudar: pedidos.add);
+
+      await tester.tap(find.text(textosPt.configuracoesAcessibilidadeAltoContraste));
+      await tester.pump();
+
+      expect(pedidos, [
+        const Preferencias(
+          reduzirMovimento: true,
+          altoContraste: true,
+          tamanhoDaFonte: TamanhoDaFonte.maior,
+          densidade: Densidade.compacta,
+        ),
+      ]);
+      expect(tester.widget<LinhaDeChave>(chaveDoContraste).ligada, isFalse);
+    });
+
+    testWidgets('a chave de movimento conserva o contraste ligado', (tester) async {
+      final pedidos = <Preferencias>[];
+      final preferencias = ValueNotifier(preferenciasPadrao.com(altoContraste: true));
+      await abrirAcessibilidade(tester, preferencias: preferencias, aoMudar: pedidos.add);
+
+      await tester.tap(find.text(textosPt.configuracoesAcessibilidadeReduzirMovimento));
+      await tester.pump();
+
+      expect(pedidos, [preferenciasPadrao.com(altoContraste: true, reduzirMovimento: true)]);
+    });
+
+    testWidgets('a chave do contraste acompanha a preferência quando ela muda por fora', (tester) async {
+      final preferencias = ValueNotifier(preferenciasPadrao);
+      await abrirAcessibilidade(tester, preferencias: preferencias);
+
+      preferencias.value = preferenciasPadrao.com(altoContraste: true);
+      await tester.pump();
+      expect(tester.widget<LinhaDeChave>(chaveDoContraste).ligada, isTrue);
+
+      preferencias.value = preferenciasPadrao;
+      await tester.pump();
+      expect(tester.widget<LinhaDeChave>(chaveDoContraste).ligada, isFalse);
     });
 
     testWidgets('a fonte tem quatro opções e a densidade três, com os textos da casa', (tester) async {
@@ -295,7 +365,7 @@ void main() {
     testWidgets('tocar numa fonte pede o conjunto com ela e conserva o resto', (tester) async {
       final pedidos = <Preferencias>[];
       final preferencias = ValueNotifier(
-        preferenciasPadrao.com(reduzirMovimento: true, densidade: Densidade.compacta),
+        preferenciasPadrao.com(reduzirMovimento: true, altoContraste: true, densidade: Densidade.compacta),
       );
       await abrirAcessibilidade(tester, preferencias: preferencias, aoMudar: pedidos.add);
 
@@ -303,7 +373,12 @@ void main() {
       await tester.pump();
 
       expect(pedidos, [
-        const Preferencias(reduzirMovimento: true, tamanhoDaFonte: TamanhoDaFonte.maior, densidade: Densidade.compacta),
+        const Preferencias(
+          reduzirMovimento: true,
+          altoContraste: true,
+          tamanhoDaFonte: TamanhoDaFonte.maior,
+          densidade: Densidade.compacta,
+        ),
       ]);
       expect(linhaDaFonte(tester).escolhida, TamanhoDaFonte.padrao);
     });
@@ -321,6 +396,7 @@ void main() {
       expect(pedidos, [
         const Preferencias(
           reduzirMovimento: true,
+          altoContraste: false,
           tamanhoDaFonte: TamanhoDaFonte.pequena,
           densidade: Densidade.espacosa,
         ),
@@ -340,6 +416,7 @@ void main() {
       expect(pedidos, [
         const Preferencias(
           reduzirMovimento: true,
+          altoContraste: false,
           tamanhoDaFonte: TamanhoDaFonte.grande,
           densidade: Densidade.espacosa,
         ),

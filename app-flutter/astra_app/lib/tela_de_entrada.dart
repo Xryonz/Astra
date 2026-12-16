@@ -84,7 +84,7 @@ class _TelaDeEntradaState extends State<TelaDeEntrada> {
               const SizedBox(height: Espacos.rodapeDoDialogo),
               Semantics(
                 liveRegion: true,
-                child: Text(mensagemDoErro(textos, erro), style: Tipos.rotulo.copyWith(color: Cores.danger)),
+                child: Text(mensagemDoErro(textos, erro), style: context.tema.rotulo.copyWith(color: Cores.danger)),
               ),
             ],
             const SizedBox(height: Espacos.respiroDoDialogo),

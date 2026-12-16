@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'botao.dart';
+import 'tema.dart';
 import 'tokens.dart';
 
 const _larguraDoDialogo = 360.0;
@@ -91,7 +92,7 @@ class _DialogoState extends State<_Dialogo> {
       opacity: avanco,
       child: Stack(
         children: [
-          ModalBarrier(color: Cores.veu, onDismiss: () => _responder(false)),
+          ModalBarrier(color: context.tema.veu, onDismiss: () => _responder(false)),
           Center(
             child: Padding(
               padding: const EdgeInsets.all(Espacos.margemDaJanela),
@@ -105,8 +106,8 @@ class _DialogoState extends State<_Dialogo> {
                     explicitChildNodes: true,
                     label: widget.titulo,
                     child: DecoratedBox(
-                      decoration: const BoxDecoration(
-                        color: Cores.overlay,
+                      decoration: BoxDecoration(
+                        color: context.tema.overlay,
                         borderRadius: Raios.painelDeDialogo,
                         boxShadow: Sombras.dialogo,
                       ),
@@ -116,9 +117,9 @@ class _DialogoState extends State<_Dialogo> {
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Text(widget.titulo, style: Tipos.tituloDoDialogo),
+                            Text(widget.titulo, style: context.tema.tituloDoDialogo),
                             const SizedBox(height: Espacos.rodapeDoDialogo),
-                            Text(widget.texto, style: Tipos.corpo.copyWith(color: Cores.text2)),
+                            Text(widget.texto, style: context.tema.corpo.copyWith(color: context.tema.text2)),
                             const SizedBox(height: Espacos.respiroDoDialogo),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.end,

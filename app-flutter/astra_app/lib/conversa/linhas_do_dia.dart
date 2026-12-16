@@ -30,10 +30,19 @@ List<Mensagem> porHora(List<Mensagem> mensagens) =>
   for (final mensagem in mensagens) {
     final instante = DateTime.tryParse(mensagem.criadaEm)?.toLocal();
     if (instante != null && (diaAnterior == null || !_mesmoDia(instante, diaAnterior))) {
-      linhas.add(Center(child: Text(rotuloDoDia(textos, instante, hoje), style: Tipos.apoio)));
+      linhas.add(Center(child: _RotuloDoDia(rotuloDoDia(textos, instante, hoje))));
       diaAnterior = instante;
     }
     linhas.add(cartao(mensagem, instante == null ? '' : horaCurta(instante)));
   }
   return (linhas: linhas, dia: diaAnterior);
+}
+
+class _RotuloDoDia extends StatelessWidget {
+  const _RotuloDoDia(this.texto);
+
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) => Text(texto, style: context.tema.apoio);
 }

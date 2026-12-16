@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import 'item.dart';
 import 'superficie.dart';
+import 'tema.dart';
 import 'tokens.dart';
 
 class PainelDeAbas extends StatefulWidget {
@@ -55,7 +56,7 @@ class _PainelDeAbasState extends State<PainelDeAbas> {
         children: [
           Padding(
             padding: const EdgeInsets.all(Espacos.rodapeDoDialogo),
-            child: Text(widget.titulo, style: Tipos.tituloDoDialogo),
+            child: Text(widget.titulo, style: context.tema.tituloDoDialogo),
           ),
           for (final (indice, rotulo) in widget.abas.indexed) ...[
             const SizedBox(height: Espacos.respiroDoMenu),
@@ -63,7 +64,7 @@ class _PainelDeAbasState extends State<PainelDeAbas> {
               autofoco: indice == widget.selecionada,
               selecionado: indice == widget.selecionada,
               aoToque: () => widget.aoEscolher(indice),
-              child: Text(rotulo, style: Tipos.corpo),
+              child: Text(rotulo, style: context.tema.corpo),
             ),
           ],
         ],
@@ -81,7 +82,7 @@ class _PainelDeAbasState extends State<PainelDeAbas> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(widget.abas[widget.selecionada], style: Tipos.tituloDoDialogo),
+              Text(widget.abas[widget.selecionada], style: context.tema.tituloDoDialogo),
               const SizedBox(height: Espacos.respiroDoDialogo),
               widget.child,
             ],
@@ -109,7 +110,7 @@ class _PainelDeAbasState extends State<PainelDeAbas> {
       opacity: avanco,
       child: Stack(
         children: [
-          ModalBarrier(color: Cores.veu, semanticsLabel: widget.rotuloDeFechar, onDismiss: _fechar),
+          ModalBarrier(color: context.tema.veu, semanticsLabel: widget.rotuloDeFechar, onDismiss: _fechar),
           Padding(
             padding: const EdgeInsets.all(Espacos.margemDaJanela),
             child: Align(

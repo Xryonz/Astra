@@ -68,7 +68,7 @@ class _PerfilDoMembroState extends State<PerfilDoMembro> {
     future: _perfil,
     builder: (context, resultado) {
       if (resultado.connectionState != ConnectionState.done) {
-        return Text(Textos.of(context).perfilCarregando, style: Tipos.apoio);
+        return Text(Textos.of(context).perfilCarregando, style: context.tema.apoio);
       }
       if (resultado.error case final erro?) {
         return Falha(erro: erro, tentarDeNovo: _tentarDeNovo);
@@ -100,34 +100,39 @@ class _Corpo extends StatelessWidget {
         Row(
           children: [
             Flexible(
-              child: Text(perfil.nome, style: Tipos.tituloDoDialogo, maxLines: 1, overflow: TextOverflow.ellipsis),
+              child: Text(
+                perfil.nome,
+                style: context.tema.tituloDoDialogo,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
             const SizedBox(width: Espacos.rodapeDoDialogo),
             SinalDePresenca(presenca: _presenca(perfil.estado), rotulo: _rotuloDaPresenca(textos, perfil.estado)),
           ],
         ),
         const SizedBox(height: Espacos.respiroDoMenu),
-        Text(['@${perfil.usuario}', ?perfil.pronomes].join(' · '), style: Tipos.apoio),
+        Text(['@${perfil.usuario}', ?perfil.pronomes].join(' · '), style: context.tema.apoio),
         if (vinculos != null) ...[
           const SizedBox(height: Espacos.respiroDoMenu),
-          Text(vinculos, style: Tipos.apoio),
+          Text(vinculos, style: context.tema.apoio),
         ],
         const SizedBox(height: Espacos.respiroDoDialogo),
         if (recado != null) ...[
-          Text(recado, style: Tipos.rotulo),
+          Text(recado, style: context.tema.rotulo),
           const SizedBox(height: Espacos.rodapeDoDialogo),
         ],
         if (bio != null) ...[
           SizedBox(
             width: double.infinity,
             child: Cartao(
-              child: Text(bio, style: Tipos.rotulo, maxLines: _linhasDaBio, overflow: TextOverflow.ellipsis),
+              child: Text(bio, style: context.tema.rotulo, maxLines: _linhasDaBio, overflow: TextOverflow.ellipsis),
             ),
           ),
           const SizedBox(height: Espacos.rodapeDoDialogo),
         ],
         if (cargos.isNotEmpty) ...[
-          Text(textos.perfilCargos, style: Tipos.apoio),
+          Text(textos.perfilCargos, style: context.tema.apoio),
           const SizedBox(height: Espacos.respiroDoMenu),
           Wrap(
             spacing: Espacos.rodapeDoDialogo,
@@ -136,7 +141,7 @@ class _Corpo extends StatelessWidget {
           ),
           const SizedBox(height: Espacos.rodapeDoDialogo),
         ],
-        if (desde != null) Text(desde, style: Tipos.apoio),
+        if (desde != null) Text(desde, style: context.tema.apoio),
         if (aoSussurrar case final sussurrar?) ...[
           const SizedBox(height: Espacos.respiroDoDialogo),
           _BotaoDeSussurrar(sussurrar: sussurrar),
@@ -186,7 +191,7 @@ class _BotaoDeSussurrarState extends State<_BotaoDeSussurrar> {
         Semantics(
           container: true,
           liveRegion: true,
-          child: Text(erro, style: Tipos.rotulo.copyWith(color: Cores.danger)),
+          child: Text(erro, style: context.tema.rotulo.copyWith(color: Cores.danger)),
         ),
       ],
     ],

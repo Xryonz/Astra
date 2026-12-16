@@ -1841,11 +1841,13 @@ impl SseDecode for crate::api::preferencias::Preferencias {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_reduzirMovimento = <bool>::sse_decode(deserializer);
+        let mut var_altoContraste = <bool>::sse_decode(deserializer);
         let mut var_tamanhoDaFonte =
             <crate::api::preferencias::TamanhoDaFonte>::sse_decode(deserializer);
         let mut var_densidade = <crate::api::preferencias::Densidade>::sse_decode(deserializer);
         return crate::api::preferencias::Preferencias {
             reduzir_movimento: var_reduzirMovimento,
+            alto_contraste: var_altoContraste,
             tamanho_da_fonte: var_tamanhoDaFonte,
             densidade: var_densidade,
         };
@@ -2470,6 +2472,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::preferencias::Preferencias {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
             self.reduzir_movimento.into_into_dart().into_dart(),
+            self.alto_contraste.into_into_dart().into_dart(),
             self.tamanho_da_fonte.into_into_dart().into_dart(),
             self.densidade.into_into_dart().into_dart(),
         ]
@@ -3109,6 +3112,7 @@ impl SseEncode for crate::api::preferencias::Preferencias {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <bool>::sse_encode(self.reduzir_movimento, serializer);
+        <bool>::sse_encode(self.alto_contraste, serializer);
         <crate::api::preferencias::TamanhoDaFonte>::sse_encode(self.tamanho_da_fonte, serializer);
         <crate::api::preferencias::Densidade>::sse_encode(self.densidade, serializer);
     }

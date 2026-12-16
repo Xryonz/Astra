@@ -820,6 +820,18 @@ abstract class Textos {
   /// **'Espaçosa'**
   String get configuracoesDensidadeEspacosa;
 
+  /// No description provided for @configuracoesAcessibilidadeAltoContraste.
+  ///
+  /// In pt, this message translates to:
+  /// **'Alto contraste'**
+  String get configuracoesAcessibilidadeAltoContraste;
+
+  /// No description provided for @configuracoesAcessibilidadeAltoContrasteDescricao.
+  ///
+  /// In pt, this message translates to:
+  /// **'Clareia textos e bordas em todas as telas'**
+  String get configuracoesAcessibilidadeAltoContrasteDescricao;
+
   /// No description provided for @configuracoesAcessibilidadeReduzirMovimento.
   ///
   /// In pt, this message translates to:

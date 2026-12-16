@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import 'superficie.dart';
+import 'tema.dart';
 import 'tokens.dart';
 
 class GrupoDeConfiguracao extends StatelessWidget {
@@ -30,12 +31,12 @@ class LinhaDeConfiguracao extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: Espacos.respiroDoDialogo, vertical: Espacos.campoY),
         child: Row(
           children: [
-            Text(rotulo, style: Tipos.corpo.copyWith(color: Cores.text2), maxLines: 1),
+            Text(rotulo, style: context.tema.corpo.copyWith(color: context.tema.text2), maxLines: 1),
             const SizedBox(width: Espacos.cartaoX),
             Expanded(
               child: Text(
                 valor,
-                style: Tipos.corpo,
+                style: context.tema.corpo,
                 textAlign: TextAlign.end,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

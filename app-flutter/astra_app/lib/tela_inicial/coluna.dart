@@ -27,11 +27,12 @@ class Coluna extends StatelessWidget {
           ),
         )
       else
-        Text(titulo, style: Tipos.rotulo),
+        Text(titulo, style: context.tema.rotulo),
       const SizedBox(height: Espacos.rodapeDoDialogo),
       Flexible(
         child: Cartao(
           raio: Raios.colunaDeCanais,
+          comBorda: context.tema.comBordaDeRepouso,
           child: ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: filhos),
         ),
       ),

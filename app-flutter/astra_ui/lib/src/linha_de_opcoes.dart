@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'tema.dart';
 import 'tokens.dart';
 
 class LinhaDeOpcoes<T> extends StatelessWidget {
@@ -38,8 +39,8 @@ class LinhaDeOpcoes<T> extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(rotulo, style: Tipos.corpo),
-                  Text(descricao, style: Tipos.apoio),
+                  Text(rotulo, style: context.tema.corpo),
+                  Text(descricao, style: context.tema.apoio),
                 ],
               ),
             ),
@@ -64,7 +65,7 @@ class _Segmentos<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(color: Cores.overlay, borderRadius: Raios.chave),
+    decoration: BoxDecoration(color: context.tema.overlay, borderRadius: Raios.chave),
     child: Padding(
       padding: const EdgeInsets.all(Espacos.encaixeDoSegmento),
       child: Row(
@@ -119,9 +120,9 @@ class _SegmentoState<T> extends State<_Segmento<T>> {
             padding: const EdgeInsets.all(Medidas.anelDeFoco),
             decoration: BoxDecoration(
               color: escolhida
-                  ? Cores.accent
+                  ? context.tema.accent
                   : sobre
-                  ? Cores.hover
+                  ? context.tema.hover
                   : Cores.transparente,
               borderRadius: Raios.padrao,
             ),
@@ -130,7 +131,7 @@ class _SegmentoState<T> extends State<_Segmento<T>> {
               decoration: BoxDecoration(
                 borderRadius: Raios.itemDePainel,
                 border: anel
-                    ? Border.all(color: escolhida ? Cores.textInv : Cores.accent, width: Medidas.anelDeFoco)
+                    ? Border.all(color: escolhida ? Cores.textInv : context.tema.accent, width: Medidas.anelDeFoco)
                     : null,
               ),
               child: Center(
@@ -140,7 +141,7 @@ class _SegmentoState<T> extends State<_Segmento<T>> {
                   child: AnimatedDefaultTextStyle(
                     duration: duracao,
                     curve: Curvas.easeOutStd,
-                    style: Tipos.rotulo.copyWith(color: escolhida ? Cores.textInv : Cores.text2),
+                    style: context.tema.rotulo.copyWith(color: escolhida ? Cores.textInv : context.tema.text2),
                     child: Text(widget.rotulo),
                   ),
                 ),

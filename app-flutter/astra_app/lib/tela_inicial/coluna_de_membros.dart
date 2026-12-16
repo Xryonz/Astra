@@ -125,7 +125,7 @@ class _ColunaDeMembrosState extends State<ColunaDeMembros> {
       return Falha(erro: erro, tentarDeNovo: () => setState(_ler));
     }
     final grupos = _grupos;
-    if (grupos == null) return Text(textos.membrosCarregando, style: Tipos.apoio);
+    if (grupos == null) return Text(textos.membrosCarregando, style: context.tema.apoio);
     if (_aberto case final aberto?) {
       return Focus(
         canRequestFocus: false,
@@ -149,7 +149,7 @@ class _ColunaDeMembrosState extends State<ColunaDeMembros> {
         for (final (posicao, grupo) in grupos.indexed) ...[
           if (posicao > 0) const SizedBox(height: Espacos.respiroDoDialogo),
           if (grupos.length > 1) ...[
-            Text('${grupo.titulo} · ${grupo.membros.length}', style: Tipos.apoio),
+            Text('${grupo.titulo} · ${grupo.membros.length}', style: context.tema.apoio),
             const SizedBox(height: Espacos.respiroDoMenu),
           ],
           for (final (indice, membro) in grupo.membros.indexed) ...[
@@ -189,7 +189,7 @@ class _LinhaDeMembro extends StatelessWidget {
             Expanded(
               child: Text(
                 membro.nome,
-                style: membro.online ? Tipos.corpo : Tipos.corpo.copyWith(color: Cores.text3),
+                style: membro.online ? context.tema.corpo : context.tema.corpo.copyWith(color: context.tema.text3),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),

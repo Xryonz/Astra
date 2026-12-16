@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import 'botao.dart';
 import 'superficie.dart';
+import 'tema.dart';
 import 'tokens.dart';
 
 class AnexoPendente {
@@ -54,12 +55,12 @@ class _Pendente extends StatelessWidget {
         Flexible(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: Medidas.nomeDeArquivoMaximo),
-            child: Text(anexo.nome, style: Tipos.corpo, maxLines: 1, overflow: TextOverflow.ellipsis),
+            child: Text(anexo.nome, style: context.tema.corpo, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
         ),
         if (anexo.detalhe case final detalhe?) ...[
           const SizedBox(width: Espacos.rodapeDoDialogo),
-          Text(detalhe, style: Tipos.apoio),
+          Text(detalhe, style: context.tema.apoio),
         ],
         const SizedBox(width: Espacos.rodapeDoDialogo),
         Botao(texto: rotuloDeRemover, aoToque: aoRemover, variante: VarianteDeBotao.secundario),

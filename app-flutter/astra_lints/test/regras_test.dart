@@ -1,10 +1,14 @@
 import 'package:analyzer_testing/analysis_rule/analysis_rule.dart';
+import 'package:astra_lints/src/cor_fixa.dart';
 import 'package:astra_lints/src/sem_comentario.dart';
 import 'package:astra_lints/src/valor_solto.dart';
 import 'package:test_reflective_loader/test_reflective_loader.dart';
 
 void main() {
   defineReflectiveSuite(() {
+    defineReflectiveTests(CorFixaTest);
+    defineReflectiveTests(CorFixaEmTemaTest);
+    defineReflectiveTests(CorFixaEmTokensTest);
     defineReflectiveTests(SemComentarioTest);
     defineReflectiveTests(ValorSoltoTest);
     defineReflectiveTests(ValorSoltoEmTokensTest);
@@ -141,5 +145,105 @@ class ValorSoltoEmTokensTest extends AnalysisRuleTest {
 
   Future<void> test_o_arquivo_de_tokens_pode_ter_numero() async {
     await assertNoDiagnostics('${_tipos}const x = EdgeInsets.all(8);\n');
+  }
+}
+
+const _cores = '''
+class Cores {
+  static const accent = 1;
+  static const text1 = 2;
+  static const borderMid = 3;
+  static const danger = 4;
+  static const textInv = 5;
+  static const transparente = 6;
+}
+class Tipos {
+  static const corpo = 7;
+  static const apoio = 8;
+  static const outro = 9;
+}
+class Tema {
+  static const accent = 10;
+}
+''';
+
+@reflectiveTest
+class CorFixaTest extends AnalysisRuleTest {
+  @override
+  void setUp() {
+    rule = CorFixa();
+    super.setUp();
+  }
+
+  Future<void> test_cor_variavel_lida_do_token() async {
+    const fonte = '${_cores}final x = Cores.accent;\n';
+    await assertDiagnostics(fonte, [
+      lint(fonte.indexOf('Cores.accent;'), 'Cores.accent'.length),
+    ]);
+  }
+
+  Future<void> test_texto_e_borda_lidos_do_token() async {
+    const fonte = '${_cores}final x = [Cores.text1, Cores.borderMid];\n';
+    await assertDiagnostics(fonte, [
+      lint(fonte.indexOf('Cores.text1'), 'Cores.text1'.length),
+      lint(fonte.indexOf('Cores.borderMid'), 'Cores.borderMid'.length),
+    ]);
+  }
+
+  Future<void> test_estilo_de_texto_lido_do_token() async {
+    const fonte = '${_cores}final x = Tipos.apoio;\n';
+    await assertDiagnostics(fonte, [
+      lint(fonte.indexOf('Tipos.apoio'), 'Tipos.apoio'.length),
+    ]);
+  }
+
+  Future<void> test_cores_que_nao_variam_passam() async {
+    await assertNoDiagnostics(
+      '${_cores}final x = [Cores.danger, Cores.textInv, Cores.transparente];\n',
+    );
+  }
+
+  Future<void> test_estilo_fora_da_lista_passa() async {
+    await assertNoDiagnostics('${_cores}final x = Tipos.outro;\n');
+  }
+
+  Future<void> test_mesmo_nome_em_outra_classe_passa() async {
+    await assertNoDiagnostics('${_cores}final x = Tema.accent;\n');
+  }
+}
+
+@reflectiveTest
+class CorFixaEmTemaTest extends AnalysisRuleTest {
+  @override
+  String get testFileName => 'tema.dart';
+
+  @override
+  void setUp() {
+    rule = CorFixa();
+    super.setUp();
+  }
+
+  Future<void> test_o_arquivo_do_tema_pode_ler_os_tokens() async {
+    await assertNoDiagnostics(
+      '${_cores}final x = [Cores.accent, Tipos.corpo];\n',
+    );
+  }
+}
+
+@reflectiveTest
+class CorFixaEmTokensTest extends AnalysisRuleTest {
+  @override
+  String get testFileName => 'tokens.dart';
+
+  @override
+  void setUp() {
+    rule = CorFixa();
+    super.setUp();
+  }
+
+  Future<void> test_o_arquivo_de_tokens_pode_ler_os_tokens() async {
+    await assertNoDiagnostics(
+      '${_cores}final x = [Cores.text1, Tipos.corpo];\n',
+    );
   }
 }

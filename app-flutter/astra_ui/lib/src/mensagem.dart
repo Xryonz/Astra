@@ -5,6 +5,7 @@ import 'anexos.dart';
 import 'avatar.dart';
 import 'referencia.dart';
 import 'superficie.dart';
+import 'tema.dart';
 import 'tokens.dart';
 
 class EntradaDaMensagem extends StatefulWidget {
@@ -132,10 +133,12 @@ class _CartaoDeMensagemState extends State<CartaoDeMensagem> {
             position: DecorationPosition.foreground,
             decoration: BoxDecoration(
               borderRadius: Raios.cartaoDeMensagem,
-              border: _anel ? Border.all(color: Cores.accent, width: Medidas.anelDeFoco) : null,
+              border: _anel ? Border.all(color: context.tema.accent, width: Medidas.anelDeFoco) : null,
             ),
             child: TweenAnimationBuilder<Color?>(
-              tween: ColorTween(end: corDaSuperficie(NivelDeSuperficie.of(context) + (widget.destacada ? 2 : 1))),
+              tween: ColorTween(
+                end: corDaSuperficie(context.tema, NivelDeSuperficie.of(context) + (widget.destacada ? 2 : 1)),
+              ),
               duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Duracoes.estado,
               curve: Curvas.easeOutStd,
               builder: (_, fundo, filho) => Cartao(raio: Raios.cartaoDeMensagem, fundo: fundo, child: filho!),
@@ -201,19 +204,19 @@ class _FalaDaMensagem extends StatelessWidget {
             Row(
               children: [
                 Flexible(
-                  child: Text(autor, style: Tipos.corpo, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  child: Text(autor, style: context.tema.corpo, maxLines: 1, overflow: TextOverflow.ellipsis),
                 ),
                 if (hora.isNotEmpty) ...[
                   const SizedBox(width: Espacos.rodapeDoDialogo),
-                  Text(hora, style: Tipos.apoio),
+                  Text(hora, style: context.tema.apoio),
                 ],
                 if (editada) ...[
                   const SizedBox(width: Espacos.rodapeDoDialogo),
-                  Text(rotuloDeEditada, style: Tipos.apoio),
+                  Text(rotuloDeEditada, style: context.tema.apoio),
                 ],
               ],
             ),
-            if (texto.isNotEmpty) Text(texto, style: Tipos.corpo),
+            if (texto.isNotEmpty) Text(texto, style: context.tema.corpo),
             if (anexos != null) ...[const SizedBox(height: Espacos.rodapeDoDialogo), anexos!],
           ],
         ),

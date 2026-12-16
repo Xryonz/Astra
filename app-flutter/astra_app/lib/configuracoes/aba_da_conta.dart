@@ -18,7 +18,7 @@ class AbaDaConta extends StatelessWidget {
       builder: (context, resultado) {
         if (resultado.error case final erro?) return Falha(erro: erro, tentarDeNovo: tentarDeNovo);
         final dados = resultado.data;
-        if (dados == null) return Text(textos.configuracoesContaCarregando, style: Tipos.apoio);
+        if (dados == null) return Text(textos.configuracoesContaCarregando, style: context.tema.apoio);
         final desde = DateTime.tryParse(dados.criadoEm)?.toLocal();
         return GrupoDeConfiguracao(
           children: [

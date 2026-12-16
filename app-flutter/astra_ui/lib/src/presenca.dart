@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'tema.dart';
 import 'tokens.dart';
 
 enum Presenca { online, ausente, naoPerturbe, offline }
@@ -19,14 +20,18 @@ class SinalDePresenca extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     label: rotulo,
-    child: CustomPaint(size: const Size.square(Medidas.sinalDePresenca), painter: _Pintor(presenca)),
+    child: CustomPaint(
+      size: const Size.square(Medidas.sinalDePresenca),
+      painter: _Pintor(presenca, context.tema.text3),
+    ),
   );
 }
 
 class _Pintor extends CustomPainter {
-  const _Pintor(this.presenca);
+  const _Pintor(this.presenca, this.corDoOffline);
 
   final Presenca presenca;
+  final Color corDoOffline;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -60,7 +65,7 @@ class _Pintor extends CustomPainter {
           centro,
           raio - espessura / 2,
           Paint()
-            ..color = Cores.text3
+            ..color = corDoOffline
             ..style = PaintingStyle.stroke
             ..strokeWidth = espessura,
         );
@@ -68,5 +73,5 @@ class _Pintor extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Pintor antigo) => antigo.presenca != presenca;
+  bool shouldRepaint(_Pintor antigo) => antigo.presenca != presenca || antigo.corDoOffline != corDoOffline;
 }

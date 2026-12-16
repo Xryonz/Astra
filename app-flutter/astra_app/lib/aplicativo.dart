@@ -155,47 +155,53 @@ class _AplicativoState extends State<Aplicativo> {
     onGenerateTitle: (context) => Textos.of(context).aplicativoTitulo,
     localizationsDelegates: Textos.localizationsDelegates,
     supportedLocales: Textos.supportedLocales,
-    color: Cores.vazio,
-    textStyle: Tipos.corpo,
+    color: Tema.fabrica.vazio,
+    textStyle: Tema.fabrica.corpo,
     builder: (context, _) => ValueListenableBuilder<Preferencias>(
       valueListenable: _preferencias,
-      builder: (context, preferencias, filho) => PreferenciasDoAplicativo(
-        preferencias: preferencias,
-        child: MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            disableAnimations: MediaQuery.disableAnimationsOf(context) || preferencias.reduzirMovimento,
-          ),
-          child: filho!,
-        ),
-      ),
-      child: ColoredBox(
-        color: Cores.vazio,
-        child: ValueListenableBuilder<Acesso>(
-          valueListenable: _acesso,
-          builder: (context, acesso, _) => switch (acesso) {
-            Restaurando() => Center(child: Text(Textos.of(context).aplicativoConectando, style: Tipos.apoio)),
-            Fora() => TelaDeEntrada(entrar: _entrar),
-            Dentro(:final usuario) => TelaInicial(
-              usuario: usuario,
-              sair: _sair,
-              listarConstelacoes: widget.listarConstelacoes,
-              listarMembros: widget.listarMembros,
-              obterPerfil: widget.obterPerfil,
-              aplicarPresenca: widget.aplicarPresenca,
-              listarMensagens: widget.listarMensagens,
-              enviarMensagem: widget.enviarMensagem,
-              editarMensagem: widget.editarMensagem,
-              apagarMensagem: widget.apagarMensagem,
-              aoVivo: widget.aoVivo,
-              sussurros: widget.sussurros,
-              obterConta: widget.obterConta,
-              versao: widget.versao,
-              preferencias: _preferencias,
-              aoMudarPreferencias: _mudarPreferencias,
-              anexos: widget.anexos,
+      builder: (context, preferencias, filho) {
+        final tema = preferencias.altoContraste ? Tema.altoContraste : Tema.fabrica;
+        return PreferenciasDoAplicativo(
+          preferencias: preferencias,
+          child: TemaDoAstra(
+            tema: tema,
+            child: ColoredBox(
+              color: tema.vazio,
+              child: MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  disableAnimations: MediaQuery.disableAnimationsOf(context) || preferencias.reduzirMovimento,
+                ),
+                child: filho!,
+              ),
             ),
-          },
-        ),
+          ),
+        );
+      },
+      child: ValueListenableBuilder<Acesso>(
+        valueListenable: _acesso,
+        builder: (context, acesso, _) => switch (acesso) {
+          Restaurando() => Center(child: Text(Textos.of(context).aplicativoConectando, style: context.tema.apoio)),
+          Fora() => TelaDeEntrada(entrar: _entrar),
+          Dentro(:final usuario) => TelaInicial(
+            usuario: usuario,
+            sair: _sair,
+            listarConstelacoes: widget.listarConstelacoes,
+            listarMembros: widget.listarMembros,
+            obterPerfil: widget.obterPerfil,
+            aplicarPresenca: widget.aplicarPresenca,
+            listarMensagens: widget.listarMensagens,
+            enviarMensagem: widget.enviarMensagem,
+            editarMensagem: widget.editarMensagem,
+            apagarMensagem: widget.apagarMensagem,
+            aoVivo: widget.aoVivo,
+            sussurros: widget.sussurros,
+            obterConta: widget.obterConta,
+            versao: widget.versao,
+            preferencias: _preferencias,
+            aoMudarPreferencias: _mudarPreferencias,
+            anexos: widget.anexos,
+          ),
+        },
       ),
     ),
   );

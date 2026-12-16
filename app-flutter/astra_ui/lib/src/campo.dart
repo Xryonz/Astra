@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import 'superficie.dart';
+import 'tema.dart';
 import 'tokens.dart';
 
 class Campo extends StatefulWidget {
@@ -39,7 +40,7 @@ class _CampoState extends State<Campo> {
     crossAxisAlignment: CrossAxisAlignment.start,
     mainAxisSize: MainAxisSize.min,
     children: [
-      Text(widget.rotulo, style: Tipos.rotulo),
+      Text(widget.rotulo, style: context.tema.rotulo),
       const SizedBox(height: Espacos.rotuloAoCampo),
       ListenableBuilder(
         listenable: _foco,
@@ -51,10 +52,10 @@ class _CampoState extends State<Campo> {
             child: EditableText(
               controller: widget.controle,
               focusNode: _foco,
-              style: Tipos.corpo,
-              cursorColor: Cores.accent,
-              backgroundCursorColor: Cores.active,
-              selectionColor: Cores.accentDim,
+              style: context.tema.corpo,
+              cursorColor: context.tema.accent,
+              backgroundCursorColor: context.tema.active,
+              selectionColor: context.tema.accentDim,
               onChanged: widget.aoMudar,
               onSubmitted: (_) => widget.aoEnviar?.call(),
               obscureText: widget.senha,

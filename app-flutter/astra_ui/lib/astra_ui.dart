@@ -17,4 +17,5 @@ export 'src/painel_de_abas.dart';
 export 'src/presenca.dart';
 export 'src/referencia.dart';
 export 'src/superficie.dart';
+export 'src/tema.dart';
 export 'src/tokens.dart';

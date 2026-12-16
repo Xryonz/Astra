@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import 'tema.dart';
 import 'tokens.dart';
 
 class ItemDeMenu {
@@ -160,7 +161,7 @@ class _PainelDoMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IntrinsicWidth(
     child: DecoratedBox(
-      decoration: const BoxDecoration(color: Cores.overlay, borderRadius: Raios.painelDeMenu, boxShadow: Sombras.menu),
+      decoration: BoxDecoration(color: context.tema.overlay, borderRadius: Raios.painelDeMenu, boxShadow: Sombras.menu),
       child: Padding(
         padding: const EdgeInsets.all(Espacos.respiroDoMenu),
         child: ConstrainedBox(
@@ -226,9 +227,9 @@ class _ItemDoMenuState extends State<_ItemDoMenu> {
   @override
   Widget build(BuildContext context) {
     final perigo = widget.item.perigo;
-    final camada = perigo ? Cores.perigoFraco : Cores.camadaSobre;
+    final camada = perigo ? Cores.perigoFraco : context.tema.camadaSobre;
     final fundo = _sobre ? camada : camada.withValues(alpha: 0);
-    final cor = perigo ? Cores.danger : (_sobre ? Cores.text1 : Cores.text2);
+    final cor = perigo ? Cores.danger : (_sobre ? context.tema.text1 : context.tema.text2);
     return Semantics(
       button: true,
       focused: _comFoco,
@@ -251,7 +252,7 @@ class _ItemDoMenuState extends State<_ItemDoMenu> {
             position: DecorationPosition.foreground,
             decoration: BoxDecoration(
               borderRadius: _forma,
-              border: _anel ? Border.all(color: Cores.accent, width: Medidas.anelDeFoco) : null,
+              border: _anel ? Border.all(color: context.tema.accent, width: Medidas.anelDeFoco) : null,
             ),
             child: AnimatedContainer(
               duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Duracoes.resposta,
@@ -259,7 +260,7 @@ class _ItemDoMenuState extends State<_ItemDoMenu> {
               decoration: BoxDecoration(color: fundo, borderRadius: _forma),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: Espacos.campoX, vertical: Espacos.rodapeDoDialogo),
-                child: Text(widget.item.rotulo, style: Tipos.corpo.copyWith(color: cor)),
+                child: Text(widget.item.rotulo, style: context.tema.corpo.copyWith(color: cor)),
               ),
             ),
           ),

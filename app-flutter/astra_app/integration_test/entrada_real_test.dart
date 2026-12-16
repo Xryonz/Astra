@@ -28,7 +28,9 @@ import 'package:astra_ui/astra_ui.dart'
         LinhaDeChave,
         Medidas,
         MiniCartaoDeReferencia,
-        PainelDeAbas;
+        PainelDeAbas,
+        Tema,
+        TemaNoContexto;
 import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -1523,6 +1525,7 @@ void main() {
   testWidgets('preferências: o núcleo grava o conjunto em disco e o relê inteiro', (tester) async {
     const alterada = Preferencias(
       reduzirMovimento: true,
+      altoContraste: true,
       tamanhoDaFonte: TamanhoDaFonte.maior,
       densidade: Densidade.espacosa,
     );
@@ -1550,8 +1553,9 @@ void main() {
     );
     await aguardar(tester, find.text('@pessoa'));
     await tester.tap(find.widgetWithText(ItemDeLista, textos.configuracoesAbaAcessibilidade));
-    await aguardar(tester, find.byType(LinhaDeChave));
-    expect(tester.widget<LinhaDeChave>(find.byType(LinhaDeChave)).ligada, isFalse);
+    final chaveDoMovimento = find.widgetWithText(LinhaDeChave, textos.configuracoesAcessibilidadeReduzirMovimento);
+    await aguardar(tester, chaveDoMovimento);
+    expect(tester.widget<LinhaDeChave>(chaveDoMovimento).ligada, isFalse);
 
     await tester.tap(find.text(textos.configuracoesAcessibilidadeReduzirMovimento));
     final fim = DateTime.now().add(_limite);
@@ -1559,7 +1563,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(carregarPreferencias().reduzirMovimento, isTrue);
-    expect(MediaQuery.disableAnimationsOf(tester.element(find.byType(LinhaDeChave))), isTrue);
+    expect(MediaQuery.disableAnimationsOf(tester.element(chaveDoMovimento)), isTrue);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(const Aplicativo());
@@ -1630,4 +1634,56 @@ void main() {
     await tester.tap(find.text('Sair'));
     await aguardar(tester, find.text('E-mail'));
   });
+
+  testWidgets(
+    'configurações: o alto contraste troca o tema do aplicativo real, vai ao disco e vale na próxima abertura',
+    (
+      tester,
+    ) async {
+      final textos = lookupTextos(const Locale('pt'));
+      await definirPreferencias(novas: preferenciasPadrao);
+      await tester.pumpWidget(const Aplicativo());
+      await aguardar(tester, find.text('E-mail'));
+      await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
+      await aguardar(tester, find.text('# geral'));
+      Tema temaDoCanal() => tester.element(find.text('# geral')).tema;
+      Finder bordaDeRepousoDoCanal(Color cor) => find.ancestor(
+        of: find.text('# geral'),
+        matching: find.byWidgetPredicate(
+          (item) =>
+              item is DecoratedBox &&
+              item.decoration is BoxDecoration &&
+              (item.decoration as BoxDecoration).border == Border.all(color: cor),
+        ),
+      );
+      expect(temaDoCanal(), same(Tema.fabrica));
+
+      await tester.tap(
+        find.byWidgetPredicate((item) => item is ItemDaBarra && item.rotulo == textos.configuracoesTitulo),
+      );
+      await aguardar(tester, find.text('@pessoa'));
+      await tester.tap(find.widgetWithText(ItemDeLista, textos.configuracoesAbaAcessibilidade));
+      await aguardar(tester, find.text(textos.configuracoesAcessibilidadeAltoContraste));
+
+      await tester.tap(find.text(textos.configuracoesAcessibilidadeAltoContraste));
+      final fim = DateTime.now().add(_limite);
+      while (!carregarPreferencias().altoContraste && DateTime.now().isBefore(fim)) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.pump();
+      expect(carregarPreferencias().altoContraste, isTrue);
+      expect(carregarPreferencias().reduzirMovimento, isFalse);
+      expect(temaDoCanal(), same(Tema.altoContraste));
+      expect(bordaDeRepousoDoCanal(Cores.borderDimAlto), findsWidgets);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(const Aplicativo());
+      await aguardar(tester, find.text('# geral'));
+      expect(temaDoCanal(), same(Tema.altoContraste));
+
+      await definirPreferencias(novas: preferenciasPadrao);
+      await tester.tap(find.text('Sair'));
+      await aguardar(tester, find.text('E-mail'));
+    },
+  );
 }

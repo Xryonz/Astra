@@ -2,11 +2,10 @@ import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 
+import 'tema.dart';
 import 'tokens.dart';
 
-const _rampaDeAninhamento = [Cores.vazio, Cores.base, Cores.raised, Cores.overlay];
-
-Color corDaSuperficie(int nivel) => _rampaDeAninhamento[min(nivel, _rampaDeAninhamento.length - 1)];
+Color corDaSuperficie(Tema tema, int nivel) => tema.superficies[min(nivel, tema.superficies.length - 1)];
 
 class NivelDeSuperficie extends InheritedWidget {
   const NivelDeSuperficie({super.key, required this.nivel, required super.child});
@@ -24,6 +23,7 @@ class Cartao extends StatelessWidget {
     super.key,
     required this.child,
     this.comBorda = false,
+    this.corDaBorda,
     this.fundo,
     this.raio = Raios.padrao,
     this.respiro = const EdgeInsets.symmetric(horizontal: Espacos.cartaoX, vertical: Espacos.cartaoY),
@@ -31,20 +31,22 @@ class Cartao extends StatelessWidget {
 
   final Widget child;
   final bool comBorda;
+  final Color? corDaBorda;
   final Color? fundo;
   final BorderRadius raio;
   final EdgeInsetsGeometry respiro;
 
   @override
   Widget build(BuildContext context) {
-    final nivel = min(NivelDeSuperficie.of(context) + 1, _rampaDeAninhamento.length - 1);
+    final tema = context.tema;
+    final nivel = min(NivelDeSuperficie.of(context) + 1, tema.superficies.length - 1);
     return NivelDeSuperficie(
       nivel: nivel,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: fundo ?? corDaSuperficie(nivel),
+          color: fundo ?? corDaSuperficie(tema, nivel),
           borderRadius: raio,
-          border: comBorda ? Border.all(color: Cores.borderDim) : null,
+          border: comBorda ? Border.all(color: corDaBorda ?? tema.borderDim) : null,
         ),
         child: Padding(
           padding: respiro,
@@ -71,7 +73,12 @@ class CartaoDeCampo extends StatelessWidget {
       curve: Curvas.easeOutStd,
       foregroundDecoration: BoxDecoration(
         borderRadius: Raios.campoDeTexto,
-        border: Border.all(color: focado ? Cores.accent : Cores.anelApagado, width: Medidas.anelDeFoco),
+        border: Border.all(
+          color: focado
+              ? context.tema.accent
+              : (context.tema.comBordaDeRepouso ? context.tema.borderMid : context.tema.anelApagado),
+          width: Medidas.anelDeFoco,
+        ),
       ),
       child: Cartao(
         raio: Raios.campoDeTexto,

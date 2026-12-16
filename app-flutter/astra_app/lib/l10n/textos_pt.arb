@@ -295,6 +295,8 @@
   "configuracoesDensidadeCompacta": "Compacta",
   "configuracoesDensidadeConfortavel": "Confortável",
   "configuracoesDensidadeEspacosa": "Espaçosa",
+  "configuracoesAcessibilidadeAltoContraste": "Alto contraste",
+  "configuracoesAcessibilidadeAltoContrasteDescricao": "Clareia textos e bordas em todas as telas",
   "configuracoesAcessibilidadeReduzirMovimento": "Reduzir movimento",
   "configuracoesAcessibilidadeReduzirMovimentoDescricao": "Desliga cascatas, pulsos e transições",
   "configuracoesSobreVersao": "Versão"

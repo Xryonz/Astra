@@ -490,6 +490,12 @@ class TextosPt extends Textos {
   String get configuracoesDensidadeEspacosa => 'Espaçosa';
 
   @override
+  String get configuracoesAcessibilidadeAltoContraste => 'Alto contraste';
+
+  @override
+  String get configuracoesAcessibilidadeAltoContrasteDescricao => 'Clareia textos e bordas em todas as telas';
+
+  @override
   String get configuracoesAcessibilidadeReduzirMovimento => 'Reduzir movimento';
 
   @override

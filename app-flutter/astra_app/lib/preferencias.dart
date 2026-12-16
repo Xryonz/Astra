@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 const preferenciasPadrao = Preferencias(
   reduzirMovimento: false,
+  altoContraste: false,
   tamanhoDaFonte: TamanhoDaFonte.padrao,
   densidade: Densidade.confortavel,
 );
@@ -21,8 +22,14 @@ class PreferenciasDoAplicativo extends InheritedWidget {
 }
 
 extension AjustesDePreferencias on Preferencias {
-  Preferencias com({bool? reduzirMovimento, TamanhoDaFonte? tamanhoDaFonte, Densidade? densidade}) => Preferencias(
+  Preferencias com({
+    bool? reduzirMovimento,
+    bool? altoContraste,
+    TamanhoDaFonte? tamanhoDaFonte,
+    Densidade? densidade,
+  }) => Preferencias(
     reduzirMovimento: reduzirMovimento ?? this.reduzirMovimento,
+    altoContraste: altoContraste ?? this.altoContraste,
     tamanhoDaFonte: tamanhoDaFonte ?? this.tamanhoDaFonte,
     densidade: densidade ?? this.densidade,
   );

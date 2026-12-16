@@ -17,11 +17,11 @@ class ColunaDeCanais extends StatelessWidget {
     return Coluna(
       titulo: textos.canaisTitulo,
       filhos: [
-        if (grupos.isEmpty) Text(textos.canaisVazio, style: Tipos.apoio),
+        if (grupos.isEmpty) Text(textos.canaisVazio, style: context.tema.apoio),
         for (final (posicao, grupo) in grupos.indexed) ...[
           if (posicao > 0) const SizedBox(height: Espacos.respiroDoDialogo),
           if (grupo.categoria case final categoria?) ...[
-            Text(categoria, style: Tipos.apoio),
+            Text(categoria, style: context.tema.apoio),
             const SizedBox(height: Espacos.respiroDoMenu),
           ],
           for (final (indice, canal) in grupo.canais.indexed) ...[
@@ -52,7 +52,7 @@ class _ItemDeCanal extends StatelessWidget {
         excludeSemantics: true,
         child: Text(
           canal.voz ? textos.canaisItemDeVoz(canal.nome) : '# ${canal.nome}',
-          style: Tipos.corpo,
+          style: context.tema.corpo,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),

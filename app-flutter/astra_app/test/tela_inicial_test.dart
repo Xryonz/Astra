@@ -29,7 +29,9 @@ import 'package:astra_ui/astra_ui.dart'
         ItemDaBarra,
         ItemDeLista,
         Presenca,
-        SinalDePresenca;
+        SinalDePresenca,
+        Tema,
+        TemaDoAstra;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -767,6 +769,31 @@ void main() {
     expect((fundoDoCanal.decoration as BoxDecoration).borderRadius, BorderRadius.circular(8));
     expect((fundoDaColuna.decoration as BoxDecoration).color, Cores.base);
     expect((fundoDoCanal.decoration as BoxDecoration).color, Cores.raised);
+  });
+
+  testWidgets('a coluna de canais e o canal só ganham borda de repouso no alto contraste', (tester) async {
+    Border? bordaDe(Finder cartao) =>
+        (tester.widget<DecoratedBox>(find.descendant(of: cartao, matching: find.byType(DecoratedBox)).first).decoration
+                    as BoxDecoration)
+                .border
+            as Border?;
+    final coluna = find.ancestor(of: find.byType(ItemDeLista).first, matching: find.byType(Cartao));
+    final canal = find.descendant(of: find.byType(ItemDeLista).first, matching: find.byType(Cartao));
+
+    await tester.pumpWidget(tela(listar: () async => [orbita]));
+    await tester.pump();
+    expect(bordaDe(coluna), isNull);
+    expect(bordaDe(canal), isNull);
+
+    await tester.pumpWidget(
+      TemaDoAstra(
+        tema: Tema.altoContraste,
+        child: tela(listar: () async => [orbita]),
+      ),
+    );
+    await tester.pump();
+    expect(bordaDe(coluna), Border.all(color: Cores.borderDimAlto));
+    expect(bordaDe(canal), Border.all(color: Cores.borderDimAlto));
   });
 
   testWidgets('constelação sem canais diz que ainda não tem canais', (tester) async {

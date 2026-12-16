@@ -8,7 +8,8 @@ import 'package:astra_app/src/rust/api/constelacoes.dart' show Constelacao;
 import 'package:astra_app/src/rust/api/conta.dart' show DadosDaConta;
 import 'package:astra_app/src/rust/api/preferencias.dart' show Densidade, Preferencias, TamanhoDaFonte;
 import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso, Usuario;
-import 'package:astra_ui/astra_ui.dart' show ItemDaBarra, ItemDeLista, LinhaDeChave, LinhaDeOpcoes, PainelDeAbas;
+import 'package:astra_ui/astra_ui.dart'
+    show Cores, ItemDaBarra, ItemDeLista, LinhaDeChave, LinhaDeOpcoes, PainelDeAbas, Tema, TemaNoContexto;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -82,6 +83,10 @@ class NucleoFalso {
     ),
   );
 }
+
+Finder get chaveDoMovimento => find.widgetWithText(LinhaDeChave, textosPt.configuracoesAcessibilidadeReduzirMovimento);
+
+Finder get chaveDoContraste => find.widgetWithText(LinhaDeChave, textosPt.configuracoesAcessibilidadeAltoContraste);
 
 void main() {
   setUpAll(prepararDatas);
@@ -244,7 +249,7 @@ void main() {
       await tester.pump();
     }
 
-    bool chaveLigada(WidgetTester tester) => tester.widget<LinhaDeChave>(find.byType(LinhaDeChave)).ligada;
+    bool chaveLigada(WidgetTester tester) => tester.widget<LinhaDeChave>(chaveDoMovimento).ligada;
 
     NucleoFalso dentro() => NucleoFalso()..restauravel = pessoa;
 
@@ -285,7 +290,7 @@ void main() {
     testWidgets('ligar a chave grava e tira as animações do aplicativo inteiro', (tester) async {
       final nucleo = dentro();
       await abrirAcessibilidade(tester, nucleo);
-      expect(semAnimacoes(tester, find.byType(LinhaDeChave)), isFalse);
+      expect(semAnimacoes(tester, chaveDoMovimento), isFalse);
 
       await alternar(tester);
       await tester.pump();
@@ -293,7 +298,7 @@ void main() {
       expect(nucleo.gravacoes, [ligada]);
       expect(nucleo.preferenciasNoDisco.reduzirMovimento, isTrue);
       expect(chaveLigada(tester), isTrue);
-      expect(semAnimacoes(tester, find.byType(LinhaDeChave)), isTrue);
+      expect(semAnimacoes(tester, chaveDoMovimento), isTrue);
     });
 
     testWidgets('desligar a chave devolve as animações', (tester) async {
@@ -305,7 +310,7 @@ void main() {
 
       expect(nucleo.gravacoes, [desligada]);
       expect(chaveLigada(tester), isFalse);
-      expect(semAnimacoes(tester, find.byType(LinhaDeChave)), isFalse);
+      expect(semAnimacoes(tester, chaveDoMovimento), isFalse);
     });
 
     testWidgets('a chave muda na hora, antes de a gravação terminar', (tester) async {
@@ -316,7 +321,7 @@ void main() {
       await alternar(tester);
 
       expect(chaveLigada(tester), isTrue);
-      expect(semAnimacoes(tester, find.byType(LinhaDeChave)), isTrue);
+      expect(semAnimacoes(tester, chaveDoMovimento), isTrue);
       expect(nucleo.preferenciasNoDisco.reduzirMovimento, isFalse);
       fim.complete();
       await tester.pumpAndSettle();
@@ -332,8 +337,123 @@ void main() {
 
       expect(nucleo.gravacoes, [ligada]);
       expect(chaveLigada(tester), isFalse);
-      expect(semAnimacoes(tester, find.byType(LinhaDeChave)), isFalse);
+      expect(semAnimacoes(tester, chaveDoMovimento), isFalse);
       expect(tester.takeException(), isNull);
+    });
+
+    Future<void> alternarContraste(WidgetTester tester) async {
+      await tester.tap(find.text(textosPt.configuracoesAcessibilidadeAltoContraste));
+      await tester.pump();
+    }
+
+    bool contrasteLigado(WidgetTester tester) => tester.widget<LinhaDeChave>(chaveDoContraste).ligada;
+
+    Tema temaDe(WidgetTester tester, Finder dentro) => tester.element(dentro).tema;
+
+    Color? corDoTexto(WidgetTester tester, String texto) => tester.widget<Text>(find.text(texto)).style?.color;
+
+    testWidgets('sem preferência o aplicativo nasce com o tema de fábrica', (tester) async {
+      final nucleo = NucleoFalso()..esperaDaRestauracao = Completer<void>();
+      await tester.pumpWidget(nucleo.aplicativo());
+
+      expect(temaDe(tester, find.text('Conectando…')), same(Tema.fabrica));
+    });
+
+    testWidgets('o contraste gravado como ligado faz o aplicativo nascer com o tema de alto contraste', (tester) async {
+      final nucleo = NucleoFalso()
+        ..esperaDaRestauracao = Completer<void>()
+        ..preferenciasNoDisco = preferenciasPadrao.com(altoContraste: true);
+      await tester.pumpWidget(nucleo.aplicativo());
+
+      expect(temaDe(tester, find.text('Conectando…')), same(Tema.altoContraste));
+    });
+
+    testWidgets('a aba mostra o contraste como está no disco', (tester) async {
+      final nucleo = dentro()..preferenciasNoDisco = preferenciasPadrao.com(altoContraste: true);
+      await abrirAcessibilidade(tester, nucleo);
+
+      expect(contrasteLigado(tester), isTrue);
+      expect(chaveLigada(tester), isFalse);
+    });
+
+    testWidgets('ligar o alto contraste grava o conjunto e troca o tema do aplicativo inteiro', (tester) async {
+      final nucleo = dentro();
+      await abrirAcessibilidade(tester, nucleo);
+      expect(temaDe(tester, chaveDoContraste), same(Tema.fabrica));
+      expect(corDoTexto(tester, textosPt.configuracoesAcessibilidadeAltoContraste), Cores.text1);
+
+      await alternarContraste(tester);
+      await tester.pump();
+
+      expect(nucleo.gravacoes, [preferenciasPadrao.com(altoContraste: true)]);
+      expect(nucleo.preferenciasNoDisco.altoContraste, isTrue);
+      expect(contrasteLigado(tester), isTrue);
+      expect(temaDe(tester, chaveDoContraste), same(Tema.altoContraste));
+      expect(temaDe(tester, configuracoes), same(Tema.altoContraste));
+      expect(corDoTexto(tester, textosPt.configuracoesAcessibilidadeAltoContraste), Cores.text1Alto);
+    });
+
+    testWidgets('desligar o alto contraste devolve o tema de fábrica', (tester) async {
+      final nucleo = dentro()..preferenciasNoDisco = preferenciasPadrao.com(altoContraste: true);
+      await abrirAcessibilidade(tester, nucleo);
+      expect(temaDe(tester, chaveDoContraste), same(Tema.altoContraste));
+
+      await alternarContraste(tester);
+      await tester.pumpAndSettle();
+
+      expect(nucleo.gravacoes, [preferenciasPadrao]);
+      expect(contrasteLigado(tester), isFalse);
+      expect(temaDe(tester, chaveDoContraste), same(Tema.fabrica));
+    });
+
+    testWidgets('o contraste muda na hora, antes de a gravação terminar', (tester) async {
+      final fim = Completer<void>();
+      final nucleo = dentro()..esperaDaGravacao = () => fim.future;
+      await abrirAcessibilidade(tester, nucleo);
+
+      await alternarContraste(tester);
+
+      expect(contrasteLigado(tester), isTrue);
+      expect(temaDe(tester, chaveDoContraste), same(Tema.altoContraste));
+      expect(nucleo.preferenciasNoDisco.altoContraste, isFalse);
+      fim.complete();
+      await tester.pumpAndSettle();
+      expect(nucleo.preferenciasNoDisco.altoContraste, isTrue);
+    });
+
+    testWidgets('se a gravação falha, o contraste volta ao que está no disco', (tester) async {
+      final nucleo = dentro()..erroAoGravar = StateError('disco cheio');
+      await abrirAcessibilidade(tester, nucleo);
+
+      await alternarContraste(tester);
+      await tester.pumpAndSettle();
+
+      expect(nucleo.gravacoes, [preferenciasPadrao.com(altoContraste: true)]);
+      expect(contrasteLigado(tester), isFalse);
+      expect(temaDe(tester, chaveDoContraste), same(Tema.fabrica));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('ligar o contraste conserva o movimento, a fonte e a densidade do disco', (tester) async {
+      final nucleo = dentro()
+        ..preferenciasNoDisco = preferenciasPadrao.com(
+          reduzirMovimento: true,
+          tamanhoDaFonte: TamanhoDaFonte.grande,
+          densidade: Densidade.espacosa,
+        );
+      await abrirAcessibilidade(tester, nucleo);
+
+      await alternarContraste(tester);
+      await tester.pumpAndSettle();
+
+      expect(nucleo.gravacoes, [
+        const Preferencias(
+          reduzirMovimento: true,
+          altoContraste: true,
+          tamanhoDaFonte: TamanhoDaFonte.grande,
+          densidade: Densidade.espacosa,
+        ),
+      ]);
     });
 
     TamanhoDaFonte fonteEscolhida(WidgetTester tester) =>
@@ -363,7 +483,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(nucleo.gravacoes, [
-        const Preferencias(reduzirMovimento: true, tamanhoDaFonte: TamanhoDaFonte.maior, densidade: Densidade.espacosa),
+        const Preferencias(
+          reduzirMovimento: true,
+          altoContraste: false,
+          tamanhoDaFonte: TamanhoDaFonte.maior,
+          densidade: Densidade.espacosa,
+        ),
       ]);
       expect(nucleo.preferenciasNoDisco.tamanhoDaFonte, TamanhoDaFonte.maior);
     });
@@ -378,6 +503,7 @@ void main() {
       expect(nucleo.gravacoes, [
         const Preferencias(
           reduzirMovimento: false,
+          altoContraste: false,
           tamanhoDaFonte: TamanhoDaFonte.pequena,
           densidade: Densidade.compacta,
         ),
@@ -435,7 +561,12 @@ void main() {
       expect(nucleo.gravacoes, [
         preferenciasPadrao.com(tamanhoDaFonte: TamanhoDaFonte.maior),
         preferenciasPadrao.com(tamanhoDaFonte: TamanhoDaFonte.maior, densidade: Densidade.compacta),
-        const Preferencias(reduzirMovimento: true, tamanhoDaFonte: TamanhoDaFonte.maior, densidade: Densidade.compacta),
+        const Preferencias(
+          reduzirMovimento: true,
+          altoContraste: false,
+          tamanhoDaFonte: TamanhoDaFonte.maior,
+          densidade: Densidade.compacta,
+        ),
       ]);
       expect(nucleo.preferenciasNoDisco, nucleo.gravacoes.last);
     });

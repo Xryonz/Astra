@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'tema.dart';
 import 'tokens.dart';
 
 class LinhaDeChave extends StatefulWidget {
@@ -70,11 +71,11 @@ class _LinhaDeChaveState extends State<LinhaDeChave> {
               position: DecorationPosition.foreground,
               decoration: BoxDecoration(
                 borderRadius: Raios.itemDeLista,
-                border: _anel ? Border.all(color: Cores.accent, width: Medidas.anelDeFoco) : null,
+                border: _anel ? Border.all(color: context.tema.accent, width: Medidas.anelDeFoco) : null,
               ),
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: _sobre ? Cores.hover : Cores.transparente,
+                  color: _sobre ? context.tema.hover : Cores.transparente,
                   borderRadius: Raios.itemDeLista,
                 ),
                 child: ConstrainedBox(
@@ -88,8 +89,8 @@ class _LinhaDeChaveState extends State<LinhaDeChave> {
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(widget.rotulo, style: Tipos.corpo),
-                              Text(widget.descricao, style: Tipos.apoio),
+                              Text(widget.rotulo, style: context.tema.corpo),
+                              Text(widget.descricao, style: context.tema.apoio),
                             ],
                           ),
                         ),
@@ -122,10 +123,10 @@ class _Trilho extends StatelessWidget {
       width: Medidas.larguraDoTrilho,
       height: Medidas.alturaDoTrilho,
       padding: const EdgeInsets.all(Medidas.margemDaBolinha),
-      decoration: BoxDecoration(color: ligada ? Cores.accent : Cores.overlay, borderRadius: Raios.chave),
+      decoration: BoxDecoration(color: ligada ? context.tema.accent : context.tema.overlay, borderRadius: Raios.chave),
       foregroundDecoration: BoxDecoration(
         borderRadius: Raios.chave,
-        border: Border.all(color: ligada ? Cores.accent : Cores.borderMid, width: Medidas.bordaFina),
+        border: Border.all(color: ligada ? context.tema.accent : context.tema.borderMid, width: Medidas.bordaFina),
       ),
       child: AnimatedAlign(
         duration: duracao,
@@ -136,7 +137,7 @@ class _Trilho extends StatelessWidget {
           curve: Curvas.easeOutStd,
           width: Medidas.bolinhaDoTrilho,
           height: Medidas.bolinhaDoTrilho,
-          decoration: BoxDecoration(shape: BoxShape.circle, color: ligada ? Cores.vazio : Cores.text3),
+          decoration: BoxDecoration(shape: BoxShape.circle, color: ligada ? context.tema.vazio : context.tema.text3),
         ),
       ),
     );

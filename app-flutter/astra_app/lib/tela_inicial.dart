@@ -159,13 +159,13 @@ class _TelaInicialState extends State<TelaInicial> {
   Widget _corpo(AsyncSnapshot<List<Constelacao>> resultado, Constelacao? escolhida) {
     final textos = Textos.of(context);
     if (resultado.connectionState != ConnectionState.done) {
-      return Text(textos.telaInicialCarregando, style: Tipos.apoio);
+      return Text(textos.telaInicialCarregando, style: context.tema.apoio);
     }
     if (resultado.error case final erro?) {
       return Falha(erro: erro, tentarDeNovo: _recarregar);
     }
     if (escolhida == null) {
-      return Text(textos.telaInicialVazia, style: Tipos.apoio);
+      return Text(textos.telaInicialVazia, style: context.tema.apoio);
     }
     return ColunaDeCanais(grupos: escolhida.grupos, aberto: _canal?.id, aoAbrir: _abrir);
   }

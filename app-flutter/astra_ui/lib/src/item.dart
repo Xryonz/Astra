@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import 'superficie.dart';
+import 'tema.dart';
 import 'tokens.dart';
 
 class ItemDeLista extends StatefulWidget {
@@ -38,6 +39,7 @@ class _ItemDeListaState extends State<ItemDeLista> {
   @override
   Widget build(BuildContext context) {
     final ativo = widget.aoToque != null;
+    final tema = context.tema;
     return MergeSemantics(
       child: Semantics(
         button: ativo,
@@ -66,12 +68,13 @@ class _ItemDeListaState extends State<ItemDeLista> {
                 position: DecorationPosition.foreground,
                 decoration: BoxDecoration(
                   borderRadius: Raios.itemDeLista,
-                  border: _anel ? Border.all(color: Cores.accent, width: Medidas.anelDeFoco) : null,
+                  border: _anel ? Border.all(color: tema.accent, width: Medidas.anelDeFoco) : null,
                 ),
                 child: Cartao(
                   raio: Raios.itemDeLista,
-                  comBorda: widget.selecionado,
-                  fundo: _sobre && ativo ? Cores.hover : null,
+                  comBorda: widget.selecionado || tema.comBordaDeRepouso,
+                  corDaBorda: tema.comBordaDeRepouso && _sobre && ativo ? tema.borderMid : null,
+                  fundo: _sobre && ativo ? tema.hover : null,
                   respiro: EdgeInsets.symmetric(
                     horizontal: Espacos.cartaoX,
                     vertical: widget.compacto ? Espacos.cartaoYCompacto : Espacos.cartaoY,

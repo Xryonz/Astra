@@ -2,15 +2,14 @@ use std::future::Future;
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use futures_util::{SinkExt, StreamExt};
+use futures_util::StreamExt;
 use serde::Deserialize;
-use serde_json::{json, Value};
-use tokio::net::TcpStream;
+use serde_json::Value;
 use tokio::sync::watch;
 use tokio::task::AbortHandle;
 use tokio::time::{interval_at, sleep, sleep_until, timeout, Instant};
+use tokio_tungstenite::connect_async;
 use tokio_tungstenite::tungstenite::Message;
-use tokio_tungstenite::{connect_async, MaybeTlsStream, WebSocketStream};
 
 use super::membros::PRESENCA_OFFLINE;
 use super::mensagens::{listar_mensagens, Mensagem, MensagemRemota, PaginaDeMensagens};
@@ -19,9 +18,11 @@ use super::sussurros_ao_vivo;
 use crate::acesso::{acesso_atual, endereco, renovar};
 use crate::api::sessao::ErroDeAcesso;
 use crate::frb_generated::StreamSink;
+use crate::socketio::{
+    enviar, interpretar, quadro_de_conexao, recuar, sincronizar_sala, Quadro, Soquete, PONG,
+    PRESENCA,
+};
 
-const PONG: &str = "3";
-const PRESENCA: &str = r#"42["heartbeat"]"#;
 const EVENTO_DE_MENSAGEM: &str = "new_message";
 const EVENTO_DE_EDICAO: &str = "message_edited";
 const EVENTO_DE_REMOCAO: &str = "message_deleted";
@@ -71,24 +72,6 @@ const TEMPOS: Tempos = Tempos {
     espera_maxima: Duration::from_secs(30),
 };
 
-#[derive(Debug, PartialEq)]
-enum Quadro {
-    Abertura(Duration),
-    Ping,
-    Conectado,
-    Recusado,
-    Desconexao,
-    Evento(String, Value),
-    Ignorado,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct AberturaRemota {
-    ping_interval: u64,
-    ping_timeout: u64,
-}
-
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct NovaMensagemRemota {
@@ -117,61 +100,6 @@ struct RemocaoRemota {
 struct PresencaRemota {
     user_id: String,
     status: String,
-}
-
-fn interpretar(texto: &str) -> Quadro {
-    if let Some(abertura) = texto.strip_prefix('0') {
-        return interpretar_abertura(abertura);
-    }
-    if let Some(evento) = texto.strip_prefix("42") {
-        return interpretar_evento(evento);
-    }
-    match texto {
-        "2" => Quadro::Ping,
-        _ if texto.starts_with("40") => Quadro::Conectado,
-        _ if texto.starts_with("41") => Quadro::Desconexao,
-        _ if texto.starts_with("44") => Quadro::Recusado,
-        _ => Quadro::Ignorado,
-    }
-}
-
-fn interpretar_abertura(json: &str) -> Quadro {
-    match serde_json::from_str::<AberturaRemota>(json) {
-        Ok(abertura) => Quadro::Abertura(Duration::from_millis(
-            abertura.ping_interval + abertura.ping_timeout,
-        )),
-        Err(_) => Quadro::Ignorado,
-    }
-}
-
-fn interpretar_evento(texto: &str) -> Quadro {
-    let argumentos = texto.trim_start_matches(|c: char| c.is_ascii_digit());
-    let Ok(partes) = serde_json::from_str::<Vec<Value>>(argumentos) else {
-        return Quadro::Ignorado;
-    };
-    let mut partes = partes.into_iter();
-    match (partes.next(), partes.next()) {
-        (Some(Value::String(nome)), dados) => Quadro::Evento(nome, dados.unwrap_or(Value::Null)),
-        _ => Quadro::Ignorado,
-    }
-}
-
-fn quadro_de_conexao(acesso: &str) -> String {
-    format!("40{}", json!({ "token": acesso }))
-}
-
-fn quadro_de_evento(nome: &str, argumento: &str) -> String {
-    format!("42{}", json!([nome, argumento]))
-}
-
-fn recuar(espera: Duration, maxima: Duration) -> Duration {
-    (espera * 2).min(maxima)
-}
-
-type Soquete = WebSocketStream<MaybeTlsStream<TcpStream>>;
-
-async fn enviar(soquete: &mut Soquete, texto: &str) -> bool {
-    soquete.send(Message::text(texto)).await.is_ok()
 }
 
 enum Fim {
@@ -330,21 +258,7 @@ where
 
     async fn sincronizar(&self, soquete: &mut Soquete, entrado: &mut Option<String>) -> bool {
         let desejado = self.canal.borrow().clone();
-        if *entrado == desejado {
-            return true;
-        }
-        if let Some(antigo) = entrado.take() {
-            if !enviar(soquete, &quadro_de_evento("leave_channel", &antigo)).await {
-                return false;
-            }
-        }
-        if let Some(novo) = desejado {
-            if !enviar(soquete, &quadro_de_evento("join_channel", &novo)).await {
-                return false;
-            }
-            *entrado = Some(novo);
-        }
-        true
+        sincronizar_sala(soquete, entrado, desejado, "leave_channel", "join_channel").await
     }
 
     fn receber(&self, nome: &str, dados: Value) {
@@ -494,9 +408,10 @@ pub fn acompanhar_sussurro(conversa: Option<String>) {
 mod testes {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    use tokio::net::TcpListener;
+    use futures_util::SinkExt;
+    use tokio::net::{TcpListener, TcpStream};
     use tokio::task::JoinHandle;
-    use tokio_tungstenite::accept_async;
+    use tokio_tungstenite::{accept_async, WebSocketStream};
 
     use super::*;
     use crate::acesso::apoio::{esperar_ate, preparar};
@@ -754,80 +669,6 @@ mod testes {
 
     fn anotados_agora(anotados: &Anotados) -> Vec<String> {
         anotados.lock().unwrap().clone()
-    }
-
-    #[test]
-    fn abertura_do_servidor_vira_o_silencio_tolerado() {
-        assert_eq!(
-            interpretar(ABERTURA),
-            Quadro::Abertura(Duration::from_millis(45_000))
-        );
-    }
-
-    #[test]
-    fn abertura_ilegivel_e_ignorada() {
-        assert_eq!(interpretar("0{}"), Quadro::Ignorado);
-        assert_eq!(interpretar("0"), Quadro::Ignorado);
-    }
-
-    #[test]
-    fn ping_conexao_desconexao_e_recusa_viram_quadros() {
-        assert_eq!(interpretar("2"), Quadro::Ping);
-        assert_eq!(interpretar(ADMITIDO), Quadro::Conectado);
-        assert_eq!(interpretar("41"), Quadro::Desconexao);
-        assert_eq!(interpretar(NEGADO), Quadro::Recusado);
-    }
-
-    #[test]
-    fn evento_vira_nome_e_primeiro_argumento() {
-        assert_eq!(
-            interpretar(r#"42["new_message",{"id":"m1"}]"#),
-            Quadro::Evento("new_message".into(), json!({ "id": "m1" }))
-        );
-    }
-
-    #[test]
-    fn evento_com_numero_de_confirmacao_e_lido_do_mesmo_jeito() {
-        assert_eq!(
-            interpretar(r#"42137["x",1]"#),
-            Quadro::Evento("x".into(), json!(1))
-        );
-    }
-
-    #[test]
-    fn evento_sem_argumento_leva_nulo() {
-        assert_eq!(
-            interpretar(r#"42["x"]"#),
-            Quadro::Evento("x".into(), Value::Null)
-        );
-    }
-
-    #[test]
-    fn binario_e_lixo_sao_ignorados() {
-        for texto in [
-            r#"451-["x",{"_placeholder":true,"num":0}]"#,
-            "",
-            "4",
-            "9",
-            "42nao-json",
-            "42[1,2]",
-            r#"42/chat,["x"]"#,
-        ] {
-            assert_eq!(interpretar(texto), Quadro::Ignorado, "{texto}");
-        }
-    }
-
-    #[test]
-    fn quadro_de_conexao_leva_o_token_escapado() {
-        assert_eq!(quadro_de_conexao(r#"a"b"#), r#"40{"token":"a\"b"}"#);
-    }
-
-    #[test]
-    fn quadro_de_evento_leva_nome_e_argumento() {
-        assert_eq!(
-            quadro_de_evento("join_channel", "c1"),
-            r#"42["join_channel","c1"]"#
-        );
     }
 
     #[tokio::test]
@@ -1207,17 +1048,6 @@ mod testes {
         tokio::time::sleep(Duration::from_secs(1)).await;
         assert!(conexoes.load(Ordering::SeqCst) <= 8);
         assert!(conexoes.load(Ordering::SeqCst) >= 4);
-    }
-
-    #[test]
-    fn recuo_dobra_a_espera_ate_o_maximo() {
-        let maxima = Duration::from_secs(30);
-        assert_eq!(
-            recuar(Duration::from_secs(1), maxima),
-            Duration::from_secs(2)
-        );
-        assert_eq!(recuar(Duration::from_secs(16), maxima), maxima);
-        assert_eq!(recuar(maxima, maxima), maxima);
     }
 
     #[tokio::test]

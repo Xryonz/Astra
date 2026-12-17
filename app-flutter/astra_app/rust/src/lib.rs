@@ -7,3 +7,4 @@ mod frb_generated;
 mod servidor_falso;
 #[cfg(test)]
 mod tamanho;
+pub mod voz;

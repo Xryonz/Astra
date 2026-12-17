@@ -15,6 +15,7 @@ import 'api/perfil.dart';
 import 'api/preferencias.dart';
 import 'api/sessao.dart';
 import 'api/sussurros.dart';
+import 'api/voz_ao_vivo.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -47,6 +48,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RustStreamSink<PresencaAoVivo> dco_decode_StreamSink_presenca_ao_vivo_Sse(
+    dynamic raw,
+  );
+
+  @protected
+  RustStreamSink<PresencaDeVoz> dco_decode_StreamSink_presenca_de_voz_Sse(
     dynamic raw,
   );
 
@@ -192,6 +198,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PresencaAoVivo dco_decode_presenca_ao_vivo(dynamic raw);
 
   @protected
+  PresencaDeVoz dco_decode_presenca_de_voz(dynamic raw);
+
+  @protected
   Referencia dco_decode_referencia(dynamic raw);
 
   @protected
@@ -236,6 +245,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RustStreamSink<PresencaAoVivo> sse_decode_StreamSink_presenca_ao_vivo_Sse(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  RustStreamSink<PresencaDeVoz> sse_decode_StreamSink_presenca_de_voz_Sse(
     SseDeserializer deserializer,
   );
 
@@ -401,6 +415,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PresencaAoVivo sse_decode_presenca_ao_vivo(SseDeserializer deserializer);
 
   @protected
+  PresencaDeVoz sse_decode_presenca_de_voz(SseDeserializer deserializer);
+
+  @protected
   Referencia sse_decode_referencia(SseDeserializer deserializer);
 
   @protected
@@ -451,6 +468,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_StreamSink_presenca_ao_vivo_Sse(
     RustStreamSink<PresencaAoVivo> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_StreamSink_presenca_de_voz_Sse(
+    RustStreamSink<PresencaDeVoz> self,
     SseSerializer serializer,
   );
 
@@ -657,6 +680,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     PresencaAoVivo self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_presenca_de_voz(PresencaDeVoz self, SseSerializer serializer);
 
   @protected
   void sse_encode_referencia(Referencia self, SseSerializer serializer);

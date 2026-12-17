@@ -83,6 +83,16 @@ pub(crate) async fn enviar(soquete: &mut Soquete, texto: &str) -> bool {
     soquete.send(Message::text(texto)).await.is_ok()
 }
 
+pub(crate) async fn pulsar(soquete: &mut Soquete, sala_de_voz: Option<&str>) -> bool {
+    if !enviar(soquete, PRESENCA).await {
+        return false;
+    }
+    match sala_de_voz {
+        Some(sala) => enviar(soquete, &quadro_de_evento("voice_keepalive", sala)).await,
+        None => true,
+    }
+}
+
 pub(crate) async fn sincronizar_sala(
     soquete: &mut Soquete,
     entrado: &mut Option<String>,

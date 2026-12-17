@@ -1,3 +1,5 @@
 pub mod motor;
 pub mod processo;
 pub mod protocolo;
+#[cfg(test)]
+mod viabilidade_real;

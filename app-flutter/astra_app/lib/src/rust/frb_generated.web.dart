@@ -18,6 +18,7 @@ import 'api/perfil.dart';
 import 'api/preferencias.dart';
 import 'api/sessao.dart';
 import 'api/sussurros.dart';
+import 'api/voz.dart';
 import 'api/voz_ao_vivo.dart';
 
 import 'dart:async';
@@ -37,6 +38,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   AnyhowException dco_decode_AnyhowException(dynamic raw);
+
+  @protected
+  RustStreamSink<EstadoDaVoz> dco_decode_StreamSink_estado_da_voz_Sse(
+    dynamic raw,
+  );
 
   @protected
   RustStreamSink<EventoDoEnvio> dco_decode_StreamSink_evento_do_envio_Sse(
@@ -83,6 +89,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MotivoDaFalha dco_decode_box_autoadd_motivo_da_falha(dynamic raw);
 
   @protected
+  MotivoDaFalhaDaVoz dco_decode_box_autoadd_motivo_da_falha_da_voz(dynamic raw);
+
+  @protected
   Preferencias dco_decode_box_autoadd_preferencias(dynamic raw);
 
   @protected
@@ -110,10 +119,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ErroDeAcesso dco_decode_erro_de_acesso(dynamic raw);
 
   @protected
+  EstadoDaVoz dco_decode_estado_da_voz(dynamic raw);
+
+  @protected
   EstadoDePresenca dco_decode_estado_de_presenca(dynamic raw);
 
   @protected
   EventoDoEnvio dco_decode_evento_do_envio(dynamic raw);
+
+  @protected
+  FaseDaVoz dco_decode_fase_da_voz(dynamic raw);
 
   @protected
   GrupoDeCanais dco_decode_grupo_de_canais(dynamic raw);
@@ -149,6 +164,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Mensagem> dco_decode_list_mensagem(dynamic raw);
 
   @protected
+  List<ParticipanteDaVoz> dco_decode_list_participante_da_voz(dynamic raw);
+
+  @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
@@ -167,6 +185,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MotivoDaFalha dco_decode_motivo_da_falha(dynamic raw);
 
   @protected
+  MotivoDaFalhaDaVoz dco_decode_motivo_da_falha_da_voz(dynamic raw);
+
+  @protected
   String? dco_decode_opt_String(dynamic raw);
 
   @protected
@@ -179,6 +200,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MotivoDaFalha? dco_decode_opt_box_autoadd_motivo_da_falha(dynamic raw);
 
   @protected
+  MotivoDaFalhaDaVoz? dco_decode_opt_box_autoadd_motivo_da_falha_da_voz(
+    dynamic raw,
+  );
+
+  @protected
   Referencia? dco_decode_opt_box_autoadd_referencia(dynamic raw);
 
   @protected
@@ -189,6 +215,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PaginaDeMensagens dco_decode_pagina_de_mensagens(dynamic raw);
+
+  @protected
+  ParticipanteDaVoz dco_decode_participante_da_voz(dynamic raw);
 
   @protected
   PerfilDaPessoa dco_decode_perfil_da_pessoa(dynamic raw);
@@ -234,6 +263,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
+
+  @protected
+  RustStreamSink<EstadoDaVoz> sse_decode_StreamSink_estado_da_voz_Sse(
+    SseDeserializer deserializer,
+  );
 
   @protected
   RustStreamSink<EventoDoEnvio> sse_decode_StreamSink_evento_do_envio_Sse(
@@ -286,6 +320,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  MotivoDaFalhaDaVoz sse_decode_box_autoadd_motivo_da_falha_da_voz(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   Preferencias sse_decode_box_autoadd_preferencias(
     SseDeserializer deserializer,
   );
@@ -315,10 +354,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ErroDeAcesso sse_decode_erro_de_acesso(SseDeserializer deserializer);
 
   @protected
+  EstadoDaVoz sse_decode_estado_da_voz(SseDeserializer deserializer);
+
+  @protected
   EstadoDePresenca sse_decode_estado_de_presenca(SseDeserializer deserializer);
 
   @protected
   EventoDoEnvio sse_decode_evento_do_envio(SseDeserializer deserializer);
+
+  @protected
+  FaseDaVoz sse_decode_fase_da_voz(SseDeserializer deserializer);
 
   @protected
   GrupoDeCanais sse_decode_grupo_de_canais(SseDeserializer deserializer);
@@ -358,6 +403,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Mensagem> sse_decode_list_mensagem(SseDeserializer deserializer);
 
   @protected
+  List<ParticipanteDaVoz> sse_decode_list_participante_da_voz(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
@@ -376,6 +426,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MotivoDaFalha sse_decode_motivo_da_falha(SseDeserializer deserializer);
 
   @protected
+  MotivoDaFalhaDaVoz sse_decode_motivo_da_falha_da_voz(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
@@ -392,6 +447,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  MotivoDaFalhaDaVoz? sse_decode_opt_box_autoadd_motivo_da_falha_da_voz(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   Referencia? sse_decode_opt_box_autoadd_referencia(
     SseDeserializer deserializer,
   );
@@ -404,6 +464,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PaginaDeMensagens sse_decode_pagina_de_mensagens(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ParticipanteDaVoz sse_decode_participante_da_voz(
     SseDeserializer deserializer,
   );
 
@@ -452,6 +517,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_AnyhowException(
     AnyhowException self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_StreamSink_estado_da_voz_Sse(
+    RustStreamSink<EstadoDaVoz> self,
     SseSerializer serializer,
   );
 
@@ -516,6 +587,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_motivo_da_falha_da_voz(
+    MotivoDaFalhaDaVoz self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_preferencias(
     Preferencias self,
     SseSerializer serializer,
@@ -549,6 +626,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_erro_de_acesso(ErroDeAcesso self, SseSerializer serializer);
 
   @protected
+  void sse_encode_estado_da_voz(EstadoDaVoz self, SseSerializer serializer);
+
+  @protected
   void sse_encode_estado_de_presenca(
     EstadoDePresenca self,
     SseSerializer serializer,
@@ -556,6 +636,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_evento_do_envio(EventoDoEnvio self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_fase_da_voz(FaseDaVoz self, SseSerializer serializer);
 
   @protected
   void sse_encode_grupo_de_canais(GrupoDeCanais self, SseSerializer serializer);
@@ -603,6 +686,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_mensagem(List<Mensagem> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_participante_da_voz(
+    List<ParticipanteDaVoz> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_prim_u_8_strict(
     Uint8List self,
     SseSerializer serializer,
@@ -627,6 +716,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_motivo_da_falha(MotivoDaFalha self, SseSerializer serializer);
 
   @protected
+  void sse_encode_motivo_da_falha_da_voz(
+    MotivoDaFalhaDaVoz self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
@@ -648,6 +743,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_motivo_da_falha_da_voz(
+    MotivoDaFalhaDaVoz? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_referencia(
     Referencia? self,
     SseSerializer serializer,
@@ -665,6 +766,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_pagina_de_mensagens(
     PaginaDeMensagens self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_participante_da_voz(
+    ParticipanteDaVoz self,
     SseSerializer serializer,
   );
 

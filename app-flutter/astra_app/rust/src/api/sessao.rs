@@ -103,6 +103,7 @@ pub async fn restaurar() -> Option<Usuario> {
 }
 
 pub async fn sair() {
+    super::voz::parar_a_voz();
     let anterior = sessao().take();
     apagar_do_cofre().await;
     if let Some(Sessao {

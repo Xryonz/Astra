@@ -11,4 +11,5 @@ pub mod preferencias;
 pub mod sessao;
 pub mod sussurros;
 mod sussurros_ao_vivo;
+pub mod voz;
 pub mod voz_ao_vivo;

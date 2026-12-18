@@ -15,7 +15,9 @@ import 'package:astra_app/src/rust/api/perfil.dart' show EstadoDePresenca, Perfi
 import 'package:astra_app/src/rust/api/preferencias.dart' show Preferencias;
 import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso, Usuario;
 import 'package:astra_app/src/rust/api/sussurros.dart' show Sussurro;
+import 'package:astra_app/src/rust/api/voz_ao_vivo.dart' show PessoasNaSalaDeVoz, PresencaDeVoz;
 import 'package:astra_app/tela_inicial.dart';
+import 'package:astra_app/voz.dart' show Voz;
 import 'package:astra_ui/astra_ui.dart'
     show
         AvatarDeInicial,
@@ -126,6 +128,12 @@ const semAoVivo = AoVivo(
   acompanharSussurro: _nenhuma,
 );
 
+const semVoz = Voz(lerPresenca: _semSalasDeVoz, iniciarPresenca: _semAvisosDeVoz);
+
+Future<List<PessoasNaSalaDeVoz>> _semSalasDeVoz({required List<String> canais}) async => const [];
+
+Stream<PresencaDeVoz> _semAvisosDeVoz() => const Stream.empty();
+
 Future<Sussurro> _semAbertura({required String pessoa}) =>
     throw StateError('abriu o sussurro com $pessoa sem ninguém esperar');
 
@@ -195,6 +203,20 @@ class AoVivoFalso {
   );
 }
 
+class VozFalsa {
+  final avisos = StreamController<PresencaDeVoz>.broadcast();
+  final pedidos = <List<String>>[];
+  var naSala = const <PessoasNaSalaDeVoz>[];
+
+  Voz get ao => Voz(
+    lerPresenca: ({required canais}) async {
+      pedidos.add(List.of(canais));
+      return naSala;
+    },
+    iniciarPresenca: () => avisos.stream,
+  );
+}
+
 Mensagem fala(String id, String autor, String texto, {String autorId = ''}) => Mensagem(
   id: id,
   autor: autor,
@@ -224,6 +246,7 @@ Widget tela({
   Future<void> Function({required String canal, required String mensagem}) exclusao = semExclusao,
   VoidCallback? sair,
   AoVivo aoVivo = semAoVivo,
+  Voz voz = semVoz,
   ApiDeSussurros sussurros = semSussurros,
   Future<DadosDaConta> Function() obterConta = semConta,
   ValueNotifier<Preferencias>? preferencias,
@@ -250,6 +273,7 @@ Widget tela({
           editarMensagem: edicao,
           apagarMensagem: exclusao,
           aoVivo: aoVivo,
+          voz: voz,
           sussurros: sussurros,
           obterConta: obterConta,
           versao: () => '0.1.0',
@@ -301,6 +325,7 @@ Future<void> abrirLarga(
   Future<List<GrupoDeMembros>> Function({required String constelacao}) membros = comMembros,
   Future<PerfilDaPessoa> Function({required String pessoa}) perfil = semPerfil,
   AoVivo aoVivo = semAoVivo,
+  Voz voz = semVoz,
   AplicarPresenca aplicarPresenca = presencaDeTeste,
   ApiDeSussurros sussurros = semSussurros,
 }) async {
@@ -313,6 +338,7 @@ Future<void> abrirLarga(
       membros: membros,
       perfil: perfil,
       aoVivo: aoVivo,
+      voz: voz,
       aplicarPresenca: aplicarPresenca,
       sussurros: sussurros,
       tamanho: Size(largura, 720),
@@ -666,6 +692,7 @@ void main() {
           editarMensagem: semEdicao,
           apagarMensagem: semExclusao,
           aoVivo: semAoVivo,
+          voz: semVoz,
           sussurros: semSussurros,
           obterConta: semConta,
           versao: () => '0.1.0',
@@ -811,6 +838,77 @@ void main() {
     expect(find.bySemanticsLabel('Canal de texto geral'), findsOneWidget);
     expect(find.bySemanticsLabel('Canal de voz Sala de estar'), findsOneWidget);
     semantica.dispose();
+  });
+
+  group('pessoas nas salas de voz', () {
+    VozFalsa vozComBeto() => VozFalsa()
+      ..naSala = const [
+        PessoasNaSalaDeVoz(canal: 'ch3', pessoas: ['u2']),
+      ];
+
+    testWidgets('quem está na sala aparece sob o canal de voz, com o nome da lista de membros', (tester) async {
+      final voz = vozComBeto();
+      addTearDown(voz.avisos.close);
+      await abrirLarga(tester, largura: 800, membros: comMembros, voz: voz.ao);
+
+      expect(voz.pedidos, [
+        ['ch3'],
+      ]);
+      expect(find.text('Beto'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Beto')).dy,
+        greaterThan(tester.getTopLeft(find.text('voz · Sala de estar')).dy),
+      );
+    });
+
+    testWidgets('quem entra na sala depois aparece sem nova leitura', (tester) async {
+      final voz = vozComBeto();
+      addTearDown(voz.avisos.close);
+      await abrirLarga(tester, largura: 800, membros: comMembros, voz: voz.ao);
+
+      voz.avisos.add(const PresencaDeVoz(canal: 'ch3', pessoa: 'u1', entrou: true));
+      await tester.idle();
+      await tester.pump();
+
+      expect(find.text('Pessoa de Teste'), findsOneWidget);
+      expect(voz.pedidos, hasLength(1));
+    });
+
+    testWidgets('em janela estreita os membros tomam o lugar dos canais e, ao voltar, a sala é lida de novo', (
+      tester,
+    ) async {
+      final voz = vozComBeto();
+      addTearDown(voz.avisos.close);
+      await abrirLarga(tester, largura: 800, membros: comMembros, voz: voz.ao);
+
+      await tester.tap(tiles.first);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('voz · Sala de estar'), findsNothing);
+
+      await tester.tap(tiles.first);
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Beto'), findsOneWidget);
+      expect(voz.pedidos, hasLength(2));
+    });
+
+    testWidgets('trocar para uma constelação sem voz não pergunta nada sobre salas', (tester) async {
+      final voz = vozComBeto();
+      addTearDown(voz.avisos.close);
+      await abrirLarga(tester, largura: 800, constelacoes: [orbita, sala], membros: comMembros, voz: voz.ao);
+      expect(voz.pedidos, hasLength(1));
+
+      await tester.tap(tiles.at(1));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('# papo'), findsOneWidget);
+      expect(find.text('Beto'), findsNothing);
+      expect(voz.pedidos, hasLength(1));
+    });
   });
 
   testWidgets('a barra e os canais cabem em 800 dp e em janela estreita sem estourar', (tester) async {

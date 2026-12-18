@@ -22,6 +22,7 @@ import 'package:astra_app/src/rust/api/sessao.dart' as nucleo;
 import 'package:astra_app/src/rust/api/sessao.dart' show Usuario;
 import 'package:astra_app/tela_de_entrada.dart';
 import 'package:astra_app/tela_inicial.dart';
+import 'package:astra_app/voz.dart';
 import 'package:astra_ui/astra_ui.dart';
 import 'package:flutter/widgets.dart';
 
@@ -60,6 +61,7 @@ class Aplicativo extends StatefulWidget {
     this.editarMensagem = nucleo.editarMensagem,
     this.apagarMensagem = nucleo.apagarMensagem,
     this.aoVivo = const AoVivo(),
+    this.voz = const Voz(),
     this.sussurros = const ApiDeSussurros(),
     this.anexos = const ApiDeAnexos(),
     this.obterConta = nucleo.obterConta,
@@ -83,6 +85,7 @@ class Aplicativo extends StatefulWidget {
   editarMensagem;
   final Future<void> Function({required String canal, required String mensagem}) apagarMensagem;
   final AoVivo aoVivo;
+  final Voz voz;
   final ApiDeSussurros sussurros;
   final ApiDeAnexos anexos;
   final Future<DadosDaConta> Function() obterConta;
@@ -194,6 +197,7 @@ class _AplicativoState extends State<Aplicativo> {
             editarMensagem: widget.editarMensagem,
             apagarMensagem: widget.apagarMensagem,
             aoVivo: widget.aoVivo,
+            voz: widget.voz,
             sussurros: widget.sussurros,
             obterConta: widget.obterConta,
             versao: widget.versao,

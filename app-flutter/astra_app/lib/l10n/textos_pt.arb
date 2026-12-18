@@ -51,6 +51,14 @@
       "nome": {"type": "String"}
     }
   },
+  "canaisRotuloDeVozComPessoas": "Canal de voz {nome}, com {pessoas}",
+  "@canaisRotuloDeVozComPessoas": {
+    "placeholders": {
+      "nome": {"type": "String"},
+      "pessoas": {"type": "String"}
+    }
+  },
+  "canaisPessoaDesconhecida": "Pessoa desconhecida",
   "membrosTitulo": "Membros",
   "membrosCarregando": "Carregando membros…",
   "membrosRotuloOnline": "{nome}, online",

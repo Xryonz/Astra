@@ -238,6 +238,18 @@ abstract class Textos {
   /// **'voz · {nome}'**
   String canaisItemDeVoz(String nome);
 
+  /// No description provided for @canaisRotuloDeVozComPessoas.
+  ///
+  /// In pt, this message translates to:
+  /// **'Canal de voz {nome}, com {pessoas}'**
+  String canaisRotuloDeVozComPessoas(String nome, String pessoas);
+
+  /// No description provided for @canaisPessoaDesconhecida.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pessoa desconhecida'**
+  String get canaisPessoaDesconhecida;
+
   /// No description provided for @membrosTitulo.
   ///
   /// In pt, this message translates to:

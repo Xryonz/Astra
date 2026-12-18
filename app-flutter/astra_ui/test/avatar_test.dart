@@ -36,6 +36,23 @@ void main() {
       expect(tester.getCenter(find.text('B')), tester.getCenter(find.byType(AvatarDeInicial)));
     });
 
+    testWidgets('o avatar pequeno da sala tem 20 dp, a inicial no rótulo e continua centrada', (tester) async {
+      await tester.pumpWidget(app(const AvatarDeInicial(nome: 'ana', pequeno: true)));
+
+      expect(tester.getSize(find.byType(AvatarDeInicial)), const Size.square(20));
+      expect(tester.widget<Text>(find.text('A')).style, Tipos.rotulo);
+      expect(tester.getCenter(find.text('A')), tester.getCenter(find.byType(AvatarDeInicial)));
+      expect(Medidas.avatarNaSala, 20);
+    });
+
+    testWidgets('o avatar pequeno segue num círculo de overlay', (tester) async {
+      await tester.pumpWidget(app(const AvatarDeInicial(nome: 'ana', pequeno: true)));
+
+      final decoracao = tester.widget<DecoratedBox>(find.byType(DecoratedBox)).decoration as BoxDecoration;
+      expect(decoracao.shape, BoxShape.circle);
+      expect(decoracao.color, Cores.overlay);
+    });
+
     testWidgets('o avatar grande segue num círculo de overlay', (tester) async {
       await tester.pumpWidget(app(const AvatarDeInicial(nome: 'beto', grande: true)));
 

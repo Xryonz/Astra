@@ -22,6 +22,7 @@ import 'package:astra_app/tela_inicial/barra_de_constelacoes.dart';
 import 'package:astra_app/tela_inicial/coluna.dart' show larguraDaColunaLateral;
 import 'package:astra_app/tela_inicial/coluna_de_canais.dart';
 import 'package:astra_app/tela_inicial/coluna_de_membros.dart';
+import 'package:astra_app/voz.dart';
 import 'package:astra_ui/astra_ui.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
@@ -45,6 +46,7 @@ class TelaInicial extends StatefulWidget {
     required this.editarMensagem,
     required this.apagarMensagem,
     required this.aoVivo,
+    required this.voz,
     required this.sussurros,
     required this.obterConta,
     required this.versao,
@@ -65,6 +67,7 @@ class TelaInicial extends StatefulWidget {
   editarMensagem;
   final Future<void> Function({required String canal, required String mensagem}) apagarMensagem;
   final AoVivo aoVivo;
+  final Voz voz;
   final ApiDeSussurros sussurros;
   final Future<DadosDaConta> Function() obterConta;
   final String Function() versao;
@@ -167,7 +170,15 @@ class _TelaInicialState extends State<TelaInicial> {
     if (escolhida == null) {
       return Text(textos.telaInicialVazia, style: context.tema.apoio);
     }
-    return ColunaDeCanais(grupos: escolhida.grupos, aberto: _canal?.id, aoAbrir: _abrir);
+    return ColunaDeCanais(
+      key: ValueKey(escolhida.id),
+      grupos: escolhida.grupos,
+      aberto: _canal?.id,
+      aoAbrir: _abrir,
+      voz: widget.voz,
+      presencas: _presencas.stream,
+      carregarMembros: () => widget.listarMembros(constelacao: escolhida.id),
+    );
   }
 
   Widget _membros(Constelacao constelacao) => ColunaDeMembros(

@@ -8,6 +8,8 @@ import 'package:astra_app/src/rust/api/constelacoes.dart' show Constelacao;
 import 'package:astra_app/src/rust/api/conta.dart' show DadosDaConta;
 import 'package:astra_app/src/rust/api/preferencias.dart' show Densidade, Preferencias, TamanhoDaFonte;
 import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso, Usuario;
+import 'package:astra_app/src/rust/api/voz_ao_vivo.dart' show PresencaDeVoz;
+import 'package:astra_app/voz.dart' show Voz;
 import 'package:astra_ui/astra_ui.dart'
     show Cores, ItemDaBarra, ItemDeLista, LinhaDeChave, LinhaDeOpcoes, PainelDeAbas, Tema, TemaNoContexto;
 import 'package:flutter/widgets.dart';
@@ -80,6 +82,10 @@ class NucleoFalso {
       iniciarPresenca: () => const Stream<PresencaAoVivo>.empty(),
       parar: () {},
       acompanhar: ({canal}) {},
+    ),
+    voz: Voz(
+      lerPresenca: ({required canais}) async => const [],
+      iniciarPresenca: () => const Stream<PresencaDeVoz>.empty(),
     ),
   );
 }

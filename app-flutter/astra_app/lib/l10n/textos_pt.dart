@@ -101,6 +101,14 @@ class TextosPt extends Textos {
   }
 
   @override
+  String canaisRotuloDeVozComPessoas(String nome, String pessoas) {
+    return 'Canal de voz $nome, com $pessoas';
+  }
+
+  @override
+  String get canaisPessoaDesconhecida => 'Pessoa desconhecida';
+
+  @override
   String get membrosTitulo => 'Membros';
 
   @override

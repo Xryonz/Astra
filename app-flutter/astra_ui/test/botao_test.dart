@@ -267,6 +267,33 @@ void main() {
     expect(corDoIcone(tester), Cores.vazio);
   });
 
+  testWidgets('ao marcar, o ícone muda de cor junto com o fundo e não antes dele', (tester) async {
+    Widget botao({required bool marcado, bool reduzir = false}) => app(
+      BotaoIcone(
+        rotulo: 'Silenciar microfone',
+        icone: const SizedBox(key: ValueKey('glifo')),
+        aoToque: () {},
+        marcado: marcado,
+      ),
+      reduzirMovimento: reduzir,
+    );
+    await tester.pumpWidget(botao(marcado: false));
+    expect(corDoIcone(tester), Cores.text2);
+
+    await tester.pumpWidget(botao(marcado: true));
+    await tester.pump();
+    expect(corDoIcone(tester), Cores.text2);
+    expect(camada(tester, find.byType(BotaoIcone), DecorationPosition.background).color, Cores.transparente);
+
+    await tester.pumpAndSettle();
+    expect(corDoIcone(tester), Cores.vazio);
+    expect(camada(tester, find.byType(BotaoIcone), DecorationPosition.background).color, Cores.text1);
+
+    await tester.pumpWidget(botao(marcado: false, reduzir: true));
+    await tester.pump();
+    expect(corDoIcone(tester), Cores.text2);
+  });
+
   testWidgets('o botão de ícone de perigo tem fundo e ícone no vermelho da casa, e o fundo sobe com o mouse', (
     tester,
   ) async {
@@ -294,6 +321,32 @@ void main() {
 
     expect(camada(tester, alvo, DecorationPosition.background).color, Cores.perigoFracoSobre);
     expect(corDoIcone(tester), Cores.danger);
+  });
+
+  testWidgets('o botão de ícone desligado não tem fundo e o ícone vai a text3, mesmo marcado ou de perigo', (
+    tester,
+  ) async {
+    for (final (marcado, perigo) in [(false, false), (true, false), (false, true)]) {
+      await tester.pumpWidget(
+        app(
+          BotaoIcone(
+            rotulo: 'Desligado',
+            icone: const SizedBox(key: ValueKey('glifo')),
+            aoToque: null,
+            marcado: marcado,
+            perigo: perigo,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        camada(tester, find.byType(BotaoIcone), DecorationPosition.background).color,
+        Cores.transparente,
+        reason: 'marcado $marcado, perigo $perigo',
+      );
+      expect(corDoIcone(tester), Cores.text3, reason: 'marcado $marcado, perigo $perigo');
+    }
   });
 
   testWidgets('o botão de voltar se apresenta com o destino no nome, papel de botão e ação', (tester) async {

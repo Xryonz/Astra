@@ -72,14 +72,14 @@ class BarraDeVoz extends StatelessWidget {
             rotulo: situacao.mudo ? textos.vozReativarMicrofone : textos.vozSilenciarMicrofone,
             icone: Icon(situacao.mudo ? LucideIcons.micOff : LucideIcons.mic),
             aoToque: falhou ? null : aoSilenciar,
-            marcado: situacao.mudo,
+            marcado: situacao.mudo && !falhou,
           ),
           const SizedBox(width: Espacos.respiroDoMenu),
           BotaoIcone(
             rotulo: situacao.surdo ? textos.vozVoltarAOuvir : textos.vozEnsurdecer,
             icone: Icon(situacao.surdo ? LucideIcons.headphoneOff : LucideIcons.headphones),
             aoToque: falhou ? null : aoEnsurdecer,
-            marcado: situacao.surdo,
+            marcado: situacao.surdo && !falhou,
           ),
           const SizedBox(width: Espacos.respiroDoMenu),
           BotaoIcone(

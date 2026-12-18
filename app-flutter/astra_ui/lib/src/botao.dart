@@ -159,6 +159,7 @@ class BotaoIcone extends StatelessWidget {
     forma: Raios.botao,
     construir: (contexto, sobre) {
       final (fundo, cor) = switch ((marcado, perigo)) {
+        _ when aoToque == null => (Cores.transparente, context.tema.text3),
         (true, _) => (context.tema.text1, context.tema.vazio),
         (_, true) => (sobre ? Cores.perigoFracoSobre : Cores.perigoFraco, Cores.danger),
         _ => (sobre ? context.tema.hover : Cores.transparente, sobre ? context.tema.text1 : context.tema.text2),
@@ -170,8 +171,14 @@ class BotaoIcone extends StatelessWidget {
         height: Medidas.alvoDoIcone,
         alignment: Alignment.center,
         decoration: BoxDecoration(color: fundo, borderRadius: Raios.botao),
-        child: IconTheme(
-          data: IconThemeData(color: cor, size: Medidas.icone),
+        child: TweenAnimationBuilder<Color?>(
+          tween: ColorTween(end: cor),
+          duration: _duracaoDeResposta(contexto),
+          curve: Curvas.easeOutStd,
+          builder: (_, atual, filho) => IconTheme(
+            data: IconThemeData(color: atual, size: Medidas.icone),
+            child: filho!,
+          ),
           child: icone,
         ),
       );

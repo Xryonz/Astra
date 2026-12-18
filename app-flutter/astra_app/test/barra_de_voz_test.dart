@@ -129,12 +129,16 @@ void main() {
 
     testWidgets('na falha só o Sair funciona; mudo e surdo ficam desligados', (tester) async {
       final cena = Cena();
-      await tester.pumpWidget(cena.barra(situacao(fase: FaseDaVoz.falhou, motivo: MotivoDaFalhaDaVoz.naoEntrou)));
+      await tester.pumpWidget(
+        cena.barra(situacao(fase: FaseDaVoz.falhou, motivo: MotivoDaFalhaDaVoz.naoEntrou, mudo: true, surdo: true)),
+      );
 
       expect(tester.widget<BotaoIcone>(botao('Reativar microfone')).aoToque, isNull);
-      expect(tester.widget<BotaoIcone>(botao('Ensurdecer')).aoToque, isNull);
+      expect(tester.widget<BotaoIcone>(botao('Voltar a ouvir')).aoToque, isNull);
       expect(tester.widget<BotaoIcone>(botao('Sair da chamada')).aoToque, isNotNull);
       expect(tester.widget<BotaoIcone>(botao('Sair da chamada')).perigo, isTrue);
+      expect(tester.widget<BotaoIcone>(botao('Reativar microfone')).marcado, isFalse);
+      expect(tester.widget<BotaoIcone>(botao('Voltar a ouvir')).marcado, isFalse);
     });
 
     testWidgets('o leitor de tela ouve o estado como região viva e cada botão pelo nome', (tester) async {

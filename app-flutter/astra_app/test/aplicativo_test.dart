@@ -8,6 +8,7 @@ import 'package:astra_app/src/rust/api/constelacoes.dart' show Constelacao;
 import 'package:astra_app/src/rust/api/conta.dart' show DadosDaConta;
 import 'package:astra_app/src/rust/api/preferencias.dart' show Densidade, Preferencias, TamanhoDaFonte;
 import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso, Usuario;
+import 'package:astra_app/src/rust/api/voz.dart' show EstadoDaVoz;
 import 'package:astra_app/src/rust/api/voz_ao_vivo.dart' show PresencaDeVoz;
 import 'package:astra_app/voz.dart' show Voz;
 import 'package:astra_ui/astra_ui.dart'
@@ -86,6 +87,8 @@ class NucleoFalso {
     voz: Voz(
       lerPresenca: ({required canais}) async => const [],
       iniciarPresenca: () => const Stream<PresencaDeVoz>.empty(),
+      iniciar: () => const Stream<EstadoDaVoz>.empty(),
+      sair: () {},
     ),
   );
 }

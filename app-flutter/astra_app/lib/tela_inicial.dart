@@ -17,8 +17,10 @@ import 'package:astra_app/src/rust/api/perfil.dart' show PerfilDaPessoa;
 import 'package:astra_app/src/rust/api/preferencias.dart' show Preferencias;
 import 'package:astra_app/src/rust/api/sessao.dart' show Usuario;
 import 'package:astra_app/src/rust/api/sussurros.dart' show Sussurro;
+import 'package:astra_app/src/rust/api/voz.dart' show EstadoDaVoz;
 import 'package:astra_app/tela_inicial/area_dos_sussurros.dart';
 import 'package:astra_app/tela_inicial/barra_de_constelacoes.dart';
+import 'package:astra_app/tela_inicial/barra_de_voz.dart';
 import 'package:astra_app/tela_inicial/coluna.dart' show larguraDaColunaLateral;
 import 'package:astra_app/tela_inicial/coluna_de_canais.dart';
 import 'package:astra_app/tela_inicial/coluna_de_membros.dart';
@@ -93,20 +95,26 @@ class _TelaInicialState extends State<TelaInicial> {
   final _rascunhos = <String, String>{};
   late final StreamSubscription<MensagemAoVivo> _assinatura;
   late final StreamSubscription<PresencaAoVivo> _assinaturaDaPresenca;
+  late final StreamSubscription<EstadoDaVoz> _assinaturaDaVoz;
+  final _chamada = ValueNotifier<SituacaoDaChamada?>(null);
 
   @override
   void initState() {
     super.initState();
     _assinatura = widget.aoVivo.iniciar().listen(_novas.add);
     _assinaturaDaPresenca = widget.aoVivo.iniciarPresenca().listen(_presencas.add);
+    _assinaturaDaVoz = widget.voz.iniciar().listen((estado) => _chamada.value = situacaoDaChamada(estado));
   }
 
   @override
   void dispose() {
     unawaited(_assinatura.cancel());
     unawaited(_assinaturaDaPresenca.cancel());
+    unawaited(_assinaturaDaVoz.cancel());
     unawaited(_presencas.close());
     widget.aoVivo.parar();
+    widget.voz.sair();
+    _chamada.dispose();
     super.dispose();
   }
 
@@ -175,6 +183,7 @@ class _TelaInicialState extends State<TelaInicial> {
       grupos: escolhida.grupos,
       aberto: _canal?.id,
       aoAbrir: _abrir,
+      aoEntrarNaVoz: (canal) => widget.voz.entrar(canal: canal.id),
       voz: widget.voz,
       presencas: _presencas.stream,
       carregarMembros: () => widget.listarMembros(constelacao: escolhida.id),
@@ -213,6 +222,31 @@ class _TelaInicialState extends State<TelaInicial> {
     );
   }
 
+  String _nomeDaSala(List<Constelacao> constelacoes, String canal) =>
+      constelacoes
+          .expand((constelacao) => constelacao.grupos)
+          .expand((grupo) => grupo.canais)
+          .where((item) => item.id == canal)
+          .firstOrNull
+          ?.nome ??
+      Textos.of(context).vozSalaDesconhecida;
+
+  Widget _barraDeVoz(List<Constelacao> constelacoes) => ValueListenableBuilder<SituacaoDaChamada?>(
+    valueListenable: _chamada,
+    builder: (context, situacao, _) => situacao == null
+        ? const SizedBox.shrink()
+        : Padding(
+            padding: const EdgeInsets.only(top: Espacos.rodapeDoDialogo),
+            child: BarraDeVoz(
+              sala: _nomeDaSala(constelacoes, situacao.canal),
+              situacao: situacao,
+              aoSilenciar: () => widget.voz.silenciar(silenciado: !situacao.mudo),
+              aoEnsurdecer: () => widget.voz.ensurdecer(ensurdecido: !situacao.surdo),
+              aoSair: widget.voz.sair,
+            ),
+          ),
+  );
+
   Widget _colunas(
     AsyncSnapshot<List<Constelacao>> resultado,
     Constelacao? escolhida, {
@@ -228,9 +262,17 @@ class _TelaInicialState extends State<TelaInicial> {
         children: [
           SizedBox(
             width: min(larguraDaColunaLateral, espaco),
-            child: Align(
-              alignment: Alignment.topLeft,
-              child: membrosAbertos && escolhida != null ? _membros(escolhida) : _corpo(resultado, escolhida),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: membrosAbertos && escolhida != null ? _membros(escolhida) : _corpo(resultado, escolhida),
+                  ),
+                ),
+                _barraDeVoz(resultado.data ?? const []),
+              ],
             ),
           ),
           if (conversa != null) ...[

@@ -15,8 +15,10 @@ import 'package:astra_app/src/rust/api/perfil.dart' show EstadoDePresenca, Perfi
 import 'package:astra_app/src/rust/api/preferencias.dart' show Preferencias;
 import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso, Usuario;
 import 'package:astra_app/src/rust/api/sussurros.dart' show Sussurro;
+import 'package:astra_app/src/rust/api/voz.dart' show EstadoDaVoz, FaseDaVoz;
 import 'package:astra_app/src/rust/api/voz_ao_vivo.dart' show PessoasNaSalaDeVoz, PresencaDeVoz;
 import 'package:astra_app/tela_inicial.dart';
+import 'package:astra_app/tela_inicial/barra_de_voz.dart' show BarraDeVoz;
 import 'package:astra_app/voz.dart' show Voz;
 import 'package:astra_ui/astra_ui.dart'
     show
@@ -128,7 +130,23 @@ const semAoVivo = AoVivo(
   acompanharSussurro: _nenhuma,
 );
 
-const semVoz = Voz(lerPresenca: _semSalasDeVoz, iniciarPresenca: _semAvisosDeVoz);
+const semVoz = Voz(
+  lerPresenca: _semSalasDeVoz,
+  iniciarPresenca: _semAvisosDeVoz,
+  iniciar: _semEstadosDeVoz,
+  entrar: _semEntradaNaVoz,
+  sair: _nada,
+  silenciar: _semSilencio,
+  ensurdecer: _semSurdez,
+);
+
+Stream<EstadoDaVoz> _semEstadosDeVoz() => const Stream.empty();
+
+void _semEntradaNaVoz({required String canal}) => throw StateError('entrou na voz em $canal sem ninguém esperar');
+
+void _semSilencio({required bool silenciado}) => throw StateError('silenciou o microfone sem ninguém esperar');
+
+void _semSurdez({required bool ensurdecido}) => throw StateError('ensurdeceu sem ninguém esperar');
 
 Future<List<PessoasNaSalaDeVoz>> _semSalasDeVoz({required List<String> canais}) async => const [];
 
@@ -205,8 +223,11 @@ class AoVivoFalso {
 
 class VozFalsa {
   final avisos = StreamController<PresencaDeVoz>.broadcast();
+  final estados = StreamController<EstadoDaVoz>.broadcast();
   final pedidos = <List<String>>[];
+  final comandos = <String>[];
   var naSala = const <PessoasNaSalaDeVoz>[];
+  var iniciadas = 0;
 
   Voz get ao => Voz(
     lerPresenca: ({required canais}) async {
@@ -214,7 +235,21 @@ class VozFalsa {
       return naSala;
     },
     iniciarPresenca: () => avisos.stream,
+    iniciar: () {
+      iniciadas++;
+      return estados.stream;
+    },
+    entrar: ({required canal}) => comandos.add('entrar $canal'),
+    sair: () => comandos.add('sair'),
+    silenciar: ({required silenciado}) => comandos.add('silenciar $silenciado'),
+    ensurdecer: ({required ensurdecido}) => comandos.add('ensurdecer $ensurdecido'),
   );
+
+  Future<void> emitir(WidgetTester tester, EstadoDaVoz estado) async {
+    estados.add(estado);
+    await tester.idle();
+    await tester.pump();
+  }
 }
 
 Mensagem fala(String id, String autor, String texto, {String autorId = ''}) => Mensagem(
@@ -911,6 +946,188 @@ void main() {
     });
   });
 
+  group('barra de voz', () {
+    EstadoDaVoz estadoDaVoz({
+      FaseDaVoz fase = FaseDaVoz.naSala,
+      String? canal = 'ch3',
+      bool mudo = true,
+      bool surdo = false,
+      bool euFalando = false,
+    }) => EstadoDaVoz(
+      fase: fase,
+      canal: canal,
+      participantes: const [],
+      euFalando: euFalando,
+      mudo: mudo,
+      surdo: surdo,
+    );
+
+    final barraDeVoz = find.byType(BarraDeVoz);
+
+    Future<VozFalsa> abrirComVoz(WidgetTester tester, {double largura = 800}) async {
+      final voz = VozFalsa();
+      addTearDown(voz.estados.close);
+      addTearDown(voz.avisos.close);
+      await abrirLarga(tester, largura: largura, constelacoes: [orbita, sala], voz: voz.ao);
+      return voz;
+    }
+
+    testWidgets('a voz do núcleo é iniciada uma vez ao abrir a tela e não há barra enquanto ninguém está numa sala', (
+      tester,
+    ) async {
+      final voz = await abrirComVoz(tester);
+
+      expect(voz.iniciadas, 1);
+      expect(barraDeVoz, findsNothing);
+    });
+
+    testWidgets('entrar na sala mostra o nome dela e o ponto da entrada, e sair esconde a barra', (tester) async {
+      final voz = await abrirComVoz(tester);
+
+      await voz.emitir(tester, estadoDaVoz(fase: FaseDaVoz.entrando));
+      await tester.pump();
+      expect(find.descendant(of: barraDeVoz, matching: find.text('Sala de estar')), findsOneWidget);
+      expect(find.descendant(of: barraDeVoz, matching: find.text('Entrando…')), findsOneWidget);
+
+      await voz.emitir(tester, estadoDaVoz());
+      await tester.pump();
+      expect(find.descendant(of: barraDeVoz, matching: find.text('Conectado')), findsOneWidget);
+
+      await voz.emitir(tester, estadoDaVoz(fase: FaseDaVoz.fora, canal: null));
+      await tester.pump();
+      expect(barraDeVoz, findsNothing);
+    });
+
+    testWidgets('a barra fica no pé da coluna da esquerda, com a largura dela e abaixo do cartão dos canais', (
+      tester,
+    ) async {
+      final voz = await abrirComVoz(tester);
+      await voz.emitir(tester, estadoDaVoz());
+      await tester.pump();
+
+      final canais = find.ancestor(of: find.text('# geral'), matching: find.byType(Cartao)).last;
+      expect(tester.getSize(barraDeVoz).width, tester.getSize(canais).width);
+      expect(tester.getTopLeft(barraDeVoz).dx, tester.getTopLeft(canais).dx);
+      expect(tester.getBottomLeft(barraDeVoz).dy, 720 - Espacos.margemDaJanela);
+      expect(
+        tester.getTopLeft(barraDeVoz).dy - tester.getBottomLeft(canais).dy,
+        greaterThanOrEqualTo(Espacos.rodapeDoDialogo),
+      );
+    });
+
+    testWidgets('com a lista de canais cheia a barra fica a 8 dp dela e a lista rola por cima do resto', (
+      tester,
+    ) async {
+      final voz = VozFalsa();
+      addTearDown(voz.estados.close);
+      addTearDown(voz.avisos.close);
+      final cheia = Constelacao(
+        id: 'c9',
+        nome: 'Cheia',
+        membros: 1,
+        online: 1,
+        grupos: [
+          GrupoDeCanais(
+            categoria: null,
+            canais: [for (var i = 0; i < 40; i++) Canal(id: 'k$i', nome: 'canal $i', voz: false)],
+          ),
+        ],
+      );
+      await abrirLarga(tester, largura: 800, constelacoes: [cheia], voz: voz.ao);
+
+      await voz.emitir(tester, estadoDaVoz(canal: 'k1'));
+      await tester.pump();
+
+      final canais = find.ancestor(of: find.text('# canal 0'), matching: find.byType(Cartao)).last;
+      expect(tester.getTopLeft(barraDeVoz).dy - tester.getBottomLeft(canais).dy, Espacos.rodapeDoDialogo);
+      expect(tester.getBottomLeft(barraDeVoz).dy, 720 - Espacos.margemDaJanela);
+    });
+
+    testWidgets('microfone e fone mandam o contrário do estado em que a chamada está', (tester) async {
+      final voz = await abrirComVoz(tester);
+      await voz.emitir(tester, estadoDaVoz());
+      await tester.pump();
+
+      await tester.tap(find.bySemanticsLabel('Reativar microfone'));
+      await tester.tap(find.bySemanticsLabel('Ensurdecer'));
+      expect(voz.comandos, ['silenciar false', 'ensurdecer true']);
+
+      await voz.emitir(tester, estadoDaVoz(mudo: false, surdo: true));
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('Silenciar microfone'));
+      await tester.tap(find.bySemanticsLabel('Voltar a ouvir'));
+      expect(voz.comandos.skip(2), ['silenciar true', 'ensurdecer false']);
+    });
+
+    testWidgets('Sair da chamada pede para sair', (tester) async {
+      final voz = await abrirComVoz(tester);
+      await voz.emitir(tester, estadoDaVoz());
+      await tester.pump();
+
+      await tester.tap(find.bySemanticsLabel('Sair da chamada'));
+
+      expect(voz.comandos, ['sair']);
+    });
+
+    testWidgets('em janela estreita a barra segue embaixo quando os membros tomam o lugar dos canais', (tester) async {
+      final voz = await abrirComVoz(tester);
+      await voz.emitir(tester, estadoDaVoz());
+      await tester.pump();
+
+      await tester.tap(tiles.first);
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('voz · Sala de estar'), findsNothing);
+      expect(barraDeVoz, findsOneWidget);
+    });
+
+    testWidgets('trocar de constelação não derruba a barra nem muda o nome da sala', (tester) async {
+      final voz = await abrirComVoz(tester);
+      await voz.emitir(tester, estadoDaVoz());
+      await tester.pump();
+
+      await tester.tap(tiles.at(1));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('# papo'), findsOneWidget);
+      expect(find.descendant(of: barraDeVoz, matching: find.text('Sala de estar')), findsOneWidget);
+    });
+
+    testWidgets('sala que a lista não conhece aparece como Sala de voz', (tester) async {
+      final voz = await abrirComVoz(tester);
+
+      await voz.emitir(tester, estadoDaVoz(canal: 'desconhecido'));
+      await tester.pump();
+
+      expect(find.descendant(of: barraDeVoz, matching: find.text('Sala de voz')), findsOneWidget);
+    });
+
+    testWidgets('quem fala na sala não refaz a barra', (tester) async {
+      final voz = await abrirComVoz(tester);
+      await voz.emitir(tester, estadoDaVoz());
+      await tester.pump();
+      final antes = tester.widget<BarraDeVoz>(barraDeVoz);
+
+      await voz.emitir(tester, estadoDaVoz(euFalando: true));
+      await tester.pump();
+
+      expect(identical(tester.widget<BarraDeVoz>(barraDeVoz), antes), isTrue);
+    });
+
+    testWidgets('sair da tela deixa a chamada e para de escutar o núcleo', (tester) async {
+      final voz = await abrirComVoz(tester);
+      await voz.emitir(tester, estadoDaVoz());
+      expect(voz.estados.hasListener, isTrue);
+
+      await tester.pumpWidget(const SizedBox());
+
+      expect(voz.comandos, ['sair']);
+      expect(voz.estados.hasListener, isFalse);
+    });
+  });
+
   testWidgets('a barra e os canais cabem em 800 dp e em janela estreita sem estourar', (tester) async {
     for (final largura in [800.0, 480.0]) {
       await tester.pumpWidget(tela(listar: () async => [orbita, sala], tamanho: Size(largura, 600)));
@@ -959,12 +1176,16 @@ void main() {
     expect(tester.getTopLeft(find.text('Ana')).dy, lessThan(tester.getTopLeft(find.text('Beto')).dy));
   });
 
-  testWidgets('canal de voz não vira botão, não abre conversa e continua sem pedir mensagens', (tester) async {
+  testWidgets('tocar no canal de voz pede para entrar na sala, sem abrir conversa nem pedir mensagens', (tester) async {
     final semantica = tester.ensureSemantics();
+    final voz = VozFalsa();
+    addTearDown(voz.estados.close);
+    addTearDown(voz.avisos.close);
     var pedidos = 0;
     await tester.pumpWidget(
       tela(
         listar: () async => [orbita],
+        voz: voz.ao,
         mensagens: ({required canal}) {
           pedidos++;
           return Future.value(const []);
@@ -975,12 +1196,20 @@ void main() {
 
     expect(
       tester.getSemantics(find.bySemanticsLabel('Canal de voz Sala de estar')),
-      matchesSemantics(label: 'Canal de voz Sala de estar'),
+      matchesSemantics(
+        label: 'Canal de voz Sala de estar',
+        isButton: true,
+        isFocusable: true,
+        hasFocusAction: true,
+        hasTapAction: true,
+        hasSelectedState: true,
+      ),
     );
 
     await tester.tap(find.text('voz · Sala de estar'));
     await tester.pumpAndSettle();
 
+    expect(voz.comandos, ['entrar ch3']);
     expect(pedidos, 0);
     expect(conversa, findsNothing);
     semantica.dispose();

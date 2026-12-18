@@ -109,6 +109,52 @@ class TextosPt extends Textos {
   String get canaisPessoaDesconhecida => 'Pessoa desconhecida';
 
   @override
+  String get vozSalaDesconhecida => 'Sala de voz';
+
+  @override
+  String get vozEntrando => 'Entrando…';
+
+  @override
+  String get vozConectado => 'Conectado';
+
+  @override
+  String get vozReconectando => 'Reconectando…';
+
+  @override
+  String get vozFalhaSemMotor => 'O motor de voz não foi encontrado neste computador.';
+
+  @override
+  String get vozFalhaSemCredencial =>
+      'Não foi possível obter a permissão para entrar. Toque no canal para tentar de novo.';
+
+  @override
+  String get vozFalhaNaoEntrou => 'Não foi possível entrar na sala. Toque no canal para tentar de novo.';
+
+  @override
+  String get vozFalhaSemResposta => 'A sala não respondeu. Toque no canal para tentar de novo.';
+
+  @override
+  String get vozFalhaEncerrada => 'A chamada foi encerrada. Toque no canal para entrar de novo.';
+
+  @override
+  String get vozFalhaNaoVoltou => 'Não foi possível reconectar à sala. Toque no canal para tentar de novo.';
+
+  @override
+  String get vozSilenciarMicrofone => 'Silenciar microfone';
+
+  @override
+  String get vozReativarMicrofone => 'Reativar microfone';
+
+  @override
+  String get vozEnsurdecer => 'Ensurdecer';
+
+  @override
+  String get vozVoltarAOuvir => 'Voltar a ouvir';
+
+  @override
+  String get vozSairDaChamada => 'Sair da chamada';
+
+  @override
   String get membrosTitulo => 'Membros';
 
   @override

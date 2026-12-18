@@ -47,6 +47,7 @@ class Cena {
   final reconexoes = StreamController<PresencaAoVivo>.broadcast();
   final pedidos = <List<String>>[];
   final abertos = <String>[];
+  final entradas = <String>[];
   List<PessoasNaSalaDeVoz> naSala = [
     sala('v1', ['u2', 'u1']),
   ];
@@ -73,6 +74,7 @@ class Cena {
                 grupos: grupos,
                 aberto: null,
                 aoAbrir: (canal) => abertos.add(canal.id),
+                aoEntrarNaVoz: (canal) => entradas.add(canal.id),
                 voz: voz,
                 presencas: reconexoes.stream,
                 carregarMembros: membrosDeTeste,
@@ -193,17 +195,21 @@ void main() {
     semantica.dispose();
   });
 
-  testWidgets('tocar no canal de texto abre, e tocar no canal de voz ainda não faz nada', (tester) async {
+  testWidgets('tocar no canal de texto abre a conversa, e tocar no canal de voz pede para entrar na sala', (
+    tester,
+  ) async {
     cena = Cena(tester);
     await cena.montar();
 
     await tester.tap(find.text('voz · Sala de estar'));
     await tester.pump();
+    expect(cena.entradas, ['v1']);
     expect(cena.abertos, isEmpty);
 
     await tester.tap(find.text('# geral'));
     await tester.pump();
     expect(cena.abertos, ['ch1']);
+    expect(cena.entradas, ['v1']);
     await cena.encerrar();
   });
 

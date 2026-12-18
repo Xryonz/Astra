@@ -250,6 +250,96 @@ abstract class Textos {
   /// **'Pessoa desconhecida'**
   String get canaisPessoaDesconhecida;
 
+  /// No description provided for @vozSalaDesconhecida.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sala de voz'**
+  String get vozSalaDesconhecida;
+
+  /// No description provided for @vozEntrando.
+  ///
+  /// In pt, this message translates to:
+  /// **'Entrando…'**
+  String get vozEntrando;
+
+  /// No description provided for @vozConectado.
+  ///
+  /// In pt, this message translates to:
+  /// **'Conectado'**
+  String get vozConectado;
+
+  /// No description provided for @vozReconectando.
+  ///
+  /// In pt, this message translates to:
+  /// **'Reconectando…'**
+  String get vozReconectando;
+
+  /// No description provided for @vozFalhaSemMotor.
+  ///
+  /// In pt, this message translates to:
+  /// **'O motor de voz não foi encontrado neste computador.'**
+  String get vozFalhaSemMotor;
+
+  /// No description provided for @vozFalhaSemCredencial.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não foi possível obter a permissão para entrar. Toque no canal para tentar de novo.'**
+  String get vozFalhaSemCredencial;
+
+  /// No description provided for @vozFalhaNaoEntrou.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não foi possível entrar na sala. Toque no canal para tentar de novo.'**
+  String get vozFalhaNaoEntrou;
+
+  /// No description provided for @vozFalhaSemResposta.
+  ///
+  /// In pt, this message translates to:
+  /// **'A sala não respondeu. Toque no canal para tentar de novo.'**
+  String get vozFalhaSemResposta;
+
+  /// No description provided for @vozFalhaEncerrada.
+  ///
+  /// In pt, this message translates to:
+  /// **'A chamada foi encerrada. Toque no canal para entrar de novo.'**
+  String get vozFalhaEncerrada;
+
+  /// No description provided for @vozFalhaNaoVoltou.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não foi possível reconectar à sala. Toque no canal para tentar de novo.'**
+  String get vozFalhaNaoVoltou;
+
+  /// No description provided for @vozSilenciarMicrofone.
+  ///
+  /// In pt, this message translates to:
+  /// **'Silenciar microfone'**
+  String get vozSilenciarMicrofone;
+
+  /// No description provided for @vozReativarMicrofone.
+  ///
+  /// In pt, this message translates to:
+  /// **'Reativar microfone'**
+  String get vozReativarMicrofone;
+
+  /// No description provided for @vozEnsurdecer.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ensurdecer'**
+  String get vozEnsurdecer;
+
+  /// No description provided for @vozVoltarAOuvir.
+  ///
+  /// In pt, this message translates to:
+  /// **'Voltar a ouvir'**
+  String get vozVoltarAOuvir;
+
+  /// No description provided for @vozSairDaChamada.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sair da chamada'**
+  String get vozSairDaChamada;
+
   /// No description provided for @membrosTitulo.
   ///
   /// In pt, this message translates to:

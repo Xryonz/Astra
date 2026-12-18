@@ -238,6 +238,64 @@ void main() {
     expect(camada(tester, alvo, DecorationPosition.background).color, Cores.hover);
   });
 
+  Color corDoIcone(WidgetTester tester) => IconTheme.of(tester.element(find.byKey(const ValueKey('glifo')))).color!;
+
+  testWidgets('o botão de ícone marcado vira text1 com o ícone em vazio e não muda com o mouse', (tester) async {
+    await tester.pumpWidget(
+      app(
+        BotaoIcone(
+          rotulo: 'Reativar microfone',
+          icone: const SizedBox(key: ValueKey('glifo')),
+          aoToque: () {},
+          marcado: true,
+        ),
+      ),
+    );
+    final alvo = find.byType(BotaoIcone);
+    expect(camada(tester, alvo, DecorationPosition.background).color, Cores.text1);
+    expect(corDoIcone(tester), Cores.vazio);
+
+    FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
+    addTearDown(() => FocusManager.instance.highlightStrategy = FocusHighlightStrategy.automatic);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(alvo));
+    await tester.pumpAndSettle();
+
+    expect(camada(tester, alvo, DecorationPosition.background).color, Cores.text1);
+    expect(corDoIcone(tester), Cores.vazio);
+  });
+
+  testWidgets('o botão de ícone de perigo tem fundo e ícone no vermelho da casa, e o fundo sobe com o mouse', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        BotaoIcone(
+          rotulo: 'Sair da chamada',
+          icone: const SizedBox(key: ValueKey('glifo')),
+          aoToque: () {},
+          perigo: true,
+        ),
+      ),
+    );
+    final alvo = find.byType(BotaoIcone);
+    expect(camada(tester, alvo, DecorationPosition.background).color, Cores.perigoFraco);
+    expect(corDoIcone(tester), Cores.danger);
+
+    FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
+    addTearDown(() => FocusManager.instance.highlightStrategy = FocusHighlightStrategy.automatic);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(alvo));
+    await tester.pumpAndSettle();
+
+    expect(camada(tester, alvo, DecorationPosition.background).color, Cores.perigoFracoSobre);
+    expect(corDoIcone(tester), Cores.danger);
+  });
+
   testWidgets('o botão de voltar se apresenta com o destino no nome, papel de botão e ação', (tester) async {
     final semantica = tester.ensureSemantics();
     await tester.pumpWidget(app(BotaoDeVoltar(destino: 'Membros', rotulo: 'Voltar para Membros', aoToque: () {})));

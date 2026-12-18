@@ -21,6 +21,7 @@ class ColunaDeCanais extends StatefulWidget {
     required this.grupos,
     required this.aberto,
     required this.aoAbrir,
+    required this.aoEntrarNaVoz,
     required this.voz,
     required this.presencas,
     required this.carregarMembros,
@@ -29,6 +30,7 @@ class ColunaDeCanais extends StatefulWidget {
   final List<GrupoDeCanais> grupos;
   final String? aberto;
   final ValueChanged<Canal> aoAbrir;
+  final ValueChanged<Canal> aoEntrarNaVoz;
   final Voz voz;
   final Stream<PresencaAoVivo> presencas;
   final Future<List<GrupoDeMembros>> Function() carregarMembros;
@@ -80,7 +82,7 @@ class _ColunaDeCanaisState extends State<ColunaDeCanais> {
               builder: (context, _) => _ItemDeCanal(
                 canal,
                 selecionado: canal.id == widget.aberto,
-                aoAbrir: () => widget.aoAbrir(canal),
+                aoToque: () => canal.voz ? widget.aoEntrarNaVoz(canal) : widget.aoAbrir(canal),
                 pessoas: canal.voz ? _pessoas.de(canal.id) : const [],
               ),
             ),
@@ -92,11 +94,11 @@ class _ColunaDeCanaisState extends State<ColunaDeCanais> {
 }
 
 class _ItemDeCanal extends StatelessWidget {
-  const _ItemDeCanal(this.canal, {required this.selecionado, required this.aoAbrir, required this.pessoas});
+  const _ItemDeCanal(this.canal, {required this.selecionado, required this.aoToque, required this.pessoas});
 
   final Canal canal;
   final bool selecionado;
-  final VoidCallback aoAbrir;
+  final VoidCallback aoToque;
   final List<PessoaNaSala> pessoas;
 
   String _rotulo(Textos textos) {
@@ -110,7 +112,7 @@ class _ItemDeCanal extends StatelessWidget {
   Widget build(BuildContext context) {
     final textos = Textos.of(context);
     return ItemDeLista(
-      aoToque: canal.voz ? null : aoAbrir,
+      aoToque: aoToque,
       selecionado: selecionado,
       child: Semantics(
         label: _rotulo(textos),

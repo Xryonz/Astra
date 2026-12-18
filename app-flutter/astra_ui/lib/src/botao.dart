@@ -137,29 +137,45 @@ class Botao extends StatelessWidget {
 }
 
 class BotaoIcone extends StatelessWidget {
-  const BotaoIcone({super.key, required this.rotulo, required this.icone, required this.aoToque});
+  const BotaoIcone({
+    super.key,
+    required this.rotulo,
+    required this.icone,
+    required this.aoToque,
+    this.marcado = false,
+    this.perigo = false,
+  }) : assert(!(marcado && perigo));
 
   final String rotulo;
   final Widget icone;
   final VoidCallback? aoToque;
+  final bool marcado;
+  final bool perigo;
 
   @override
   Widget build(BuildContext context) => _Alvo(
     rotulo: rotulo,
     aoToque: aoToque,
     forma: Raios.botao,
-    construir: (contexto, sobre) => AnimatedContainer(
-      duration: _duracaoDeResposta(contexto),
-      curve: Curvas.easeOutStd,
-      width: Medidas.alvoDoIcone,
-      height: Medidas.alvoDoIcone,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(color: sobre ? context.tema.hover : Cores.transparente, borderRadius: Raios.botao),
-      child: IconTheme(
-        data: IconThemeData(color: sobre ? context.tema.text1 : context.tema.text2, size: Medidas.icone),
-        child: icone,
-      ),
-    ),
+    construir: (contexto, sobre) {
+      final (fundo, cor) = switch ((marcado, perigo)) {
+        (true, _) => (context.tema.text1, context.tema.vazio),
+        (_, true) => (sobre ? Cores.perigoFracoSobre : Cores.perigoFraco, Cores.danger),
+        _ => (sobre ? context.tema.hover : Cores.transparente, sobre ? context.tema.text1 : context.tema.text2),
+      };
+      return AnimatedContainer(
+        duration: _duracaoDeResposta(contexto),
+        curve: Curvas.easeOutStd,
+        width: Medidas.alvoDoIcone,
+        height: Medidas.alvoDoIcone,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: fundo, borderRadius: Raios.botao),
+        child: IconTheme(
+          data: IconThemeData(color: cor, size: Medidas.icone),
+          child: icone,
+        ),
+      );
+    },
   );
 }
 

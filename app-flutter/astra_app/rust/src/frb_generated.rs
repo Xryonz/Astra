@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1002778453;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 241303988;
 
 // Section: executor
 
@@ -874,6 +874,43 @@ fn wire__crate__api__voz__iniciar_voz_impl(
                         let output_ok = Ok::<_, ()>({
                             crate::api::voz::iniciar_voz(api_estados).await;
                         })?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__voz_ao_vivo__ler_presenca_de_voz_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ler_presenca_de_voz",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_canais = <Vec<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::sessao::ErroDeAcesso>(
+                    (move || async move {
+                        let output_ok =
+                            crate::api::voz_ao_vivo::ler_presenca_de_voz(api_canais).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -1897,6 +1934,20 @@ impl SseDecode for Vec<crate::api::voz::ParticipanteDaVoz> {
     }
 }
 
+impl SseDecode for Vec<crate::api::voz_ao_vivo::PessoasNaSalaDeVoz> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::voz_ao_vivo::PessoasNaSalaDeVoz>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<u8> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2164,6 +2215,18 @@ impl SseDecode for crate::api::perfil::PerfilDaPessoa {
     }
 }
 
+impl SseDecode for crate::api::voz_ao_vivo::PessoasNaSalaDeVoz {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_canal = <String>::sse_decode(deserializer);
+        let mut var_pessoas = <Vec<String>>::sse_decode(deserializer);
+        return crate::api::voz_ao_vivo::PessoasNaSalaDeVoz {
+            canal: var_canal,
+            pessoas: var_pessoas,
+        };
+    }
+}
+
 impl SseDecode for crate::api::preferencias::Preferencias {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2366,30 +2429,36 @@ fn pde_ffi_dispatcher_primary_impl(
             data_len,
         ),
         22 => wire__crate__api__voz__iniciar_voz_impl(port, ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__constelacoes__listar_constelacoes_impl(
+        23 => wire__crate__api__voz_ao_vivo__ler_presenca_de_voz_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        24 => wire__crate__api__membros__listar_membros_impl(port, ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__mensagens__listar_mensagens_impl(port, ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__sussurros__listar_mensagens_do_sussurro_impl(
+        24 => wire__crate__api__constelacoes__listar_constelacoes_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        27 => wire__crate__api__sussurros__listar_sussurros_impl(port, ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__mensagens__mensagem_default_impl(port, ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__conta__obter_conta_impl(port, ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__perfil__obter_perfil_impl(port, ptr, rust_vec_len, data_len),
-        32 => {
+        25 => wire__crate__api__membros__listar_membros_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__mensagens__listar_mensagens_impl(port, ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__sussurros__listar_mensagens_do_sussurro_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        28 => wire__crate__api__sussurros__listar_sussurros_impl(port, ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__mensagens__mensagem_default_impl(port, ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__conta__obter_conta_impl(port, ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__perfil__obter_perfil_impl(port, ptr, rust_vec_len, data_len),
+        33 => {
             wire__crate__api__mensagens__referencia_default_impl(port, ptr, rust_vec_len, data_len)
         }
-        33 => wire__crate__api__sessao__restaurar_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__sessao__sair_impl(port, ptr, rust_vec_len, data_len),
-        36 => wire__crate__api__sessao__sessao_encerrada_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__sessao__restaurar_impl(port, ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__sessao__sair_impl(port, ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__sessao__sessao_encerrada_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -2410,11 +2479,11 @@ fn pde_ffi_dispatcher_sync_impl(
         }
         11 => wire__crate__api__voz__ensurdecer_impl(ptr, rust_vec_len, data_len),
         13 => wire__crate__api__voz__entrar_na_voz_impl(ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__ao_vivo__parar_ao_vivo_impl(ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__voz__sair_da_voz_impl(ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__voz__silenciar_microfone_impl(ptr, rust_vec_len, data_len),
-        38 => wire__crate__api__sessao__usuario_atual_impl(ptr, rust_vec_len, data_len),
-        39 => wire__crate__api__inicio__versao_do_aplicativo_impl(ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__ao_vivo__parar_ao_vivo_impl(ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__voz__sair_da_voz_impl(ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__voz__silenciar_microfone_impl(ptr, rust_vec_len, data_len),
+        39 => wire__crate__api__sessao__usuario_atual_impl(ptr, rust_vec_len, data_len),
+        40 => wire__crate__api__inicio__versao_do_aplicativo_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -2906,6 +2975,27 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::perfil::PerfilDaPessoa>
     for crate::api::perfil::PerfilDaPessoa
 {
     fn into_into_dart(self) -> crate::api::perfil::PerfilDaPessoa {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::voz_ao_vivo::PessoasNaSalaDeVoz {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.canal.into_into_dart().into_dart(),
+            self.pessoas.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::voz_ao_vivo::PessoasNaSalaDeVoz
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::voz_ao_vivo::PessoasNaSalaDeVoz>
+    for crate::api::voz_ao_vivo::PessoasNaSalaDeVoz
+{
+    fn into_into_dart(self) -> crate::api::voz_ao_vivo::PessoasNaSalaDeVoz {
         self
     }
 }
@@ -3464,6 +3554,16 @@ impl SseEncode for Vec<crate::api::voz::ParticipanteDaVoz> {
     }
 }
 
+impl SseEncode for Vec<crate::api::voz_ao_vivo::PessoasNaSalaDeVoz> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::voz_ao_vivo::PessoasNaSalaDeVoz>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<u8> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -3672,6 +3772,14 @@ impl SseEncode for crate::api::perfil::PerfilDaPessoa {
         <String>::sse_encode(self.criado_em, serializer);
         <u32>::sse_encode(self.amigos_em_comum, serializer);
         <u32>::sse_encode(self.constelacoes_em_comum, serializer);
+    }
+}
+
+impl SseEncode for crate::api::voz_ao_vivo::PessoasNaSalaDeVoz {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.canal, serializer);
+        <Vec<String>>::sse_encode(self.pessoas, serializer);
     }
 }
 

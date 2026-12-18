@@ -211,6 +211,7 @@ impl<F: Fabrica, C: Credenciais> Chamada<F, C> {
             return;
         }
         self.encerrar_chamada();
+        self.estado.mudo = true;
         self.estado.motivo = None;
         self.estado.canal = Some(canal.clone());
         self.estado.fase = FaseDaVoz::Entrando;
@@ -801,9 +802,9 @@ mod testes {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn mudo_e_surdo_escolhidos_antes_de_entrar_vao_antes_da_sala() {
+    async fn entrar_manda_o_microfone_fechado_e_o_surdo_escolhido_antes_da_sala() {
         let teste = Teste::novo();
-        teste.pedir(Pedido::Mudo(true));
+        teste.pedir(Pedido::Mudo(false));
         teste.pedir(Pedido::Surdo(true));
         let sidecar = {
             teste.entrar("v1");
@@ -839,9 +840,40 @@ mod testes {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn trocar_de_canal_fecha_de_novo_o_microfone_que_a_pessoa_tinha_aberto() {
+        let teste = Teste::novo();
+        teste.entrar_na_sala("v1").await;
+        teste.pedir(Pedido::Mudo(false));
+        assentar().await;
+        assert!(!teste.ultimo().mudo);
+        let segundo = teste.entrar_na_sala("v2").await;
+        assert_eq!(segundo.comandos()[0]["ligado"], true);
+        assert!(teste.ultimo().mudo);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn voltar_depois_de_uma_queda_mantem_o_microfone_que_a_pessoa_abriu() {
+        let teste = Teste::novo();
+        let primeiro = teste.entrar_na_sala("v1").await;
+        teste.pedir(Pedido::Mudo(false));
+        assentar().await;
+        primeiro.terminar(1);
+        assentar().await;
+        sleep(Duration::from_secs(1)).await;
+        let segundo = teste.sidecar(1);
+        segundo.dizer(PRONTO);
+        assentar().await;
+        assert_eq!(segundo.nomes(), ["mudo", "surdo", "sala"]);
+        assert_eq!(segundo.comandos()[0]["ligado"], false);
+        assert!(!teste.ultimo().mudo);
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn minha_fala_so_conta_com_o_microfone_aberto() {
         let teste = Teste::novo();
         let sidecar = teste.entrar_na_sala("v1").await;
+        teste.pedir(Pedido::Mudo(false));
+        assentar().await;
         sidecar.dizer(EU_FALO);
         assentar().await;
         assert!(teste.ultimo().eu_falando);

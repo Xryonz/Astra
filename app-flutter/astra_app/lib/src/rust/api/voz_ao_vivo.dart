@@ -7,11 +7,38 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
+import 'sessao.dart';
+
 // These functions are ignored because they are not marked as `pub`: `aviso`, `emitir`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `PresencaDeVozRemota`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `eq`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`
+
+Future<List<PessoasNaSalaDeVoz>> lerPresencaDeVoz({
+  required List<String> canais,
+}) => RustLib.instance.api.crateApiVozAoVivoLerPresencaDeVoz(canais: canais);
 
 Stream<PresencaDeVoz> iniciarPresencaDeVoz() => RustLib.instance.api.crateApiVozAoVivoIniciarPresencaDeVoz();
+
+class PessoasNaSalaDeVoz {
+  final String canal;
+  final List<String> pessoas;
+
+  const PessoasNaSalaDeVoz({
+    required this.canal,
+    required this.pessoas,
+  });
+
+  @override
+  int get hashCode => canal.hashCode ^ pessoas.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PessoasNaSalaDeVoz &&
+          runtimeType == other.runtimeType &&
+          canal == other.canal &&
+          pessoas == other.pessoas;
+}
 
 class PresencaDeVoz {
   final String canal;

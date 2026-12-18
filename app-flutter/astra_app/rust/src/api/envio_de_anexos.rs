@@ -338,6 +338,8 @@ pub async fn enviar_no_sussurro_com_anexos(
 mod testes {
     use std::sync::Mutex;
 
+    use std::sync::atomic::{AtomicU32, Ordering};
+
     use serde_json::json;
 
     use super::*;
@@ -350,6 +352,8 @@ mod testes {
         "attachments":[{"url":"/uploads/h1.png","type":"image/png","name":"foto.png","size":16}],
         "author":{"id":"u","username":"pessoa","displayName":"Pessoa Nova","avatarUrl":null}}}"#;
 
+    static PASTAS_CRIADAS: AtomicU32 = AtomicU32::new(0);
+
     struct Temporario(PathBuf);
 
     impl Temporario {
@@ -357,7 +361,7 @@ mod testes {
             let pasta = std::env::temp_dir().join(format!(
                 "astra-envio-{}-{}",
                 std::process::id(),
-                bytes.len()
+                PASTAS_CRIADAS.fetch_add(1, Ordering::Relaxed)
             ));
             std::fs::create_dir_all(&pasta).unwrap();
             let caminho = pasta.join(nome);
@@ -376,6 +380,14 @@ mod testes {
                 let _ = std::fs::remove_dir_all(pasta);
             }
         }
+    }
+
+    #[test]
+    fn arquivos_temporarios_de_mesmo_tamanho_nao_dividem_a_pasta() {
+        let primeiro = Temporario::com("a.txt", b"x");
+        let segundo = Temporario::com("b.txt", b"y");
+        drop(primeiro);
+        assert!(segundo.0.is_file());
     }
 
     fn api_de_envio(recebido: &Recebido) -> Resposta {

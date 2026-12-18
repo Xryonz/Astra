@@ -1559,7 +1559,9 @@ void main() {
 
     await tester.tap(find.text(textos.configuracoesAcessibilidadeReduzirMovimento));
     final fim = DateTime.now().add(_limite);
-    while (!carregarPreferencias().reduzirMovimento && DateTime.now().isBefore(fim)) {
+    bool aplicada() =>
+        carregarPreferencias().reduzirMovimento && MediaQuery.disableAnimationsOf(tester.element(chaveDoMovimento));
+    while (!aplicada() && DateTime.now().isBefore(fim)) {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(carregarPreferencias().reduzirMovimento, isTrue);

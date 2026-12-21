@@ -1,8 +1,12 @@
+import 'package:astra_app/ao_vivo.dart' show AoVivo;
+import 'package:astra_app/api_de_sussurros.dart' show ApiDeSussurros;
 import 'package:astra_app/conversa.dart' show ColunaDaConversa;
 import 'package:astra_app/perfil.dart';
 import 'package:astra_app/src/rust/api/membros.dart' show GrupoDeMembros, Membro;
 import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, PaginaDeMensagens;
 import 'package:astra_app/src/rust/api/perfil.dart' show EstadoDePresenca, PerfilDaPessoa;
+import 'package:astra_app/src/rust/api/sussurros.dart' show Sussurro;
+import 'package:astra_app/tela_inicial/area_dos_sussurros.dart' show AreaDosSussurros;
 import 'package:astra_app/tela_inicial/coluna_de_membros.dart';
 import 'package:astra_ui/astra_ui.dart' show AvatarDeInicial, ProvedorDeImagens;
 import 'package:flutter/widgets.dart';
@@ -86,8 +90,67 @@ Widget conversa(ImagensDeTeste imagens, Mensagem mensagem) => cenario(
   ),
 );
 
+Widget sussurros(ImagensDeTeste imagens, List<Sussurro> conversas) => comTextos(
+  Directionality(
+    textDirection: TextDirection.ltr,
+    child: ProvedorDeImagens(
+      fabrica: imagens.fabrica,
+      child: MediaQuery(
+        data: const MediaQueryData(size: Size(900, 600)),
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 900,
+            height: 600,
+            child: AreaDosSussurros(
+              api: ApiDeSussurros(
+                listar: () async => conversas,
+                abrir: ({required pessoa}) => throw StateError('abriu'),
+                listarMensagens: ({required conversa, antes}) => throw StateError('listou mensagens'),
+                enviar: ({required conversa, required conteudo, respondeA}) => throw StateError('enviou'),
+                apagar: ({required conversa, required mensagem}) => throw StateError('apagou'),
+              ),
+              aoVivo: AoVivo(
+                iniciar: () => const Stream.empty(),
+                iniciarPresenca: () => const Stream.empty(),
+                parar: () {},
+                acompanhar: ({canal}) {},
+                acompanharSussurro: ({conversa}) {},
+              ),
+              novas: const Stream.empty(),
+              meuId: 'eu',
+              rascunhos: {},
+            ),
+          ),
+        ),
+      ),
+    ),
+  ),
+);
+
 void main() {
   setUpAll(prepararDatas);
+
+  group('foto na lista de sussurros', () {
+    testWidgets('a conversa com foto mostra a foto parada e a sem foto mantém a inicial', (tester) async {
+      final imagens = await prepararImagens(tester);
+
+      await tester.pumpWidget(
+        sussurros(imagens, const [
+          Sussurro(id: 'd1', com: 'Ana', avatar: enderecoDaFoto),
+          Sussurro(id: 'd2', com: 'Beto'),
+        ]),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      expect(imagens.pedidos, [enderecoDaFoto]);
+      expect(fotosNaTela, findsOneWidget);
+      expect(fotosAnimadas, findsNothing);
+      expect(find.descendant(of: find.byType(AvatarDeInicial), matching: find.text('B')), findsOneWidget);
+      expect(find.descendant(of: find.byType(AvatarDeInicial), matching: find.text('A')), findsNothing);
+    });
+  });
 
   group('foto do autor na conversa', () {
     testWidgets('a mensagem de quem tem foto mostra a foto parada no lugar da inicial', (tester) async {

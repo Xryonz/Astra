@@ -3,6 +3,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::acesso::{autenticada, identificador_valido, ler_dados, pedido};
+use crate::api::anexos::endereco_da_imagem;
 use crate::api::mensagens::{apagar_em, enviar_em, listar_em, Mensagem, PaginaDeMensagens};
 use crate::api::sessao::{nome_para_exibir, ErroDeAcesso};
 
@@ -12,6 +13,7 @@ const PESSOA_DESCONHECIDA: &str = "Usuário";
 pub struct Sussurro {
     pub id: String,
     pub com: String,
+    pub avatar: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -19,6 +21,7 @@ pub struct Sussurro {
 struct ParticipanteRemoto {
     username: String,
     display_name: Option<String>,
+    avatar_url: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -31,11 +34,18 @@ struct ConversaRemota {
 
 impl From<ConversaRemota> for Sussurro {
     fn from(remota: ConversaRemota) -> Self {
-        let com = match remota.other_user {
-            Some(pessoa) => nome_para_exibir(pessoa.display_name, &pessoa.username),
-            None => PESSOA_DESCONHECIDA.to_owned(),
+        let (com, avatar) = match remota.other_user {
+            Some(pessoa) => (
+                nome_para_exibir(pessoa.display_name, &pessoa.username),
+                endereco_da_imagem(pessoa.avatar_url),
+            ),
+            None => (PESSOA_DESCONHECIDA.to_owned(), None),
         };
-        Self { id: remota.id, com }
+        Self {
+            id: remota.id,
+            com,
+            avatar,
+        }
     }
 }
 
@@ -97,9 +107,9 @@ mod testes {
 
     const CONVERSAS: &str = r#"{"data":[
         {"id":"d1","otherUser":{"id":"u2","username":"outra","displayName":"Outra Pessoa",
-         "avatarUrl":null,"displayFont":null},"lastMessage":null,"updatedAt":"2026-12-14T10:00:00.000Z","muted":false},
+         "avatarUrl":"/uploads/outra.webp","displayFont":null},"lastMessage":null,"updatedAt":"2026-12-14T10:00:00.000Z","muted":false},
         {"id":"d2","otherUser":{"id":"u3","username":"terceira","displayName":null,
-         "avatarUrl":null,"displayFont":null},"lastMessage":null,"updatedAt":"2026-12-13T10:00:00.000Z","muted":true},
+         "avatarUrl":"https://cdn.exemplo/terceira.webp","displayFont":null},"lastMessage":null,"updatedAt":"2026-12-13T10:00:00.000Z","muted":true},
         {"id":"d3","otherUser":null,"lastMessage":null,"updatedAt":"2026-12-12T10:00:00.000Z","muted":false}
     ]}"#;
 
@@ -158,6 +168,14 @@ mod testes {
         Sussurro {
             id: id.into(),
             com: com.into(),
+            avatar: None,
+        }
+    }
+
+    fn com_avatar(id: &str, com: &str, avatar: String) -> Sussurro {
+        Sussurro {
+            avatar: Some(avatar),
+            ..sussurro(id, com)
         }
     }
 
@@ -167,8 +185,12 @@ mod testes {
         assert_eq!(
             listar_sussurros().await,
             Ok(vec![
-                sussurro("d1", "Outra Pessoa"),
-                sussurro("d2", "terceira"),
+                com_avatar(
+                    "d1",
+                    "Outra Pessoa",
+                    format!("{}/uploads/outra.webp", servidor.endereco)
+                ),
+                com_avatar("d2", "terceira", "https://cdn.exemplo/terceira.webp".into()),
                 sussurro("d3", "Usuário"),
             ])
         );

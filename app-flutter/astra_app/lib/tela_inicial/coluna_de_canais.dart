@@ -181,7 +181,7 @@ class _LinhaDePessoa extends StatelessWidget {
     final nome = pessoa.nome;
     return Row(
       children: [
-        AvatarDeInicial(nome: nome ?? '', pequeno: true, falando: falando),
+        AvatarDeInicial(nome: nome ?? '', pequeno: true, falando: falando, foto: pessoa.avatar),
         const SizedBox(width: Espacos.rodapeDoDialogo),
         Expanded(
           child: Text(

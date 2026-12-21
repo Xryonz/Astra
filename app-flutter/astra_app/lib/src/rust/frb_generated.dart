@@ -2091,10 +2091,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Sussurro dco_decode_sussurro(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 2) throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    if (arr.length != 3) throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
     return Sussurro(
       id: dco_decode_String(arr[0]),
       com: dco_decode_String(arr[1]),
+      avatar: dco_decode_opt_String(arr[2]),
     );
   }
 
@@ -2903,7 +2904,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_id = sse_decode_String(deserializer);
     var var_com = sse_decode_String(deserializer);
-    return Sussurro(id: var_id, com: var_com);
+    var var_avatar = sse_decode_opt_String(deserializer);
+    return Sussurro(id: var_id, com: var_com, avatar: var_avatar);
   }
 
   @protected
@@ -3674,6 +3676,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.id, serializer);
     sse_encode_String(self.com, serializer);
+    sse_encode_opt_String(self.avatar, serializer);
   }
 
   @protected

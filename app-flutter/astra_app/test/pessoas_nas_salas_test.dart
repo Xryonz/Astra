@@ -93,6 +93,30 @@ void main() {
     ]);
   });
 
+  test('a foto do membro acompanha o nome, e quem não tem foto ou não é membro fica sem ela', () async {
+    cenario = Cenario(
+      leitura: (canais) async => [
+        sala('v1', ['u9', 'u1', 'u2']),
+      ],
+      membros: () async => [
+        GrupoDeMembros(
+          titulo: 'Membros',
+          membros: [
+            const Membro(id: 'u1', nome: 'Zeca', online: true, cargos: [], avatar: 'https://cdn.exemplo/zeca.webp'),
+            membro('u2', 'ana'),
+          ],
+        ),
+      ],
+    );
+    await cenario.observar();
+
+    expect(cenario.pessoas.de('v1').map((pessoa) => (pessoa.id, pessoa.avatar)), [
+      ('u2', null),
+      ('u1', 'https://cdn.exemplo/zeca.webp'),
+      ('u9', null),
+    ]);
+  });
+
   test('quem não está na lista de membros fica sem nome e depois dos outros', () async {
     cenario = Cenario(
       leitura: (canais) async => [

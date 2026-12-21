@@ -49,17 +49,23 @@ Future<void> apagarNoSussurro({
 class Sussurro {
   final String id;
   final String com;
+  final String? avatar;
 
   const Sussurro({
     required this.id,
     required this.com,
+    this.avatar,
   });
 
   @override
-  int get hashCode => id.hashCode ^ com.hashCode;
+  int get hashCode => id.hashCode ^ com.hashCode ^ avatar.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is Sussurro && runtimeType == other.runtimeType && id == other.id && com == other.com;
+      other is Sussurro &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          com == other.com &&
+          avatar == other.avatar;
 }

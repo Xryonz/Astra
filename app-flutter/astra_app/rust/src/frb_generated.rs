@@ -2393,9 +2393,11 @@ impl SseDecode for crate::api::sussurros::Sussurro {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_id = <String>::sse_decode(deserializer);
         let mut var_com = <String>::sse_decode(deserializer);
+        let mut var_avatar = <Option<String>>::sse_decode(deserializer);
         return crate::api::sussurros::Sussurro {
             id: var_id,
             com: var_com,
+            avatar: var_avatar,
         };
     }
 }
@@ -3231,6 +3233,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::sussurros::Sussurro {
         [
             self.id.into_into_dart().into_dart(),
             self.com.into_into_dart().into_dart(),
+            self.avatar.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -3977,6 +3980,7 @@ impl SseEncode for crate::api::sussurros::Sussurro {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.id, serializer);
         <String>::sse_encode(self.com, serializer);
+        <Option<String>>::sse_encode(self.avatar, serializer);
     }
 }
 

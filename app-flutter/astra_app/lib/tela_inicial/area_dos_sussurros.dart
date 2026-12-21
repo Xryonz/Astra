@@ -193,7 +193,7 @@ class _LinhaDeSussurro extends StatelessWidget {
       excludeSemantics: true,
       child: Row(
         children: [
-          AvatarDeInicial(nome: sussurro.com),
+          AvatarDeInicial(nome: sussurro.com, foto: sussurro.avatar),
           const SizedBox(width: Espacos.rodapeDoDialogo),
           Expanded(
             child: Text(sussurro.com, style: context.tema.corpo, maxLines: 1, overflow: TextOverflow.ellipsis),

@@ -1,16 +1,17 @@
 import 'dart:async';
 
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show PresencaAoVivo, TipoDePresenca;
-import 'package:astra_app/src/rust/api/membros.dart' show GrupoDeMembros;
+import 'package:astra_app/src/rust/api/membros.dart' show GrupoDeMembros, Membro;
 import 'package:astra_app/src/rust/api/voz_ao_vivo.dart' show PresencaDeVoz;
 import 'package:astra_app/voz.dart';
 import 'package:flutter/foundation.dart';
 
 class PessoaNaSala {
-  const PessoaNaSala({required this.id, required this.nome});
+  const PessoaNaSala({required this.id, required this.nome, this.avatar});
 
   final String id;
   final String? nome;
+  final String? avatar;
 }
 
 int _porNome(PessoaNaSala a, PessoaNaSala b) {
@@ -36,20 +37,21 @@ class PessoasNasSalas extends ChangeNotifier {
   var _canais = const <String>[];
   Future<List<GrupoDeMembros>> Function()? _membros;
   var _salas = <String, Set<String>>{};
-  var _nomes = <String, String>{};
+  var _conhecidos = <String, Membro>{};
   var _leitura = 0;
   int? _nomesDaLeitura;
   var _lendo = false;
 
   List<PessoaNaSala> de(String canal) => [
-    for (final id in _salas[canal] ?? const <String>{}) PessoaNaSala(id: id, nome: _nomes[id]),
+    for (final id in _salas[canal] ?? const <String>{})
+      PessoaNaSala(id: id, nome: _conhecidos[id]?.nome, avatar: _conhecidos[id]?.avatar),
   ]..sort(_porNome);
 
   void observar({required List<String> canais, required Future<List<GrupoDeMembros>> Function() membros}) {
     _canais = canais;
     _membros = membros;
     _salas = {};
-    _nomes = {};
+    _conhecidos = {};
     unawaited(_ler());
   }
 
@@ -84,7 +86,7 @@ class PessoasNasSalas extends ChangeNotifier {
     }
   }
 
-  bool _faltaNome() => _salas.values.any((sala) => sala.any((id) => !_nomes.containsKey(id)));
+  bool _faltaNome() => _salas.values.any((sala) => sala.any((id) => !_conhecidos.containsKey(id)));
 
   Future<void> _completarNomes() async {
     final carregar = _membros;
@@ -94,9 +96,9 @@ class PessoasNasSalas extends ChangeNotifier {
     try {
       final grupos = await carregar();
       if (leitura != _leitura) return;
-      _nomes = {
+      _conhecidos = {
         for (final grupo in grupos)
-          for (final membro in grupo.membros) membro.id: membro.nome,
+          for (final membro in grupo.membros) membro.id: membro,
       };
       notifyListeners();
     } on Object {
@@ -110,7 +112,7 @@ class PessoasNasSalas extends ChangeNotifier {
     if (!_canais.contains(aviso.canal)) return;
     if (_lendo) _durante.add(aviso);
     if (_aplicar(aviso)) notifyListeners();
-    if (aviso.entrou && !_lendo && !_nomes.containsKey(aviso.pessoa)) unawaited(_completarNomes());
+    if (aviso.entrou && !_lendo && !_conhecidos.containsKey(aviso.pessoa)) unawaited(_completarNomes());
   }
 
   bool _aplicar(PresencaDeVoz aviso) {

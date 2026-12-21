@@ -7,11 +7,12 @@ import 'package:astra_app/src/rust/api/voz_ao_vivo.dart' show PessoasNaSalaDeVoz
 import 'package:astra_app/tela_inicial/coluna_de_canais.dart';
 import 'package:astra_app/tela_inicial/na_chamada.dart';
 import 'package:astra_app/voz.dart' show Voz;
-import 'package:astra_ui/astra_ui.dart' show AvatarDeInicial, Cores, Espacos, Medidas;
+import 'package:astra_ui/astra_ui.dart' show AvatarDeInicial, Cores, Espacos, Medidas, ProvedorDeImagens;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'apoio/imagens_de_teste.dart';
 import 'apoio/textos_de_teste.dart';
 
 const geral = Canal(id: 'ch1', nome: 'geral', voz: false);
@@ -51,6 +52,8 @@ class Cena {
   final pedidos = <List<String>>[];
   final abertos = <String>[];
   final entradas = <String>[];
+  Future<List<GrupoDeMembros>> Function() membros = membrosDeTeste;
+  ImagensDeTeste? imagens;
   List<PessoasNaSalaDeVoz> naSala = [
     sala('v1', ['u2', 'u1']),
   ];
@@ -81,7 +84,7 @@ class Cena {
                 voz: voz,
                 naChamada: naChamada,
                 presencas: reconexoes.stream,
-                carregarMembros: membrosDeTeste,
+                carregarMembros: membros,
               ),
             ),
           ),
@@ -91,7 +94,13 @@ class Cena {
   );
 
   Future<void> montar([List<GrupoDeCanais> grupos = gruposComVoz]) async {
-    await tester.pumpWidget(coluna(grupos));
+    final arvore = coluna(grupos);
+    await tester.pumpWidget(
+      switch (imagens) {
+        final fabrica? => ProvedorDeImagens(fabrica: fabrica.fabrica, child: arvore),
+        null => arvore,
+      },
+    );
     await tester.pump();
     await tester.pump();
   }
@@ -138,6 +147,27 @@ void main() {
       tester.getTopLeft(avatares.first).dx,
       tester.getTopLeft(find.text('voz · Sala de estar')).dx + Espacos.cartaoX,
     );
+    await cena.encerrar();
+  });
+
+  testWidgets('quem está na sala e tem foto mostra a foto parada, e quem não tem mantém a inicial', (tester) async {
+    cena = Cena(tester);
+    cena.imagens = await prepararImagens(tester);
+    cena.membros = () async => [
+      GrupoDeMembros(
+        titulo: 'Membros',
+        membros: [
+          const Membro(id: 'u1', nome: 'Zeca', online: true, cargos: [], avatar: 'https://cdn.exemplo/zeca.webp'),
+          membro('u2', 'ana'),
+        ],
+      ),
+    ];
+    await cena.montar();
+
+    expect(cena.imagens!.pedidos, ['https://cdn.exemplo/zeca.webp']);
+    expect(find.descendant(of: avatares, matching: find.byType(RawImage)), findsOneWidget);
+    expect(find.descendant(of: avatares, matching: find.text('A')), findsOneWidget);
+    expect(find.descendant(of: avatares, matching: find.text('Z')), findsNothing);
     await cena.encerrar();
   });
 

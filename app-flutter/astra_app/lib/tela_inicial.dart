@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:astra_app/ao_vivo.dart';
 import 'package:astra_app/api_de_anexos.dart';
@@ -20,11 +19,12 @@ import 'package:astra_app/src/rust/api/sessao.dart' show Usuario;
 import 'package:astra_app/src/rust/api/sussurros.dart' show Sussurro;
 import 'package:astra_app/src/rust/api/voz.dart' show EstadoDaVoz;
 import 'package:astra_app/tela_inicial/area_dos_sussurros.dart';
+import 'package:astra_app/tela_inicial/barra_da_chamada.dart';
 import 'package:astra_app/tela_inicial/barra_de_constelacoes.dart';
 import 'package:astra_app/tela_inicial/barra_de_voz.dart';
-import 'package:astra_app/tela_inicial/coluna.dart' show larguraDaColunaLateral;
 import 'package:astra_app/tela_inicial/coluna_de_canais.dart';
 import 'package:astra_app/tela_inicial/coluna_de_membros.dart';
+import 'package:astra_app/tela_inicial/colunas_da_casca.dart';
 import 'package:astra_app/tela_inicial/na_chamada.dart';
 import 'package:astra_app/voz.dart';
 import 'package:astra_ui/astra_ui.dart';
@@ -33,7 +33,6 @@ import 'package:flutter/widgets.dart';
 
 export 'package:astra_app/tela_inicial/coluna_de_membros.dart' show AplicarPresenca;
 
-const _larguraDaColunaDeMembros = 280.0;
 const _larguraDaJanelaComMembros = 1280.0;
 
 class TelaInicial extends StatefulWidget {
@@ -234,74 +233,16 @@ class _TelaInicialState extends State<TelaInicial> {
     );
   }
 
-  String _nomeDaSala(List<Constelacao> constelacoes, String canal) =>
-      constelacoes
-          .expand((constelacao) => constelacao.grupos)
-          .expand((grupo) => grupo.canais)
-          .where((item) => item.id == canal)
-          .firstOrNull
-          ?.nome ??
-      Textos.of(context).vozSalaDesconhecida;
-
-  Widget _barraDeVoz(List<Constelacao> constelacoes) => ValueListenableBuilder<SituacaoDaChamada?>(
-    valueListenable: _chamada,
-    builder: (context, situacao, _) => situacao == null
-        ? const SizedBox.shrink()
-        : Padding(
-            padding: const EdgeInsets.only(top: Espacos.rodapeDoDialogo),
-            child: BarraDeVoz(
-              sala: _nomeDaSala(constelacoes, situacao.canal),
-              situacao: situacao,
-              aoSilenciar: () => widget.voz.silenciar(silenciado: !situacao.mudo),
-              aoEnsurdecer: () => widget.voz.ensurdecer(ensurdecido: !situacao.surdo),
-              aoSair: widget.voz.sair,
-            ),
-          ),
-  );
-
   Widget _colunas(
     AsyncSnapshot<List<Constelacao>> resultado,
     Constelacao? escolhida, {
     required bool larga,
     required bool membrosAbertos,
-  }) => LayoutBuilder(
-    builder: (context, area) {
-      final conversa = _conversa();
-      final espaco = conversa == null ? area.maxWidth : (area.maxWidth - Espacos.respiroDoDialogo) / 2;
-      final comMembros = escolhida != null && larga;
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: min(larguraDaColunaLateral, espaco),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.topLeft,
-                    child: membrosAbertos && escolhida != null ? _membros(escolhida) : _corpo(resultado, escolhida),
-                  ),
-                ),
-                _barraDeVoz(resultado.data ?? const []),
-              ],
-            ),
-          ),
-          if (conversa != null) ...[
-            const SizedBox(width: Espacos.respiroDoDialogo),
-            Expanded(child: conversa),
-          ] else if (comMembros)
-            const Spacer(),
-          if (comMembros) ...[
-            const SizedBox(width: Espacos.respiroDoDialogo),
-            SizedBox(
-              width: _larguraDaColunaDeMembros,
-              child: Align(alignment: Alignment.topLeft, child: _membros(escolhida)),
-            ),
-          ],
-        ],
-      );
-    },
+  }) => ColunasDaCasca(
+    lateral: membrosAbertos && escolhida != null ? _membros(escolhida) : _corpo(resultado, escolhida),
+    barraDeVoz: BarraDaChamada(chamada: _chamada, constelacoes: resultado.data ?? const [], voz: widget.voz),
+    conversa: _conversa(),
+    membros: escolhida != null && larga ? _membros(escolhida) : null,
   );
 
   @override

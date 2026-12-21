@@ -2075,6 +2075,7 @@ impl SseDecode for crate::api::mensagens::Mensagem {
         let mut var_id = <String>::sse_decode(deserializer);
         let mut var_autor = <String>::sse_decode(deserializer);
         let mut var_autorId = <String>::sse_decode(deserializer);
+        let mut var_avatar = <Option<String>>::sse_decode(deserializer);
         let mut var_conteudo = <String>::sse_decode(deserializer);
         let mut var_criadaEm = <String>::sse_decode(deserializer);
         let mut var_editada = <bool>::sse_decode(deserializer);
@@ -2085,6 +2086,7 @@ impl SseDecode for crate::api::mensagens::Mensagem {
             id: var_id,
             autor: var_autor,
             autor_id: var_autorId,
+            avatar: var_avatar,
             conteudo: var_conteudo,
             criada_em: var_criadaEm,
             editada: var_editada,
@@ -2919,6 +2921,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::mensagens::Mensagem {
             self.id.into_into_dart().into_dart(),
             self.autor.into_into_dart().into_dart(),
             self.autor_id.into_into_dart().into_dart(),
+            self.avatar.into_into_dart().into_dart(),
             self.conteudo.into_into_dart().into_dart(),
             self.criada_em.into_into_dart().into_dart(),
             self.editada.into_into_dart().into_dart(),
@@ -3734,6 +3737,7 @@ impl SseEncode for crate::api::mensagens::Mensagem {
         <String>::sse_encode(self.id, serializer);
         <String>::sse_encode(self.autor, serializer);
         <String>::sse_encode(self.autor_id, serializer);
+        <Option<String>>::sse_encode(self.avatar, serializer);
         <String>::sse_encode(self.conteudo, serializer);
         <String>::sse_encode(self.criada_em, serializer);
         <bool>::sse_encode(self.editada, serializer);

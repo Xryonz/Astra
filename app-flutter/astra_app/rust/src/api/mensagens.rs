@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 use crate::acesso::{
     autenticada, endereco, erro_do_status, identificador_valido, ler_dados, pedido,
 };
-use crate::api::anexos::{anexos_de, Anexo, AnexoDoOriginal};
+use crate::api::anexos::{anexos_de, endereco_da_imagem, Anexo, AnexoDoOriginal};
 use crate::api::sessao::{nome_para_exibir, ErroDeAcesso};
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -21,6 +21,7 @@ pub struct Mensagem {
     pub id: String,
     pub autor: String,
     pub autor_id: String,
+    pub avatar: Option<String>,
     pub conteudo: String,
     pub criada_em: String,
     pub editada: bool,
@@ -41,6 +42,7 @@ struct AutorRemoto {
     id: String,
     username: String,
     display_name: Option<String>,
+    avatar_url: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -102,6 +104,7 @@ impl From<MensagemRemota> for Mensagem {
             id: remota.id,
             autor: nome_para_exibir(remota.author.display_name, &remota.author.username),
             autor_id: remota.author.id,
+            avatar: endereco_da_imagem(remota.author.avatar_url),
             conteudo: remota.content,
             criada_em: remota.created_at,
             editada: remota.edited,
@@ -254,9 +257,9 @@ mod testes {
 
     const MENSAGENS: &str = r#"{"data":{"items":[
         {"id":"m1","content":"bom dia","createdAt":"2026-12-06T09:00:00.000Z","kind":null,
-         "author":{"id":"u1","username":"pessoa","displayName":"Pessoa de Teste","avatarUrl":null}},
+         "author":{"id":"u1","username":"pessoa","displayName":"Pessoa de Teste","avatarUrl":"/uploads/pessoa.webp"}},
         {"id":"m2","content":"oi","createdAt":"2026-12-06T09:01:30.000Z","attachments":[],"edited":true,
-         "author":{"id":"u2","username":"outra","displayName":null,"avatarUrl":null}}
+         "author":{"id":"u2","username":"outra","displayName":null,"avatarUrl":"https://cdn.exemplo/outra.webp"}}
     ],"nextCursor":null,"hasMore":false}}"#;
 
     const COM_ANEXOS: &str = r#"{"data":{"items":[
@@ -313,6 +316,7 @@ mod testes {
                 id: "m1".into(),
                 autor: "Pessoa de Teste".into(),
                 autor_id: "u1".into(),
+                avatar: Some(format!("{}/uploads/pessoa.webp", servidor.endereco)),
                 conteudo: "bom dia".into(),
                 criada_em: "2026-12-06T09:00:00.000Z".into(),
                 editada: false,
@@ -323,6 +327,7 @@ mod testes {
                 id: "m2".into(),
                 autor: "outra".into(),
                 autor_id: "u2".into(),
+                avatar: Some("https://cdn.exemplo/outra.webp".into()),
                 conteudo: "oi".into(),
                 criada_em: "2026-12-06T09:01:30.000Z".into(),
                 editada: true,
@@ -499,6 +504,7 @@ mod testes {
             id: "m9".into(),
             autor: "Pessoa Nova".into(),
             autor_id: "u".into(),
+            avatar: None,
             conteudo: "olá".into(),
             criada_em: "2026-12-06T10:00:00.000Z".into(),
             editada: false,

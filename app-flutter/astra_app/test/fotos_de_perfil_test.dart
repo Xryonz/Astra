@@ -1,5 +1,7 @@
+import 'package:astra_app/conversa.dart' show ColunaDaConversa;
 import 'package:astra_app/perfil.dart';
 import 'package:astra_app/src/rust/api/membros.dart' show GrupoDeMembros, Membro;
+import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, PaginaDeMensagens;
 import 'package:astra_app/src/rust/api/perfil.dart' show EstadoDePresenca, PerfilDaPessoa;
 import 'package:astra_app/tela_inicial/coluna_de_membros.dart';
 import 'package:astra_ui/astra_ui.dart' show AvatarDeInicial, ProvedorDeImagens;
@@ -53,8 +55,66 @@ Finder get fotosNaTela => find.descendant(of: find.byType(AvatarDeInicial), matc
 
 Finder get fotosAnimadas => find.descendant(of: find.byType(AvatarDeInicial), matching: find.byType(Image));
 
+Mensagem falaDe(String autor, {String? avatar}) => Mensagem(
+  id: 'm1',
+  autor: autor,
+  autorId: 'u2',
+  avatar: avatar,
+  conteudo: 'bom dia',
+  criadaEm: DateTime.now().toUtc().toIso8601String(),
+  editada: false,
+  anexos: const [],
+);
+
+Widget conversa(ImagensDeTeste imagens, Mensagem mensagem) => cenario(
+  imagens,
+  SizedBox(
+    height: 600,
+    child: ColunaDaConversa(
+      canal: 'c1',
+      nome: 'geral',
+      mensagens: Future.value(PaginaDeMensagens(mensagens: [mensagem])),
+      anteriores: (_) => throw StateError('pediu mensagens anteriores'),
+      aoVivo: const Stream.empty(),
+      tentarDeNovo: () {},
+      enviar: (_, _) => throw StateError('enviou'),
+      meuId: 'eu',
+      apagar: (_) => throw StateError('apagou'),
+      rascunho: '',
+      guardarRascunho: (_) {},
+    ),
+  ),
+);
+
 void main() {
   setUpAll(prepararDatas);
+
+  group('foto do autor na conversa', () {
+    testWidgets('a mensagem de quem tem foto mostra a foto parada no lugar da inicial', (tester) async {
+      final imagens = await prepararImagens(tester);
+
+      await tester.pumpWidget(conversa(imagens, falaDe('Ana', avatar: enderecoDaFoto)));
+      await tester.pump();
+      await tester.pump();
+
+      expect(imagens.pedidos, contains(enderecoDaFoto));
+      expect(fotosNaTela, findsOneWidget);
+      expect(fotosAnimadas, findsNothing);
+      expect(find.descendant(of: find.byType(AvatarDeInicial), matching: find.text('A')), findsNothing);
+    });
+
+    testWidgets('a mensagem de quem não tem foto mantém a inicial e nada é pedido', (tester) async {
+      final imagens = await prepararImagens(tester);
+
+      await tester.pumpWidget(conversa(imagens, falaDe('Ana')));
+      await tester.pump();
+      await tester.pump();
+
+      expect(imagens.pedidos, isEmpty);
+      expect(fotosNaTela, findsNothing);
+      expect(find.descendant(of: find.byType(AvatarDeInicial), matching: find.text('A')), findsOneWidget);
+    });
+  });
 
   group('foto na lista de membros', () {
     testWidgets('quem tem foto mostra a foto no lugar da inicial', (tester) async {

@@ -51,6 +51,7 @@ class CartaoDeMensagem extends StatefulWidget {
     required this.hora,
     required this.texto,
     required this.rotuloDeEditada,
+    this.foto,
     this.editada = false,
     this.referencia,
     this.anexos = const [],
@@ -62,6 +63,7 @@ class CartaoDeMensagem extends StatefulWidget {
   final String hora;
   final String texto;
   final String rotuloDeEditada;
+  final String? foto;
   final bool editada;
   final ReferenciaDaMensagem? referencia;
   final List<AnexoDaMensagem> anexos;
@@ -152,6 +154,7 @@ class _CartaoDeMensagemState extends State<CartaoDeMensagem> {
                   ],
                   _FalaDaMensagem(
                     autor: widget.autor,
+                    foto: widget.foto,
                     hora: widget.hora,
                     texto: widget.texto,
                     editada: widget.editada,
@@ -177,6 +180,7 @@ class _CartaoDeMensagemState extends State<CartaoDeMensagem> {
 class _FalaDaMensagem extends StatelessWidget {
   const _FalaDaMensagem({
     required this.autor,
+    required this.foto,
     required this.hora,
     required this.texto,
     required this.editada,
@@ -185,6 +189,7 @@ class _FalaDaMensagem extends StatelessWidget {
   });
 
   final String autor;
+  final String? foto;
   final String hora;
   final String texto;
   final bool editada;
@@ -195,7 +200,7 @@ class _FalaDaMensagem extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      AvatarDeInicial(nome: autor),
+      AvatarDeInicial(nome: autor, foto: foto),
       const SizedBox(width: Espacos.rodapeDoDialogo),
       Expanded(
         child: Column(

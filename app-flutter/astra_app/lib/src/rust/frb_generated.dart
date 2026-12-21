@@ -1882,16 +1882,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Mensagem dco_decode_mensagem(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 8) throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+    if (arr.length != 9) throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
     return Mensagem(
       id: dco_decode_String(arr[0]),
       autor: dco_decode_String(arr[1]),
       autorId: dco_decode_String(arr[2]),
-      conteudo: dco_decode_String(arr[3]),
-      criadaEm: dco_decode_String(arr[4]),
-      editada: dco_decode_bool(arr[5]),
-      respondeA: dco_decode_opt_box_autoadd_referencia(arr[6]),
-      anexos: dco_decode_list_anexo(arr[7]),
+      avatar: dco_decode_opt_String(arr[3]),
+      conteudo: dco_decode_String(arr[4]),
+      criadaEm: dco_decode_String(arr[5]),
+      editada: dco_decode_bool(arr[6]),
+      respondeA: dco_decode_opt_box_autoadd_referencia(arr[7]),
+      anexos: dco_decode_list_anexo(arr[8]),
     );
   }
 
@@ -2616,6 +2617,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_id = sse_decode_String(deserializer);
     var var_autor = sse_decode_String(deserializer);
     var var_autorId = sse_decode_String(deserializer);
+    var var_avatar = sse_decode_opt_String(deserializer);
     var var_conteudo = sse_decode_String(deserializer);
     var var_criadaEm = sse_decode_String(deserializer);
     var var_editada = sse_decode_bool(deserializer);
@@ -2625,6 +2627,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       id: var_id,
       autor: var_autor,
       autorId: var_autorId,
+      avatar: var_avatar,
       conteudo: var_conteudo,
       criadaEm: var_criadaEm,
       editada: var_editada,
@@ -3426,6 +3429,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.id, serializer);
     sse_encode_String(self.autor, serializer);
     sse_encode_String(self.autorId, serializer);
+    sse_encode_opt_String(self.avatar, serializer);
     sse_encode_String(self.conteudo, serializer);
     sse_encode_String(self.criadaEm, serializer);
     sse_encode_bool(self.editada, serializer);

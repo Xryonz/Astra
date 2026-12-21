@@ -1,4 +1,7 @@
+import 'dart:ui' as ui;
+
 import 'package:astra_ui/astra_ui.dart';
+import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -18,6 +21,19 @@ Widget app(Widget filho, {double largura = 300}) => Directionality(
 
 Widget cartao({String autor = 'Ana', String hora = '14:32', String texto = 'oi, tudo bem?'}) =>
     CartaoDeMensagem(rotuloDeEditada: 'editada', autor: autor, hora: hora, texto: texto);
+
+class FotoDeTeste extends ImageProvider<FotoDeTeste> {
+  const FotoDeTeste(this.imagem);
+
+  final ui.Image imagem;
+
+  @override
+  Future<FotoDeTeste> obtainKey(ImageConfiguration configuration) => SynchronousFuture(this);
+
+  @override
+  ImageStreamCompleter loadImage(FotoDeTeste key, ImageDecoderCallback decode) =>
+      OneFrameImageStreamCompleter(SynchronousFuture(ImageInfo(image: imagem.clone())));
+}
 
 Color? fundoDe(WidgetTester tester, Finder alvo) {
   final caixa = tester.widget<DecoratedBox>(
@@ -44,6 +60,34 @@ void main() {
   });
 
   group('CartaoDeMensagem', () {
+    testWidgets('com a foto do autor o círculo mostra a foto parada e a inicial some', (tester) async {
+      final imagem = (await tester.runAsync(() => createTestImage(width: 4, height: 3)))!;
+      final pedidos = <String>[];
+
+      await tester.pumpWidget(
+        ProvedorDeImagens(
+          fabrica: (url) {
+            pedidos.add(url);
+            return FotoDeTeste(imagem);
+          },
+          child: app(
+            const CartaoDeMensagem(
+              rotuloDeEditada: 'editada',
+              autor: 'Ana',
+              hora: '14:32',
+              texto: 'oi',
+              foto: 'https://cdn.exemplo/ana.webp',
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(pedidos, ['https://cdn.exemplo/ana.webp']);
+      expect(find.descendant(of: find.byType(AvatarDeInicial), matching: find.byType(RawImage)), findsOneWidget);
+      expect(find.descendant(of: find.byType(AvatarDeInicial), matching: find.text('A')), findsNothing);
+    });
+
     testWidgets('mostra autor, hora e texto, e a inicial do autor no círculo', (tester) async {
       await tester.pumpWidget(app(cartao()));
 

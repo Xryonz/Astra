@@ -54,6 +54,7 @@ class Mensagem {
   final String id;
   final String autor;
   final String autorId;
+  final String? avatar;
   final String conteudo;
   final String criadaEm;
   final bool editada;
@@ -64,6 +65,7 @@ class Mensagem {
     required this.id,
     required this.autor,
     required this.autorId,
+    this.avatar,
     required this.conteudo,
     required this.criadaEm,
     required this.editada,
@@ -78,6 +80,7 @@ class Mensagem {
       id.hashCode ^
       autor.hashCode ^
       autorId.hashCode ^
+      avatar.hashCode ^
       conteudo.hashCode ^
       criadaEm.hashCode ^
       editada.hashCode ^
@@ -92,6 +95,7 @@ class Mensagem {
           id == other.id &&
           autor == other.autor &&
           autorId == other.autorId &&
+          avatar == other.avatar &&
           conteudo == other.conteudo &&
           criadaEm == other.criadaEm &&
           editada == other.editada &&

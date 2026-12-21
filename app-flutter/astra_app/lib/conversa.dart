@@ -318,6 +318,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
       consumirEntrada: () => _entrando.remove(m.id),
       child: CartaoDeMensagem(
         autor: m.autor,
+        foto: m.avatar,
         hora: hora,
         texto: m.conteudo,
         editada: m.editada,

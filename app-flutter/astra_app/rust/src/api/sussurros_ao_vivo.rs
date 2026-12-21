@@ -60,7 +60,7 @@ mod testes {
             "content": "oi",
             "createdAt": "2026-12-14T09:00:00.000Z",
             "attachments": [],
-            "author": { "id": "u2", "username": "outra", "displayName": "Outra Pessoa", "avatarUrl": null },
+            "author": { "id": "u2", "username": "outra", "displayName": "Outra Pessoa", "avatarUrl": "https://cdn.exemplo/outra.webp" },
             "replyTo": { "id": "m0", "content": "bom dia", "authorId": "u", "authorName": "Pessoa", "anexoDoOriginal": "gif" },
         })
     }
@@ -74,6 +74,7 @@ mod testes {
                 id: "m1".into(),
                 autor: "Outra Pessoa".into(),
                 autor_id: "u2".into(),
+                avatar: Some("https://cdn.exemplo/outra.webp".into()),
                 conteudo: "oi".into(),
                 criada_em: "2026-12-14T09:00:00.000Z".into(),
                 editada: false,

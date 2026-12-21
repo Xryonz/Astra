@@ -9,6 +9,7 @@ import 'api/constelacoes.dart';
 import 'api/conta.dart';
 import 'api/edicao_do_perfil.dart';
 import 'api/envio_de_anexos.dart';
+import 'api/imagens.dart';
 import 'api/inicio.dart';
 import 'api/membros.dart';
 import 'api/mensagens.dart';

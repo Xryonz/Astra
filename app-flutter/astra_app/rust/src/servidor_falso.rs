@@ -25,17 +25,35 @@ impl Recebido {
 
 pub struct Resposta {
     pub status: u16,
-    pub corpo: String,
+    pub tipo: String,
+    pub corpo: Vec<u8>,
     pub atraso: Duration,
+    pub tamanho_anunciado: Option<usize>,
 }
 
 impl Resposta {
     pub fn com(status: u16, corpo: &str) -> Self {
+        Self::com_bytes(status, "application/json", corpo.as_bytes())
+    }
+
+    pub fn com_bytes(status: u16, tipo: &str, corpo: &[u8]) -> Self {
         Self {
             status,
-            corpo: corpo.to_string(),
+            tipo: tipo.to_string(),
+            corpo: corpo.to_vec(),
             atraso: Duration::ZERO,
+            tamanho_anunciado: Some(corpo.len()),
         }
+    }
+
+    pub fn sem_tamanho(mut self) -> Self {
+        self.tamanho_anunciado = None;
+        self
+    }
+
+    pub fn anunciando(mut self, tamanho: usize) -> Self {
+        self.tamanho_anunciado = Some(tamanho);
+        self
     }
 
     pub fn depois_de(mut self, atraso: Duration) -> Self {
@@ -95,13 +113,17 @@ where
         .push(pedido.clone());
     let resposta = rotas(&pedido);
     tokio::time::sleep(resposta.atraso).await;
-    let texto = format!(
-        "HTTP/1.1 {} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-        resposta.status,
-        resposta.corpo.len(),
-        resposta.corpo
+    let tamanho = resposta
+        .tamanho_anunciado
+        .map(|tamanho| format!("Content-Length: {tamanho}\r\n"))
+        .unwrap_or_default();
+    let cabecalho = format!(
+        "HTTP/1.1 {} X\r\nContent-Type: {}\r\n{tamanho}Connection: close\r\n\r\n",
+        resposta.status, resposta.tipo
     );
-    let _ = conexao.write_all(texto.as_bytes()).await;
+    let mut texto = cabecalho.into_bytes();
+    texto.extend_from_slice(&resposta.corpo);
+    let _ = conexao.write_all(&texto).await;
     let _ = conexao.shutdown().await;
 }
 

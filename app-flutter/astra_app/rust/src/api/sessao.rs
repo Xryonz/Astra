@@ -16,7 +16,7 @@ pub struct Usuario {
     pub nome_de_exibicao: String,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ErroDeAcesso {
     DadosInvalidos,
     Credenciais,

@@ -1,6 +1,9 @@
 import 'package:astra_app/configuracoes/aba_da_conta.dart';
 import 'package:astra_app/configuracoes/aba_de_acessibilidade.dart';
+import 'package:astra_app/configuracoes/aba_do_perfil.dart';
 import 'package:astra_app/configuracoes/aba_sobre.dart';
+import 'package:astra_app/configuracoes/controle_do_perfil.dart';
+import 'package:astra_app/edicao_do_perfil.dart';
 import 'package:astra_app/l10n/textos.dart';
 import 'package:astra_app/src/rust/api/conta.dart' show DadosDaConta;
 import 'package:astra_app/src/rust/api/preferencias.dart' show Preferencias;
@@ -12,6 +15,8 @@ class PainelDeConfiguracoes extends StatefulWidget {
   const PainelDeConfiguracoes({
     super.key,
     required this.obterConta,
+    required this.edicaoDoPerfil,
+    required this.aoSalvarPerfil,
     required this.versao,
     required this.preferencias,
     required this.aoMudarPreferencias,
@@ -19,6 +24,8 @@ class PainelDeConfiguracoes extends StatefulWidget {
   });
 
   final Future<DadosDaConta> Function() obterConta;
+  final EdicaoDoPerfil edicaoDoPerfil;
+  final VoidCallback aoSalvarPerfil;
   final String Function() versao;
   final ValueListenable<Preferencias> preferencias;
   final ValueChanged<Preferencias> aoMudarPreferencias;
@@ -30,7 +37,20 @@ class PainelDeConfiguracoes extends StatefulWidget {
 
 class _PainelDeConfiguracoesState extends State<PainelDeConfiguracoes> {
   late Future<DadosDaConta> _conta = widget.obterConta()..ignore();
+  late final ControleDoPerfil _perfil;
   var _aba = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _perfil = ControleDoPerfil(edicao: widget.edicaoDoPerfil, aoSalvar: widget.aoSalvarPerfil);
+  }
+
+  @override
+  void dispose() {
+    _perfil.dispose();
+    super.dispose();
+  }
 
   void _recarregarConta() {
     setState(() {
@@ -44,13 +64,19 @@ class _PainelDeConfiguracoesState extends State<PainelDeConfiguracoes> {
     return PainelDeAbas(
       titulo: textos.configuracoesTitulo,
       rotuloDeFechar: textos.configuracoesFechar,
-      abas: [textos.configuracoesAbaConta, textos.configuracoesAbaAcessibilidade, textos.configuracoesAbaSobre],
+      abas: [
+        textos.configuracoesAbaPerfil,
+        textos.configuracoesAbaConta,
+        textos.configuracoesAbaAcessibilidade,
+        textos.configuracoesAbaSobre,
+      ],
       selecionada: _aba,
       aoEscolher: (indice) => setState(() => _aba = indice),
       aoFechar: widget.aoFechar,
       child: switch (_aba) {
-        0 => AbaDaConta(conta: _conta, tentarDeNovo: _recarregarConta),
-        1 => ValueListenableBuilder<Preferencias>(
+        0 => AbaDoPerfil(controle: _perfil),
+        1 => AbaDaConta(conta: _conta, tentarDeNovo: _recarregarConta),
+        2 => ValueListenableBuilder<Preferencias>(
           valueListenable: widget.preferencias,
           builder: (context, preferencias, _) =>
               AbaDeAcessibilidade(preferencias: preferencias, aoMudar: widget.aoMudarPreferencias),

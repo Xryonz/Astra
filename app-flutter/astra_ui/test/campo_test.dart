@@ -127,4 +127,77 @@ void main() {
     expect(controle.text, 'ação, coração e órbita ÁÉÍÓÚ ãõç');
     expect(ouvido, controle.text);
   });
+
+  group('várias linhas', () {
+    testWidgets('o campo repassa o mínimo e o máximo de linhas e fica mais alto que o de uma linha', (tester) async {
+      await tester.pumpWidget(app(Campo(rotulo: 'Sobre', controle: TextEditingController())));
+      final umaLinha = tester.getSize(find.byType(CartaoDeCampo)).height;
+
+      await tester.pumpWidget(
+        app(Campo(rotulo: 'Sobre', controle: TextEditingController(), linhasMinimas: 3, linhasMaximas: 6)),
+      );
+
+      final editavel = tester.widget<EditableText>(find.byType(EditableText));
+      expect((editavel.minLines, editavel.maxLines), (3, 6));
+      expect(tester.getSize(find.byType(CartaoDeCampo)).height, greaterThan(umaLinha));
+    });
+  });
+
+  group('contador de caracteres', () {
+    Widget comLimite(TextEditingController controle) => app(
+      Campo(
+        rotulo: 'Nome',
+        controle: controle,
+        limite: 20,
+        rotuloDoContador: (restante) => restante < 0 ? 'Excede em ${-restante}' : 'Restam $restante',
+      ),
+    );
+
+    testWidgets('fica escondido até 90% do limite, e o campo não muda de lugar quando ele aparece', (tester) async {
+      final semantica = tester.ensureSemantics();
+      final controle = TextEditingController(text: 'a' * 18);
+      await tester.pumpWidget(comLimite(controle));
+      final antes = tester.getRect(find.byType(CartaoDeCampo));
+
+      expect(find.bySemanticsLabel(RegExp('Restam|Excede')), findsNothing);
+
+      controle.text = 'a' * 19;
+      await tester.pump();
+
+      expect(find.bySemanticsLabel('Restam 1'), findsOneWidget);
+      expect(tester.getRect(find.byType(CartaoDeCampo)), antes);
+      semantica.dispose();
+    });
+
+    testWidgets('mostra o que resta com a cor de apoio e o rótulo do leitor de tela', (tester) async {
+      final semantica = tester.ensureSemantics();
+      await tester.pumpWidget(comLimite(TextEditingController(text: 'a' * 20)));
+
+      expect(find.bySemanticsLabel('Restam 0'), findsOneWidget);
+      expect(tester.widget<Text>(find.text('0')).style?.color, isNot(Cores.danger));
+      semantica.dispose();
+    });
+
+    testWidgets('passando do limite o número fica negativo, em vermelho, e o leitor ouve o excesso', (tester) async {
+      final semantica = tester.ensureSemantics();
+      await tester.pumpWidget(comLimite(TextEditingController(text: 'a' * 23)));
+
+      expect(find.bySemanticsLabel('Excede em 3'), findsOneWidget);
+      expect(tester.widget<Text>(find.text('-3')).style?.color, Cores.danger);
+      semantica.dispose();
+    });
+
+    testWidgets('acompanha o que se digita sem pedir nada ao dono do campo', (tester) async {
+      final semantica = tester.ensureSemantics();
+      await tester.pumpWidget(comLimite(TextEditingController()));
+      expect(find.bySemanticsLabel(RegExp('Restam|Excede')), findsNothing);
+
+      await tester.tap(find.byType(EditableText));
+      await tester.enterText(find.byType(EditableText), 'a' * 19);
+      await tester.pump();
+
+      expect(find.bySemanticsLabel('Restam 1'), findsOneWidget);
+      semantica.dispose();
+    });
+  });
 }

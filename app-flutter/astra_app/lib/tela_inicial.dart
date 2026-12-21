@@ -6,6 +6,7 @@ import 'package:astra_app/api_de_anexos.dart';
 import 'package:astra_app/api_de_sussurros.dart';
 import 'package:astra_app/configuracoes/painel_de_configuracoes.dart';
 import 'package:astra_app/conversa.dart';
+import 'package:astra_app/edicao_do_perfil.dart';
 import 'package:astra_app/falha.dart';
 import 'package:astra_app/l10n/textos.dart';
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, PresencaAoVivo;
@@ -52,6 +53,8 @@ class TelaInicial extends StatefulWidget {
     required this.voz,
     required this.sussurros,
     required this.obterConta,
+    required this.edicaoDoPerfil,
+    required this.aoSalvarPerfil,
     required this.versao,
     required this.preferencias,
     required this.aoMudarPreferencias,
@@ -73,6 +76,8 @@ class TelaInicial extends StatefulWidget {
   final Voz voz;
   final ApiDeSussurros sussurros;
   final Future<DadosDaConta> Function() obterConta;
+  final EdicaoDoPerfil edicaoDoPerfil;
+  final VoidCallback aoSalvarPerfil;
   final String Function() versao;
   final ValueListenable<Preferencias> preferencias;
   final ValueChanged<Preferencias> aoMudarPreferencias;
@@ -361,6 +366,8 @@ class _TelaInicialState extends State<TelaInicial> {
         if (_configuracoes)
           PainelDeConfiguracoes(
             obterConta: widget.obterConta,
+            edicaoDoPerfil: widget.edicaoDoPerfil,
+            aoSalvarPerfil: widget.aoSalvarPerfil,
             versao: widget.versao,
             preferencias: widget.preferencias,
             aoMudarPreferencias: widget.aoMudarPreferencias,

@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 241303988;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 2048896217;
 
 // Section: executor
 
@@ -1208,6 +1208,42 @@ fn wire__crate__api__perfil__obter_perfil_impl(
         },
     )
 }
+fn wire__crate__api__edicao_do_perfil__obter_perfil_editavel_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "obter_perfil_editavel",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::sessao::ErroDeAcesso>(
+                    (move || async move {
+                        let output_ok =
+                            crate::api::edicao_do_perfil::obter_perfil_editavel().await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__ao_vivo__parar_ao_vivo_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -1371,6 +1407,49 @@ fn wire__crate__api__voz__sair_da_voz_impl(
                 })?;
                 std::result::Result::Ok(output_ok)
             })())
+        },
+    )
+}
+fn wire__crate__api__edicao_do_perfil__salvar_perfil_editavel_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "salvar_perfil_editavel",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_original =
+                <crate::api::edicao_do_perfil::PerfilEditavel>::sse_decode(&mut deserializer);
+            let api_novo =
+                <crate::api::edicao_do_perfil::PerfilEditavel>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::sessao::ErroDeAcesso>(
+                    (move || async move {
+                        let output_ok = crate::api::edicao_do_perfil::salvar_perfil_editavel(
+                            api_original,
+                            api_novo,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
         },
     )
 }
@@ -2215,6 +2294,20 @@ impl SseDecode for crate::api::perfil::PerfilDaPessoa {
     }
 }
 
+impl SseDecode for crate::api::edicao_do_perfil::PerfilEditavel {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_nome = <String>::sse_decode(deserializer);
+        let mut var_pronomes = <String>::sse_decode(deserializer);
+        let mut var_sobreMim = <String>::sse_decode(deserializer);
+        return crate::api::edicao_do_perfil::PerfilEditavel {
+            nome: var_nome,
+            pronomes: var_pronomes,
+            sobre_mim: var_sobreMim,
+        };
+    }
+}
+
 impl SseDecode for crate::api::voz_ao_vivo::PessoasNaSalaDeVoz {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2453,12 +2546,24 @@ fn pde_ffi_dispatcher_primary_impl(
         29 => wire__crate__api__mensagens__mensagem_default_impl(port, ptr, rust_vec_len, data_len),
         30 => wire__crate__api__conta__obter_conta_impl(port, ptr, rust_vec_len, data_len),
         31 => wire__crate__api__perfil__obter_perfil_impl(port, ptr, rust_vec_len, data_len),
-        33 => {
+        32 => wire__crate__api__edicao_do_perfil__obter_perfil_editavel_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        34 => {
             wire__crate__api__mensagens__referencia_default_impl(port, ptr, rust_vec_len, data_len)
         }
-        34 => wire__crate__api__sessao__restaurar_impl(port, ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__sessao__sair_impl(port, ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__sessao__sessao_encerrada_impl(port, ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__sessao__restaurar_impl(port, ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__sessao__sair_impl(port, ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__edicao_do_perfil__salvar_perfil_editavel_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        39 => wire__crate__api__sessao__sessao_encerrada_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -2479,11 +2584,11 @@ fn pde_ffi_dispatcher_sync_impl(
         }
         11 => wire__crate__api__voz__ensurdecer_impl(ptr, rust_vec_len, data_len),
         13 => wire__crate__api__voz__entrar_na_voz_impl(ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__ao_vivo__parar_ao_vivo_impl(ptr, rust_vec_len, data_len),
-        36 => wire__crate__api__voz__sair_da_voz_impl(ptr, rust_vec_len, data_len),
-        38 => wire__crate__api__voz__silenciar_microfone_impl(ptr, rust_vec_len, data_len),
-        39 => wire__crate__api__sessao__usuario_atual_impl(ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__inicio__versao_do_aplicativo_impl(ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__ao_vivo__parar_ao_vivo_impl(ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__voz__sair_da_voz_impl(ptr, rust_vec_len, data_len),
+        40 => wire__crate__api__voz__silenciar_microfone_impl(ptr, rust_vec_len, data_len),
+        41 => wire__crate__api__sessao__usuario_atual_impl(ptr, rust_vec_len, data_len),
+        42 => wire__crate__api__inicio__versao_do_aplicativo_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -2975,6 +3080,28 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::perfil::PerfilDaPessoa>
     for crate::api::perfil::PerfilDaPessoa
 {
     fn into_into_dart(self) -> crate::api::perfil::PerfilDaPessoa {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::edicao_do_perfil::PerfilEditavel {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.nome.into_into_dart().into_dart(),
+            self.pronomes.into_into_dart().into_dart(),
+            self.sobre_mim.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::edicao_do_perfil::PerfilEditavel
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::edicao_do_perfil::PerfilEditavel>
+    for crate::api::edicao_do_perfil::PerfilEditavel
+{
+    fn into_into_dart(self) -> crate::api::edicao_do_perfil::PerfilEditavel {
         self
     }
 }
@@ -3772,6 +3899,15 @@ impl SseEncode for crate::api::perfil::PerfilDaPessoa {
         <String>::sse_encode(self.criado_em, serializer);
         <u32>::sse_encode(self.amigos_em_comum, serializer);
         <u32>::sse_encode(self.constelacoes_em_comum, serializer);
+    }
+}
+
+impl SseEncode for crate::api::edicao_do_perfil::PerfilEditavel {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.nome, serializer);
+        <String>::sse_encode(self.pronomes, serializer);
+        <String>::sse_encode(self.sobre_mim, serializer);
     }
 }
 

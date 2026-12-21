@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:astra_app/ao_vivo.dart' show AoVivo;
 import 'package:astra_app/api_de_sussurros.dart' show ApiDeSussurros;
 import 'package:astra_app/conversa.dart' show ColunaDaConversa;
+import 'package:astra_app/edicao_do_perfil.dart' show EdicaoDoPerfil;
 import 'package:astra_app/falha.dart' show Falha;
 import 'package:astra_app/l10n/textos.dart' show Textos;
 import 'package:astra_app/preferencias.dart';
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, PresencaAoVivo, TipoDeAviso, TipoDePresenca;
 import 'package:astra_app/src/rust/api/constelacoes.dart' show Canal, Constelacao, GrupoDeCanais;
 import 'package:astra_app/src/rust/api/conta.dart' show DadosDaConta;
+import 'package:astra_app/src/rust/api/edicao_do_perfil.dart' show PerfilEditavel;
 import 'package:astra_app/src/rust/api/membros.dart' show GrupoDeMembros, Membro;
 import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, PaginaDeMensagens;
 import 'package:astra_app/src/rust/api/perfil.dart' show EstadoDePresenca, PerfilDaPessoa;
@@ -119,6 +121,16 @@ const semSussurros = ApiDeSussurros(
 );
 
 Future<DadosDaConta> semConta() => throw StateError('leu a conta sem ninguém esperar');
+
+const perfilDeAna = PerfilEditavel(nome: 'Ana Souza', pronomes: 'ela/dela', sobreMim: 'Gosto de café.');
+
+Future<PerfilEditavel> _perfilDeAnaPronto() async => perfilDeAna;
+
+Future<PerfilEditavel> _salvarSemEfeito({required PerfilEditavel original, required PerfilEditavel novo}) async => novo;
+
+const semEdicaoDoPerfil = EdicaoDoPerfil(obter: _perfilDeAnaPronto, salvar: _salvarSemEfeito);
+
+void semAviso() {}
 
 final semPreferencias = ValueNotifier(preferenciasPadrao);
 
@@ -286,6 +298,8 @@ Widget tela({
   Voz voz = semVoz,
   ApiDeSussurros sussurros = semSussurros,
   Future<DadosDaConta> Function() obterConta = semConta,
+  EdicaoDoPerfil edicaoDoPerfil = semEdicaoDoPerfil,
+  VoidCallback aoSalvarPerfil = semAviso,
   ValueNotifier<Preferencias>? preferencias,
   ValueChanged<Preferencias> aoMudarPreferencias = semGravar,
   Size tamanho = const Size(800, 600),
@@ -313,6 +327,8 @@ Widget tela({
           voz: voz,
           sussurros: sussurros,
           obterConta: obterConta,
+          edicaoDoPerfil: edicaoDoPerfil,
+          aoSalvarPerfil: aoSalvarPerfil,
           versao: () => '0.1.0',
           preferencias: preferencias ?? semPreferencias,
           aoMudarPreferencias: aoMudarPreferencias,
@@ -732,6 +748,8 @@ void main() {
           voz: semVoz,
           sussurros: semSussurros,
           obterConta: semConta,
+          edicaoDoPerfil: semEdicaoDoPerfil,
+          aoSalvarPerfil: semAviso,
           versao: () => '0.1.0',
           preferencias: semPreferencias,
           aoMudarPreferencias: semGravar,

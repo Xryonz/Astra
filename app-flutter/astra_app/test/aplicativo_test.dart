@@ -2,27 +2,31 @@ import 'dart:async';
 
 import 'package:astra_app/ao_vivo.dart' show AoVivo;
 import 'package:astra_app/aplicativo.dart';
+import 'package:astra_app/edicao_do_perfil.dart' show EdicaoDoPerfil;
 import 'package:astra_app/preferencias.dart';
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, PresencaAoVivo;
 import 'package:astra_app/src/rust/api/constelacoes.dart' show Constelacao;
 import 'package:astra_app/src/rust/api/conta.dart' show DadosDaConta;
+import 'package:astra_app/src/rust/api/edicao_do_perfil.dart' show PerfilEditavel;
 import 'package:astra_app/src/rust/api/preferencias.dart' show Densidade, Preferencias, TamanhoDaFonte;
 import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso, Usuario;
 import 'package:astra_app/src/rust/api/voz.dart' show EstadoDaVoz;
 import 'package:astra_app/src/rust/api/voz_ao_vivo.dart' show PresencaDeVoz;
 import 'package:astra_app/voz.dart' show Voz;
 import 'package:astra_ui/astra_ui.dart'
-    show Cores, ItemDaBarra, ItemDeLista, LinhaDeChave, LinhaDeOpcoes, PainelDeAbas, Tema, TemaNoContexto;
+    show Botao, Cores, ItemDaBarra, ItemDeLista, LinhaDeChave, LinhaDeOpcoes, PainelDeAbas, Tema, TemaNoContexto;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'apoio/textos_de_teste.dart';
+import 'tela_inicial_test.dart' show perfilDeAna, semEdicaoDoPerfil;
 
 const pessoa = Usuario(id: 'u1', username: 'pessoa', nomeDeExibicao: 'Pessoa de Teste');
 
 class NucleoFalso {
   Usuario? aberta;
   Usuario? restauravel;
+  EdicaoDoPerfil edicaoDoPerfil = semEdicaoDoPerfil;
   ErroDeAcesso? erroAoEntrar;
   Completer<void>? esperaDaRestauracao;
   final encerramentos = StreamController<void>.broadcast(sync: true);
@@ -75,6 +79,7 @@ class NucleoFalso {
     sessaoEncerrada: () => encerramentos.stream,
     listarConstelacoes: () => listaDeConstelacoes(),
     obterConta: obterConta,
+    edicaoDoPerfil: edicaoDoPerfil,
     versao: () => '0.1.0',
     carregarPreferencias: carregarPreferencias,
     definirPreferencias: definirPreferencias,
@@ -237,6 +242,38 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('salvar um nome novo no perfil troca o nome conectado na barra, sem entrar de novo', (tester) async {
+    final semantica = tester.ensureSemantics();
+    final nucleo = NucleoFalso()..restauravel = pessoa;
+    final envios = <PerfilEditavel>[];
+    nucleo.edicaoDoPerfil = EdicaoDoPerfil(
+      obter: () async => perfilDeAna,
+      salvar: ({required original, required novo}) async {
+        envios.add(novo);
+        nucleo.aberta = Usuario(id: pessoa.id, username: pessoa.username, nomeDeExibicao: novo.nome);
+        return novo;
+      },
+    );
+    await tester.pumpWidget(nucleo.aplicativo());
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Conectado como Pessoa de Teste'), findsOneWidget);
+
+    await tester.tap(find.byWidgetPredicate((item) => item is ItemDaBarra && item.rotulo == 'Configurações'));
+    await tester.pumpAndSettle();
+    final campoDoNome = find.descendant(of: find.byType(PainelDeAbas), matching: find.byType(EditableText)).first;
+    await tester.tap(campoDoNome);
+    await tester.enterText(campoDoNome, 'Ana Costa');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(Botao, textosPt.configuracoesPerfilSalvar));
+    await tester.pumpAndSettle();
+
+    expect(envios.single.nome, 'Ana Costa');
+    expect(find.bySemanticsLabel('Conectado como Ana Costa'), findsOneWidget);
+    expect(find.bySemanticsLabel('Conectado como Pessoa de Teste'), findsNothing);
+    expect(find.text(textosPt.configuracoesPerfilSalvo), findsOneWidget);
+    semantica.dispose();
+  });
+
   group('acessibilidade', () {
     final ligada = preferenciasPadrao.com(reduzirMovimento: true);
     final desligada = preferenciasPadrao;
@@ -249,7 +286,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(configuracoes);
       await tester.pumpAndSettle();
-      await tester.tap(find.descendant(of: find.byType(PainelDeAbas), matching: find.byType(ItemDeLista)).at(1));
+      await tester.tap(find.descendant(of: find.byType(PainelDeAbas), matching: find.byType(ItemDeLista)).at(2));
       await tester.pumpAndSettle();
     }
 

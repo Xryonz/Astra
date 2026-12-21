@@ -814,6 +814,12 @@ abstract class Textos {
   /// **'Fechar configurações'**
   String get configuracoesFechar;
 
+  /// No description provided for @configuracoesAbaPerfil.
+  ///
+  /// In pt, this message translates to:
+  /// **'Perfil'**
+  String get configuracoesAbaPerfil;
+
   /// No description provided for @configuracoesAbaConta.
   ///
   /// In pt, this message translates to:
@@ -831,6 +837,78 @@ abstract class Textos {
   /// In pt, this message translates to:
   /// **'Sobre'**
   String get configuracoesAbaSobre;
+
+  /// No description provided for @configuracoesPerfilCarregando.
+  ///
+  /// In pt, this message translates to:
+  /// **'Carregando perfil…'**
+  String get configuracoesPerfilCarregando;
+
+  /// No description provided for @configuracoesPerfilNome.
+  ///
+  /// In pt, this message translates to:
+  /// **'Nome'**
+  String get configuracoesPerfilNome;
+
+  /// No description provided for @configuracoesPerfilPronomes.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pronomes'**
+  String get configuracoesPerfilPronomes;
+
+  /// No description provided for @configuracoesPerfilSobreMim.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sobre mim'**
+  String get configuracoesPerfilSobreMim;
+
+  /// No description provided for @configuracoesPerfilSalvar.
+  ///
+  /// In pt, this message translates to:
+  /// **'Salvar'**
+  String get configuracoesPerfilSalvar;
+
+  /// No description provided for @configuracoesPerfilDescartar.
+  ///
+  /// In pt, this message translates to:
+  /// **'Descartar'**
+  String get configuracoesPerfilDescartar;
+
+  /// No description provided for @configuracoesPerfilSalvo.
+  ///
+  /// In pt, this message translates to:
+  /// **'Perfil salvo.'**
+  String get configuracoesPerfilSalvo;
+
+  /// No description provided for @configuracoesPerfilRestam.
+  ///
+  /// In pt, this message translates to:
+  /// **'Restam {quantidade} caracteres'**
+  String configuracoesPerfilRestam(int quantidade);
+
+  /// No description provided for @configuracoesPerfilExcede.
+  ///
+  /// In pt, this message translates to:
+  /// **'Excede o limite em {quantidade} caracteres'**
+  String configuracoesPerfilExcede(int quantidade);
+
+  /// No description provided for @configuracoesPerfilErroDadosInvalidos.
+  ///
+  /// In pt, this message translates to:
+  /// **'O nome está vazio ou algum campo passa do limite. Ajuste o texto e tente de novo.'**
+  String get configuracoesPerfilErroDadosInvalidos;
+
+  /// No description provided for @configuracoesPerfilErroSessao.
+  ///
+  /// In pt, this message translates to:
+  /// **'A sessão terminou. Entre de novo para salvar o perfil.'**
+  String get configuracoesPerfilErroSessao;
+
+  /// No description provided for @configuracoesPerfilErroMuitas.
+  ///
+  /// In pt, this message translates to:
+  /// **'Muitos pedidos seguidos. Aguarde alguns segundos e tente de novo.'**
+  String get configuracoesPerfilErroMuitas;
 
   /// No description provided for @configuracoesContaCarregando.
   ///

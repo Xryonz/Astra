@@ -301,9 +301,32 @@
   "conversaErroAnexosDemais": "Cada mensagem aceita até 10 arquivos. Remova alguns e tente de novo.",
   "configuracoesTitulo": "Configurações",
   "configuracoesFechar": "Fechar configurações",
+  "configuracoesAbaPerfil": "Perfil",
   "configuracoesAbaConta": "Conta",
   "configuracoesAbaAcessibilidade": "Acessibilidade",
   "configuracoesAbaSobre": "Sobre",
+  "configuracoesPerfilCarregando": "Carregando perfil…",
+  "configuracoesPerfilNome": "Nome",
+  "configuracoesPerfilPronomes": "Pronomes",
+  "configuracoesPerfilSobreMim": "Sobre mim",
+  "configuracoesPerfilSalvar": "Salvar",
+  "configuracoesPerfilDescartar": "Descartar",
+  "configuracoesPerfilSalvo": "Perfil salvo.",
+  "configuracoesPerfilRestam": "Restam {quantidade} caracteres",
+  "@configuracoesPerfilRestam": {
+    "placeholders": {
+      "quantidade": {"type": "int"}
+    }
+  },
+  "configuracoesPerfilExcede": "Excede o limite em {quantidade} caracteres",
+  "@configuracoesPerfilExcede": {
+    "placeholders": {
+      "quantidade": {"type": "int"}
+    }
+  },
+  "configuracoesPerfilErroDadosInvalidos": "O nome está vazio ou algum campo passa do limite. Ajuste o texto e tente de novo.",
+  "configuracoesPerfilErroSessao": "A sessão terminou. Entre de novo para salvar o perfil.",
+  "configuracoesPerfilErroMuitas": "Muitos pedidos seguidos. Aguarde alguns segundos e tente de novo.",
   "configuracoesContaCarregando": "Carregando conta…",
   "configuracoesContaUsuario": "Nome de usuário",
   "configuracoesContaEmail": "E-mail",

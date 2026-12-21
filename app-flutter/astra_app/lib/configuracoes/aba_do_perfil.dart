@@ -1,0 +1,111 @@
+import 'package:astra_app/configuracoes/controle_do_perfil.dart';
+import 'package:astra_app/configuracoes/erros_do_perfil.dart';
+import 'package:astra_app/falha.dart';
+import 'package:astra_app/l10n/textos.dart';
+import 'package:astra_ui/astra_ui.dart';
+import 'package:flutter/widgets.dart';
+
+class AbaDoPerfil extends StatelessWidget {
+  const AbaDoPerfil({super.key, required this.controle});
+
+  final ControleDoPerfil controle;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: controle,
+    builder: (context, _) => switch (controle.fase) {
+      FaseDoPerfil.carregando => Text(Textos.of(context).configuracoesPerfilCarregando, style: context.tema.apoio),
+      FaseDoPerfil.falhouAoCarregar => Falha(erro: controle.erroAoCarregar!, tentarDeNovo: controle.carregar),
+      FaseDoPerfil.pronto => _Formulario(controle: controle),
+    },
+  );
+}
+
+class _Formulario extends StatelessWidget {
+  const _Formulario({required this.controle});
+
+  final ControleDoPerfil controle;
+
+  @override
+  Widget build(BuildContext context) {
+    final textos = Textos.of(context);
+    final erro = controle.erroAoSalvar;
+    String contador(int restante) =>
+        restante < 0 ? textos.configuracoesPerfilExcede(-restante) : textos.configuracoesPerfilRestam(restante);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GrupoDeConfiguracao(
+          children: [
+            _LinhaDeCampo(
+              Campo(
+                rotulo: textos.configuracoesPerfilNome,
+                controle: controle.nome,
+                aoEnviar: controle.salvar,
+                limite: limiteDoNome,
+                rotuloDoContador: contador,
+              ),
+            ),
+            _LinhaDeCampo(
+              Campo(
+                rotulo: textos.configuracoesPerfilPronomes,
+                controle: controle.pronomes,
+                aoEnviar: controle.salvar,
+                limite: limiteDosPronomes,
+                rotuloDoContador: contador,
+              ),
+            ),
+            _LinhaDeCampo(
+              Campo(
+                rotulo: textos.configuracoesPerfilSobreMim,
+                controle: controle.sobreMim,
+                linhasMinimas: 4,
+                linhasMaximas: 8,
+                limite: limiteDoSobreMim,
+                rotuloDoContador: contador,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: Espacos.respiroDoDialogo),
+        Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                liveRegion: true,
+                child: switch ((erro, controle.recemSalvo)) {
+                  (final erro?, _) => Text(
+                    mensagemDoErroDoPerfil(textos, erro),
+                    style: context.tema.rotulo.copyWith(color: Cores.danger),
+                  ),
+                  (_, true) => Text(textos.configuracoesPerfilSalvo, style: context.tema.apoio),
+                  _ => const SizedBox.shrink(),
+                },
+              ),
+            ),
+            const SizedBox(width: Espacos.rodapeDoDialogo),
+            Botao(
+              texto: textos.configuracoesPerfilDescartar,
+              aoToque: controle.alterado && !controle.salvando ? controle.descartar : null,
+              variante: VarianteDeBotao.secundario,
+            ),
+            const SizedBox(width: Espacos.rodapeDoDialogo),
+            Botao(texto: textos.configuracoesPerfilSalvar, aoToque: controle.podeSalvar ? controle.salvar : null),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _LinhaDeCampo extends StatelessWidget {
+  const _LinhaDeCampo(this.campo);
+
+  final Widget campo;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: Espacos.respiroDoDialogo, vertical: Espacos.campoY),
+    child: campo,
+  );
+}

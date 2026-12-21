@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:astra_app/ao_vivo.dart';
 import 'package:astra_app/api_de_anexos.dart';
 import 'package:astra_app/api_de_sussurros.dart';
+import 'package:astra_app/edicao_do_perfil.dart';
 import 'package:astra_app/l10n/textos.dart';
 import 'package:astra_app/preferencias.dart';
 import 'package:astra_app/src/rust/api/constelacoes.dart' as nucleo;
@@ -65,6 +66,7 @@ class Aplicativo extends StatefulWidget {
     this.sussurros = const ApiDeSussurros(),
     this.anexos = const ApiDeAnexos(),
     this.obterConta = nucleo.obterConta,
+    this.edicaoDoPerfil = const EdicaoDoPerfil(),
     this.versao = nucleo.versaoDoAplicativo,
     this.carregarPreferencias = nucleo.carregarPreferencias,
     this.definirPreferencias = nucleo.definirPreferencias,
@@ -89,6 +91,7 @@ class Aplicativo extends StatefulWidget {
   final ApiDeSussurros sussurros;
   final ApiDeAnexos anexos;
   final Future<DadosDaConta> Function() obterConta;
+  final EdicaoDoPerfil edicaoDoPerfil;
   final String Function() versao;
   final Preferencias Function() carregarPreferencias;
   final Future<void> Function({required Preferencias novas}) definirPreferencias;
@@ -200,6 +203,8 @@ class _AplicativoState extends State<Aplicativo> {
             voz: widget.voz,
             sussurros: widget.sussurros,
             obterConta: widget.obterConta,
+            edicaoDoPerfil: widget.edicaoDoPerfil,
+            aoSalvarPerfil: _sincronizar,
             versao: widget.versao,
             preferencias: _preferencias,
             aoMudarPreferencias: _mudarPreferencias,

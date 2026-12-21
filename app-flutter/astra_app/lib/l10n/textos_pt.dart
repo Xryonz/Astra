@@ -487,6 +487,9 @@ class TextosPt extends Textos {
   String get configuracoesFechar => 'Fechar configurações';
 
   @override
+  String get configuracoesAbaPerfil => 'Perfil';
+
+  @override
   String get configuracoesAbaConta => 'Conta';
 
   @override
@@ -494,6 +497,47 @@ class TextosPt extends Textos {
 
   @override
   String get configuracoesAbaSobre => 'Sobre';
+
+  @override
+  String get configuracoesPerfilCarregando => 'Carregando perfil…';
+
+  @override
+  String get configuracoesPerfilNome => 'Nome';
+
+  @override
+  String get configuracoesPerfilPronomes => 'Pronomes';
+
+  @override
+  String get configuracoesPerfilSobreMim => 'Sobre mim';
+
+  @override
+  String get configuracoesPerfilSalvar => 'Salvar';
+
+  @override
+  String get configuracoesPerfilDescartar => 'Descartar';
+
+  @override
+  String get configuracoesPerfilSalvo => 'Perfil salvo.';
+
+  @override
+  String configuracoesPerfilRestam(int quantidade) {
+    return 'Restam $quantidade caracteres';
+  }
+
+  @override
+  String configuracoesPerfilExcede(int quantidade) {
+    return 'Excede o limite em $quantidade caracteres';
+  }
+
+  @override
+  String get configuracoesPerfilErroDadosInvalidos =>
+      'O nome está vazio ou algum campo passa do limite. Ajuste o texto e tente de novo.';
+
+  @override
+  String get configuracoesPerfilErroSessao => 'A sessão terminou. Entre de novo para salvar o perfil.';
+
+  @override
+  String get configuracoesPerfilErroMuitas => 'Muitos pedidos seguidos. Aguarde alguns segundos e tente de novo.';
 
   @override
   String get configuracoesContaCarregando => 'Carregando conta…';

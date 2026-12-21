@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:astra_app/configuracoes/painel_de_configuracoes.dart';
+import 'package:astra_app/edicao_do_perfil.dart';
 import 'package:astra_app/preferencias.dart';
 import 'package:astra_app/src/rust/api/conta.dart' show DadosDaConta;
 import 'package:astra_app/src/rust/api/preferencias.dart' show Densidade, Preferencias, TamanhoDaFonte;
@@ -12,7 +13,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'apoio/textos_de_teste.dart';
-import 'tela_inicial_test.dart' show orbita, semConta, semGravar, semPreferencias, tela, tiles;
+import 'tela_inicial_test.dart'
+    show orbita, semAviso, semConta, semEdicaoDoPerfil, semGravar, semPreferencias, tela, tiles;
 
 const conferida = DadosDaConta(
   usuario: 'ana',
@@ -30,6 +32,8 @@ const naoConferida = DadosDaConta(
 
 Widget painel({
   Future<DadosDaConta> Function()? obterConta,
+  EdicaoDoPerfil edicaoDoPerfil = semEdicaoDoPerfil,
+  VoidCallback aoSalvarPerfil = semAviso,
   String versao = '0.1.0',
   ValueNotifier<Preferencias>? preferencias,
   ValueChanged<Preferencias> aoMudarPreferencias = semGravar,
@@ -45,6 +49,8 @@ Widget painel({
           actions: WidgetsApp.defaultActions,
           child: PainelDeConfiguracoes(
             obterConta: obterConta ?? () async => conferida,
+            edicaoDoPerfil: edicaoDoPerfil,
+            aoSalvarPerfil: aoSalvarPerfil,
             versao: () => versao,
             preferencias: preferencias ?? semPreferencias,
             aoMudarPreferencias: aoMudarPreferencias,
@@ -55,6 +61,12 @@ Widget painel({
     ),
   ),
 );
+
+Future<void> abrirConta(WidgetTester tester) async {
+  await tester.tap(aba.at(1));
+  await tester.pump();
+  await tester.pump();
+}
 
 Finder get aba => find.descendant(of: find.byType(PainelDeAbas), matching: find.byType(ItemDeLista));
 
@@ -69,9 +81,9 @@ void main() {
   setUpAll(prepararDatas);
 
   group('painel', () {
-    testWidgets('abre na aba Conta com usuário, e-mail, verificação e mês de entrada', (tester) async {
+    testWidgets('a aba Conta mostra usuário, e-mail, verificação e mês de entrada', (tester) async {
       await tester.pumpWidget(painel());
-      await tester.pump();
+      await abrirConta(tester);
 
       expect(find.text('@ana'), findsOneWidget);
       expect(find.text('ana@exemplo.test'), findsOneWidget);
@@ -82,7 +94,7 @@ void main() {
 
     testWidgets('e-mail sem conferência diz isso', (tester) async {
       await tester.pumpWidget(painel(obterConta: () async => naoConferida));
-      await tester.pump();
+      await abrirConta(tester);
 
       expect(find.text(textosPt.configuracoesContaNaoConferido), findsOneWidget);
       expect(find.text(textosPt.configuracoesContaConferido), findsNothing);
@@ -91,7 +103,7 @@ void main() {
     testWidgets('data de criação ilegível some da conta em vez de mostrar lixo', (tester) async {
       const estranha = DadosDaConta(usuario: 'ana', email: 'a@e.test', emailVerificado: true, criadoEm: 'ontem');
       await tester.pumpWidget(painel(obterConta: () async => estranha));
-      await tester.pump();
+      await abrirConta(tester);
 
       expect(find.byType(LinhaDeConfiguracao), findsNWidgets(3));
       expect(find.text(textosPt.configuracoesContaDesde), findsNothing);
@@ -100,7 +112,7 @@ void main() {
     testWidgets('enquanto a conta carrega mostra o aviso de carregamento', (tester) async {
       final resposta = Completer<DadosDaConta>();
       await tester.pumpWidget(painel(obterConta: () => resposta.future));
-      await tester.pump();
+      await abrirConta(tester);
 
       expect(find.text(textosPt.configuracoesContaCarregando), findsOneWidget);
       expect(find.byType(LinhaDeConfiguracao), findsNothing);
@@ -121,7 +133,7 @@ void main() {
           },
         ),
       );
-      await tester.pump();
+      await abrirConta(tester);
       expect(find.text(textosPt.falhaTentarDeNovo), findsOneWidget);
       expect(find.byType(LinhaDeConfiguracao), findsNothing);
 
@@ -145,9 +157,9 @@ void main() {
       );
       await tester.pump();
 
-      await tester.tap(aba.at(2));
+      await tester.tap(aba.at(3));
       await tester.pump();
-      await tester.tap(aba.at(0));
+      await tester.tap(aba.at(1));
       await tester.pump();
       await tester.pump();
 
@@ -159,7 +171,7 @@ void main() {
       await tester.pumpWidget(painel(versao: '1.2.3'));
       await tester.pump();
 
-      await tester.tap(aba.at(2));
+      await tester.tap(aba.at(3));
       await tester.pump();
 
       expect(find.text(textosPt.configuracoesSobreVersao), findsOneWidget);
@@ -167,7 +179,7 @@ void main() {
       expect(find.text('@ana'), findsNothing);
     });
 
-    testWidgets('as abas são Conta, Acessibilidade e Sobre, nessa ordem', (tester) async {
+    testWidgets('as abas são Perfil, Conta, Acessibilidade e Sobre, nessa ordem', (tester) async {
       await tester.pumpWidget(painel());
       await tester.pump();
 
@@ -177,6 +189,7 @@ void main() {
       ];
 
       expect(nomes, [
+        textosPt.configuracoesAbaPerfil,
         textosPt.configuracoesAbaConta,
         textosPt.configuracoesAbaAcessibilidade,
         textosPt.configuracoesAbaSobre,
@@ -187,7 +200,7 @@ void main() {
       await tester.pumpWidget(painel());
       await tester.pump();
 
-      await tester.tap(aba.at(1));
+      await tester.tap(aba.at(2));
       await tester.pump();
 
       expect(find.text(textosPt.configuracoesAcessibilidadeReduzirMovimento), findsOneWidget);
@@ -200,7 +213,7 @@ void main() {
       await tester.pumpWidget(painel(preferencias: ValueNotifier(preferenciasPadrao.com(reduzirMovimento: true))));
       await tester.pump();
 
-      await tester.tap(aba.at(1));
+      await tester.tap(aba.at(2));
       await tester.pump();
 
       expect(tester.widget<LinhaDeChave>(chaveDoMovimento).ligada, isTrue);
@@ -211,7 +224,7 @@ void main() {
       final preferencias = ValueNotifier(preferenciasPadrao);
       await tester.pumpWidget(painel(preferencias: preferencias, aoMudarPreferencias: pedidos.add));
       await tester.pump();
-      await tester.tap(aba.at(1));
+      await tester.tap(aba.at(2));
       await tester.pump();
 
       await tester.tap(find.text(textosPt.configuracoesAcessibilidadeReduzirMovimento));
@@ -226,7 +239,7 @@ void main() {
       final preferencias = ValueNotifier(preferenciasPadrao);
       await tester.pumpWidget(painel(preferencias: preferencias));
       await tester.pump();
-      await tester.tap(aba.at(1));
+      await tester.tap(aba.at(2));
       await tester.pump();
 
       preferencias.value = preferenciasPadrao.com(reduzirMovimento: true);
@@ -245,7 +258,7 @@ void main() {
     }) async {
       await tester.pumpWidget(painel(preferencias: preferencias, aoMudarPreferencias: aoMudar ?? semGravar));
       await tester.pump();
-      await tester.tap(aba.at(1));
+      await tester.tap(aba.at(2));
       await tester.pump();
     }
 
@@ -469,7 +482,7 @@ void main() {
       expect(configuracoes.left, usuario.left);
     });
 
-    testWidgets('a conta só é pedida quando o painel abre', (tester) async {
+    testWidgets('a conta só é pedida quando a aba Conta abre', (tester) async {
       var pedidos = 0;
       await abrirTela(
         tester,
@@ -483,9 +496,13 @@ void main() {
 
       await tester.tap(itemDeConfiguracoes);
       await tester.pumpAndSettle();
+      expect(pedidos, 0);
+      expect(find.byType(PainelDeAbas), findsOneWidget);
+
+      await tester.tap(aba.at(1));
+      await tester.pumpAndSettle();
 
       expect(pedidos, 1);
-      expect(find.byType(PainelDeAbas), findsOneWidget);
       expect(find.text('@ana'), findsOneWidget);
     });
 
@@ -502,7 +519,7 @@ void main() {
       await tester.tap(itemDeConfiguracoes);
       await tester.pumpAndSettle();
 
-      await tester.tap(aba.at(1));
+      await tester.tap(aba.at(2));
       await tester.pumpAndSettle();
       await tester.tap(find.text(textosPt.configuracoesAcessibilidadeReduzirMovimento));
       await tester.pumpAndSettle();
@@ -519,7 +536,7 @@ void main() {
       await tester.tap(itemDeConfiguracoes);
       await tester.pumpAndSettle();
 
-      await tester.tap(aba.at(1));
+      await tester.tap(aba.at(2));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Grande'));
       await tester.pumpAndSettle();
@@ -552,6 +569,8 @@ void main() {
 
       for (var vez = 0; vez < 2; vez++) {
         await tester.tap(itemDeConfiguracoes);
+        await tester.pumpAndSettle();
+        await tester.tap(aba.at(1));
         await tester.pumpAndSettle();
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();

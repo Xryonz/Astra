@@ -7,6 +7,7 @@ import 'api/anexos.dart';
 import 'api/ao_vivo.dart';
 import 'api/constelacoes.dart';
 import 'api/conta.dart';
+import 'api/edicao_do_perfil.dart';
 import 'api/envio_de_anexos.dart';
 import 'api/inicio.dart';
 import 'api/membros.dart';
@@ -82,7 +83,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 241303988;
+  int get rustContentHash => 2048896217;
 
   static const kDefaultExternalLibraryLoaderConfig = ExternalLibraryLoaderConfig(
     stem: 'astra_nucleo',
@@ -202,6 +203,8 @@ abstract class RustLibApi extends BaseApi {
 
   Future<PerfilDaPessoa> crateApiPerfilObterPerfil({required String pessoa});
 
+  Future<PerfilEditavel> crateApiEdicaoDoPerfilObterPerfilEditavel();
+
   void crateApiAoVivoPararAoVivo();
 
   Future<Referencia> crateApiMensagensReferenciaDefault();
@@ -211,6 +214,11 @@ abstract class RustLibApi extends BaseApi {
   Future<void> crateApiSessaoSair();
 
   void crateApiVozSairDaVoz();
+
+  Future<PerfilEditavel> crateApiEdicaoDoPerfilSalvarPerfilEditavel({
+    required PerfilEditavel original,
+    required PerfilEditavel novo,
+  });
 
   Stream<void> crateApiSessaoSessaoEncerrada();
 
@@ -1215,12 +1223,41 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<PerfilEditavel> crateApiEdicaoDoPerfilObterPerfilEditavel() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 32,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_perfil_editavel,
+          decodeErrorData: sse_decode_erro_de_acesso,
+        ),
+        constMeta: kCrateApiEdicaoDoPerfilObterPerfilEditavelConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiEdicaoDoPerfilObterPerfilEditavelConstMeta => const TaskConstMeta(
+    debugName: "obter_perfil_editavel",
+    argNames: [],
+  );
+
+  @override
   void crateApiAoVivoPararAoVivo() {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 32)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 33)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -1247,7 +1284,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 33,
+            funcId: 34,
             port: port_,
           );
         },
@@ -1276,7 +1313,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 34,
+            funcId: 35,
             port: port_,
           );
         },
@@ -1305,7 +1342,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 35,
+            funcId: 36,
             port: port_,
           );
         },
@@ -1331,7 +1368,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 36)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 37)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -1350,6 +1387,40 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<PerfilEditavel> crateApiEdicaoDoPerfilSalvarPerfilEditavel({
+    required PerfilEditavel original,
+    required PerfilEditavel novo,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_box_autoadd_perfil_editavel(original, serializer);
+          sse_encode_box_autoadd_perfil_editavel(novo, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 38,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_perfil_editavel,
+          decodeErrorData: sse_decode_erro_de_acesso,
+        ),
+        constMeta: kCrateApiEdicaoDoPerfilSalvarPerfilEditavelConstMeta,
+        argValues: [original, novo],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiEdicaoDoPerfilSalvarPerfilEditavelConstMeta => const TaskConstMeta(
+    debugName: "salvar_perfil_editavel",
+    argNames: ["original", "novo"],
+  );
+
+  @override
   Stream<void> crateApiSessaoSessaoEncerrada() {
     final avisos = RustStreamSink<void>();
     unawaited(
@@ -1361,7 +1432,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 37,
+              funcId: 39,
               port: port_,
             );
           },
@@ -1390,7 +1461,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_bool(silenciado, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 38)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 40)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -1414,7 +1485,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 39)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 41)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_box_autoadd_usuario,
@@ -1438,7 +1509,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 40)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 42)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -1568,6 +1639,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_motivo_da_falha_da_voz(raw);
+  }
+
+  @protected
+  PerfilEditavel dco_decode_box_autoadd_perfil_editavel(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_perfil_editavel(raw);
   }
 
   @protected
@@ -1935,6 +2012,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PerfilEditavel dco_decode_perfil_editavel(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3) throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return PerfilEditavel(
+      nome: dco_decode_String(arr[0]),
+      pronomes: dco_decode_String(arr[1]),
+      sobreMim: dco_decode_String(arr[2]),
+    );
+  }
+
+  @protected
   PessoasNaSalaDeVoz dco_decode_pessoas_na_sala_de_voz(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -2188,6 +2277,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_motivo_da_falha_da_voz(deserializer));
+  }
+
+  @protected
+  PerfilEditavel sse_decode_box_autoadd_perfil_editavel(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_perfil_editavel(deserializer));
   }
 
   @protected
@@ -2712,6 +2809,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PerfilEditavel sse_decode_perfil_editavel(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_nome = sse_decode_String(deserializer);
+    var var_pronomes = sse_decode_String(deserializer);
+    var var_sobreMim = sse_decode_String(deserializer);
+    return PerfilEditavel(
+      nome: var_nome,
+      pronomes: var_pronomes,
+      sobreMim: var_sobreMim,
+    );
+  }
+
+  @protected
   PessoasNaSalaDeVoz sse_decode_pessoas_na_sala_de_voz(
     SseDeserializer deserializer,
   ) {
@@ -3024,6 +3134,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_motivo_da_falha_da_voz(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_perfil_editavel(
+    PerfilEditavel self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_perfil_editavel(self, serializer);
   }
 
   @protected
@@ -3472,6 +3591,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.criadoEm, serializer);
     sse_encode_u_32(self.amigosEmComum, serializer);
     sse_encode_u_32(self.constelacoesEmComum, serializer);
+  }
+
+  @protected
+  void sse_encode_perfil_editavel(
+    PerfilEditavel self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.nome, serializer);
+    sse_encode_String(self.pronomes, serializer);
+    sse_encode_String(self.sobreMim, serializer);
   }
 
   @protected

@@ -7,6 +7,7 @@ import 'api/anexos.dart';
 import 'api/ao_vivo.dart';
 import 'api/constelacoes.dart';
 import 'api/conta.dart';
+import 'api/edicao_do_perfil.dart';
 import 'api/envio_de_anexos.dart';
 import 'api/inicio.dart';
 import 'api/membros.dart';
@@ -88,6 +89,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   MotivoDaFalhaDaVoz dco_decode_box_autoadd_motivo_da_falha_da_voz(dynamic raw);
+
+  @protected
+  PerfilEditavel dco_decode_box_autoadd_perfil_editavel(dynamic raw);
 
   @protected
   Preferencias dco_decode_box_autoadd_preferencias(dynamic raw);
@@ -224,6 +228,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PerfilDaPessoa dco_decode_perfil_da_pessoa(dynamic raw);
 
   @protected
+  PerfilEditavel dco_decode_perfil_editavel(dynamic raw);
+
+  @protected
   PessoasNaSalaDeVoz dco_decode_pessoas_na_sala_de_voz(dynamic raw);
 
   @protected
@@ -325,6 +332,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   MotivoDaFalhaDaVoz sse_decode_box_autoadd_motivo_da_falha_da_voz(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PerfilEditavel sse_decode_box_autoadd_perfil_editavel(
     SseDeserializer deserializer,
   );
 
@@ -485,6 +497,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PerfilDaPessoa sse_decode_perfil_da_pessoa(SseDeserializer deserializer);
 
   @protected
+  PerfilEditavel sse_decode_perfil_editavel(SseDeserializer deserializer);
+
+  @protected
   PessoasNaSalaDeVoz sse_decode_pessoas_na_sala_de_voz(
     SseDeserializer deserializer,
   );
@@ -603,6 +618,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_motivo_da_falha_da_voz(
     MotivoDaFalhaDaVoz self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_perfil_editavel(
+    PerfilEditavel self,
     SseSerializer serializer,
   );
 
@@ -798,6 +819,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_perfil_da_pessoa(
     PerfilDaPessoa self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_perfil_editavel(
+    PerfilEditavel self,
     SseSerializer serializer,
   );
 

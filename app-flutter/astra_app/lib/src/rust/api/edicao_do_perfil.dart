@@ -27,15 +27,17 @@ class PerfilEditavel {
   final String nome;
   final String pronomes;
   final String sobreMim;
+  final String? avatar;
 
   const PerfilEditavel({
     required this.nome,
     required this.pronomes,
     required this.sobreMim,
+    this.avatar,
   });
 
   @override
-  int get hashCode => nome.hashCode ^ pronomes.hashCode ^ sobreMim.hashCode;
+  int get hashCode => nome.hashCode ^ pronomes.hashCode ^ sobreMim.hashCode ^ avatar.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -44,5 +46,6 @@ class PerfilEditavel {
           runtimeType == other.runtimeType &&
           nome == other.nome &&
           pronomes == other.pronomes &&
-          sobreMim == other.sobreMim;
+          sobreMim == other.sobreMim &&
+          avatar == other.avatar;
 }

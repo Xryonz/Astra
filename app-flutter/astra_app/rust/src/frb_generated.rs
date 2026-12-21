@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 2048896217;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 651056607;
 
 // Section: executor
 
@@ -497,6 +497,48 @@ fn wire__crate__api__voz__entrar_na_voz_impl(
                 })?;
                 std::result::Result::Ok(output_ok)
             })())
+        },
+    )
+}
+fn wire__crate__api__foto_de_perfil__enviar_foto_de_perfil_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "enviar_foto_de_perfil",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_caminho = <String>::sse_decode(&mut deserializer);
+            let api_vista =
+                <crate::api::foto_de_perfil::RecorteNaVista>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::foto_de_perfil::ErroDaFoto>(
+                    (move || async move {
+                        let output_ok = crate::api::foto_de_perfil::enviar_foto_de_perfil(
+                            api_caminho,
+                            api_vista,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
         },
     )
 }
@@ -1307,6 +1349,42 @@ fn wire__crate__api__mensagens__referencia_default_impl(
         },
     )
 }
+fn wire__crate__api__foto_de_perfil__remover_foto_de_perfil_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "remover_foto_de_perfil",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::foto_de_perfil::ErroDaFoto>(
+                    (move || async move {
+                        let output_ok =
+                            crate::api::foto_de_perfil::remover_foto_de_perfil().await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__sessao__restaurar_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -1774,6 +1852,26 @@ impl SseDecode for crate::api::preferencias::Densidade {
             1 => crate::api::preferencias::Densidade::Confortavel,
             2 => crate::api::preferencias::Densidade::Espacosa,
             _ => unreachable!("Invalid variant for Densidade: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::foto_de_perfil::ErroDaFoto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::foto_de_perfil::ErroDaFoto::DadosInvalidos,
+            1 => crate::api::foto_de_perfil::ErroDaFoto::Credenciais,
+            2 => crate::api::foto_de_perfil::ErroDaFoto::MuitasTentativas,
+            3 => crate::api::foto_de_perfil::ErroDaFoto::SemConexao,
+            4 => crate::api::foto_de_perfil::ErroDaFoto::Servidor,
+            5 => crate::api::foto_de_perfil::ErroDaFoto::Recusado,
+            6 => crate::api::foto_de_perfil::ErroDaFoto::ArquivoIndisponivel,
+            7 => crate::api::foto_de_perfil::ErroDaFoto::ArquivoGrande,
+            8 => crate::api::foto_de_perfil::ErroDaFoto::FormatoNaoSuportado,
+            9 => crate::api::foto_de_perfil::ErroDaFoto::ImagemRecusada,
+            _ => unreachable!("Invalid variant for ErroDaFoto: {}", inner),
         };
     }
 }
@@ -2306,10 +2404,12 @@ impl SseDecode for crate::api::edicao_do_perfil::PerfilEditavel {
         let mut var_nome = <String>::sse_decode(deserializer);
         let mut var_pronomes = <String>::sse_decode(deserializer);
         let mut var_sobreMim = <String>::sse_decode(deserializer);
+        let mut var_avatar = <Option<String>>::sse_decode(deserializer);
         return crate::api::edicao_do_perfil::PerfilEditavel {
             nome: var_nome,
             pronomes: var_pronomes,
             sobre_mim: var_sobreMim,
+            avatar: var_avatar,
         };
     }
 }
@@ -2367,6 +2467,24 @@ impl SseDecode for crate::api::voz_ao_vivo::PresencaDeVoz {
             canal: var_canal,
             pessoa: var_pessoa,
             entrou: var_entrou,
+        };
+    }
+}
+
+impl SseDecode for crate::api::foto_de_perfil::RecorteNaVista {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_largura = <u32>::sse_decode(deserializer);
+        let mut var_altura = <u32>::sse_decode(deserializer);
+        let mut var_x = <u32>::sse_decode(deserializer);
+        let mut var_y = <u32>::sse_decode(deserializer);
+        let mut var_lado = <u32>::sse_decode(deserializer);
+        return crate::api::foto_de_perfil::RecorteNaVista {
+            largura: var_largura,
+            altura: var_altura,
+            x: var_x,
+            y: var_y,
+            lado: var_lado,
         };
     }
 }
@@ -2504,74 +2622,86 @@ fn pde_ffi_dispatcher_primary_impl(
         ),
         10 => wire__crate__api__mensagens__editar_mensagem_impl(port, ptr, rust_vec_len, data_len),
         12 => wire__crate__api__sessao__entrar_impl(port, ptr, rust_vec_len, data_len),
-        14 => wire__crate__api__mensagens__enviar_mensagem_impl(port, ptr, rust_vec_len, data_len),
-        15 => wire__crate__api__envio_de_anexos__enviar_mensagem_com_anexos_impl(
+        14 => wire__crate__api__foto_de_perfil__enviar_foto_de_perfil_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        16 => {
+        15 => wire__crate__api__mensagens__enviar_mensagem_impl(port, ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__envio_de_anexos__enviar_mensagem_com_anexos_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        17 => {
             wire__crate__api__sussurros__enviar_no_sussurro_impl(port, ptr, rust_vec_len, data_len)
         }
-        17 => wire__crate__api__envio_de_anexos__enviar_no_sussurro_com_anexos_impl(
+        18 => wire__crate__api__envio_de_anexos__enviar_no_sussurro_com_anexos_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        18 => wire__crate__api__ao_vivo__iniciar_ao_vivo_impl(port, ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__inicio__iniciar_nucleo_impl(port, ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__ao_vivo__iniciar_presenca_impl(port, ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__voz_ao_vivo__iniciar_presenca_de_voz_impl(
+        19 => wire__crate__api__ao_vivo__iniciar_ao_vivo_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__inicio__iniciar_nucleo_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__ao_vivo__iniciar_presenca_impl(port, ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__voz_ao_vivo__iniciar_presenca_de_voz_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        22 => wire__crate__api__voz__iniciar_voz_impl(port, ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__voz_ao_vivo__ler_presenca_de_voz_impl(
+        23 => wire__crate__api__voz__iniciar_voz_impl(port, ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__voz_ao_vivo__ler_presenca_de_voz_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        24 => wire__crate__api__constelacoes__listar_constelacoes_impl(
+        25 => wire__crate__api__constelacoes__listar_constelacoes_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        25 => wire__crate__api__membros__listar_membros_impl(port, ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__mensagens__listar_mensagens_impl(port, ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__sussurros__listar_mensagens_do_sussurro_impl(
+        26 => wire__crate__api__membros__listar_membros_impl(port, ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__mensagens__listar_mensagens_impl(port, ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__sussurros__listar_mensagens_do_sussurro_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        28 => wire__crate__api__sussurros__listar_sussurros_impl(port, ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__mensagens__mensagem_default_impl(port, ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__conta__obter_conta_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__perfil__obter_perfil_impl(port, ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__edicao_do_perfil__obter_perfil_editavel_impl(
+        29 => wire__crate__api__sussurros__listar_sussurros_impl(port, ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__mensagens__mensagem_default_impl(port, ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__conta__obter_conta_impl(port, ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__perfil__obter_perfil_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__edicao_do_perfil__obter_perfil_editavel_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        34 => {
+        35 => {
             wire__crate__api__mensagens__referencia_default_impl(port, ptr, rust_vec_len, data_len)
         }
-        35 => wire__crate__api__sessao__restaurar_impl(port, ptr, rust_vec_len, data_len),
-        36 => wire__crate__api__sessao__sair_impl(port, ptr, rust_vec_len, data_len),
-        38 => wire__crate__api__edicao_do_perfil__salvar_perfil_editavel_impl(
+        36 => wire__crate__api__foto_de_perfil__remover_foto_de_perfil_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        39 => wire__crate__api__sessao__sessao_encerrada_impl(port, ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__sessao__restaurar_impl(port, ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__sessao__sair_impl(port, ptr, rust_vec_len, data_len),
+        40 => wire__crate__api__edicao_do_perfil__salvar_perfil_editavel_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        41 => wire__crate__api__sessao__sessao_encerrada_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -2592,11 +2722,11 @@ fn pde_ffi_dispatcher_sync_impl(
         }
         11 => wire__crate__api__voz__ensurdecer_impl(ptr, rust_vec_len, data_len),
         13 => wire__crate__api__voz__entrar_na_voz_impl(ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__ao_vivo__parar_ao_vivo_impl(ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__voz__sair_da_voz_impl(ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__voz__silenciar_microfone_impl(ptr, rust_vec_len, data_len),
-        41 => wire__crate__api__sessao__usuario_atual_impl(ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__inicio__versao_do_aplicativo_impl(ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__ao_vivo__parar_ao_vivo_impl(ptr, rust_vec_len, data_len),
+        39 => wire__crate__api__voz__sair_da_voz_impl(ptr, rust_vec_len, data_len),
+        42 => wire__crate__api__voz__silenciar_microfone_impl(ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__sessao__usuario_atual_impl(ptr, rust_vec_len, data_len),
+        44 => wire__crate__api__inicio__versao_do_aplicativo_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -2736,6 +2866,35 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::preferencias::Densidade>
     for crate::api::preferencias::Densidade
 {
     fn into_into_dart(self) -> crate::api::preferencias::Densidade {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::foto_de_perfil::ErroDaFoto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::DadosInvalidos => 0.into_dart(),
+            Self::Credenciais => 1.into_dart(),
+            Self::MuitasTentativas => 2.into_dart(),
+            Self::SemConexao => 3.into_dart(),
+            Self::Servidor => 4.into_dart(),
+            Self::Recusado => 5.into_dart(),
+            Self::ArquivoIndisponivel => 6.into_dart(),
+            Self::ArquivoGrande => 7.into_dart(),
+            Self::FormatoNaoSuportado => 8.into_dart(),
+            Self::ImagemRecusada => 9.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::foto_de_perfil::ErroDaFoto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::foto_de_perfil::ErroDaFoto>
+    for crate::api::foto_de_perfil::ErroDaFoto
+{
+    fn into_into_dart(self) -> crate::api::foto_de_perfil::ErroDaFoto {
         self
     }
 }
@@ -3101,6 +3260,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::edicao_do_perfil::PerfilEdita
             self.nome.into_into_dart().into_dart(),
             self.pronomes.into_into_dart().into_dart(),
             self.sobre_mim.into_into_dart().into_dart(),
+            self.avatar.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -3201,6 +3361,30 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::voz_ao_vivo::PresencaDeVoz>
     for crate::api::voz_ao_vivo::PresencaDeVoz
 {
     fn into_into_dart(self) -> crate::api::voz_ao_vivo::PresencaDeVoz {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::foto_de_perfil::RecorteNaVista {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.largura.into_into_dart().into_dart(),
+            self.altura.into_into_dart().into_dart(),
+            self.x.into_into_dart().into_dart(),
+            self.y.into_into_dart().into_dart(),
+            self.lado.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::foto_de_perfil::RecorteNaVista
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::foto_de_perfil::RecorteNaVista>
+    for crate::api::foto_de_perfil::RecorteNaVista
+{
+    fn into_into_dart(self) -> crate::api::foto_de_perfil::RecorteNaVista {
         self
     }
 }
@@ -3490,6 +3674,30 @@ impl SseEncode for crate::api::preferencias::Densidade {
                 crate::api::preferencias::Densidade::Compacta => 0,
                 crate::api::preferencias::Densidade::Confortavel => 1,
                 crate::api::preferencias::Densidade::Espacosa => 2,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::foto_de_perfil::ErroDaFoto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::foto_de_perfil::ErroDaFoto::DadosInvalidos => 0,
+                crate::api::foto_de_perfil::ErroDaFoto::Credenciais => 1,
+                crate::api::foto_de_perfil::ErroDaFoto::MuitasTentativas => 2,
+                crate::api::foto_de_perfil::ErroDaFoto::SemConexao => 3,
+                crate::api::foto_de_perfil::ErroDaFoto::Servidor => 4,
+                crate::api::foto_de_perfil::ErroDaFoto::Recusado => 5,
+                crate::api::foto_de_perfil::ErroDaFoto::ArquivoIndisponivel => 6,
+                crate::api::foto_de_perfil::ErroDaFoto::ArquivoGrande => 7,
+                crate::api::foto_de_perfil::ErroDaFoto::FormatoNaoSuportado => 8,
+                crate::api::foto_de_perfil::ErroDaFoto::ImagemRecusada => 9,
                 _ => {
                     unimplemented!("");
                 }
@@ -3923,6 +4131,7 @@ impl SseEncode for crate::api::edicao_do_perfil::PerfilEditavel {
         <String>::sse_encode(self.nome, serializer);
         <String>::sse_encode(self.pronomes, serializer);
         <String>::sse_encode(self.sobre_mim, serializer);
+        <Option<String>>::sse_encode(self.avatar, serializer);
     }
 }
 
@@ -3959,6 +4168,17 @@ impl SseEncode for crate::api::voz_ao_vivo::PresencaDeVoz {
         <String>::sse_encode(self.canal, serializer);
         <String>::sse_encode(self.pessoa, serializer);
         <bool>::sse_encode(self.entrou, serializer);
+    }
+}
+
+impl SseEncode for crate::api::foto_de_perfil::RecorteNaVista {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u32>::sse_encode(self.largura, serializer);
+        <u32>::sse_encode(self.altura, serializer);
+        <u32>::sse_encode(self.x, serializer);
+        <u32>::sse_encode(self.y, serializer);
+        <u32>::sse_encode(self.lado, serializer);
     }
 }
 

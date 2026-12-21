@@ -9,6 +9,7 @@ import 'api/constelacoes.dart';
 import 'api/conta.dart';
 import 'api/edicao_do_perfil.dart';
 import 'api/envio_de_anexos.dart';
+import 'api/foto_de_perfil.dart';
 import 'api/inicio.dart';
 import 'api/membros.dart';
 import 'api/mensagens.dart';
@@ -97,6 +98,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Preferencias dco_decode_box_autoadd_preferencias(dynamic raw);
 
   @protected
+  RecorteNaVista dco_decode_box_autoadd_recorte_na_vista(dynamic raw);
+
+  @protected
   Referencia dco_decode_box_autoadd_referencia(dynamic raw);
 
   @protected
@@ -116,6 +120,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Densidade dco_decode_densidade(dynamic raw);
+
+  @protected
+  ErroDaFoto dco_decode_erro_da_foto(dynamic raw);
 
   @protected
   ErroDeAcesso dco_decode_erro_de_acesso(dynamic raw);
@@ -243,6 +250,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PresencaDeVoz dco_decode_presenca_de_voz(dynamic raw);
 
   @protected
+  RecorteNaVista dco_decode_recorte_na_vista(dynamic raw);
+
+  @protected
   Referencia dco_decode_referencia(dynamic raw);
 
   @protected
@@ -346,6 +356,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  RecorteNaVista sse_decode_box_autoadd_recorte_na_vista(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   Referencia sse_decode_box_autoadd_referencia(SseDeserializer deserializer);
 
   @protected
@@ -365,6 +380,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Densidade sse_decode_densidade(SseDeserializer deserializer);
+
+  @protected
+  ErroDaFoto sse_decode_erro_da_foto(SseDeserializer deserializer);
 
   @protected
   ErroDeAcesso sse_decode_erro_de_acesso(SseDeserializer deserializer);
@@ -514,6 +532,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PresencaDeVoz sse_decode_presenca_de_voz(SseDeserializer deserializer);
 
   @protected
+  RecorteNaVista sse_decode_recorte_na_vista(SseDeserializer deserializer);
+
+  @protected
   Referencia sse_decode_referencia(SseDeserializer deserializer);
 
   @protected
@@ -634,6 +655,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_recorte_na_vista(
+    RecorteNaVista self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_referencia(
     Referencia self,
     SseSerializer serializer,
@@ -656,6 +683,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_densidade(Densidade self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_erro_da_foto(ErroDaFoto self, SseSerializer serializer);
 
   @protected
   void sse_encode_erro_de_acesso(ErroDeAcesso self, SseSerializer serializer);
@@ -845,6 +875,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_presenca_de_voz(PresencaDeVoz self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_recorte_na_vista(
+    RecorteNaVista self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_referencia(Referencia self, SseSerializer serializer);

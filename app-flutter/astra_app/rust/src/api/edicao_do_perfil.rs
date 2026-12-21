@@ -3,6 +3,7 @@ use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
 use crate::acesso::{autenticada, ler_dados, pedido, sessao};
+use crate::api::anexos::endereco_da_imagem;
 use crate::api::perfil::obter_perfil;
 use crate::api::sessao::{nome_para_exibir, ErroDeAcesso};
 
@@ -15,6 +16,7 @@ pub struct PerfilEditavel {
     pub nome: String,
     pub pronomes: String,
     pub sobre_mim: String,
+    pub avatar: Option<String>,
 }
 
 impl PerfilEditavel {
@@ -23,6 +25,7 @@ impl PerfilEditavel {
             nome: self.nome.trim().to_owned(),
             pronomes: self.pronomes.trim().to_owned(),
             sobre_mim: self.sobre_mim.trim().to_owned(),
+            avatar: self.avatar,
         }
     }
 }
@@ -34,6 +37,7 @@ struct UsuarioSalvo {
     display_name: Option<String>,
     pronouns: Option<String>,
     bio: Option<String>,
+    avatar_url: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -47,6 +51,7 @@ impl From<UsuarioSalvo> for PerfilEditavel {
             nome: nome_para_exibir(salvo.display_name, &salvo.username),
             pronomes: salvo.pronouns.unwrap_or_default(),
             sobre_mim: salvo.bio.unwrap_or_default(),
+            avatar: endereco_da_imagem(salvo.avatar_url),
         }
     }
 }
@@ -102,6 +107,7 @@ pub async fn obter_perfil_editavel() -> Result<PerfilEditavel, ErroDeAcesso> {
         nome: perfil.nome,
         pronomes: perfil.pronomes.unwrap_or_default(),
         sobre_mim: perfil.bio.unwrap_or_default(),
+        avatar: perfil.avatar,
     })
 }
 
@@ -149,6 +155,7 @@ mod testes {
             nome: nome.into(),
             pronomes: pronomes.into(),
             sobre_mim: sobre_mim.into(),
+            avatar: None,
         }
     }
 
@@ -179,6 +186,64 @@ mod testes {
         let recebidos = servidor.recebidos();
         assert_eq!(recebidos.len(), 1);
         assert_eq!(recebidos[0].caminho, "/api/profile/u");
+    }
+
+    const MEU_PERFIL_COM_FOTO: &str = r#"{"data":{"user":{"id":"u","username":"pessoa","displayName":"Pessoa Souza",
+        "avatarUrl":"/uploads/eu.webp","bio":"Gosto de café.","pronouns":"ela/dela","statusEmoji":null,
+        "customStatus":null,"effectiveStatus":"ONLINE","createdAt":"2026-03-15T12:00:00.000Z"}}}"#;
+
+    const SALVO_COM_FOTO: &str = r#"{"data":{"user":{"id":"u","username":"pessoa",
+        "displayName":"Ana Souza","bio":"Gosto de café.","pronouns":"ela/dela","avatarUrl":"/uploads/eu.webp"}}}"#;
+
+    #[tokio::test]
+    async fn ler_o_perfil_proprio_traz_a_foto_com_endereco_completo() {
+        let (_serie, servidor) = preparar(|recebido| match recebido.portador() {
+            Some("velho") => Resposta::com(200, MEU_PERFIL_COM_FOTO),
+            _ => Resposta::com(401, RECUSADO),
+        })
+        .await;
+        assert_eq!(
+            obter_perfil_editavel().await.map(|perfil| perfil.avatar),
+            Ok(Some(format!("{}/uploads/eu.webp", servidor.endereco)))
+        );
+    }
+
+    #[tokio::test]
+    async fn salvar_devolve_a_foto_que_o_servidor_guardou_com_endereco_completo() {
+        let (_serie, servidor) = preparar(api_do_perfil(SALVO_COM_FOTO)).await;
+        let novo = perfil("Ana Souza", "ela/dela", "Gosto de café.");
+        assert_eq!(
+            salvar_perfil_editavel(base(), novo)
+                .await
+                .map(|salvo| salvo.avatar),
+            Ok(Some(format!("{}/uploads/eu.webp", servidor.endereco)))
+        );
+    }
+
+    #[tokio::test]
+    async fn salvar_sem_foto_no_retorno_do_servidor_deixa_a_foto_vazia() {
+        let (_serie, _servidor) = preparar(api_do_perfil(SALVO_COM_NOME)).await;
+        let novo = perfil("Ana Souza", "ela/dela", "Gosto de café.");
+        assert_eq!(
+            salvar_perfil_editavel(base(), novo)
+                .await
+                .map(|salvo| salvo.avatar),
+            Ok(None)
+        );
+    }
+
+    #[tokio::test]
+    async fn so_a_foto_diferente_nao_conta_como_mudanca_de_texto() {
+        let (_serie, servidor) = preparar(api_do_perfil(SALVO_COM_NOME)).await;
+        let com_foto = PerfilEditavel {
+            avatar: Some("http://x/eu.webp".into()),
+            ..base()
+        };
+        assert_eq!(
+            salvar_perfil_editavel(base(), com_foto.clone()).await,
+            Ok(com_foto)
+        );
+        assert!(servidor.recebidos().is_empty());
     }
 
     #[tokio::test]

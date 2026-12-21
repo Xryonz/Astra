@@ -250,6 +250,12 @@ abstract class Textos {
   /// **'Pessoa desconhecida'**
   String get canaisPessoaDesconhecida;
 
+  /// No description provided for @canaisPessoaFalando.
+  ///
+  /// In pt, this message translates to:
+  /// **'{nome} (falando)'**
+  String canaisPessoaFalando(String nome);
+
   /// No description provided for @vozSalaDesconhecida.
   ///
   /// In pt, this message translates to:

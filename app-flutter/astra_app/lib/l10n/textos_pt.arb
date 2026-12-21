@@ -59,6 +59,12 @@
     }
   },
   "canaisPessoaDesconhecida": "Pessoa desconhecida",
+  "canaisPessoaFalando": "{nome} (falando)",
+  "@canaisPessoaFalando": {
+    "placeholders": {
+      "nome": {"type": "String"}
+    }
+  },
   "vozSalaDesconhecida": "Sala de voz",
   "vozEntrando": "Entrando…",
   "vozConectado": "Conectado",

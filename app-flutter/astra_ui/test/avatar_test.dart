@@ -67,6 +67,39 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(tester.widget<Text>(find.byType(Text)).data, '');
     });
+
+    testWidgets('sem falar não há anel', (tester) async {
+      await tester.pumpWidget(app(const AvatarDeInicial(nome: 'ana', pequeno: true)));
+
+      expect(find.byType(DecoratedBox), findsOneWidget);
+    });
+
+    testWidgets('falando, um anel de 2 dp no accent contorna o círculo por fora e nada muda de lugar', (tester) async {
+      await tester.pumpWidget(app(const AvatarDeInicial(nome: 'ana', pequeno: true)));
+      final centroDaInicial = tester.getCenter(find.text('A'));
+      final tamanho = tester.getSize(find.byType(AvatarDeInicial));
+
+      await tester.pumpWidget(app(const AvatarDeInicial(nome: 'ana', pequeno: true, falando: true)));
+
+      final anel = tester.widget<DecoratedBox>(find.byType(DecoratedBox).last).decoration as BoxDecoration;
+      expect(anel.shape, BoxShape.circle);
+      expect(anel.color, isNull);
+      expect(anel.border, Border.all(color: Cores.accent, width: 2));
+      expect(Medidas.anelDeFala, 2);
+      expect(tester.getSize(find.byType(AvatarDeInicial)), tamanho);
+      expect(tester.getCenter(find.text('A')), centroDaInicial);
+      final caixa = tester.getRect(find.byType(DecoratedBox).last);
+      final circulo = tester.getRect(find.byType(DecoratedBox).first);
+      expect(caixa, circulo.inflate(2));
+    });
+
+    testWidgets('o anel não tira o preenchimento do círculo', (tester) async {
+      await tester.pumpWidget(app(const AvatarDeInicial(nome: 'ana', pequeno: true, falando: true)));
+
+      final circulo = tester.widget<DecoratedBox>(find.byType(DecoratedBox).first).decoration as BoxDecoration;
+      expect(circulo.color, Cores.overlay);
+      expect(circulo.border, isNull);
+    });
   });
 
   group('Medidas', () {

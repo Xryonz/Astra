@@ -90,6 +90,7 @@ abstract final class Medidas {
   static const icone = 16.0;
   static const bordaFina = 1.0;
   static const anelDeFoco = 2.0;
+  static const anelDeFala = 2.0;
   static const escalaDoAperto = 0.96;
   static const larguraMinimaDoMenu = 168.0;
   static const escalaDaEntradaDoMenu = 0.96;

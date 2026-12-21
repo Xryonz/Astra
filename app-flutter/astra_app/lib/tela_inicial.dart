@@ -24,6 +24,7 @@ import 'package:astra_app/tela_inicial/barra_de_voz.dart';
 import 'package:astra_app/tela_inicial/coluna.dart' show larguraDaColunaLateral;
 import 'package:astra_app/tela_inicial/coluna_de_canais.dart';
 import 'package:astra_app/tela_inicial/coluna_de_membros.dart';
+import 'package:astra_app/tela_inicial/quem_fala.dart';
 import 'package:astra_app/voz.dart';
 import 'package:astra_ui/astra_ui.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -97,13 +98,17 @@ class _TelaInicialState extends State<TelaInicial> {
   late final StreamSubscription<PresencaAoVivo> _assinaturaDaPresenca;
   late final StreamSubscription<EstadoDaVoz> _assinaturaDaVoz;
   final _chamada = ValueNotifier<SituacaoDaChamada?>(null);
+  final _quemFala = ValueNotifier<QuemFala>(QuemFala.ninguem);
 
   @override
   void initState() {
     super.initState();
     _assinatura = widget.aoVivo.iniciar().listen(_novas.add);
     _assinaturaDaPresenca = widget.aoVivo.iniciarPresenca().listen(_presencas.add);
-    _assinaturaDaVoz = widget.voz.iniciar().listen((estado) => _chamada.value = situacaoDaChamada(estado));
+    _assinaturaDaVoz = widget.voz.iniciar().listen((estado) {
+      _chamada.value = situacaoDaChamada(estado);
+      _quemFala.value = quemFala(estado, meuId: widget.usuario.id);
+    });
   }
 
   @override
@@ -115,6 +120,7 @@ class _TelaInicialState extends State<TelaInicial> {
     widget.aoVivo.parar();
     widget.voz.sair();
     _chamada.dispose();
+    _quemFala.dispose();
     super.dispose();
   }
 
@@ -185,6 +191,7 @@ class _TelaInicialState extends State<TelaInicial> {
       aoAbrir: _abrir,
       aoEntrarNaVoz: (canal) => widget.voz.entrar(canal: canal.id),
       voz: widget.voz,
+      quemFala: _quemFala,
       presencas: _presencas.stream,
       carregarMembros: () => widget.listarMembros(constelacao: escolhida.id),
     );

@@ -15,7 +15,7 @@ import 'package:astra_app/src/rust/api/perfil.dart' show EstadoDePresenca, Perfi
 import 'package:astra_app/src/rust/api/preferencias.dart' show Preferencias;
 import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso, Usuario;
 import 'package:astra_app/src/rust/api/sussurros.dart' show Sussurro;
-import 'package:astra_app/src/rust/api/voz.dart' show EstadoDaVoz, FaseDaVoz;
+import 'package:astra_app/src/rust/api/voz.dart' show EstadoDaVoz, FaseDaVoz, ParticipanteDaVoz;
 import 'package:astra_app/src/rust/api/voz_ao_vivo.dart' show PessoasNaSalaDeVoz, PresencaDeVoz;
 import 'package:astra_app/tela_inicial.dart';
 import 'package:astra_app/tela_inicial/barra_de_voz.dart' show BarraDeVoz;
@@ -996,6 +996,47 @@ void main() {
       await voz.emitir(tester, estadoDaVoz(fase: FaseDaVoz.fora, canal: null));
       await tester.pump();
       expect(barraDeVoz, findsNothing);
+    });
+
+    testWidgets('quem fala na sala em que estou ganha o anel no avatar, eu inclusive, e só enquanto estou nela', (
+      tester,
+    ) async {
+      final voz = VozFalsa()
+        ..naSala = const [
+          PessoasNaSalaDeVoz(canal: 'ch3', pessoas: ['u1', 'u2']),
+        ];
+      addTearDown(voz.estados.close);
+      addTearDown(voz.avisos.close);
+      await abrirLarga(tester, largura: 800, constelacoes: [orbita, sala], membros: comMembros, voz: voz.ao);
+      final comAnel = find.byWidgetPredicate((item) => item is AvatarDeInicial && item.pequeno && item.falando);
+      EstadoDaVoz estado({FaseDaVoz fase = FaseDaVoz.naSala, bool euFalando = false, bool betoFalando = false}) =>
+          EstadoDaVoz(
+            fase: fase,
+            canal: 'ch3',
+            participantes: [ParticipanteDaVoz(id: 'u2', falando: betoFalando, mudo: false, surdo: false)],
+            euFalando: euFalando,
+            mudo: false,
+            surdo: false,
+          );
+
+      await voz.emitir(tester, estado());
+      expect(comAnel, findsNothing);
+
+      await voz.emitir(tester, estado(betoFalando: true));
+      expect(comAnel, findsOneWidget);
+      expect(tester.widget<AvatarDeInicial>(comAnel).nome, 'Beto');
+
+      await voz.emitir(tester, estado(betoFalando: true, euFalando: true));
+      expect(comAnel, findsNWidgets(2));
+
+      await voz.emitir(tester, estado(betoFalando: true, euFalando: true, fase: FaseDaVoz.voltando));
+      expect(comAnel, findsNothing);
+
+      await voz.emitir(tester, estado(euFalando: true));
+      expect(comAnel, findsOneWidget);
+
+      await voz.emitir(tester, estado(fase: FaseDaVoz.fora, euFalando: true));
+      expect(comAnel, findsNothing);
     });
 
     testWidgets('a barra fica no pé da coluna da esquerda, com a largura dela e abaixo do cartão dos canais', (

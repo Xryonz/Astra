@@ -5,6 +5,7 @@ import 'package:astra_app/src/rust/api/constelacoes.dart' show Canal, GrupoDeCan
 import 'package:astra_app/src/rust/api/membros.dart' show GrupoDeMembros, Membro;
 import 'package:astra_app/src/rust/api/voz_ao_vivo.dart' show PessoasNaSalaDeVoz, PresencaDeVoz;
 import 'package:astra_app/tela_inicial/coluna_de_canais.dart';
+import 'package:astra_app/tela_inicial/quem_fala.dart';
 import 'package:astra_app/voz.dart' show Voz;
 import 'package:astra_ui/astra_ui.dart' show AvatarDeInicial, Espacos;
 import 'package:flutter/widgets.dart';
@@ -45,6 +46,7 @@ class Cena {
   final WidgetTester tester;
   final avisos = StreamController<PresencaDeVoz>.broadcast();
   final reconexoes = StreamController<PresencaAoVivo>.broadcast();
+  final quemFala = ValueNotifier<QuemFala>(QuemFala.ninguem);
   final pedidos = <List<String>>[];
   final abertos = <String>[];
   final entradas = <String>[];
@@ -76,6 +78,7 @@ class Cena {
                 aoAbrir: (canal) => abertos.add(canal.id),
                 aoEntrarNaVoz: (canal) => entradas.add(canal.id),
                 voz: voz,
+                quemFala: quemFala,
                 presencas: reconexoes.stream,
                 carregarMembros: membrosDeTeste,
               ),
@@ -98,8 +101,14 @@ class Cena {
     await tester.pump();
   }
 
+  Future<void> falar(String? canal, Set<String> ids) async {
+    quemFala.value = QuemFala(canal: canal, ids: ids);
+    await tester.pump();
+  }
+
   Future<void> encerrar() async {
     await tester.pumpWidget(const SizedBox());
+    quemFala.dispose();
     await avisos.close();
     await reconexoes.close();
   }
@@ -262,5 +271,87 @@ void main() {
     expect(cena.avisos.hasListener, isFalse);
     expect(cena.reconexoes.hasListener, isFalse);
     await cena.encerrar();
+  });
+
+  group('quem fala', () {
+    Finder falando() => find.byWidgetPredicate((item) => item is AvatarDeInicial && item.pequeno && item.falando);
+
+    testWidgets('só quem fala na sala em que estou ganha o anel, e some quando para', (tester) async {
+      cena = Cena(tester);
+      await cena.montar();
+      expect(falando(), findsNothing);
+
+      await cena.falar('v1', {'u2'});
+
+      expect(falando(), findsOneWidget);
+      final anel = tester.widget<AvatarDeInicial>(falando());
+      expect(anel.nome, 'ana');
+
+      await cena.falar('v1', {'u2', 'u1'});
+      expect(falando(), findsNWidgets(2));
+
+      await cena.falar('v1', {});
+      expect(falando(), findsNothing);
+      await cena.encerrar();
+    });
+
+    testWidgets('quem fala em outra sala, ou fora de qualquer sala, não ganha anel na sala errada', (tester) async {
+      cena = Cena(tester);
+      await cena.montar();
+
+      await cena.falar('v2', {'u1', 'u2'});
+      expect(falando(), findsNothing);
+
+      await cena.falar(null, {'u1'});
+      expect(falando(), findsNothing);
+      await cena.encerrar();
+    });
+
+    testWidgets('o anel não mexe nas linhas nem pede nova leitura da presença', (tester) async {
+      cena = Cena(tester);
+      await cena.montar();
+      final antes = [
+        for (final nome in ['ana', 'Zeca']) tester.getTopLeft(find.text(nome)),
+      ];
+      final alturaAntes = tester.getSize(find.byType(ColunaDeCanais)).height;
+
+      await cena.falar('v1', {'u2', 'u1'});
+
+      expect([
+        for (final nome in ['ana', 'Zeca']) tester.getTopLeft(find.text(nome)),
+      ], antes);
+      expect(tester.getSize(find.byType(ColunaDeCanais)).height, alturaAntes);
+      expect(cena.pedidos, hasLength(1));
+      await cena.encerrar();
+    });
+
+    testWidgets('o leitor de tela ouve falando ao lado do nome de quem fala', (tester) async {
+      final semantica = tester.ensureSemantics();
+      cena = Cena(tester);
+      await cena.montar();
+
+      await cena.falar('v1', {'u2'});
+
+      expect(find.bySemanticsLabel('Canal de voz Sala de estar, com ana (falando), Zeca'), findsOneWidget);
+      await cena.falar('v1', {});
+      expect(find.bySemanticsLabel('Canal de voz Sala de estar, com ana, Zeca'), findsOneWidget);
+      semantica.dispose();
+      await cena.encerrar();
+    });
+
+    testWidgets('pessoa desconhecida que fala também leva falando no rótulo', (tester) async {
+      final semantica = tester.ensureSemantics();
+      cena = Cena(tester);
+      cena.naSala = [
+        sala('v2', ['u9']),
+      ];
+      await cena.montar();
+
+      await cena.falar('v2', {'u9'});
+
+      expect(find.bySemanticsLabel('Canal de voz Jogos, com Pessoa desconhecida (falando)'), findsOneWidget);
+      semantica.dispose();
+      await cena.encerrar();
+    });
   });
 }

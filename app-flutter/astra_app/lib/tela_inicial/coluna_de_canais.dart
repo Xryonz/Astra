@@ -4,9 +4,10 @@ import 'package:astra_app/src/rust/api/constelacoes.dart' show Canal, GrupoDeCan
 import 'package:astra_app/src/rust/api/membros.dart' show GrupoDeMembros;
 import 'package:astra_app/tela_inicial/coluna.dart';
 import 'package:astra_app/tela_inicial/pessoas_nas_salas.dart';
+import 'package:astra_app/tela_inicial/quem_fala.dart';
 import 'package:astra_app/voz.dart';
 import 'package:astra_ui/astra_ui.dart';
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show ValueListenable, listEquals;
 import 'package:flutter/widgets.dart';
 
 List<String> _canaisDeVoz(List<GrupoDeCanais> grupos) => [
@@ -23,6 +24,7 @@ class ColunaDeCanais extends StatefulWidget {
     required this.aoAbrir,
     required this.aoEntrarNaVoz,
     required this.voz,
+    required this.quemFala,
     required this.presencas,
     required this.carregarMembros,
   });
@@ -32,6 +34,7 @@ class ColunaDeCanais extends StatefulWidget {
   final ValueChanged<Canal> aoAbrir;
   final ValueChanged<Canal> aoEntrarNaVoz;
   final Voz voz;
+  final ValueListenable<QuemFala> quemFala;
   final Stream<PresencaAoVivo> presencas;
   final Future<List<GrupoDeMembros>> Function() carregarMembros;
 
@@ -78,12 +81,13 @@ class _ColunaDeCanaisState extends State<ColunaDeCanais> {
           for (final (indice, canal) in grupo.canais.indexed) ...[
             if (indice > 0) const SizedBox(height: Espacos.rodapeDoDialogo),
             ListenableBuilder(
-              listenable: _pessoas,
+              listenable: canal.voz ? Listenable.merge([_pessoas, widget.quemFala]) : _pessoas,
               builder: (context, _) => _ItemDeCanal(
                 canal,
                 selecionado: canal.id == widget.aberto,
                 aoToque: () => canal.voz ? widget.aoEntrarNaVoz(canal) : widget.aoAbrir(canal),
                 pessoas: canal.voz ? _pessoas.de(canal.id) : const [],
+                falando: canal.voz && widget.quemFala.value.canal == canal.id ? widget.quemFala.value.ids : const {},
               ),
             ),
           ],
@@ -94,17 +98,29 @@ class _ColunaDeCanaisState extends State<ColunaDeCanais> {
 }
 
 class _ItemDeCanal extends StatelessWidget {
-  const _ItemDeCanal(this.canal, {required this.selecionado, required this.aoToque, required this.pessoas});
+  const _ItemDeCanal(
+    this.canal, {
+    required this.selecionado,
+    required this.aoToque,
+    required this.pessoas,
+    required this.falando,
+  });
 
   final Canal canal;
   final bool selecionado;
   final VoidCallback aoToque;
   final List<PessoaNaSala> pessoas;
+  final Set<String> falando;
 
   String _rotulo(Textos textos) {
     if (!canal.voz) return textos.canaisRotuloDeTexto(canal.nome);
     if (pessoas.isEmpty) return textos.canaisRotuloDeVoz(canal.nome);
-    final nomes = pessoas.map((pessoa) => pessoa.nome ?? textos.canaisPessoaDesconhecida).join(', ');
+    final nomes = pessoas
+        .map((pessoa) {
+          final nome = pessoa.nome ?? textos.canaisPessoaDesconhecida;
+          return falando.contains(pessoa.id) ? textos.canaisPessoaFalando(nome) : nome;
+        })
+        .join(', ');
     return textos.canaisRotuloDeVozComPessoas(canal.nome, nomes);
   }
 
@@ -130,7 +146,7 @@ class _ItemDeCanal extends StatelessWidget {
             for (final pessoa in pessoas)
               Padding(
                 padding: const EdgeInsets.only(left: Espacos.cartaoX, top: Espacos.respiroDoMenu),
-                child: _LinhaDePessoa(pessoa),
+                child: _LinhaDePessoa(pessoa, falando: falando.contains(pessoa.id)),
               ),
           ],
         ),
@@ -140,16 +156,17 @@ class _ItemDeCanal extends StatelessWidget {
 }
 
 class _LinhaDePessoa extends StatelessWidget {
-  const _LinhaDePessoa(this.pessoa);
+  const _LinhaDePessoa(this.pessoa, {required this.falando});
 
   final PessoaNaSala pessoa;
+  final bool falando;
 
   @override
   Widget build(BuildContext context) {
     final nome = pessoa.nome;
     return Row(
       children: [
-        AvatarDeInicial(nome: nome ?? '', pequeno: true),
+        AvatarDeInicial(nome: nome ?? '', pequeno: true, falando: falando),
         const SizedBox(width: Espacos.rodapeDoDialogo),
         Expanded(
           child: Text(

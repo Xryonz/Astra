@@ -5,6 +5,7 @@ use reqwest::Method;
 use serde::Deserialize;
 
 use crate::acesso::{autenticada, identificador_valido, ler_dados, pedido, sessao};
+use crate::api::anexos::endereco_da_imagem;
 use crate::api::sessao::{nome_para_exibir, ErroDeAcesso};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -13,6 +14,7 @@ pub struct Membro {
     pub nome: String,
     pub online: bool,
     pub cargos: Vec<String>,
+    pub avatar: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -40,6 +42,7 @@ struct CargoRemoto {
 struct UsuarioDeMembroRemoto {
     username: String,
     display_name: Option<String>,
+    avatar_url: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -89,6 +92,7 @@ fn agrupar_membros(
             id: remoto.user_id,
             online,
             cargos: nomes_dos_cargos(&remoto.roles),
+            avatar: endereco_da_imagem(remoto.user.avatar_url),
         };
         let cargo = cargo_de_destaque(remoto.roles);
         let id_do_cargo = cargo.as_ref().map(|cargo| &cargo.id);
@@ -192,13 +196,13 @@ mod testes {
          "user":{"id":"u1","username":"zeca","displayName":"Zeca","avatarUrl":null,"bio":null,"displayFont":null},
          "roles":[],"topColor":null},
         {"id":"m2","userId":"u2","serverId":"c1","role":"MEMBER","nameColor":null,"joinedAt":"2026-01-02T00:00:00.000Z",
-         "user":{"id":"u2","username":"ana","displayName":null,"avatarUrl":null,"bio":null,"displayFont":null},
+         "user":{"id":"u2","username":"ana","displayName":null,"avatarUrl":"/uploads/ana.webp","bio":null,"displayFont":null},
          "roles":[{"id":"r1","name":"Trickster","color":"#ff0000","iconUrl":null,"position":5,"hoist":true}],"topColor":"#ff0000"},
         {"id":"m3","userId":"u","serverId":"c1","role":"OWNER","nameColor":null,"joinedAt":"2026-01-03T00:00:00.000Z",
          "user":{"id":"u","username":"pessoa","displayName":"Pessoa","avatarUrl":null,"bio":null,"displayFont":null},
          "roles":[],"topColor":null},
         {"id":"m4","userId":"u4","serverId":"c1","role":"MEMBER","nameColor":null,"joinedAt":"2026-01-04T00:00:00.000Z",
-         "user":{"id":"u4","username":"beto","displayName":"Beto","avatarUrl":null,"bio":null,"displayFont":null},
+         "user":{"id":"u4","username":"beto","displayName":"Beto","avatarUrl":"https://cdn.exemplo/beto.webp","bio":null,"displayFont":null},
          "roles":[{"id":"r1","name":"Trickster","color":"#ff0000","iconUrl":null,"position":5,"hoist":true}],"topColor":"#ff0000"},
         {"id":"m5","userId":"u5","serverId":"c1","role":"MEMBER","nameColor":null,"joinedAt":"2026-01-05T00:00:00.000Z",
          "user":{"id":"u5","username":"bot","displayName":"Astra","avatarUrl":null,"bio":null,"displayFont":null},
@@ -233,7 +237,13 @@ mod testes {
             nome: nome.into(),
             online,
             cargos: vec![],
+            avatar: None,
         }
+    }
+
+    fn com_avatar(mut membro: Membro, avatar: &str) -> Membro {
+        membro.avatar = Some(avatar.to_owned());
+        membro
     }
 
     fn com_cargos(mut membro: Membro, cargos: &[&str]) -> Membro {
@@ -247,6 +257,7 @@ mod testes {
             user: UsuarioDeMembroRemoto {
                 username: usuario.into(),
                 display_name: None,
+                avatar_url: None,
             },
             roles: cargos
                 .iter()
@@ -274,8 +285,14 @@ mod testes {
             GrupoDeMembros {
                 titulo: "Trickster".into(),
                 membros: vec![
-                    com_cargos(membro("u4", "Beto", true), &["Trickster"]),
-                    com_cargos(membro("u2", "ana", false), &["Trickster"]),
+                    com_avatar(
+                        com_cargos(membro("u4", "Beto", true), &["Trickster"]),
+                        "https://cdn.exemplo/beto.webp",
+                    ),
+                    com_avatar(
+                        com_cargos(membro("u2", "ana", false), &["Trickster"]),
+                        &format!("{}/uploads/ana.webp", servidor.endereco),
+                    ),
                 ],
             },
             GrupoDeMembros {

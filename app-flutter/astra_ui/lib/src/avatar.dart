@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import 'anexos.dart';
+import 'primeiro_quadro.dart';
 import 'tema.dart';
 import 'tokens.dart';
 
@@ -12,12 +14,16 @@ class AvatarDeInicial extends StatelessWidget {
     this.grande = false,
     this.pequeno = false,
     this.falando = false,
+    this.foto,
+    this.animada = false,
   }) : assert(!(grande && pequeno));
 
   final String nome;
   final bool grande;
   final bool pequeno;
   final bool falando;
+  final String? foto;
+  final bool animada;
 
   @override
   Widget build(BuildContext context) {
@@ -27,6 +33,7 @@ class AvatarDeInicial extends StatelessWidget {
         : pequeno
         ? (Medidas.avatarNaSala, tema.rotulo)
         : (Medidas.alvoDoIcone, tema.corpo);
+    final inicial = Center(child: Text(inicialDoNome(nome), style: estilo));
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -34,7 +41,12 @@ class AvatarDeInicial extends StatelessWidget {
           decoration: BoxDecoration(color: tema.overlay, shape: BoxShape.circle),
           child: SizedBox.square(
             dimension: dimensao,
-            child: Center(child: Text(inicialDoNome(nome), style: estilo)),
+            child: switch (foto) {
+              final endereco? => ClipOval(
+                child: _Foto(endereco: endereco, dimensao: dimensao, animada: animada, inicial: inicial),
+              ),
+              null => inicial,
+            },
           ),
         ),
         if (falando)
@@ -51,6 +63,29 @@ class AvatarDeInicial extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+class _Foto extends StatelessWidget {
+  const _Foto({required this.endereco, required this.dimensao, required this.animada, required this.inicial});
+
+  final String endereco;
+  final double dimensao;
+  final bool animada;
+  final Widget inicial;
+
+  @override
+  Widget build(BuildContext context) {
+    final pixels = (dimensao * MediaQuery.devicePixelRatioOf(context)).round();
+    final fonte = ResizeImage.resizeIfNeeded(pixels, pixels, ProvedorDeImagens.of(context)(endereco));
+    if (!animada) return PrimeiroQuadro(fonte: fonte, ajuste: BoxFit.cover, falha: inicial, carregando: inicial);
+    return Image(
+      image: fonte,
+      fit: BoxFit.cover,
+      excludeFromSemantics: true,
+      frameBuilder: (context, filho, quadro, _) => quadro == null ? inicial : filho,
+      errorBuilder: (context, erro, pilha) => inicial,
     );
   }
 }

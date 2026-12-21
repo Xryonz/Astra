@@ -49,16 +49,18 @@ class Membro {
   final String nome;
   final bool online;
   final List<String> cargos;
+  final String? avatar;
 
   const Membro({
     required this.id,
     required this.nome,
     required this.online,
     required this.cargos,
+    this.avatar,
   });
 
   @override
-  int get hashCode => id.hashCode ^ nome.hashCode ^ online.hashCode ^ cargos.hashCode;
+  int get hashCode => id.hashCode ^ nome.hashCode ^ online.hashCode ^ cargos.hashCode ^ avatar.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -68,5 +70,6 @@ class Membro {
           id == other.id &&
           nome == other.nome &&
           online == other.online &&
-          cargos == other.cargos;
+          cargos == other.cargos &&
+          avatar == other.avatar;
 }

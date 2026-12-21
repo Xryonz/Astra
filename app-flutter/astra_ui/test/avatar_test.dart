@@ -1,4 +1,9 @@
+import 'dart:async';
+import 'dart:ui' as ui;
+
 import 'package:astra_ui/astra_ui.dart';
+import 'package:astra_ui/src/primeiro_quadro.dart';
+import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -7,7 +12,230 @@ Widget app(Widget filho) => Directionality(
   child: Align(alignment: Alignment.topLeft, child: filho),
 );
 
+class ImagemProntaDeTeste extends ImageProvider<ImagemProntaDeTeste> {
+  const ImagemProntaDeTeste(this.imagem);
+
+  final ui.Image imagem;
+
+  @override
+  Future<ImagemProntaDeTeste> obtainKey(ImageConfiguration configuration) => SynchronousFuture(this);
+
+  @override
+  ImageStreamCompleter loadImage(ImagemProntaDeTeste key, ImageDecoderCallback decode) =>
+      OneFrameImageStreamCompleter(SynchronousFuture(ImageInfo(image: imagem.clone())));
+}
+
+class ImagemDeTesteComResultado extends ImageProvider<ImagemDeTesteComResultado> {
+  const ImagemDeTesteComResultado(this.resultado);
+
+  final Future<ImageInfo> Function() resultado;
+
+  @override
+  Future<ImagemDeTesteComResultado> obtainKey(ImageConfiguration configuration) => SynchronousFuture(this);
+
+  @override
+  ImageStreamCompleter loadImage(ImagemDeTesteComResultado key, ImageDecoderCallback decode) =>
+      OneFrameImageStreamCompleter(resultado());
+}
+
+Future<ui.Image> umPixel(WidgetTester tester) async {
+  final imagem = await tester.runAsync(() {
+    final gravador = ui.PictureRecorder();
+    Canvas(gravador).drawRect(const Rect.fromLTWH(0, 0, 1, 1), Paint()..color = const Color(0xFFFF0000));
+    return gravador.endRecording().toImage(1, 1);
+  });
+  return imagem!;
+}
+
+class CompletorManual extends ImageStreamCompleter {
+  void quadro(ui.Image imagem) => setImage(ImageInfo(image: imagem));
+}
+
+class ImagemDeCompletorManual extends ImageProvider<ImagemDeCompletorManual> {
+  const ImagemDeCompletorManual(this.completor);
+
+  final CompletorManual completor;
+
+  @override
+  Future<ImagemDeCompletorManual> obtainKey(ImageConfiguration configuration) => SynchronousFuture(this);
+
+  @override
+  ImageStreamCompleter loadImage(ImagemDeCompletorManual key, ImageDecoderCallback decode) => completor;
+}
+
+Widget comFabrica(FabricaDeImagem fabrica, Widget filho) => ProvedorDeImagens(fabrica: fabrica, child: app(filho));
+
 void main() {
+  group('AvatarDeInicial com foto', () {
+    testWidgets('com a foto carregada ela cobre a inicial e o círculo continua de 34 dp', (tester) async {
+      final foto = ImagemProntaDeTeste(await umPixel(tester));
+
+      await tester.pumpWidget(comFabrica((_) => foto, const AvatarDeInicial(nome: 'ana', foto: '/a.webp')));
+
+      expect(find.byType(RawImage), findsOneWidget);
+      expect(find.text('A'), findsNothing);
+      expect(tester.getSize(find.byType(AvatarDeInicial)), const Size.square(34));
+    });
+
+    testWidgets('a fábrica recebe o endereço da foto', (tester) async {
+      final recebidos = <String>[];
+      final foto = ImagemProntaDeTeste(await umPixel(tester));
+
+      await tester.pumpWidget(
+        comFabrica((url) {
+          recebidos.add(url);
+          return foto;
+        }, const AvatarDeInicial(nome: 'ana', foto: 'https://cdn.exemplo/ana.webp')),
+      );
+
+      expect(recebidos, ['https://cdn.exemplo/ana.webp']);
+    });
+
+    testWidgets('enquanto a foto não chega a inicial fica no lugar', (tester) async {
+      final foto = ImagemDeTesteComResultado(() => Completer<ImageInfo>().future);
+
+      await tester.pumpWidget(comFabrica((_) => foto, const AvatarDeInicial(nome: 'ana', foto: '/a.webp')));
+
+      expect(find.text('A'), findsOneWidget);
+    });
+
+    testWidgets('enquanto a foto animada não chega a inicial fica no lugar', (tester) async {
+      final foto = ImagemDeTesteComResultado(() => Completer<ImageInfo>().future);
+
+      await tester.pumpWidget(
+        comFabrica((_) => foto, const AvatarDeInicial(nome: 'ana', foto: '/a.webp', animada: true)),
+      );
+
+      expect(find.text('A'), findsOneWidget);
+    });
+
+    testWidgets('a foto preenche o círculo recortando as sobras e só existe recorte quando há foto', (tester) async {
+      final foto = ImagemProntaDeTeste(await umPixel(tester));
+
+      await tester.pumpWidget(app(const AvatarDeInicial(nome: 'ana')));
+      expect(find.byType(ClipOval), findsNothing);
+
+      await tester.pumpWidget(comFabrica((_) => foto, const AvatarDeInicial(nome: 'ana', foto: '/a.webp')));
+
+      expect(find.byType(ClipOval), findsOneWidget);
+      expect(tester.widget<RawImage>(find.byType(RawImage)).fit, BoxFit.cover);
+    });
+
+    testWidgets('se a foto falha a inicial continua e nada quebra', (tester) async {
+      await tester.pumpWidget(
+        comFabrica(
+          (_) => ImagemDeTesteComResultado(() => Future<ImageInfo>.error(StateError('falhou'))),
+          const AvatarDeInicial(nome: 'ana', foto: '/a.webp'),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('A'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('se a foto animada falha a inicial continua e nada quebra', (tester) async {
+      await tester.pumpWidget(
+        comFabrica(
+          (_) => ImagemDeTesteComResultado(() => Future<ImageInfo>.error(StateError('falhou'))),
+          const AvatarDeInicial(nome: 'ana', foto: '/a.webp', animada: true),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('A'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('sem foto não existe imagem na árvore', (tester) async {
+      await tester.pumpWidget(app(const AvatarDeInicial(nome: 'ana')));
+
+      expect(find.byType(RawImage), findsNothing);
+      expect(find.byType(Image), findsNothing);
+    });
+
+    testWidgets('a foto parada é decodificada no tamanho do círculo vezes a densidade da tela', (tester) async {
+      final foto = ImagemProntaDeTeste(await umPixel(tester));
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(devicePixelRatio: 2),
+          child: comFabrica((_) => foto, const AvatarDeInicial(nome: 'ana', grande: true, foto: '/a.webp')),
+        ),
+      );
+
+      final redimensionada = tester.widget<PrimeiroQuadro>(find.byType(PrimeiroQuadro)).fonte as ResizeImage;
+      expect((redimensionada.width, redimensionada.height), (128, 128));
+    });
+
+    testWidgets('a foto animada é decodificada no tamanho do círculo vezes a densidade da tela', (tester) async {
+      final foto = ImagemProntaDeTeste(await umPixel(tester));
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(devicePixelRatio: 2),
+          child: comFabrica(
+            (_) => foto,
+            const AvatarDeInicial(nome: 'ana', grande: true, foto: '/a.webp', animada: true),
+          ),
+        ),
+      );
+
+      final redimensionada = tester.widget<Image>(find.byType(Image)).image as ResizeImage;
+      expect((redimensionada.width, redimensionada.height), (128, 128));
+    });
+
+    testWidgets('parado, só o primeiro quadro aparece e os seguintes são ignorados', (tester) async {
+      final primeiro = await umPixel(tester);
+      final segundo = await umPixel(tester);
+      final completor = CompletorManual();
+
+      await tester.pumpWidget(
+        comFabrica(
+          (_) => ImagemDeCompletorManual(completor),
+          const AvatarDeInicial(nome: 'ana', foto: '/a.gif'),
+        ),
+      );
+      completor.quadro(primeiro);
+      await tester.pump();
+      completor.quadro(segundo);
+      await tester.pump();
+
+      expect(tester.widget<RawImage>(find.byType(RawImage)).image!.isCloneOf(primeiro), isTrue);
+    });
+
+    testWidgets('animado, os quadros seguintes substituem o primeiro', (tester) async {
+      final primeiro = await umPixel(tester);
+      final segundo = await umPixel(tester);
+      final completor = CompletorManual();
+
+      await tester.pumpWidget(
+        comFabrica(
+          (_) => ImagemDeCompletorManual(completor),
+          const AvatarDeInicial(nome: 'ana', foto: '/a.gif', animada: true),
+        ),
+      );
+      completor.quadro(primeiro);
+      await tester.pump();
+      completor.quadro(segundo);
+      await tester.pump();
+
+      expect(tester.widget<RawImage>(find.byType(RawImage)).image!.isCloneOf(segundo), isTrue);
+    });
+
+    testWidgets('o anel de quem fala continua por fora da foto', (tester) async {
+      final foto = ImagemProntaDeTeste(await umPixel(tester));
+
+      await tester.pumpWidget(
+        comFabrica((_) => foto, const AvatarDeInicial(nome: 'ana', pequeno: true, falando: true, foto: '/a.webp')),
+      );
+
+      final anel = tester.widget<DecoratedBox>(find.byType(DecoratedBox).last).decoration as BoxDecoration;
+      expect(anel.border, Border.all(color: Cores.accent, width: 2));
+      expect(find.byType(RawImage), findsOneWidget);
+    });
+  });
+
   group('AvatarDeInicial', () {
     testWidgets('é um círculo de 34 dp um degrau acima do cartão, com a inicial em maiúscula', (tester) async {
       await tester.pumpWidget(app(const AvatarDeInicial(nome: '  ana')));

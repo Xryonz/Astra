@@ -2,6 +2,7 @@ use reqwest::Method;
 use serde::Deserialize;
 
 use crate::acesso::{autenticada, identificador_valido, ler_dados, pedido, sessao};
+use crate::api::anexos::endereco_da_imagem;
 use crate::api::membros::PRESENCA_OFFLINE;
 use crate::api::sessao::{nome_para_exibir, ErroDeAcesso};
 
@@ -15,6 +16,7 @@ pub enum EstadoDePresenca {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct PerfilDaPessoa {
+    pub avatar: Option<String>,
     pub nome: String,
     pub usuario: String,
     pub pronomes: Option<String>,
@@ -32,6 +34,7 @@ pub struct PerfilDaPessoa {
 struct UsuarioDePerfilRemoto {
     username: String,
     display_name: Option<String>,
+    avatar_url: Option<String>,
     pronouns: Option<String>,
     status_emoji: Option<String>,
     custom_status: Option<String>,
@@ -74,6 +77,7 @@ fn estado_de_presenca(efetivo: Option<&str>, propria_pessoa: bool) -> EstadoDePr
 fn perfil_da_api(remoto: PerfilRemoto, propria_pessoa: bool) -> PerfilDaPessoa {
     let usuario = remoto.user;
     PerfilDaPessoa {
+        avatar: endereco_da_imagem(usuario.avatar_url),
         nome: nome_para_exibir(usuario.display_name, &usuario.username),
         pronomes: nao_vazio(usuario.pronouns),
         emoji_do_recado: nao_vazio(usuario.status_emoji),
@@ -111,7 +115,7 @@ mod testes {
     use crate::servidor_falso::{Recebido, Resposta};
 
     const PERFIL_DE_OUTRA_PESSOA: &str = r##"{"data":{
-        "user":{"id":"u2","username":"ana","displayName":"Ana Souza","avatarUrl":null,"bio":"Gosto de café.",
+        "user":{"id":"u2","username":"ana","displayName":"Ana Souza","avatarUrl":"/uploads/ana.webp","bio":"Gosto de café.",
                 "bannerUrl":null,"pronouns":"ela/dela","statusEmoji":"☕","customStatus":"em foco",
                 "displayFont":null,"isBot":false,"status":"IDLE","effectiveStatus":"IDLE",
                 "createdAt":"2026-03-15T12:00:00.000Z"},
@@ -132,6 +136,7 @@ mod testes {
     async fn perfil_da_api_vira_perfil_com_estado_recado_e_contagens() {
         let (_serie, servidor) = preparar(api_de_perfil(PERFIL_DE_OUTRA_PESSOA)).await;
         let esperado = PerfilDaPessoa {
+            avatar: Some(format!("{}/uploads/ana.webp", servidor.endereco)),
             nome: "Ana Souza".into(),
             usuario: "ana".into(),
             pronomes: Some("ela/dela".into()),
@@ -160,6 +165,7 @@ mod testes {
             "createdAt":"2026-03-15T12:00:00.000Z"}}}"#;
         let (_serie, _servidor) = preparar(api_de_perfil(corpo)).await;
         let esperado = PerfilDaPessoa {
+            avatar: None,
             nome: "ana".into(),
             usuario: "ana".into(),
             pronomes: None,

@@ -154,10 +154,6 @@ pub(crate) fn pedido(metodo: Method, caminho: &str) -> RequestBuilder {
         .header("x-device-id", aparelho::identificador())
 }
 
-pub(crate) fn pedido_publico(endereco: &str) -> RequestBuilder {
-    cliente().get(endereco)
-}
-
 pub(crate) async fn enviar(requisicao: RequestBuilder) -> Result<Response, ErroDeAcesso> {
     requisicao
         .send()

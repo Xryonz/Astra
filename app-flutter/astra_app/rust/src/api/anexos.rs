@@ -1,5 +1,7 @@
 use serde_json::Value;
 
+use crate::acesso::endereco;
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Anexo {
     pub url: String,
@@ -55,6 +57,10 @@ fn anexo_de(bruto: &Value, base: &str) -> Option<Anexo> {
         blurhash: texto(bruto, "blurhash"),
         figurinha: bruto.get("sticker").and_then(Value::as_bool) == Some(true),
     })
+}
+
+pub(crate) fn endereco_da_imagem(bruto: Option<String>) -> Option<String> {
+    bruto.and_then(|valor| endereco_do_anexo(&valor, &endereco("")))
 }
 
 fn endereco_do_anexo(bruto: &str, base: &str) -> Option<String> {

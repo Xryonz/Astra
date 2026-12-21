@@ -24,6 +24,7 @@ enum EstadoDePresenca {
 }
 
 class PerfilDaPessoa {
+  final String? avatar;
   final String nome;
   final String usuario;
   final String? pronomes;
@@ -36,6 +37,7 @@ class PerfilDaPessoa {
   final int constelacoesEmComum;
 
   const PerfilDaPessoa({
+    this.avatar,
     required this.nome,
     required this.usuario,
     this.pronomes,
@@ -50,6 +52,7 @@ class PerfilDaPessoa {
 
   @override
   int get hashCode =>
+      avatar.hashCode ^
       nome.hashCode ^
       usuario.hashCode ^
       pronomes.hashCode ^
@@ -66,6 +69,7 @@ class PerfilDaPessoa {
       identical(this, other) ||
       other is PerfilDaPessoa &&
           runtimeType == other.runtimeType &&
+          avatar == other.avatar &&
           nome == other.nome &&
           usuario == other.usuario &&
           pronomes == other.pronomes &&

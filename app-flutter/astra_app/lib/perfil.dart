@@ -95,7 +95,7 @@ class _Corpo extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AvatarDeInicial(nome: perfil.nome, grande: true),
+        AvatarDeInicial(nome: perfil.nome, grande: true, foto: perfil.avatar, animada: true),
         const SizedBox(height: Espacos.rodapeDoDialogo),
         Row(
           children: [

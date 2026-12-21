@@ -4,7 +4,6 @@ pub mod constelacoes;
 pub mod conta;
 pub mod edicao_do_perfil;
 pub mod envio_de_anexos;
-pub mod imagens;
 pub mod inicio;
 pub mod membros;
 pub mod mensagens;

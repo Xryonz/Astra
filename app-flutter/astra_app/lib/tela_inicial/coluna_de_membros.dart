@@ -183,7 +183,7 @@ class _LinhaDeMembro extends StatelessWidget {
           children: [
             Opacity(
               opacity: membro.online ? 1 : Medidas.opacidadeDoOffline,
-              child: AvatarDeInicial(nome: membro.nome),
+              child: AvatarDeInicial(nome: membro.nome, foto: membro.avatar),
             ),
             const SizedBox(width: Espacos.rodapeDoDialogo),
             Expanded(

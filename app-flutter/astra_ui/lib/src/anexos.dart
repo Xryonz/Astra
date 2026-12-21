@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 
+import 'primeiro_quadro.dart';
 import 'superficie.dart';
 import 'tema.dart';
 import 'tokens.dart';
@@ -130,7 +131,7 @@ class _Imagem extends StatelessWidget {
             if (reproduzindo)
               Image(image: fonte, fit: ajuste, errorBuilder: (_, _, _) => falha)
             else ...[
-              _PrimeiroQuadro(fonte: fonte, ajuste: ajuste, falha: falha),
+              PrimeiroQuadro(fonte: fonte, ajuste: ajuste, falha: falha),
               Positioned(
                 left: Espacos.rodapeDoDialogo,
                 bottom: Espacos.rodapeDoDialogo,
@@ -150,79 +151,6 @@ class _Imagem extends StatelessWidget {
       borderRadius: Raios.padrao,
       child: ColoredBox(color: corDaSuperficie(context.tema, NivelDeSuperficie.of(context) + 1), child: caixa),
     );
-  }
-}
-
-class _PrimeiroQuadro extends StatefulWidget {
-  const _PrimeiroQuadro({required this.fonte, required this.ajuste, required this.falha});
-
-  final ImageProvider fonte;
-  final BoxFit ajuste;
-  final Widget falha;
-
-  @override
-  State<_PrimeiroQuadro> createState() => _PrimeiroQuadroState();
-}
-
-class _PrimeiroQuadroState extends State<_PrimeiroQuadro> {
-  ImageStream? _fluxo;
-  ImageInfo? _quadro;
-  var _falhou = false;
-  late final _ouvinte = ImageStreamListener(
-    _receber,
-    onError: (_, _) {
-      if (mounted) setState(() => _falhou = true);
-    },
-  );
-
-  void _receber(ImageInfo informacao, bool _) {
-    final copia = informacao.clone();
-    _fluxo?.removeListener(_ouvinte);
-    if (!mounted) {
-      copia.dispose();
-      return;
-    }
-    setState(() {
-      _quadro?.dispose();
-      _quadro = copia;
-    });
-  }
-
-  void _resolver() {
-    _fluxo?.removeListener(_ouvinte);
-    _quadro?.dispose();
-    _quadro = null;
-    _falhou = false;
-    final fluxo = widget.fonte.resolve(createLocalImageConfiguration(context));
-    _fluxo = fluxo;
-    fluxo.addListener(_ouvinte);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_fluxo == null) _resolver();
-  }
-
-  @override
-  void didUpdateWidget(_PrimeiroQuadro antigo) {
-    super.didUpdateWidget(antigo);
-    if (antigo.fonte != widget.fonte) _resolver();
-  }
-
-  @override
-  void dispose() {
-    _fluxo?.removeListener(_ouvinte);
-    _quadro?.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_falhou) return widget.falha;
-    final quadro = _quadro;
-    if (quadro == null) return const SizedBox.shrink();
-    return RawImage(image: quadro.image, scale: quadro.scale, fit: widget.ajuste);
   }
 }
 

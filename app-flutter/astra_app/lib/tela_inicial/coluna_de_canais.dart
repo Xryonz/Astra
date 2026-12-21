@@ -3,12 +3,13 @@ import 'package:astra_app/src/rust/api/ao_vivo.dart' show PresencaAoVivo;
 import 'package:astra_app/src/rust/api/constelacoes.dart' show Canal, GrupoDeCanais;
 import 'package:astra_app/src/rust/api/membros.dart' show GrupoDeMembros;
 import 'package:astra_app/tela_inicial/coluna.dart';
+import 'package:astra_app/tela_inicial/na_chamada.dart';
 import 'package:astra_app/tela_inicial/pessoas_nas_salas.dart';
-import 'package:astra_app/tela_inicial/quem_fala.dart';
 import 'package:astra_app/voz.dart';
 import 'package:astra_ui/astra_ui.dart';
 import 'package:flutter/foundation.dart' show ValueListenable, listEquals;
 import 'package:flutter/widgets.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 List<String> _canaisDeVoz(List<GrupoDeCanais> grupos) => [
   for (final grupo in grupos)
@@ -24,7 +25,7 @@ class ColunaDeCanais extends StatefulWidget {
     required this.aoAbrir,
     required this.aoEntrarNaVoz,
     required this.voz,
-    required this.quemFala,
+    required this.naChamada,
     required this.presencas,
     required this.carregarMembros,
   });
@@ -34,7 +35,7 @@ class ColunaDeCanais extends StatefulWidget {
   final ValueChanged<Canal> aoAbrir;
   final ValueChanged<Canal> aoEntrarNaVoz;
   final Voz voz;
-  final ValueListenable<QuemFala> quemFala;
+  final ValueListenable<NaChamada> naChamada;
   final Stream<PresencaAoVivo> presencas;
   final Future<List<GrupoDeMembros>> Function() carregarMembros;
 
@@ -81,13 +82,15 @@ class _ColunaDeCanaisState extends State<ColunaDeCanais> {
           for (final (indice, canal) in grupo.canais.indexed) ...[
             if (indice > 0) const SizedBox(height: Espacos.rodapeDoDialogo),
             ListenableBuilder(
-              listenable: canal.voz ? Listenable.merge([_pessoas, widget.quemFala]) : _pessoas,
+              listenable: canal.voz ? Listenable.merge([_pessoas, widget.naChamada]) : _pessoas,
               builder: (context, _) => _ItemDeCanal(
                 canal,
                 selecionado: canal.id == widget.aberto,
                 aoToque: () => canal.voz ? widget.aoEntrarNaVoz(canal) : widget.aoAbrir(canal),
                 pessoas: canal.voz ? _pessoas.de(canal.id) : const [],
-                falando: canal.voz && widget.quemFala.value.canal == canal.id ? widget.quemFala.value.ids : const {},
+                chamada: canal.voz && widget.naChamada.value.canal == canal.id
+                    ? widget.naChamada.value
+                    : NaChamada.ninguem,
               ),
             ),
           ],
@@ -103,14 +106,14 @@ class _ItemDeCanal extends StatelessWidget {
     required this.selecionado,
     required this.aoToque,
     required this.pessoas,
-    required this.falando,
+    required this.chamada,
   });
 
   final Canal canal;
   final bool selecionado;
   final VoidCallback aoToque;
   final List<PessoaNaSala> pessoas;
-  final Set<String> falando;
+  final NaChamada chamada;
 
   String _rotulo(Textos textos) {
     if (!canal.voz) return textos.canaisRotuloDeTexto(canal.nome);
@@ -118,7 +121,12 @@ class _ItemDeCanal extends StatelessWidget {
     final nomes = pessoas
         .map((pessoa) {
           final nome = pessoa.nome ?? textos.canaisPessoaDesconhecida;
-          return falando.contains(pessoa.id) ? textos.canaisPessoaFalando(nome) : nome;
+          final estados = [
+            if (chamada.falando.contains(pessoa.id)) textos.canaisEstadoFalando,
+            if (chamada.mudos.contains(pessoa.id)) textos.canaisEstadoMudo,
+            if (chamada.surdos.contains(pessoa.id)) textos.canaisEstadoSemOuvir,
+          ];
+          return estados.isEmpty ? nome : textos.canaisPessoaComEstado(nome, estados.join(', '));
         })
         .join(', ');
     return textos.canaisRotuloDeVozComPessoas(canal.nome, nomes);
@@ -146,7 +154,12 @@ class _ItemDeCanal extends StatelessWidget {
             for (final pessoa in pessoas)
               Padding(
                 padding: const EdgeInsets.only(left: Espacos.cartaoX, top: Espacos.respiroDoMenu),
-                child: _LinhaDePessoa(pessoa, falando: falando.contains(pessoa.id)),
+                child: _LinhaDePessoa(
+                  pessoa,
+                  falando: chamada.falando.contains(pessoa.id),
+                  mudo: chamada.mudos.contains(pessoa.id),
+                  surdo: chamada.surdos.contains(pessoa.id),
+                ),
               ),
           ],
         ),
@@ -156,10 +169,12 @@ class _ItemDeCanal extends StatelessWidget {
 }
 
 class _LinhaDePessoa extends StatelessWidget {
-  const _LinhaDePessoa(this.pessoa, {required this.falando});
+  const _LinhaDePessoa(this.pessoa, {required this.falando, required this.mudo, required this.surdo});
 
   final PessoaNaSala pessoa;
   final bool falando;
+  final bool mudo;
+  final bool surdo;
 
   @override
   Widget build(BuildContext context) {
@@ -176,7 +191,21 @@ class _LinhaDePessoa extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
           ),
         ),
+        if (mudo) const _IconeDaSala(LucideIcons.micOff),
+        if (surdo) const _IconeDaSala(LucideIcons.headphoneOff),
       ],
     );
   }
+}
+
+class _IconeDaSala extends StatelessWidget {
+  const _IconeDaSala(this.icone);
+
+  final IconData icone;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(left: Espacos.respiroDoMenu),
+    child: Icon(icone, size: Medidas.iconeNaSala, color: context.tema.text3),
+  );
 }

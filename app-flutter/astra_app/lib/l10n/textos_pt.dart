@@ -109,9 +109,18 @@ class TextosPt extends Textos {
   String get canaisPessoaDesconhecida => 'Pessoa desconhecida';
 
   @override
-  String canaisPessoaFalando(String nome) {
-    return '$nome (falando)';
+  String canaisPessoaComEstado(String nome, String estados) {
+    return '$nome ($estados)';
   }
+
+  @override
+  String get canaisEstadoFalando => 'falando';
+
+  @override
+  String get canaisEstadoMudo => 'mudo';
+
+  @override
+  String get canaisEstadoSemOuvir => 'sem ouvir';
 
   @override
   String get vozSalaDesconhecida => 'Sala de voz';

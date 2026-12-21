@@ -19,6 +19,7 @@ import 'package:astra_app/src/rust/api/voz.dart' show EstadoDaVoz, FaseDaVoz, Pa
 import 'package:astra_app/src/rust/api/voz_ao_vivo.dart' show PessoasNaSalaDeVoz, PresencaDeVoz;
 import 'package:astra_app/tela_inicial.dart';
 import 'package:astra_app/tela_inicial/barra_de_voz.dart' show BarraDeVoz;
+import 'package:astra_app/tela_inicial/coluna_de_canais.dart' show ColunaDeCanais;
 import 'package:astra_app/voz.dart' show Voz;
 import 'package:astra_ui/astra_ui.dart'
     show
@@ -41,6 +42,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'apoio/textos_de_teste.dart';
 
@@ -1037,6 +1039,51 @@ void main() {
 
       await voz.emitir(tester, estado(fase: FaseDaVoz.fora, euFalando: true));
       expect(comAnel, findsNothing);
+    });
+
+    testWidgets('quem está mudo ou sem ouvir na sala ganha o ícone na linha, eu inclusive', (tester) async {
+      final voz = VozFalsa()
+        ..naSala = const [
+          PessoasNaSalaDeVoz(canal: 'ch3', pessoas: ['u1', 'u2']),
+        ];
+      addTearDown(voz.estados.close);
+      addTearDown(voz.avisos.close);
+      await abrirLarga(tester, largura: 800, constelacoes: [orbita, sala], membros: comMembros, voz: voz.ao);
+      EstadoDaVoz estado({bool eu = false, bool beto = false, bool sem = false}) => EstadoDaVoz(
+        fase: FaseDaVoz.naSala,
+        canal: 'ch3',
+        participantes: [ParticipanteDaVoz(id: 'u2', falando: false, mudo: beto, surdo: sem)],
+        euFalando: false,
+        mudo: eu,
+        surdo: false,
+      );
+      final linhaDoBeto = find.ancestor(of: find.text('Beto'), matching: find.byType(Row)).first;
+      final microfones = find.descendant(of: find.byType(ColunaDeCanais), matching: find.byIcon(LucideIcons.micOff));
+
+      await voz.emitir(tester, estado());
+      expect(microfones, findsNothing);
+
+      await voz.emitir(tester, estado(eu: true));
+      expect(microfones, findsOneWidget);
+      expect(find.descendant(of: linhaDoBeto, matching: microfones), findsNothing);
+
+      await voz.emitir(tester, estado(eu: true, beto: true, sem: true));
+      expect(microfones, findsNWidgets(2));
+      expect(find.descendant(of: linhaDoBeto, matching: microfones), findsOneWidget);
+      expect(find.descendant(of: linhaDoBeto, matching: find.byIcon(LucideIcons.headphoneOff)), findsOneWidget);
+
+      await voz.emitir(
+        tester,
+        const EstadoDaVoz(
+          fase: FaseDaVoz.fora,
+          canal: null,
+          participantes: [],
+          euFalando: false,
+          mudo: true,
+          surdo: true,
+        ),
+      );
+      expect(microfones, findsNothing);
     });
 
     testWidgets('a barra fica no pé da coluna da esquerda, com a largura dela e abaixo do cartão dos canais', (

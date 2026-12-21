@@ -86,6 +86,7 @@ abstract final class Medidas {
   static const alvoMinimo = 24.0;
   static const avatarDoCartao = 64.0;
   static const avatarNaSala = 20.0;
+  static const iconeNaSala = 14.0;
   static const sinalDePresenca = 10.0;
   static const icone = 16.0;
   static const bordaFina = 1.0;

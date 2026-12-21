@@ -250,11 +250,29 @@ abstract class Textos {
   /// **'Pessoa desconhecida'**
   String get canaisPessoaDesconhecida;
 
-  /// No description provided for @canaisPessoaFalando.
+  /// No description provided for @canaisPessoaComEstado.
   ///
   /// In pt, this message translates to:
-  /// **'{nome} (falando)'**
-  String canaisPessoaFalando(String nome);
+  /// **'{nome} ({estados})'**
+  String canaisPessoaComEstado(String nome, String estados);
+
+  /// No description provided for @canaisEstadoFalando.
+  ///
+  /// In pt, this message translates to:
+  /// **'falando'**
+  String get canaisEstadoFalando;
+
+  /// No description provided for @canaisEstadoMudo.
+  ///
+  /// In pt, this message translates to:
+  /// **'mudo'**
+  String get canaisEstadoMudo;
+
+  /// No description provided for @canaisEstadoSemOuvir.
+  ///
+  /// In pt, this message translates to:
+  /// **'sem ouvir'**
+  String get canaisEstadoSemOuvir;
 
   /// No description provided for @vozSalaDesconhecida.
   ///

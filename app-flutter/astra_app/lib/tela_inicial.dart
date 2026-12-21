@@ -24,7 +24,7 @@ import 'package:astra_app/tela_inicial/barra_de_voz.dart';
 import 'package:astra_app/tela_inicial/coluna.dart' show larguraDaColunaLateral;
 import 'package:astra_app/tela_inicial/coluna_de_canais.dart';
 import 'package:astra_app/tela_inicial/coluna_de_membros.dart';
-import 'package:astra_app/tela_inicial/quem_fala.dart';
+import 'package:astra_app/tela_inicial/na_chamada.dart';
 import 'package:astra_app/voz.dart';
 import 'package:astra_ui/astra_ui.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -98,7 +98,7 @@ class _TelaInicialState extends State<TelaInicial> {
   late final StreamSubscription<PresencaAoVivo> _assinaturaDaPresenca;
   late final StreamSubscription<EstadoDaVoz> _assinaturaDaVoz;
   final _chamada = ValueNotifier<SituacaoDaChamada?>(null);
-  final _quemFala = ValueNotifier<QuemFala>(QuemFala.ninguem);
+  final _naChamada = ValueNotifier<NaChamada>(NaChamada.ninguem);
 
   @override
   void initState() {
@@ -107,7 +107,7 @@ class _TelaInicialState extends State<TelaInicial> {
     _assinaturaDaPresenca = widget.aoVivo.iniciarPresenca().listen(_presencas.add);
     _assinaturaDaVoz = widget.voz.iniciar().listen((estado) {
       _chamada.value = situacaoDaChamada(estado);
-      _quemFala.value = quemFala(estado, meuId: widget.usuario.id);
+      _naChamada.value = naChamada(estado, meuId: widget.usuario.id);
     });
   }
 
@@ -120,7 +120,7 @@ class _TelaInicialState extends State<TelaInicial> {
     widget.aoVivo.parar();
     widget.voz.sair();
     _chamada.dispose();
-    _quemFala.dispose();
+    _naChamada.dispose();
     super.dispose();
   }
 
@@ -191,7 +191,7 @@ class _TelaInicialState extends State<TelaInicial> {
       aoAbrir: _abrir,
       aoEntrarNaVoz: (canal) => widget.voz.entrar(canal: canal.id),
       voz: widget.voz,
-      quemFala: _quemFala,
+      naChamada: _naChamada,
       presencas: _presencas.stream,
       carregarMembros: () => widget.listarMembros(constelacao: escolhida.id),
     );

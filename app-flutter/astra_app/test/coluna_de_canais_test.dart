@@ -5,11 +5,12 @@ import 'package:astra_app/src/rust/api/constelacoes.dart' show Canal, GrupoDeCan
 import 'package:astra_app/src/rust/api/membros.dart' show GrupoDeMembros, Membro;
 import 'package:astra_app/src/rust/api/voz_ao_vivo.dart' show PessoasNaSalaDeVoz, PresencaDeVoz;
 import 'package:astra_app/tela_inicial/coluna_de_canais.dart';
-import 'package:astra_app/tela_inicial/quem_fala.dart';
+import 'package:astra_app/tela_inicial/na_chamada.dart';
 import 'package:astra_app/voz.dart' show Voz;
-import 'package:astra_ui/astra_ui.dart' show AvatarDeInicial, Espacos;
+import 'package:astra_ui/astra_ui.dart' show AvatarDeInicial, Cores, Espacos, Medidas;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'apoio/textos_de_teste.dart';
 
@@ -46,7 +47,7 @@ class Cena {
   final WidgetTester tester;
   final avisos = StreamController<PresencaDeVoz>.broadcast();
   final reconexoes = StreamController<PresencaAoVivo>.broadcast();
-  final quemFala = ValueNotifier<QuemFala>(QuemFala.ninguem);
+  final naChamada = ValueNotifier<NaChamada>(NaChamada.ninguem);
   final pedidos = <List<String>>[];
   final abertos = <String>[];
   final entradas = <String>[];
@@ -78,7 +79,7 @@ class Cena {
                 aoAbrir: (canal) => abertos.add(canal.id),
                 aoEntrarNaVoz: (canal) => entradas.add(canal.id),
                 voz: voz,
-                quemFala: quemFala,
+                naChamada: naChamada,
                 presencas: reconexoes.stream,
                 carregarMembros: membrosDeTeste,
               ),
@@ -101,14 +102,19 @@ class Cena {
     await tester.pump();
   }
 
-  Future<void> falar(String? canal, Set<String> ids) async {
-    quemFala.value = QuemFala(canal: canal, ids: ids);
+  Future<void> falar(
+    String? canal,
+    Set<String> ids, {
+    Set<String> mudos = const {},
+    Set<String> surdos = const {},
+  }) async {
+    naChamada.value = NaChamada(canal: canal, falando: ids, mudos: mudos, surdos: surdos);
     await tester.pump();
   }
 
   Future<void> encerrar() async {
     await tester.pumpWidget(const SizedBox());
-    quemFala.dispose();
+    naChamada.dispose();
     await avisos.close();
     await reconexoes.close();
   }
@@ -350,6 +356,124 @@ void main() {
       await cena.falar('v2', {'u9'});
 
       expect(find.bySemanticsLabel('Canal de voz Jogos, com Pessoa desconhecida (falando)'), findsOneWidget);
+      semantica.dispose();
+      await cena.encerrar();
+    });
+  });
+
+  group('mudo e sem ouvir', () {
+    final microfoneCortado = find.byIcon(LucideIcons.micOff);
+    final fonesCortados = find.byIcon(LucideIcons.headphoneOff);
+
+    testWidgets('cada ícone aparece só em quem está naquele estado, e nada aparece sem estado', (tester) async {
+      cena = Cena(tester);
+      await cena.montar();
+      expect(microfoneCortado, findsNothing);
+      expect(fonesCortados, findsNothing);
+
+      await cena.falar('v1', {}, mudos: {'u2'});
+      expect(microfoneCortado, findsOneWidget);
+      expect(fonesCortados, findsNothing);
+
+      await cena.falar('v1', {}, surdos: {'u1'});
+      expect(microfoneCortado, findsNothing);
+      expect(fonesCortados, findsOneWidget);
+
+      await cena.falar('v1', {}, mudos: {'u1', 'u2'}, surdos: {'u2'});
+      expect(microfoneCortado, findsNWidgets(2));
+      expect(fonesCortados, findsOneWidget);
+
+      await cena.falar('v1', {});
+      expect(microfoneCortado, findsNothing);
+      expect(fonesCortados, findsNothing);
+      await cena.encerrar();
+    });
+
+    testWidgets('o ícone vai no fim da linha de quem está mudo, alinhado entre as linhas e centrado no avatar', (
+      tester,
+    ) async {
+      cena = Cena(tester);
+      await cena.montar();
+
+      await cena.falar('v1', {}, mudos: {'u1', 'u2'});
+
+      final icones = tester.widgetList<Icon>(microfoneCortado).toList();
+      expect(icones, hasLength(2));
+      final (primeiro, segundo) = (tester.getRect(microfoneCortado.at(0)), tester.getRect(microfoneCortado.at(1)));
+      expect(primeiro.right, segundo.right);
+      expect(primeiro.left, greaterThan(tester.getTopRight(find.text('ana')).dx));
+      expect(primeiro.size, const Size.square(14));
+      expect(primeiro.center.dy, tester.getCenter(avatares.at(0)).dy);
+      expect(segundo.center.dy, tester.getCenter(avatares.at(1)).dy);
+      await cena.encerrar();
+    });
+
+    testWidgets('o ícone tem 14 dp na cor terciária, e o microfone vem antes dos fones, a 4 dp', (tester) async {
+      cena = Cena(tester);
+      await cena.montar();
+
+      await cena.falar('v1', {}, mudos: {'u2'}, surdos: {'u2'});
+
+      final microfone = tester.widget<Icon>(microfoneCortado);
+      final fones = tester.widget<Icon>(fonesCortados);
+      expect((microfone.size, microfone.color), (Medidas.iconeNaSala, Cores.text3));
+      expect((fones.size, fones.color), (14.0, Cores.text3));
+      expect(Medidas.iconeNaSala, 14);
+      final (aEsquerda, aDireita) = (tester.getRect(microfoneCortado), tester.getRect(fonesCortados));
+      expect(aEsquerda.right + Espacos.respiroDoMenu, aDireita.left);
+      await cena.encerrar();
+    });
+
+    testWidgets('os ícones não mexem nas linhas, na altura da coluna nem na leitura da presença', (tester) async {
+      cena = Cena(tester);
+      await cena.montar();
+      final antes = [
+        for (final nome in ['ana', 'Zeca']) tester.getTopLeft(find.text(nome)),
+      ];
+      final alturaAntes = tester.getSize(find.byType(ColunaDeCanais)).height;
+
+      await cena.falar('v1', {}, mudos: {'u1', 'u2'}, surdos: {'u1', 'u2'});
+
+      expect([
+        for (final nome in ['ana', 'Zeca']) tester.getTopLeft(find.text(nome)),
+      ], antes);
+      expect(tester.getSize(find.byType(ColunaDeCanais)).height, alturaAntes);
+      expect(cena.pedidos, hasLength(1));
+      await cena.encerrar();
+    });
+
+    testWidgets('quem está mudo ou sem ouvir em outra sala, ou fora de sala, não ganha ícone na sala errada', (
+      tester,
+    ) async {
+      cena = Cena(tester);
+      await cena.montar();
+
+      await cena.falar('v2', {}, mudos: {'u1', 'u2'}, surdos: {'u1', 'u2'});
+      expect(microfoneCortado, findsNothing);
+      expect(fonesCortados, findsNothing);
+
+      await cena.falar(null, {}, mudos: {'u1'}, surdos: {'u1'});
+      expect(microfoneCortado, findsNothing);
+      expect(fonesCortados, findsNothing);
+      await cena.encerrar();
+    });
+
+    testWidgets('o leitor de tela ouve o estado ao lado do nome, na ordem falando, mudo, sem ouvir', (tester) async {
+      final semantica = tester.ensureSemantics();
+      cena = Cena(tester);
+      await cena.montar();
+
+      await cena.falar('v1', {}, mudos: {'u2'});
+      expect(find.bySemanticsLabel('Canal de voz Sala de estar, com ana (mudo), Zeca'), findsOneWidget);
+
+      await cena.falar('v1', {}, surdos: {'u1'});
+      expect(find.bySemanticsLabel('Canal de voz Sala de estar, com ana, Zeca (sem ouvir)'), findsOneWidget);
+
+      await cena.falar('v1', {'u2'}, mudos: {'u2'}, surdos: {'u2'});
+      expect(
+        find.bySemanticsLabel('Canal de voz Sala de estar, com ana (falando, mudo, sem ouvir), Zeca'),
+        findsOneWidget,
+      );
       semantica.dispose();
       await cena.encerrar();
     });

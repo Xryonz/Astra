@@ -59,12 +59,16 @@
     }
   },
   "canaisPessoaDesconhecida": "Pessoa desconhecida",
-  "canaisPessoaFalando": "{nome} (falando)",
-  "@canaisPessoaFalando": {
+  "canaisPessoaComEstado": "{nome} ({estados})",
+  "@canaisPessoaComEstado": {
     "placeholders": {
-      "nome": {"type": "String"}
+      "nome": {"type": "String"},
+      "estados": {"type": "String"}
     }
   },
+  "canaisEstadoFalando": "falando",
+  "canaisEstadoMudo": "mudo",
+  "canaisEstadoSemOuvir": "sem ouvir",
   "vozSalaDesconhecida": "Sala de voz",
   "vozEntrando": "Entrando…",
   "vozConectado": "Conectado",

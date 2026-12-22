@@ -286,6 +286,7 @@ Future<void> escolherEEnquadrar(WidgetTester tester, {Offset arrasto = Offset.ze
     await tester.pump();
   }
   await tester.tap(find.widgetWithText(Botao, textos.configuracoesPerfilSalvar).last);
+  await aguardarAusente(tester, find.byType(AreaDeRecorte));
   await aguardar(tester, find.widgetWithText(Botao, textos.configuracoesPerfilRemoverFoto));
 }
 

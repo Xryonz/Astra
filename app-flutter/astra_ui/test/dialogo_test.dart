@@ -456,6 +456,44 @@ void main() {
       expect(tester.getTopLeft(find.byKey(corpoDoPedido)).dx - retangulo.left, Espacos.respiroDoDialogo);
     });
 
+    testWidgets('com largura pedida o painel usa essa largura e mantém o respiro de dentro', (tester) async {
+      await tester.pumpWidget(app());
+      unawaited(
+        abrirDialogo<int>(
+          tester.element(find.byKey(alvo)),
+          titulo: 'Escolher',
+          largura: Medidas.larguraDoDialogoMedio,
+          corpo: (_, _) => const SizedBox(key: corpoDoPedido, width: 1000, height: 40),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(Duracoes.entradaDoDialogo * 2);
+
+      final retangulo = tester.getRect(painelDe('Escolher'));
+      expect(retangulo.width, Medidas.larguraDoDialogoMedio);
+      expect(retangulo.center.dx, tela.width / 2);
+      expect(tester.getTopLeft(find.byKey(corpoDoPedido)).dx - retangulo.left, Espacos.respiroDoDialogo);
+    });
+
+    testWidgets('numa janela mais estreita que a largura pedida o painel cabe com a margem da janela', (tester) async {
+      await tester.pumpWidget(app(area: const Size(400, 600)));
+      tester.view.physicalSize = const Size(400, 600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      unawaited(
+        abrirDialogo<int>(
+          tester.element(find.byKey(alvo)),
+          titulo: 'Escolher',
+          largura: Medidas.larguraDoDialogoMedio,
+          corpo: (_, _) => const SizedBox(width: 1000, height: 40),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(Duracoes.entradaDoDialogo * 2);
+
+      expect(tester.getRect(painelDe('Escolher')).width, 400 - 2 * Espacos.margemDaJanela);
+    });
+
     testWidgets('o valor que o corpo responde é o valor do futuro', (tester) async {
       await tester.pumpWidget(app());
       final pedido = pedir(tester);

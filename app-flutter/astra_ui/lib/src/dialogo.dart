@@ -47,6 +47,7 @@ Future<T?> abrirDialogo<T>(
   BuildContext context, {
   required String titulo,
   required Widget Function(BuildContext contexto, ValueChanged<T?> responder) corpo,
+  double largura = _larguraDoDialogo,
 }) {
   final resposta = Completer<T?>();
   late final OverlayEntry entrada;
@@ -64,16 +65,24 @@ Future<T?> abrirDialogo<T>(
   }
 
   entrada = OverlayEntry(
-    builder: (_) => _Dialogo<T>(titulo: titulo, corpo: corpo, aoResponder: responder, aoRemover: remover),
+    builder: (_) =>
+        _Dialogo<T>(titulo: titulo, largura: largura, corpo: corpo, aoResponder: responder, aoRemover: remover),
   );
   Overlay.of(context).insert(entrada);
   return resposta.future;
 }
 
 class _Dialogo<T> extends StatefulWidget {
-  const _Dialogo({required this.titulo, required this.corpo, required this.aoResponder, required this.aoRemover});
+  const _Dialogo({
+    required this.titulo,
+    required this.largura,
+    required this.corpo,
+    required this.aoResponder,
+    required this.aoRemover,
+  });
 
   final String titulo;
+  final double largura;
   final Widget Function(BuildContext contexto, ValueChanged<T?> responder) corpo;
   final ValueChanged<T?> aoResponder;
   final VoidCallback aoRemover;
@@ -113,7 +122,7 @@ class _DialogoState<T> extends State<_Dialogo<T>> {
             child: Padding(
               padding: const EdgeInsets.all(Espacos.margemDaJanela),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: _larguraDoDialogo),
+                constraints: BoxConstraints(maxWidth: widget.largura),
                 child: Transform.scale(
                   scale: escala,
                   child: Semantics(

@@ -103,6 +103,8 @@ abstract final class Medidas {
   static const figurinha = 150.0;
   static const nomeDeArquivoMaximo = 220.0;
   static const larguraDasAbas = 220.0;
+  static const larguraDoDialogoMedio = 440.0;
+  static const alturaMaximaDaListaDeBusca = 360.0;
   static const larguraDoConteudoDeConfiguracao = 640.0;
   static const larguraMaximaDoPainelDeAbas = 1180.0;
   static const alturaDaLinhaDeConfiguracao = 58.0;
@@ -134,6 +136,7 @@ abstract final class Duracoes {
   static const entradaDaMensagem = entradaDoDialogo;
   static const rolagemAteAMensagem = painel;
   static const destaqueDaMensagem = Duration(milliseconds: 1200);
+  static const esperaDaBusca = Duration(milliseconds: 300);
 }
 
 abstract final class Curvas {

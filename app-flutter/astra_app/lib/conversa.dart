@@ -8,6 +8,7 @@ import 'package:astra_app/conversa/caixa_da_conversa.dart';
 import 'package:astra_app/conversa/confirmar_exclusao.dart';
 import 'package:astra_app/conversa/erros_da_conversa.dart';
 import 'package:astra_app/conversa/falha_no_canto.dart';
+import 'package:astra_app/conversa/historico_da_conversa.dart';
 import 'package:astra_app/conversa/linhas_do_dia.dart';
 import 'package:astra_app/conversa/lista_de_mensagens.dart';
 import 'package:astra_app/conversa/mensagens_visiveis.dart';
@@ -66,12 +67,10 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
   late final _texto = TextEditingController();
   final _rolagem = ScrollController();
   late final _pulo = PuloParaMensagem(_rolagem)..addListener(() => setState(() {}));
+  late final _historico = HistoricoDaConversa((cursor) => widget.anteriores(cursor))
+    ..addListener(() => setState(() {}));
   final _centro = UniqueKey();
   late final StreamSubscription<MensagemAoVivo> _assinatura;
-  var _antigas = <Mensagem>[];
-  PaginaDeMensagens? _ultimaAntiga;
-  var _carregandoAntes = false;
-  Object? _erroAntes;
   var _novas = <Mensagem>[];
   var _pendentes = <Mensagem>[];
   final _entrando = <String>{};
@@ -95,6 +94,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
   void dispose() {
     unawaited(_assinatura.cancel());
     _pulo.dispose();
+    _historico.dispose();
     widget.guardarRascunho(_editando == null ? _texto.text : _rascunhoSalvo);
     _texto.dispose();
     _anexos?.dispose();
@@ -152,27 +152,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
   void _irParaOriginal(String id) => unawaited(_pulo.ir(id, semMovimento: MediaQuery.disableAnimationsOf(context)));
 
   Future<void> _carregarAnteriores(PaginaDeMensagens inicial) async {
-    final cursor = (_ultimaAntiga ?? inicial).proxima;
-    if (cursor == null || _carregandoAntes || _erroAntes != null) return;
-    setState(() => _carregandoAntes = true);
-    final PaginaDeMensagens pagina;
-    try {
-      pagina = await widget.anteriores(cursor);
-    } catch (erro) {
-      if (mounted) {
-        setState(() {
-          _erroAntes = erro;
-          _carregandoAntes = false;
-        });
-      }
-      return;
-    }
-    if (!mounted) return;
-    setState(() {
-      _antigas = [...pagina.mensagens, ..._antigas];
-      _ultimaAntiga = pagina;
-      _carregandoAntes = false;
-    });
+    if (!await _historico.carregar(inicial)) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _verificarTopo(inicial);
     });
@@ -303,7 +283,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
     }
     final pagina = resultado.requireData;
     final visiveis = mensagensVisiveis(
-      anteriores: _antigas,
+      anteriores: _historico.mensagens,
       carregadas: pagina.mensagens,
       novas: _novas,
       pendentes: _pendentes,
@@ -341,15 +321,15 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
     if (base.linhas.isEmpty && fim.linhas.isEmpty) {
       return Text(textos.conversaVazia, style: context.tema.apoio);
     }
-    final Widget? topo = switch (_erroAntes) {
+    final Widget? topo = switch (_historico.erro) {
       final erro? => FalhaNoCanto(
         erro: erro,
         tentarDeNovo: () {
-          setState(() => _erroAntes = null);
+          _historico.esquecerOErro();
           unawaited(_carregarAnteriores(pagina));
         },
       ),
-      _ when _carregandoAntes => Text(textos.conversaCarregandoAnteriores, style: context.tema.apoio),
+      _ when _historico.carregando => Text(textos.conversaCarregandoAnteriores, style: context.tema.apoio),
       _ => null,
     };
     final historia = [...base.linhas.reversed, ?topo];

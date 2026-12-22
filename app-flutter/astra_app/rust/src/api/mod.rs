@@ -1,5 +1,6 @@
 pub mod anexos;
 pub mod ao_vivo;
+pub mod busca;
 pub mod constelacoes;
 pub mod conta;
 pub mod edicao_do_perfil;

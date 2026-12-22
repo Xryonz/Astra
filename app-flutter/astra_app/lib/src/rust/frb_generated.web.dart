@@ -8,6 +8,7 @@
 
 import 'api/anexos.dart';
 import 'api/ao_vivo.dart';
+import 'api/busca.dart';
 import 'api/constelacoes.dart';
 import 'api/conta.dart';
 import 'api/edicao_do_perfil.dart';
@@ -193,6 +194,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
+  List<ResultadoDeBusca> dco_decode_list_resultado_de_busca(dynamic raw);
+
+  @protected
   List<Sussurro> dco_decode_list_sussurro(dynamic raw);
 
   @protected
@@ -268,6 +272,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Referencia dco_decode_referencia(dynamic raw);
+
+  @protected
+  ResultadoDeBusca dco_decode_resultado_de_busca(dynamic raw);
 
   @protected
   Sussurro dco_decode_sussurro(dynamic raw);
@@ -474,6 +481,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
+  List<ResultadoDeBusca> sse_decode_list_resultado_de_busca(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<Sussurro> sse_decode_list_sussurro(SseDeserializer deserializer);
 
   @protected
@@ -563,6 +575,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Referencia sse_decode_referencia(SseDeserializer deserializer);
+
+  @protected
+  ResultadoDeBusca sse_decode_resultado_de_busca(SseDeserializer deserializer);
 
   @protected
   Sussurro sse_decode_sussurro(SseDeserializer deserializer);
@@ -808,6 +823,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_resultado_de_busca(
+    List<ResultadoDeBusca> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_sussurro(List<Sussurro> self, SseSerializer serializer);
 
   @protected
@@ -926,6 +947,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_referencia(Referencia self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_resultado_de_busca(
+    ResultadoDeBusca self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_sussurro(Sussurro self, SseSerializer serializer);

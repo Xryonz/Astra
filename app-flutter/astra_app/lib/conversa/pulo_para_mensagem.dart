@@ -6,6 +6,12 @@ import 'package:flutter/widgets.dart';
 
 const _passosNoMaximo = 400;
 
+class PedidoDePulo {
+  const PedidoDePulo(this.mensagem);
+
+  final String mensagem;
+}
+
 class PuloParaMensagem extends ChangeNotifier {
   PuloParaMensagem(this._rolagem);
 

@@ -42,6 +42,7 @@ class ColunaDaConversa extends StatefulWidget {
     this.editar,
     this.sussurro = false,
     this.anexos,
+    this.irPara,
   });
 
   final String canal;
@@ -58,6 +59,7 @@ class ColunaDaConversa extends StatefulWidget {
   final ValueChanged<String> guardarRascunho;
   final bool sussurro;
   final EnvioDeAnexos? anexos;
+  final PedidoDePulo? irPara;
 
   @override
   State<ColunaDaConversa> createState() => _ColunaDaConversaState();
@@ -88,6 +90,13 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
     super.initState();
     _escrever(widget.rascunho);
     _assinatura = widget.aoVivo.where((aviso) => aviso.canal == widget.canal).listen(_aoAviso);
+    if (widget.irPara case final pedido?) unawaited(_irAte(pedido));
+  }
+
+  @override
+  void didUpdateWidget(ColunaDaConversa antiga) {
+    super.didUpdateWidget(antiga);
+    if (widget.irPara case final pedido? when !identical(pedido, antiga.irPara)) unawaited(_irAte(pedido));
   }
 
   @override
@@ -150,6 +159,13 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
   });
 
   void _irParaOriginal(String id) => unawaited(_pulo.ir(id, semMovimento: MediaQuery.disableAnimationsOf(context)));
+
+  Future<void> _irAte(PedidoDePulo pedido) async {
+    final inicial = await widget.mensagens.then<PaginaDeMensagens?>((pagina) => pagina, onError: (_) => null);
+    if (inicial == null || !mounted || !await _historico.carregarAte(inicial, pedido.mensagem)) return;
+    await WidgetsBinding.instance.endOfFrame;
+    if (mounted) _irParaOriginal(pedido.mensagem);
+  }
 
   Future<void> _carregarAnteriores(PaginaDeMensagens inicial) async {
     if (!await _historico.carregar(inicial)) return;

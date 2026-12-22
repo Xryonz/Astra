@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:astra_app/conversa.dart';
 import 'package:astra_app/conversa/erros_da_conversa.dart';
 import 'package:astra_app/conversa/linhas_do_dia.dart';
+import 'package:astra_app/conversa/pulo_para_mensagem.dart' show PedidoDePulo;
 import 'package:astra_app/falha.dart' show Falha;
 import 'package:astra_app/src/rust/api/anexos.dart' show AnexoDoOriginal;
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, TipoDeAviso;
@@ -19,6 +20,7 @@ import 'package:astra_ui/astra_ui.dart'
         EntradaDaMensagem,
         Espacos,
         MiniCartaoDeReferencia;
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -119,6 +121,14 @@ Widget conversa(
     ),
   ),
 );
+
+PedidoDePulo pedidoNovo(String mensagem) => PedidoDePulo(mensagem);
+
+class _PedidoQueInsiste extends ValueNotifier<PedidoDePulo?> {
+  _PedidoQueInsiste() : super(null);
+
+  void insistir() => notifyListeners();
+}
 
 void main() {
   setUpAll(prepararDatas);
@@ -2537,6 +2547,178 @@ void main() {
 
       expect(fundoDe(tester, 'm10'), isNot(Cores.raised));
       semantica.dispose();
+    });
+  });
+
+  group('pulo pedido de fora da conversa', () {
+    final recentes = [for (var i = 60; i < 100; i++) fala('m$i', 'Ana', 'texto $i', hojeAs(8, i % 60))];
+    final meio = [for (var i = 30; i < 60; i++) fala('m$i', 'Ana', 'texto $i', hojeAs(8, i))];
+    final antigas = [for (var i = 0; i < 30; i++) fala('m$i', 'Ana', 'texto $i', hojeAs(8, i))];
+    final pedidos = <String>[];
+
+    Future<PaginaDeMensagens> historico(String cursor) async {
+      pedidos.add(cursor);
+      return switch (cursor) {
+        'p1' => PaginaDeMensagens(mensagens: meio, proxima: 'p2'),
+        _ => PaginaDeMensagens(mensagens: antigas),
+      };
+    }
+
+    setUp(pedidos.clear);
+
+    Widget coluna(
+      Future<PaginaDeMensagens> pagina,
+      ValueListenable<PedidoDePulo?> pedido, {
+      Future<PaginaDeMensagens> Function(String cursor)? anteriores,
+    }) => comTextos(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: MediaQuery(
+          data: const MediaQueryData(size: Size(400, 500), disableAnimations: true),
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 400,
+              height: 500,
+              child: ValueListenableBuilder<PedidoDePulo?>(
+                valueListenable: pedido,
+                builder: (_, valor, _) => ColunaDaConversa(
+                  canal: 'c1',
+                  nome: 'geral',
+                  mensagens: pagina,
+                  anteriores: anteriores ?? historico,
+                  aoVivo: const Stream.empty(),
+                  tentarDeNovo: () {},
+                  enviar: semEnvio,
+                  meuId: 'eu',
+                  apagar: semExclusao,
+                  rascunho: '',
+                  guardarRascunho: semRascunho,
+                  irPara: valor,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    Future<void> chegar(WidgetTester tester) async {
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 1));
+    }
+
+    bool? destacada(WidgetTester tester, String id) {
+      final cartao = find.descendant(of: find.byKey(ValueKey(id)), matching: find.byType(CartaoDeMensagem));
+      return cartao.evaluate().isEmpty ? null : tester.widget<CartaoDeMensagem>(cartao).destacada;
+    }
+
+    Future<PaginaDeMensagens> primeira({String? proxima = 'p1'}) async =>
+        PaginaDeMensagens(mensagens: recentes, proxima: proxima);
+
+    testWidgets('a mensagem que já está na primeira página é levada ao meio e destacada, sem pedir mais nada', (
+      tester,
+    ) async {
+      await tester.pumpWidget(coluna(primeira(), ValueNotifier(const PedidoDePulo('m80'))));
+      await chegar(tester);
+
+      expect(destacada(tester, 'm80'), isTrue);
+      expect(pedidos, isEmpty);
+    });
+
+    testWidgets('uma mensagem mais antiga faz pedir as páginas anteriores uma a uma até aparecer', (tester) async {
+      await tester.pumpWidget(coluna(primeira(), ValueNotifier(const PedidoDePulo('m45'))));
+      await chegar(tester);
+
+      expect(pedidos, ['p1']);
+      expect(destacada(tester, 'm45'), isTrue);
+    });
+
+    testWidgets('uma mensagem ainda mais antiga continua pedindo até a página que a tem', (tester) async {
+      await tester.pumpWidget(coluna(primeira(), ValueNotifier(const PedidoDePulo('m5'))));
+      await chegar(tester);
+
+      expect(pedidos, ['p1', 'p2']);
+      expect(destacada(tester, 'm5'), isTrue);
+    });
+
+    testWidgets('sem a mensagem em nenhuma página, para quando o histórico acaba e não destaca nada', (tester) async {
+      await tester.pumpWidget(coluna(primeira(), ValueNotifier(const PedidoDePulo('sumiu'))));
+      await chegar(tester);
+
+      expect(pedidos, ['p1', 'p2']);
+      expect([for (var i = 0; i < 100; i++) destacada(tester, 'm$i')], everyElement(isNot(isTrue)));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('com a coluna já aberta, um pedido novo leva à mensagem e o mesmo pedido não se repete', (
+      tester,
+    ) async {
+      final pedido = _PedidoQueInsiste();
+      await tester.pumpWidget(coluna(primeira(), pedido));
+      await chegar(tester);
+      expect(destacada(tester, 'm80'), isNot(isTrue));
+
+      final primeiroPedido = pedidoNovo('m80');
+      pedido.value = primeiroPedido;
+      await chegar(tester);
+      expect(destacada(tester, 'm80'), isTrue);
+
+      await tester.pump(Duracoes.destaqueDaMensagem);
+      await tester.pump(Duracoes.estado);
+      expect(destacada(tester, 'm80'), isFalse);
+
+      pedido.insistir();
+      await chegar(tester);
+      expect(destacada(tester, 'm80'), isFalse);
+
+      pedido.value = pedidoNovo('m80');
+      await chegar(tester);
+      expect(destacada(tester, 'm80'), isTrue);
+    });
+
+    testWidgets('sair da conversa antes da primeira página chegar não pede página nenhuma', (tester) async {
+      final primeiraPagina = Completer<PaginaDeMensagens>();
+      await tester.pumpWidget(coluna(primeiraPagina.future, ValueNotifier(const PedidoDePulo('m45'))));
+      await tester.pump();
+      await tester.pumpWidget(const SizedBox());
+
+      primeiraPagina.complete(PaginaDeMensagens(mensagens: recentes, proxima: 'p1'));
+      await tester.pumpAndSettle();
+
+      expect(pedidos, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('se uma página anterior falha, para de pedir, não destaca e não lança erro', (tester) async {
+      await tester.pumpWidget(
+        coluna(
+          primeira(),
+          ValueNotifier(const PedidoDePulo('m5')),
+          anteriores: (cursor) {
+            pedidos.add(cursor);
+            return Future.error(ErroDeAcesso.semConexao);
+          },
+        ),
+      );
+      await chegar(tester);
+
+      expect(pedidos, ['p1']);
+      expect(destacada(tester, 'm5'), isNull);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('se a primeira página falha, não pula nem lança erro', (tester) async {
+      await tester.pumpWidget(
+        coluna(
+          Future<PaginaDeMensagens>.error(ErroDeAcesso.servidor)..ignore(),
+          ValueNotifier(const PedidoDePulo('m5')),
+        ),
+      );
+      await chegar(tester);
+
+      expect(pedidos, isEmpty);
+      expect(tester.takeException(), isNull);
     });
   });
 }

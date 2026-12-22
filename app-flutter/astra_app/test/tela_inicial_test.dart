@@ -1,13 +1,16 @@
 import 'dart:async';
 
 import 'package:astra_app/ao_vivo.dart' show AoVivo;
+import 'package:astra_app/api_de_busca.dart' show ApiDeBusca;
 import 'package:astra_app/api_de_sussurros.dart' show ApiDeSussurros;
+import 'package:astra_app/busca/dialogo_da_busca.dart' show CorpoDaBusca;
 import 'package:astra_app/conversa.dart' show ColunaDaConversa;
 import 'package:astra_app/edicao_do_perfil.dart' show EdicaoDoPerfil;
 import 'package:astra_app/falha.dart' show Falha;
 import 'package:astra_app/l10n/textos.dart' show Textos;
 import 'package:astra_app/preferencias.dart';
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, PresencaAoVivo, TipoDeAviso, TipoDePresenca;
+import 'package:astra_app/src/rust/api/busca.dart' show ResultadoDeBusca;
 import 'package:astra_app/src/rust/api/constelacoes.dart' show Canal, Constelacao, GrupoDeCanais;
 import 'package:astra_app/src/rust/api/conta.dart' show DadosDaConta;
 import 'package:astra_app/src/rust/api/edicao_do_perfil.dart' show PerfilEditavel;
@@ -31,7 +34,9 @@ import 'package:astra_ui/astra_ui.dart'
         Botao,
         BotaoDeVoltar,
         Cartao,
+        CartaoDeMensagem,
         Cores,
+        Duracoes,
         Espacos,
         Etiqueta,
         ItemDaBarra,
@@ -331,6 +336,7 @@ Widget tela({
   AoVivo aoVivo = semAoVivo,
   Voz voz = semVoz,
   ApiDeSussurros sussurros = semSussurros,
+  ApiDeBusca busca = const ApiDeBusca(),
   Future<DadosDaConta> Function() obterConta = semConta,
   EdicaoDoPerfil edicaoDoPerfil = semEdicaoDoPerfil,
   VoidCallback aoSalvarPerfil = semAviso,
@@ -360,6 +366,7 @@ Widget tela({
           aoVivo: aoVivo,
           voz: voz,
           sussurros: sussurros,
+          busca: busca,
           obterConta: obterConta,
           edicaoDoPerfil: edicaoDoPerfil,
           aoSalvarPerfil: aoSalvarPerfil,
@@ -375,7 +382,11 @@ Widget tela({
 Finder get tileDeSussurros => find.byWidgetPredicate((item) => item is ItemDaBarra && item.rotulo == 'Sussurros');
 
 Finder get tiles => find.byWidgetPredicate(
-  (item) => item is ItemDaBarra && item.rotulo != 'Sussurros' && item.rotulo != 'Configurações',
+  (item) =>
+      item is ItemDaBarra &&
+      item.rotulo != 'Sussurros' &&
+      item.rotulo != 'Buscar mensagens' &&
+      item.rotulo != 'Configurações',
 );
 
 Finder get barras => find.byType(BarraLateral);
@@ -4327,6 +4338,303 @@ void main() {
 
         expect(leituras, 1);
       });
+    });
+  });
+
+  group('busca de mensagens', () {
+    late AoVivoFalso aoVivo;
+    late List<String> termos;
+    late List<String> lidas;
+    const papo = Canal(id: 'ch9', nome: 'papo', voz: false);
+
+    setUp(() {
+      aoVivo = AoVivoFalso();
+      termos = [];
+      lidas = [];
+    });
+    tearDown(() => aoVivo.eventos.close());
+
+    ResultadoDeBusca achadoEm(String mensagem, {required Constelacao onde, required Canal canal}) => ResultadoDeBusca(
+      mensagem: mensagem,
+      canal: canal.id,
+      nomeDoCanal: canal.nome,
+      constelacao: onde.id,
+      nomeDaConstelacao: onde.nome,
+      autor: 'Zélia Souza',
+      conteudo: 'o achado está aqui',
+      criadaEm: '2026-12-20T14:30:00Z',
+    );
+
+    ApiDeBusca busca(List<ResultadoDeBusca> achados) => ApiDeBusca(
+      buscar: ({required termo}) async {
+        termos.add(termo);
+        return achados;
+      },
+    );
+
+    Future<PaginaDeMensagens> historico({required String canal, String? antes}) async {
+      lidas.add(canal);
+      return PaginaDeMensagens(
+        mensagens: [for (var i = 0; i < 40; i++) fala('$canal-m$i', 'Ana', 'fala $i', autorId: 'u2')],
+      );
+    }
+
+    Future<void> abrir(
+      WidgetTester tester,
+      ApiDeBusca api, {
+      List<Constelacao> constelacoes = const [orbita, sala],
+      ApiDeSussurros sussurros = semSussurros,
+    }) async {
+      await tester.pumpWidget(
+        tela(listar: () async => constelacoes, paginas: historico, busca: api, aoVivo: aoVivo.ao, sussurros: sussurros),
+      );
+      await tester.pump();
+    }
+
+    final lupa = find.byWidgetPredicate((item) => item is ItemDaBarra && item.rotulo == 'Buscar mensagens');
+
+    final campoDaBusca = find.descendant(of: find.byType(CorpoDaBusca), matching: find.byType(EditableText));
+
+    Future<void> ctrlF(WidgetTester tester) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
+      await tester.pump();
+      await tester.pump();
+    }
+
+    Future<void> procurar(WidgetTester tester, String termo) async {
+      await tester.enterText(campoDaBusca, termo);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+    }
+
+    Future<void> escolherAchado(WidgetTester tester) async {
+      await tester.tap(find.text('Zélia Souza'));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 1));
+    }
+
+    bool? destacada(WidgetTester tester, String id) {
+      final cartao = find.descendant(of: find.byKey(ValueKey(id)), matching: find.byType(CartaoDeMensagem));
+      return cartao.evaluate().isEmpty ? null : tester.widget<CartaoDeMensagem>(cartao).destacada;
+    }
+
+    testWidgets('a lupa da barra tem nome para o leitor de tela e abre a busca', (tester) async {
+      final semantica = tester.ensureSemantics();
+      await abrir(tester, busca(const []));
+      expect(find.bySemanticsLabel('Buscar mensagens'), findsOneWidget);
+      expect(find.byType(CorpoDaBusca), findsNothing);
+
+      await tester.tap(lupa);
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byType(CorpoDaBusca), findsOneWidget);
+      semantica.dispose();
+    });
+
+    testWidgets('a lupa fica no grupo de cima, abaixo de Sussurros, e não vira a seleção da barra', (tester) async {
+      await abrir(tester, busca(const []));
+      expect(tester.getTopLeft(lupa).dy, greaterThan(tester.getTopLeft(tileDeSussurros).dy));
+      expect(tester.getTopLeft(lupa).dy, lessThan(tester.getTopLeft(tiles.first).dy));
+      await tester.tap(lupa);
+      await tester.pump();
+      expect(tester.widgetList<BarraLateral>(barras).elementAt(0).selecionado, isNull);
+    });
+
+    testWidgets('Ctrl+F abre a busca e uma segunda vez com ela aberta não abre outra', (tester) async {
+      await abrir(tester, busca(const []));
+      await ctrlF(tester);
+      expect(find.byType(CorpoDaBusca), findsOneWidget);
+
+      await ctrlF(tester);
+      expect(find.byType(CorpoDaBusca), findsOneWidget);
+    });
+
+    testWidgets('soltar o F com o Ctrl ainda apertado não conta como atalho tratado', (tester) async {
+      await abrir(tester, busca(const []));
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
+      expect(await tester.sendKeyDownEvent(LogicalKeyboardKey.keyF), isTrue);
+      await tester.pump();
+      await tester.pump();
+      expect(await tester.sendKeyUpEvent(LogicalKeyboardKey.keyF), isFalse);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
+    });
+
+    testWidgets('F sem Ctrl não abre a busca', (tester) async {
+      await abrir(tester, busca(const []));
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+      await tester.pump();
+      expect(find.byType(CorpoDaBusca), findsNothing);
+    });
+
+    testWidgets('com as configurações abertas, Ctrl+F não abre a busca', (tester) async {
+      await abrir(tester, busca(const []));
+      await tester.tap(find.byWidgetPredicate((item) => item is ItemDaBarra && item.rotulo == 'Configurações'));
+      await tester.pumpAndSettle();
+
+      await ctrlF(tester);
+
+      expect(find.byType(CorpoDaBusca), findsNothing);
+    });
+
+    testWidgets('depois de fechar com Esc, Ctrl+F abre de novo e nada na conversa mudou', (tester) async {
+      await abrir(tester, busca(const []));
+      await ctrlF(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(CorpoDaBusca), findsNothing);
+      expect(conversa, findsNothing);
+      expect(lidas, isEmpty);
+
+      await ctrlF(tester);
+      expect(find.byType(CorpoDaBusca), findsOneWidget);
+    });
+
+    testWidgets('escolher um achado de outra constelação abre o canal dela e leva à mensagem', (tester) async {
+      await abrir(tester, busca([achadoEm('ch9-m5', onde: sala, canal: papo)]));
+      await ctrlF(tester);
+      await procurar(tester, 'achado');
+      expect(termos, ['achado']);
+
+      await escolherAchado(tester);
+
+      expect(find.byType(CorpoDaBusca), findsNothing);
+      expect(tituloDaConversa('papo'), findsOneWidget);
+      expect(lidas, ['ch9']);
+      expect(aoVivo.acompanhados.last, 'ch9');
+      expect(destacada(tester, 'ch9-m5'), isTrue);
+    });
+
+    testWidgets('achado no canal que já está aberto não recarrega o canal e leva à mensagem', (tester) async {
+      await abrir(tester, busca([achadoEm('ch1-m5', onde: orbita, canal: orbita.grupos.first.canais.first)]));
+      await tester.tap(find.text('# geral'));
+      await tester.pumpAndSettle();
+      expect(lidas, ['ch1']);
+      expect(destacada(tester, 'ch1-m5'), isNull);
+
+      await ctrlF(tester);
+      await procurar(tester, 'achado');
+      await escolherAchado(tester);
+
+      expect(lidas, ['ch1']);
+      expect(destacada(tester, 'ch1-m5'), isTrue);
+    });
+
+    testWidgets('achado em outro canal da mesma constelação troca de canal sem sair da constelação', (tester) async {
+      final avisos = dupla.grupos.first.canais.last;
+      await abrir(
+        tester,
+        busca([achadoEm('chB-m5', onde: dupla, canal: avisos)]),
+        constelacoes: [dupla],
+      );
+      await tester.tap(find.text('# prosa'));
+      await tester.pumpAndSettle();
+
+      await ctrlF(tester);
+      await procurar(tester, 'achado');
+      await escolherAchado(tester);
+
+      expect(lidas, ['chA', 'chB']);
+      expect(tituloDaConversa('avisos'), findsOneWidget);
+      expect(destacada(tester, 'chB-m5'), isTrue);
+    });
+
+    testWidgets('achado escolhido de dentro dos sussurros volta para os canais e leva à mensagem', (tester) async {
+      final sussurros = ApiDeSussurros(
+        listar: () async => const <Sussurro>[],
+        listarMensagens: _semPagina,
+        enviar: _semEnvioDeSussurro,
+        apagar: _semExclusaoDeSussurro,
+      );
+      await abrir(
+        tester,
+        busca([achadoEm('ch9-m5', onde: sala, canal: papo)]),
+        sussurros: sussurros,
+      );
+      await tester.tap(tileDeSussurros);
+      await tester.pumpAndSettle();
+      expect(find.text('# geral'), findsNothing);
+
+      await ctrlF(tester);
+      await procurar(tester, 'achado');
+      await escolherAchado(tester);
+
+      expect(tester.widgetList<BarraLateral>(barras).elementAt(0).selecionado, isNull);
+      expect(tituloDaConversa('papo'), findsOneWidget);
+      expect(destacada(tester, 'ch9-m5'), isTrue);
+    });
+
+    testWidgets('achado na constelação que estava escolhida, vindo dos sussurros, também volta para os canais', (
+      tester,
+    ) async {
+      final sussurros = ApiDeSussurros(
+        listar: () async => const <Sussurro>[],
+        listarMensagens: _semPagina,
+        enviar: _semEnvioDeSussurro,
+        apagar: _semExclusaoDeSussurro,
+      );
+      await abrir(
+        tester,
+        busca([achadoEm('ch1-m5', onde: orbita, canal: orbita.grupos.first.canais.first)]),
+        sussurros: sussurros,
+      );
+      await tester.tap(tileDeSussurros);
+      await tester.pumpAndSettle();
+      expect(find.text('# geral'), findsNothing);
+
+      await ctrlF(tester);
+      await procurar(tester, 'achado');
+      await escolherAchado(tester);
+
+      expect(tester.widgetList<BarraLateral>(barras).elementAt(0).selecionado, isNull);
+      expect(tituloDaConversa('geral'), findsOneWidget);
+      expect(destacada(tester, 'ch1-m5'), isTrue);
+    });
+
+    testWidgets('voltar depois ao mesmo canal não repete o pulo', (tester) async {
+      await abrir(tester, busca([achadoEm('ch9-m5', onde: sala, canal: papo)]));
+      await ctrlF(tester);
+      await procurar(tester, 'achado');
+      await escolherAchado(tester);
+      await tester.pump(Duracoes.destaqueDaMensagem);
+      await tester.pump(Duracoes.estado);
+      expect(destacada(tester, 'ch9-m5'), isFalse);
+
+      await tester.tap(tiles.first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('# geral'));
+      await tester.pumpAndSettle();
+      await tester.tap(tiles.at(1));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('# papo'));
+      await tester.pumpAndSettle();
+
+      expect(lidas, ['ch9', 'ch1', 'ch9']);
+      expect(destacada(tester, 'ch9-m5'), isNot(isTrue));
+    });
+
+    testWidgets('depois de sair da tela, Ctrl+F não faz nada nem lança erro', (tester) async {
+      await abrir(tester, busca(const []));
+      await tester.pumpWidget(const SizedBox());
+
+      await ctrlF(tester);
+
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('achado de um canal que a lista não tem não muda nada e não lança erro', (tester) async {
+      const fantasma = Canal(id: 'zzz', nome: 'fantasma', voz: false);
+      await abrir(tester, busca([achadoEm('zzz-m1', onde: sala, canal: fantasma)]));
+      await ctrlF(tester);
+      await procurar(tester, 'achado');
+
+      await escolherAchado(tester);
+
+      expect(conversa, findsNothing);
+      expect(lidas, isEmpty);
+      expect(tester.takeException(), isNull);
     });
   });
 }

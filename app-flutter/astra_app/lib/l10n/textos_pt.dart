@@ -659,4 +659,55 @@ class TextosPt extends Textos {
 
   @override
   String get configuracoesSobreVersao => 'Versão';
+
+  @override
+  String get buscaTitulo => 'Buscar mensagens';
+
+  @override
+  String get buscaAtalho => 'Ctrl+F';
+
+  @override
+  String get buscaRotuloDoCampo => 'Termo da busca';
+
+  @override
+  String get buscaOciosa => 'Digite ao menos dois caracteres para buscar nas mensagens das suas constelações.';
+
+  @override
+  String buscaLonga(int limite) {
+    return 'O termo passa de $limite caracteres. Encurte o texto para buscar.';
+  }
+
+  @override
+  String get buscaBuscando => 'Buscando…';
+
+  @override
+  String buscaVazia(String termo) {
+    return 'Nenhuma mensagem encontrada para “$termo”.';
+  }
+
+  @override
+  String buscaAchados(int quantidade) {
+    String _temp0 = intl.Intl.pluralLogic(
+      quantidade,
+      locale: localeName,
+      other: '$quantidade mensagens encontradas',
+      one: '1 mensagem encontrada',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String buscaLocal(String canal, String constelacao) {
+    return '# $canal · $constelacao';
+  }
+
+  @override
+  String buscaQuando(String dia, String hora) {
+    return '$dia, $hora';
+  }
+
+  @override
+  String buscaRotuloDoAchado(String autor, String canal, String constelacao, String quando, String trecho) {
+    return '$autor, canal $canal da constelação $constelacao, $quando: $trecho';
+  }
 }

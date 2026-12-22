@@ -2,13 +2,17 @@ import 'dart:async';
 
 import 'package:astra_app/ao_vivo.dart';
 import 'package:astra_app/api_de_anexos.dart';
+import 'package:astra_app/api_de_busca.dart';
 import 'package:astra_app/api_de_sussurros.dart';
+import 'package:astra_app/busca/dialogo_da_busca.dart';
 import 'package:astra_app/configuracoes/painel_de_configuracoes.dart';
 import 'package:astra_app/conversa.dart';
+import 'package:astra_app/conversa/pulo_para_mensagem.dart' show PedidoDePulo;
 import 'package:astra_app/edicao_do_perfil.dart';
 import 'package:astra_app/falha.dart';
 import 'package:astra_app/l10n/textos.dart';
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, PresencaAoVivo;
+import 'package:astra_app/src/rust/api/busca.dart' show ResultadoDeBusca;
 import 'package:astra_app/src/rust/api/constelacoes.dart' show Canal, Constelacao;
 import 'package:astra_app/src/rust/api/conta.dart' show DadosDaConta;
 import 'package:astra_app/src/rust/api/membros.dart' show GrupoDeMembros;
@@ -30,6 +34,7 @@ import 'package:astra_app/tela_inicial/na_chamada.dart';
 import 'package:astra_app/voz.dart';
 import 'package:astra_ui/astra_ui.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/services.dart' show HardwareKeyboard, KeyDownEvent, KeyEvent, LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 
 export 'package:astra_app/tela_inicial/coluna_de_membros.dart' show AplicarPresenca;
@@ -59,6 +64,7 @@ class TelaInicial extends StatefulWidget {
     required this.preferencias,
     required this.aoMudarPreferencias,
     this.anexos,
+    this.busca = const ApiDeBusca(),
   });
 
   final Usuario usuario;
@@ -82,6 +88,7 @@ class TelaInicial extends StatefulWidget {
   final ValueListenable<Preferencias> preferencias;
   final ValueChanged<Preferencias> aoMudarPreferencias;
   final ApiDeAnexos? anexos;
+  final ApiDeBusca busca;
 
   @override
   State<TelaInicial> createState() => _TelaInicialState();
@@ -95,6 +102,9 @@ class _TelaInicialState extends State<TelaInicial> {
   bool _configuracoes = false;
   Sussurro? _sussurroInicial;
   Canal? _canal;
+  PedidoDePulo? _pedido;
+  var _buscando = false;
+  final _conteudo = GlobalKey();
   Future<PaginaDeMensagens>? _mensagens;
   final _novas = StreamController<MensagemAoVivo>.broadcast();
   final _presencas = StreamController<PresencaAoVivo>.broadcast();
@@ -110,6 +120,7 @@ class _TelaInicialState extends State<TelaInicial> {
   @override
   void initState() {
     super.initState();
+    HardwareKeyboard.instance.addHandler(_aoTecla);
     _assinatura = widget.aoVivo.iniciar().listen(_novas.add);
     _assinaturaDaPresenca = widget.aoVivo.iniciarPresenca().listen(_presencas.add);
     _assinaturaDosPerfis = widget.aoVivo.iniciarPerfis().listen(_aoPerfil);
@@ -121,6 +132,7 @@ class _TelaInicialState extends State<TelaInicial> {
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_aoTecla);
     unawaited(_assinatura.cancel());
     unawaited(_assinaturaDaPresenca.cancel());
     unawaited(_assinaturaDosPerfis.cancel());
@@ -132,6 +144,37 @@ class _TelaInicialState extends State<TelaInicial> {
     _chamada.dispose();
     _naChamada.dispose();
     super.dispose();
+  }
+
+  bool _aoTecla(KeyEvent evento) {
+    final ctrlF =
+        evento is KeyDownEvent &&
+        evento.logicalKey == LogicalKeyboardKey.keyF &&
+        HardwareKeyboard.instance.isControlPressed;
+    if (ctrlF) unawaited(_buscar());
+    return ctrlF;
+  }
+
+  Future<void> _buscar() async {
+    if (_buscando || _configuracoes) return;
+    _buscando = true;
+    final achado = await abrirBusca(_conteudo.currentContext!, api: widget.busca);
+    _buscando = false;
+    if (achado != null && mounted) await _irParaOAchado(achado);
+  }
+
+  Constelacao? _atual(List<Constelacao> lista) =>
+      lista.where((item) => item.id == _escolhida).firstOrNull ?? lista.firstOrNull;
+
+  Future<void> _irParaOAchado(ResultadoDeBusca achado) async {
+    final lista = await _constelacoes.catchError((_) => const <Constelacao>[]);
+    final constelacao = lista.where((item) => item.id == achado.constelacao).firstOrNull;
+    final canais = constelacao?.grupos.expand((grupo) => grupo.canais);
+    final canal = canais?.where((item) => item.id == achado.canal).firstOrNull;
+    if (!mounted || constelacao == null || canal == null) return;
+    if (_nosSussurros || _atual(lista)?.id != constelacao.id) _escolher(constelacao.id);
+    _abrir(canal);
+    setState(() => _pedido = PedidoDePulo(achado.mensagem));
   }
 
   void _aoPerfil(PerfilAoVivo perfil) {
@@ -178,6 +221,7 @@ class _TelaInicialState extends State<TelaInicial> {
     widget.aoVivo.acompanhar(canal: canal.id);
     setState(() {
       _canal = canal;
+      _pedido = null;
       _mensagens = widget.listarMensagens(canal: canal.id)..ignore();
     });
   }
@@ -243,6 +287,7 @@ class _TelaInicialState extends State<TelaInicial> {
       rascunho: _rascunhos[canal.id] ?? '',
       guardarRascunho: (texto) => _rascunhos[canal.id] = texto,
       anexos: widget.anexos?.paraCanal(canal.id),
+      irPara: _pedido,
     );
   }
 
@@ -261,6 +306,7 @@ class _TelaInicialState extends State<TelaInicial> {
   @override
   Widget build(BuildContext context) => Overlay.wrap(
     child: Stack(
+      key: _conteudo,
       fit: StackFit.expand,
       children: [
         Padding(
@@ -271,7 +317,7 @@ class _TelaInicialState extends State<TelaInicial> {
               final textos = Textos.of(context);
               final pronta = resultado.connectionState == ConnectionState.done && resultado.error == null;
               final lista = pronta ? resultado.requireData : const <Constelacao>[];
-              final escolhida = lista.where((item) => item.id == _escolhida).firstOrNull ?? lista.firstOrNull;
+              final escolhida = _atual(lista);
               final larga = MediaQuery.sizeOf(context).width >= _larguraDaJanelaComMembros;
               final membrosAbertos = escolhida != null && !larga && _membrosNoLugarDosCanais;
               return Row(
@@ -289,6 +335,7 @@ class _TelaInicialState extends State<TelaInicial> {
                         : textos.telaInicialDicaMembros,
                     nosSussurros: _nosSussurros,
                     aoAbrirSussurros: _abrirSussurros,
+                    aoBuscar: _buscar,
                     aoAbrirConfiguracoes: () => setState(() => _configuracoes = true),
                     aoEscolher: (id) {
                       if (_nosSussurros || id != escolhida?.id) {

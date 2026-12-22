@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:astra_app/api_de_anexos.dart' show ApiDeAnexos, ArquivoEscolhido;
 import 'package:astra_app/aplicativo.dart';
+import 'package:astra_app/busca/dialogo_da_busca.dart' show CorpoDaBusca;
 import 'package:astra_app/conversa.dart' show ColunaDaConversa;
 import 'package:astra_app/edicao_do_perfil.dart' show EdicaoDoPerfil;
 import 'package:astra_app/foto_do_perfil.dart' show FotoDoPerfil;
@@ -83,6 +84,15 @@ Future<void> abrirGeral(WidgetTester tester) async {
   await tester.pump();
   await aguardarAusente(tester, find.text('Carregando mensagens…'));
 }
+
+Future<void> ctrlF(WidgetTester tester) async {
+  await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
+  await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+  await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
+  await tester.pump();
+}
+
+Finder get campoDaBusca => find.descendant(of: find.byType(CorpoDaBusca), matching: find.byType(EditableText));
 
 Future<void> enviarPelaCaixa(WidgetTester tester, String texto) async {
   await tester.tap(find.byType(EditableText));
@@ -1965,4 +1975,64 @@ void main() {
       await aguardar(tester, find.text('E-mail'));
     },
   );
+
+  testWidgets('busca: Ctrl+F acha uma mensagem antiga de outro canal, abre o canal e rola até ela', (tester) async {
+    await abrirGeral(tester);
+    expect(find.text('aviso 0'), findsNothing);
+
+    await ctrlF(tester);
+    await aguardar(tester, campoDaBusca);
+    await tester.enterText(campoDaBusca, 'aviso 0');
+    await aguardar(tester, find.text('1 mensagem encontrada'));
+    expect(find.text('# avisos · Órbita'), findsOneWidget);
+
+    await tester.tap(find.descendant(of: find.byType(CorpoDaBusca), matching: find.byType(ItemDeLista)));
+    await aguardarAusente(tester, find.byType(CorpoDaBusca));
+    await aguardar(tester, find.text('aviso 0'));
+    await aguardarFundo(tester, 'aviso 0', Cores.overlay);
+
+    final lista = tester.getRect(
+      find.descendant(of: find.byType(ColunaDaConversa), matching: find.byType(Cartao)).first,
+    );
+    final cartao = tester.getRect(cartaoDaMensagem('aviso 0'));
+    expect(
+      lista.contains(cartao.topLeft) && lista.contains(cartao.bottomRight),
+      isTrue,
+      reason: '$cartao fora de $lista',
+    );
+    expect(find.text('aviso 69'), findsNothing);
+    await aguardarFundo(tester, 'aviso 0', Cores.raised);
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('busca: a lupa da barra abre, ignora maiúsculas, mostra o autor e o termo sem achados, e Esc fecha', (
+    tester,
+  ) async {
+    await abrirGeral(tester);
+    await tester.runAsync(() => Future<void>.delayed(_paraConectarAoVivo));
+    final id = await tester.runAsync(() => falarComoOutra('busca única Zebra Sete'));
+    await aguardar(tester, find.text('busca única Zebra Sete'));
+
+    await tester.tap(find.byWidgetPredicate((item) => item is ItemDaBarra && item.rotulo == 'Buscar mensagens'));
+    await aguardar(tester, campoDaBusca);
+    await tester.enterText(campoDaBusca, 'ZEBRA sete');
+    await aguardar(tester, find.text('1 mensagem encontrada'));
+    expect(find.descendant(of: find.byType(CorpoDaBusca), matching: find.text('Outra Pessoa')), findsOneWidget);
+    expect(find.descendant(of: find.byType(CorpoDaBusca), matching: find.text('# geral · Órbita')), findsOneWidget);
+
+    await tester.enterText(campoDaBusca, 'zzz inexistente');
+    await aguardar(tester, find.text('Nenhuma mensagem encontrada para “zzz inexistente”.'));
+
+    await tester.enterText(campoDaBusca, 'z');
+    await aguardar(tester, find.text(lookupTextos(const Locale('pt')).buscaOciosa));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await aguardarAusente(tester, find.byType(CorpoDaBusca));
+
+    await tester.runAsync(() => apagarComoOutra(id!));
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
 }

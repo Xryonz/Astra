@@ -3,6 +3,7 @@ import 'package:astra_app/src/rust/api/constelacoes.dart' show Constelacao;
 import 'package:astra_app/src/rust/api/sessao.dart' show Usuario;
 import 'package:astra_ui/astra_ui.dart';
 import 'package:flutter/widgets.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class BarraDeConstelacoes extends StatelessWidget {
   const BarraDeConstelacoes({
@@ -15,6 +16,7 @@ class BarraDeConstelacoes extends StatelessWidget {
     required this.aoEscolher,
     required this.nosSussurros,
     required this.aoAbrirSussurros,
+    required this.aoBuscar,
     required this.aoAbrirConfiguracoes,
   });
 
@@ -26,6 +28,7 @@ class BarraDeConstelacoes extends StatelessWidget {
   final ValueChanged<String> aoEscolher;
   final bool nosSussurros;
   final VoidCallback aoAbrirSussurros;
+  final VoidCallback aoBuscar;
   final VoidCallback aoAbrirConfiguracoes;
 
   ItemDaBarra _item(BuildContext context, Textos textos, Constelacao constelacao) {
@@ -67,6 +70,19 @@ class BarraDeConstelacoes extends StatelessWidget {
               aoToque: aoAbrirSussurros,
               balao: Text(textos.sussurrosTitulo, style: context.tema.corpo),
               child: Text(inicialDoNome(textos.sussurrosTitulo), style: context.tema.corpo),
+            ),
+            ItemDaBarra(
+              rotulo: textos.buscaTitulo,
+              aoToque: aoBuscar,
+              balao: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(textos.buscaTitulo, style: context.tema.corpo),
+                  Text(textos.buscaAtalho, style: context.tema.apoio),
+                ],
+              ),
+              child: Icon(LucideIcons.search, size: Medidas.icone, color: context.tema.text1),
             ),
           ],
         ),

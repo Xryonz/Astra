@@ -1137,6 +1137,72 @@ abstract class Textos {
   /// In pt, this message translates to:
   /// **'Versão'**
   String get configuracoesSobreVersao;
+
+  /// No description provided for @buscaTitulo.
+  ///
+  /// In pt, this message translates to:
+  /// **'Buscar mensagens'**
+  String get buscaTitulo;
+
+  /// No description provided for @buscaAtalho.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ctrl+F'**
+  String get buscaAtalho;
+
+  /// No description provided for @buscaRotuloDoCampo.
+  ///
+  /// In pt, this message translates to:
+  /// **'Termo da busca'**
+  String get buscaRotuloDoCampo;
+
+  /// No description provided for @buscaOciosa.
+  ///
+  /// In pt, this message translates to:
+  /// **'Digite ao menos dois caracteres para buscar nas mensagens das suas constelações.'**
+  String get buscaOciosa;
+
+  /// No description provided for @buscaLonga.
+  ///
+  /// In pt, this message translates to:
+  /// **'O termo passa de {limite} caracteres. Encurte o texto para buscar.'**
+  String buscaLonga(int limite);
+
+  /// No description provided for @buscaBuscando.
+  ///
+  /// In pt, this message translates to:
+  /// **'Buscando…'**
+  String get buscaBuscando;
+
+  /// No description provided for @buscaVazia.
+  ///
+  /// In pt, this message translates to:
+  /// **'Nenhuma mensagem encontrada para “{termo}”.'**
+  String buscaVazia(String termo);
+
+  /// No description provided for @buscaAchados.
+  ///
+  /// In pt, this message translates to:
+  /// **'{quantidade, plural, =1{1 mensagem encontrada} other{{quantidade} mensagens encontradas}}'**
+  String buscaAchados(int quantidade);
+
+  /// No description provided for @buscaLocal.
+  ///
+  /// In pt, this message translates to:
+  /// **'# {canal} · {constelacao}'**
+  String buscaLocal(String canal, String constelacao);
+
+  /// No description provided for @buscaQuando.
+  ///
+  /// In pt, this message translates to:
+  /// **'{dia}, {hora}'**
+  String buscaQuando(String dia, String hora);
+
+  /// No description provided for @buscaRotuloDoAchado.
+  ///
+  /// In pt, this message translates to:
+  /// **'{autor}, canal {canal} da constelação {constelacao}, {quando}: {trecho}'**
+  String buscaRotuloDoAchado(String autor, String canal, String constelacao, String quando, String trecho);
 }
 
 class _TextosDelegate extends LocalizationsDelegate<Textos> {

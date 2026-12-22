@@ -369,5 +369,52 @@
   "configuracoesAcessibilidadeAltoContrasteDescricao": "Clareia textos e bordas em todas as telas",
   "configuracoesAcessibilidadeReduzirMovimento": "Reduzir movimento",
   "configuracoesAcessibilidadeReduzirMovimentoDescricao": "Desliga cascatas, pulsos e transições",
-  "configuracoesSobreVersao": "Versão"
+  "configuracoesSobreVersao": "Versão",
+  "buscaTitulo": "Buscar mensagens",
+  "buscaAtalho": "Ctrl+F",
+  "buscaRotuloDoCampo": "Termo da busca",
+  "buscaOciosa": "Digite ao menos dois caracteres para buscar nas mensagens das suas constelações.",
+  "buscaLonga": "O termo passa de {limite} caracteres. Encurte o texto para buscar.",
+  "@buscaLonga": {
+    "placeholders": {
+      "limite": {"type": "int"}
+    }
+  },
+  "buscaBuscando": "Buscando…",
+  "buscaVazia": "Nenhuma mensagem encontrada para “{termo}”.",
+  "@buscaVazia": {
+    "placeholders": {
+      "termo": {"type": "String"}
+    }
+  },
+  "buscaAchados": "{quantidade, plural, =1{1 mensagem encontrada} other{{quantidade} mensagens encontradas}}",
+  "@buscaAchados": {
+    "placeholders": {
+      "quantidade": {"type": "int"}
+    }
+  },
+  "buscaLocal": "# {canal} · {constelacao}",
+  "@buscaLocal": {
+    "placeholders": {
+      "canal": {"type": "String"},
+      "constelacao": {"type": "String"}
+    }
+  },
+  "buscaQuando": "{dia}, {hora}",
+  "@buscaQuando": {
+    "placeholders": {
+      "dia": {"type": "String"},
+      "hora": {"type": "String"}
+    }
+  },
+  "buscaRotuloDoAchado": "{autor}, canal {canal} da constelação {constelacao}, {quando}: {trecho}",
+  "@buscaRotuloDoAchado": {
+    "placeholders": {
+      "autor": {"type": "String"},
+      "canal": {"type": "String"},
+      "constelacao": {"type": "String"},
+      "quando": {"type": "String"},
+      "trecho": {"type": "String"}
+    }
+  }
 }

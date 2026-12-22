@@ -1,6 +1,8 @@
 import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, PaginaDeMensagens;
 import 'package:flutter/foundation.dart';
 
+const _paginasNoMaximo = 50;
+
 class HistoricoDaConversa extends ChangeNotifier {
   HistoricoDaConversa(this._buscar);
 
@@ -8,6 +10,7 @@ class HistoricoDaConversa extends ChangeNotifier {
   var _mensagens = <Mensagem>[];
   PaginaDeMensagens? _ultima;
   var _carregando = false;
+  Future<bool>? _emCurso;
   Object? _erro;
   var _descartado = false;
 
@@ -18,6 +21,24 @@ class HistoricoDaConversa extends ChangeNotifier {
   Future<bool> carregar(PaginaDeMensagens inicial) async {
     final cursor = (_ultima ?? inicial).proxima;
     if (cursor == null || _carregando || _erro != null) return false;
+    return _emCurso = _ler(cursor);
+  }
+
+  Future<bool> carregarAte(PaginaDeMensagens inicial, String mensagem) async {
+    for (var pagina = 0; pagina < _paginasNoMaximo && !_tem(inicial, mensagem); pagina++) {
+      if (_carregando) {
+        await _emCurso;
+      } else if (!await carregar(inicial)) {
+        break;
+      }
+    }
+    return _tem(inicial, mensagem);
+  }
+
+  bool _tem(PaginaDeMensagens inicial, String mensagem) =>
+      [...inicial.mensagens, ..._mensagens].any((existente) => existente.id == mensagem);
+
+  Future<bool> _ler(String cursor) async {
     _carregando = true;
     notifyListeners();
     final PaginaDeMensagens pagina;

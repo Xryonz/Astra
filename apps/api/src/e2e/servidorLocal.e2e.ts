@@ -55,6 +55,7 @@ import profileRouter from '../routes/profile'
 import { createMessagesRouter } from '../routes/messages'
 import { createDMRouter } from '../routes/dm'
 import uploadRouter from '../routes/upload'
+import searchRouter from '../routes/search'
 import { sanitizeInputs } from '../middleware/sanitize'
 import { db } from '../db'
 import {
@@ -111,6 +112,7 @@ describe('servidor local para o app Flutter', () => {
     app.use('/api/servers', serversRouter)
     app.use('/api/profile', profileRouter)
     app.use('/api/upload', uploadRouter)
+    app.use('/api/search', searchRouter)
     app.get('/arquivos/:nome', (req, res) => {
       const imagem = IMAGENS_DO_E2E[req.params.nome]
       if (!imagem) {

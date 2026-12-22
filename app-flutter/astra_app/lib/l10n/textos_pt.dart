@@ -540,6 +540,50 @@ class TextosPt extends Textos {
   String get configuracoesPerfilErroMuitas => 'Muitos pedidos seguidos. Aguarde alguns segundos e tente de novo.';
 
   @override
+  String get configuracoesPerfilFoto => 'Foto de perfil';
+
+  @override
+  String get configuracoesPerfilTrocarFoto => 'Trocar foto';
+
+  @override
+  String get configuracoesPerfilRemoverFoto => 'Remover foto';
+
+  @override
+  String get configuracoesPerfilFotoOcupada => 'Atualizando a foto…';
+
+  @override
+  String get configuracoesPerfilFiltroDeImagens => 'Imagens';
+
+  @override
+  String get configuracoesFotoTitulo => 'Enquadrar a foto';
+
+  @override
+  String get configuracoesFotoEnquadramento => 'Enquadramento da foto';
+
+  @override
+  String get configuracoesFotoAproximar => 'Aproximar';
+
+  @override
+  String get configuracoesFotoAfastar => 'Afastar';
+
+  @override
+  String get configuracoesFotoErroGrande =>
+      'A imagem é grande ou longa demais. Escolha um arquivo de até 9 MB ou uma animação mais curta.';
+
+  @override
+  String get configuracoesFotoErroFormato => 'Esse arquivo não é uma imagem compatível. Use JPEG, PNG, GIF ou WebP.';
+
+  @override
+  String get configuracoesFotoErroImagem => 'Não foi possível ler essa imagem. Escolha outro arquivo.';
+
+  @override
+  String get configuracoesFotoErroArquivo =>
+      'Não foi possível abrir o arquivo. Confira se ele ainda existe e tente de novo.';
+
+  @override
+  String get configuracoesFotoErroEnquadramento => 'O enquadramento ficou fora da imagem. Escolha a foto de novo.';
+
+  @override
   String get configuracoesContaCarregando => 'Carregando conta…';
 
   @override

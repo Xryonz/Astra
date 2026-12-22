@@ -1,14 +1,18 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:astra_app/api_de_anexos.dart' show ApiDeAnexos, ArquivoEscolhido;
 import 'package:astra_app/aplicativo.dart';
 import 'package:astra_app/conversa.dart' show ColunaDaConversa;
+import 'package:astra_app/edicao_do_perfil.dart' show EdicaoDoPerfil;
+import 'package:astra_app/foto_do_perfil.dart' show FotoDoPerfil;
 import 'package:astra_app/l10n/textos.dart' show lookupTextos;
 import 'package:astra_app/preferencias.dart' show preferenciasPadrao;
 import 'package:astra_app/src/rust/api/anexos.dart' show AnexoDoOriginal;
 import 'package:astra_app/src/rust/api/constelacoes.dart';
 import 'package:astra_app/src/rust/api/conta.dart';
+import 'package:astra_app/src/rust/api/edicao_do_perfil.dart' show obterPerfilEditavel;
 import 'package:astra_app/src/rust/api/inicio.dart' show versaoDoAplicativo;
 import 'package:astra_app/src/rust/api/membros.dart';
 import 'package:astra_app/src/rust/api/mensagens.dart';
@@ -19,6 +23,7 @@ import 'package:astra_app/src/rust/frb_generated.dart';
 import 'package:astra_app/tela_de_entrada.dart';
 import 'package:astra_ui/astra_ui.dart'
     show
+        AreaDeRecorte,
         Botao,
         Cartao,
         CartaoDeMensagem,
@@ -31,6 +36,7 @@ import 'package:astra_ui/astra_ui.dart'
         PainelDeAbas,
         Tema,
         TemaNoContexto;
+import 'package:flutter/foundation.dart' show consolidateHttpClientResponseBytes;
 import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -222,6 +228,76 @@ File arquivoTemporario(String nome, String conteudo) {
   final pasta = Directory.systemTemp.createTempSync('astra-e2e-anexo');
   addTearDown(() => pasta.deleteSync(recursive: true));
   return File('${pasta.path}/$nome')..writeAsStringSync(conteudo);
+}
+
+String fixtura(String nome) => '${Platform.environment['ASTRA_FIXTURAS']}/$nome';
+
+Future<ui.Image> baixarImagem(String url) async {
+  final cliente = HttpClient();
+  try {
+    final resposta = await (await cliente.getUrl(Uri.parse(url))).close();
+    expect(resposta.statusCode, 200);
+    final codec = await ui.instantiateImageCodec(await consolidateHttpClientResponseBytes(resposta));
+    return (await codec.getNextFrame()).image;
+  } finally {
+    cliente.close();
+  }
+}
+
+Future<List<List<int>>> coresDaFoto(String url, List<(double, double)> pontos) async {
+  final imagem = await baixarImagem(url);
+  expect(imagem.width, imagem.height);
+  final dados = (await imagem.toByteData())!;
+  return [
+    for (final (x, y) in pontos)
+      [
+        for (var canal = 0; canal < 3; canal++)
+          dados.getUint8(((y * imagem.height).floor() * imagem.width + (x * imagem.width).floor()) * 4 + canal),
+      ],
+  ];
+}
+
+bool ehAzul(List<int> cor) => cor[2] > 150 && cor[0] < 90 && cor[1] < 90;
+
+bool ehVermelho(List<int> cor) => cor[0] > 150 && cor[2] < 90 && cor[1] < 90;
+
+Future<void> entrarNoPerfilComFoto(WidgetTester tester, FotoDoPerfil foto) async {
+  final textos = lookupTextos(const Locale('pt'));
+  await tester.pumpWidget(Aplicativo(edicaoDoPerfil: EdicaoDoPerfil(foto: foto)));
+  await aguardar(tester, find.text('E-mail'));
+  await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
+  await aguardar(tester, find.text('# geral'));
+  await tester.tap(find.byWidgetPredicate((item) => item is ItemDaBarra && item.rotulo == textos.configuracoesTitulo));
+  await aguardar(
+    tester,
+    find.byWidgetPredicate(
+      (item) => item is Botao && item.texto == textos.configuracoesPerfilTrocarFoto && item.aoToque != null,
+    ),
+  );
+}
+
+Future<void> escolherEEnquadrar(WidgetTester tester, {Offset arrasto = Offset.zero}) async {
+  final textos = lookupTextos(const Locale('pt'));
+  await tester.tap(find.widgetWithText(Botao, textos.configuracoesPerfilTrocarFoto));
+  await aguardar(tester, find.byType(AreaDeRecorte));
+  await tester.pump(const Duration(milliseconds: 500));
+  if (arrasto != Offset.zero) {
+    await tester.drag(find.byType(AreaDeRecorte), arrasto);
+    await tester.pump();
+  }
+  await tester.tap(find.widgetWithText(Botao, textos.configuracoesPerfilSalvar).last);
+  await aguardar(tester, find.widgetWithText(Botao, textos.configuracoesPerfilRemoverFoto));
+}
+
+Future<void> removerFotoESair(WidgetTester tester) async {
+  final textos = lookupTextos(const Locale('pt'));
+  await tester.tap(find.widgetWithText(Botao, textos.configuracoesPerfilRemoverFoto));
+  await aguardarAusente(tester, find.widgetWithText(Botao, textos.configuracoesPerfilRemoverFoto));
+  expect((await tester.runAsync(obterPerfilEditavel))!.avatar, isNull);
+  await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+  await aguardarAusente(tester, find.byType(PainelDeAbas));
+  await tester.tap(find.text('Sair'));
+  await aguardar(tester, find.text('E-mail'));
 }
 
 Aplicativo aplicativoQueEscolhe(List<File> arquivos) => Aplicativo(
@@ -1586,6 +1662,56 @@ void main() {
     await abrirPerfil();
     expect([for (var i = 0; i < 3; i++) textoDoCampo(i)], original);
 
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await aguardarAusente(tester, find.byType(PainelDeAbas));
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('foto: o quadrado de baixo de um JPEG girado chega à API real azul e a foto sai ao remover', (
+    tester,
+  ) async {
+    final caminho = fixtura('jpeg_girado.jpg');
+    await entrarNoPerfilComFoto(tester, FotoDoPerfil(escolher: (_) async => caminho));
+
+    await escolherEEnquadrar(tester, arrasto: const Offset(0, -1000));
+
+    final avatar = (await tester.runAsync(obterPerfilEditavel))!.avatar;
+    expect(avatar, startsWith('http'));
+    final cores = (await tester.runAsync(
+      () => coresDaFoto(avatar!, [(0.5, 0.5), (0.1, 0.1), (0.9, 0.1), (0.1, 0.9), (0.9, 0.9)]),
+    ))!;
+    expect(cores.map(ehAzul), everyElement(isTrue), reason: '$cores');
+
+    await removerFotoESair(tester);
+  });
+
+  testWidgets('foto: um JPEG sem orientação enquadrado ao centro chega com a esquerda vermelha e a direita azul', (
+    tester,
+  ) async {
+    final caminho = fixtura('jpeg_reto.jpg');
+    await entrarNoPerfilComFoto(tester, FotoDoPerfil(escolher: (_) async => caminho));
+
+    await escolherEEnquadrar(tester);
+
+    final avatar = (await tester.runAsync(obterPerfilEditavel))!.avatar;
+    final cores = (await tester.runAsync(() => coresDaFoto(avatar!, [(0.1, 0.5), (0.9, 0.5)])))!;
+    expect(ehVermelho(cores[0]), isTrue, reason: '$cores');
+    expect(ehAzul(cores[1]), isTrue, reason: '$cores');
+
+    await removerFotoESair(tester);
+  });
+
+  testWidgets('foto: um arquivo que não é imagem mostra o motivo e não abre o enquadramento', (tester) async {
+    final textos = lookupTextos(const Locale('pt'));
+    final nota = arquivoTemporario('nota.png', 'isto não é uma imagem');
+    await entrarNoPerfilComFoto(tester, FotoDoPerfil(escolher: (_) async => nota.path));
+
+    await tester.tap(find.widgetWithText(Botao, textos.configuracoesPerfilTrocarFoto));
+    await aguardar(tester, find.text(textos.configuracoesFotoErroFormato));
+
+    expect(find.byType(AreaDeRecorte), findsNothing);
+    expect(find.widgetWithText(Botao, textos.configuracoesPerfilRemoverFoto), findsNothing);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await aguardarAusente(tester, find.byType(PainelDeAbas));
     await tester.tap(find.text('Sair'));

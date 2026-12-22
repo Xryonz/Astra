@@ -910,6 +910,90 @@ abstract class Textos {
   /// **'Muitos pedidos seguidos. Aguarde alguns segundos e tente de novo.'**
   String get configuracoesPerfilErroMuitas;
 
+  /// No description provided for @configuracoesPerfilFoto.
+  ///
+  /// In pt, this message translates to:
+  /// **'Foto de perfil'**
+  String get configuracoesPerfilFoto;
+
+  /// No description provided for @configuracoesPerfilTrocarFoto.
+  ///
+  /// In pt, this message translates to:
+  /// **'Trocar foto'**
+  String get configuracoesPerfilTrocarFoto;
+
+  /// No description provided for @configuracoesPerfilRemoverFoto.
+  ///
+  /// In pt, this message translates to:
+  /// **'Remover foto'**
+  String get configuracoesPerfilRemoverFoto;
+
+  /// No description provided for @configuracoesPerfilFotoOcupada.
+  ///
+  /// In pt, this message translates to:
+  /// **'Atualizando a foto…'**
+  String get configuracoesPerfilFotoOcupada;
+
+  /// No description provided for @configuracoesPerfilFiltroDeImagens.
+  ///
+  /// In pt, this message translates to:
+  /// **'Imagens'**
+  String get configuracoesPerfilFiltroDeImagens;
+
+  /// No description provided for @configuracoesFotoTitulo.
+  ///
+  /// In pt, this message translates to:
+  /// **'Enquadrar a foto'**
+  String get configuracoesFotoTitulo;
+
+  /// No description provided for @configuracoesFotoEnquadramento.
+  ///
+  /// In pt, this message translates to:
+  /// **'Enquadramento da foto'**
+  String get configuracoesFotoEnquadramento;
+
+  /// No description provided for @configuracoesFotoAproximar.
+  ///
+  /// In pt, this message translates to:
+  /// **'Aproximar'**
+  String get configuracoesFotoAproximar;
+
+  /// No description provided for @configuracoesFotoAfastar.
+  ///
+  /// In pt, this message translates to:
+  /// **'Afastar'**
+  String get configuracoesFotoAfastar;
+
+  /// No description provided for @configuracoesFotoErroGrande.
+  ///
+  /// In pt, this message translates to:
+  /// **'A imagem é grande ou longa demais. Escolha um arquivo de até 9 MB ou uma animação mais curta.'**
+  String get configuracoesFotoErroGrande;
+
+  /// No description provided for @configuracoesFotoErroFormato.
+  ///
+  /// In pt, this message translates to:
+  /// **'Esse arquivo não é uma imagem compatível. Use JPEG, PNG, GIF ou WebP.'**
+  String get configuracoesFotoErroFormato;
+
+  /// No description provided for @configuracoesFotoErroImagem.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não foi possível ler essa imagem. Escolha outro arquivo.'**
+  String get configuracoesFotoErroImagem;
+
+  /// No description provided for @configuracoesFotoErroArquivo.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não foi possível abrir o arquivo. Confira se ele ainda existe e tente de novo.'**
+  String get configuracoesFotoErroArquivo;
+
+  /// No description provided for @configuracoesFotoErroEnquadramento.
+  ///
+  /// In pt, this message translates to:
+  /// **'O enquadramento ficou fora da imagem. Escolha a foto de novo.'**
+  String get configuracoesFotoErroEnquadramento;
+
   /// No description provided for @configuracoesContaCarregando.
   ///
   /// In pt, this message translates to:

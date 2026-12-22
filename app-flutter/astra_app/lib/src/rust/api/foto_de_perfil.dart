@@ -7,9 +7,12 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `erro_da_resposta`, `guardar_recorte`, `ler_arquivo`, `no_original`, `orientacao_do_arquivo`, `orientacao_no_tiff`, `para_o_original`, `segmento_exif`, `tipo_da_imagem`, `trocar_avatar`
+// These functions are ignored because they are not marked as `pub`: `erro_da_resposta`, `guardar_recorte`, `ler_arquivo`, `ler_imagem`, `no_original`, `orientacao_do_arquivo`, `orientacao_no_tiff`, `para_o_original`, `segmento_exif`, `tipo_da_imagem`, `trocar_avatar`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `FotoEnviada`, `RecorteNoOriginal`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `from`
+
+Future<void> conferirFotoDePerfil({required String caminho}) =>
+    RustLib.instance.api.crateApiFotoDePerfilConferirFotoDePerfil(caminho: caminho);
 
 Future<String> enviarFotoDePerfil({
   required String caminho,

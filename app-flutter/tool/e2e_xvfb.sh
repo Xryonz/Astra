@@ -66,5 +66,6 @@ ASTRA_API="http://127.0.0.1:$porta" \
 ASTRA_MULTI="$vaga" \
 ASTRA_DERRUBAR="$parada.derrubar" \
 ASTRA_PRESENCA="$parada.presenca" \
+ASTRA_FIXTURAS="$app/test/fixtures" \
   xvfb-run -a -s "-screen 0 1280x720x24" \
   flutter test integration_test/entrada_real_test.dart -d linux "$@"

@@ -1,3 +1,4 @@
+import 'package:astra_app/configuracoes/bloco_da_foto.dart';
 import 'package:astra_app/configuracoes/controle_do_perfil.dart';
 import 'package:astra_app/configuracoes/erros_do_perfil.dart';
 import 'package:astra_app/falha.dart';
@@ -35,6 +36,8 @@ class _Formulario extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        BlocoDaFoto(controle: controle),
+        const SizedBox(height: Espacos.respiroDoDialogo),
         GrupoDeConfiguracao(
           children: [
             _LinhaDeCampo(

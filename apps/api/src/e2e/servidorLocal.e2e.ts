@@ -2,6 +2,7 @@ import { describe, it, vi } from 'vitest'
 import express from 'express'
 import fs from 'node:fs'
 import http from 'node:http'
+import path from 'node:path'
 import jwt from 'jsonwebtoken'
 import { Server } from 'socket.io'
 
@@ -118,6 +119,7 @@ describe('servidor local para o app Flutter', () => {
       }
       res.type(imagem.tipo).send(imagem.bytes)
     })
+    app.use('/uploads', express.static(path.resolve(process.cwd(), 'uploads')))
     const servidor = http.createServer(app)
     const io = new Server(servidor, { perMessageDeflate: false, pingTimeout: 20_000, pingInterval: 25_000 })
     setupSocket(io)

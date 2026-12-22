@@ -47,14 +47,16 @@ Widget painel({
         shortcuts: WidgetsApp.defaultShortcuts,
         child: Actions(
           actions: WidgetsApp.defaultActions,
-          child: PainelDeConfiguracoes(
-            obterConta: obterConta ?? () async => conferida,
-            edicaoDoPerfil: edicaoDoPerfil,
-            aoSalvarPerfil: aoSalvarPerfil,
-            versao: () => versao,
-            preferencias: preferencias ?? semPreferencias,
-            aoMudarPreferencias: aoMudarPreferencias,
-            aoFechar: aoFechar ?? () {},
+          child: Overlay.wrap(
+            child: PainelDeConfiguracoes(
+              obterConta: obterConta ?? () async => conferida,
+              edicaoDoPerfil: edicaoDoPerfil,
+              aoSalvarPerfil: aoSalvarPerfil,
+              versao: () => versao,
+              preferencias: preferencias ?? semPreferencias,
+              aoMudarPreferencias: aoMudarPreferencias,
+              aoFechar: aoFechar ?? () {},
+            ),
           ),
         ),
       ),

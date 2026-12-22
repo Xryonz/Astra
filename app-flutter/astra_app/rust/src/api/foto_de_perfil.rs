@@ -206,6 +206,12 @@ async fn ler_arquivo(caminho: &str) -> Result<Vec<u8>, ErroDaFoto> {
         .map_err(|_| ErroDaFoto::ArquivoIndisponivel)
 }
 
+async fn ler_imagem(caminho: &str) -> Result<(Vec<u8>, &'static str), ErroDaFoto> {
+    let bytes = ler_arquivo(caminho).await?;
+    let tipo = tipo_da_imagem(&bytes).ok_or(ErroDaFoto::FormatoNaoSuportado)?;
+    Ok((bytes, tipo))
+}
+
 fn erro_da_resposta(status: StatusCode) -> Option<ErroDaFoto> {
     match status.as_u16() {
         413 => Some(ErroDaFoto::ArquivoGrande),
@@ -240,12 +246,15 @@ async fn trocar_avatar(url: Option<&str>) -> Result<(), ErroDaFoto> {
     Ok(())
 }
 
+pub async fn conferir_foto_de_perfil(caminho: String) -> Result<(), ErroDaFoto> {
+    ler_imagem(&caminho).await.map(|_| ())
+}
+
 pub async fn enviar_foto_de_perfil(
     caminho: String,
     vista: RecorteNaVista,
 ) -> Result<String, ErroDaFoto> {
-    let bytes = ler_arquivo(&caminho).await?;
-    let tipo = tipo_da_imagem(&bytes).ok_or(ErroDaFoto::FormatoNaoSuportado)?;
+    let (bytes, tipo) = ler_imagem(&caminho).await?;
     let recorte = no_original(vista, orientacao_do_arquivo(tipo, &bytes))
         .ok_or(ErroDaFoto::DadosInvalidos)?;
     let corpo = json!({
@@ -634,6 +643,44 @@ mod testes {
         for (acesso, foto) in pares {
             assert_eq!(ErroDaFoto::from(acesso), foto);
         }
+    }
+
+    #[tokio::test]
+    async fn conferir_aceita_imagem_conhecida_ate_o_limite() {
+        let arquivo = Temporario::com("a.png", &png());
+        assert_eq!(conferir_foto_de_perfil(arquivo.texto()).await, Ok(()));
+        let limite = Temporario::com("limite.png", &png());
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(&limite.0)
+            .unwrap()
+            .set_len(9 * 1024 * 1024)
+            .unwrap();
+        assert_eq!(conferir_foto_de_perfil(limite.texto()).await, Ok(()));
+    }
+
+    #[tokio::test]
+    async fn conferir_recusa_arquivo_inexistente_grande_demais_ou_que_nao_e_imagem() {
+        let grande = Temporario::com("grande.png", &png());
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(&grande.0)
+            .unwrap()
+            .set_len(9 * 1024 * 1024 + 1)
+            .unwrap();
+        let texto = Temporario::com("nota.png", b"isto nao e uma imagem");
+        assert_eq!(
+            conferir_foto_de_perfil("/nao/existe/foto.png".into()).await,
+            Err(ErroDaFoto::ArquivoIndisponivel)
+        );
+        assert_eq!(
+            conferir_foto_de_perfil(grande.texto()).await,
+            Err(ErroDaFoto::ArquivoGrande)
+        );
+        assert_eq!(
+            conferir_foto_de_perfil(texto.texto()).await,
+            Err(ErroDaFoto::FormatoNaoSuportado)
+        );
     }
 
     #[tokio::test]

@@ -1,5 +1,7 @@
 import 'package:astra_app/edicao_do_perfil.dart';
+import 'package:astra_app/foto_do_perfil.dart' show PreviaDaFoto;
 import 'package:astra_app/src/rust/api/edicao_do_perfil.dart' show PerfilEditavel;
+import 'package:astra_app/src/rust/api/foto_de_perfil.dart' show RecorteNaVista;
 import 'package:flutter/widgets.dart';
 
 const limiteDoNome = 64;
@@ -30,6 +32,9 @@ class ControleDoPerfil extends ChangeNotifier {
   Object? erroAoSalvar;
   var salvando = false;
   var recemSalvo = false;
+  String? avatar;
+  var fotoOcupada = false;
+  Object? erroDaFoto;
   PerfilEditavel? _salvo;
   var _encerrado = false;
 
@@ -62,8 +67,10 @@ class ControleDoPerfil extends ChangeNotifier {
     erroAoCarregar = null;
     notifyListeners();
     try {
-      final perfil = _aparado(await edicao.obter());
+      final lido = await edicao.obter();
+      final perfil = _aparado(lido);
       if (_encerrado) return;
+      avatar = lido.avatar;
       _salvo = perfil;
       _mostrar(perfil);
       fase = FaseDoPerfil.pronto;
@@ -92,6 +99,44 @@ class ControleDoPerfil extends ChangeNotifier {
       erroAoSalvar = erro;
     }
     salvando = false;
+    notifyListeners();
+  }
+
+  Future<void> trocarFoto({
+    required String rotuloDoFiltro,
+    required Future<RecorteNaVista?> Function(PreviaDaFoto previa) pedirRecorte,
+  }) => _mexerNaFoto(() async {
+    final foto = edicao.foto;
+    final caminho = await foto.escolher(rotuloDoFiltro);
+    if (caminho == null) return;
+    await foto.conferir(caminho: caminho);
+    final previa = await foto.previa(caminho);
+    try {
+      final vista = await pedirRecorte(previa);
+      if (vista == null || _encerrado) return;
+      avatar = await foto.enviar(caminho: caminho, vista: vista);
+    } finally {
+      previa.liberar();
+    }
+  });
+
+  Future<void> removerFoto() => _mexerNaFoto(() async {
+    await edicao.foto.remover();
+    avatar = null;
+  });
+
+  Future<void> _mexerNaFoto(Future<void> Function() passo) async {
+    if (fotoOcupada) return;
+    fotoOcupada = true;
+    erroDaFoto = null;
+    notifyListeners();
+    try {
+      await passo();
+    } on Object catch (erro) {
+      if (!_encerrado) erroDaFoto = erro;
+    }
+    if (_encerrado) return;
+    fotoOcupada = false;
     notifyListeners();
   }
 

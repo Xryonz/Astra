@@ -6,6 +6,7 @@ import 'package:astra_app/perfil.dart';
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show PresencaAoVivo, TipoDePresenca;
 import 'package:astra_app/src/rust/api/membros.dart' show GrupoDeMembros, Membro;
 import 'package:astra_app/src/rust/api/perfil.dart' show PerfilDaPessoa;
+import 'package:astra_app/src/rust/api/perfil_ao_vivo.dart' show PerfilAoVivo;
 import 'package:astra_app/tela_inicial/coluna.dart';
 import 'package:astra_ui/astra_ui.dart';
 import 'package:flutter/services.dart' show KeyDownEvent, LogicalKeyboardKey;
@@ -17,6 +18,11 @@ typedef AplicarPresenca = List<GrupoDeMembros> Function({
   required bool online,
 });
 
+typedef AplicarPerfilNosMembros = List<GrupoDeMembros> Function({
+  required List<GrupoDeMembros> grupos,
+  required PerfilAoVivo perfil,
+});
+
 class ColunaDeMembros extends StatefulWidget {
   const ColunaDeMembros({
     super.key,
@@ -24,6 +30,8 @@ class ColunaDeMembros extends StatefulWidget {
     required this.carregarPerfil,
     required this.presencas,
     required this.aplicarPresenca,
+    required this.perfis,
+    required this.aplicarPerfil,
     required this.meuId,
     required this.aoSussurrar,
   });
@@ -32,6 +40,8 @@ class ColunaDeMembros extends StatefulWidget {
   final Future<PerfilDaPessoa> Function(String pessoa) carregarPerfil;
   final Stream<PresencaAoVivo> presencas;
   final AplicarPresenca aplicarPresenca;
+  final Stream<PerfilAoVivo> perfis;
+  final AplicarPerfilNosMembros aplicarPerfil;
   final String meuId;
   final Future<void> Function(String pessoa) aoSussurrar;
 
@@ -45,7 +55,9 @@ class _ColunaDeMembrosState extends State<ColunaDeMembros> {
   var _leitura = 0;
   var _lendo = false;
   final _chegadas = <PresencaAoVivo>[];
+  final _perfisChegados = <PerfilAoVivo>[];
   late final StreamSubscription<PresencaAoVivo> _assinatura;
+  late final StreamSubscription<PerfilAoVivo> _assinaturaDosPerfis;
   Membro? _aberto;
   String? _voltouDe;
 
@@ -53,12 +65,14 @@ class _ColunaDeMembrosState extends State<ColunaDeMembros> {
   void initState() {
     super.initState();
     _assinatura = widget.presencas.listen(_aoAviso);
+    _assinaturaDosPerfis = widget.perfis.listen(_aoPerfil);
     _ler();
   }
 
   @override
   void dispose() {
     unawaited(_assinatura.cancel());
+    unawaited(_assinaturaDosPerfis.cancel());
     super.dispose();
   }
 
@@ -82,17 +96,24 @@ class _ColunaDeMembrosState extends State<ColunaDeMembros> {
   List<GrupoDeMembros> _aplicar(List<GrupoDeMembros> grupos, PresencaAoVivo aviso) =>
       widget.aplicarPresenca(grupos: grupos, pessoa: aviso.pessoa, online: aviso.online);
 
+  List<GrupoDeMembros> _aplicarPerfil(List<GrupoDeMembros> grupos, PerfilAoVivo perfil) =>
+      widget.aplicarPerfil(grupos: grupos, perfil: perfil);
+
   void _ler() {
     final leitura = ++_leitura;
     _lendo = true;
     _erro = null;
     _chegadas.clear();
+    _perfisChegados.clear();
     unawaited(
       widget.carregar().then(
         (grupos) {
           if (!mounted || leitura != _leitura) return;
           setState(() {
-            _grupos = _chegadas.fold<List<GrupoDeMembros>>(grupos, _aplicar);
+            _grupos = _perfisChegados.fold<List<GrupoDeMembros>>(
+              _chegadas.fold<List<GrupoDeMembros>>(grupos, _aplicar),
+              _aplicarPerfil,
+            );
             _lendo = false;
           });
         },
@@ -116,6 +137,12 @@ class _ColunaDeMembrosState extends State<ColunaDeMembros> {
         final grupos = _grupos;
         if (grupos != null) setState(() => _grupos = _aplicar(grupos, aviso));
     }
+  }
+
+  void _aoPerfil(PerfilAoVivo perfil) {
+    if (_lendo) _perfisChegados.add(perfil);
+    final grupos = _grupos;
+    if (grupos != null) setState(() => _grupos = _aplicarPerfil(grupos, perfil));
   }
 
   @override

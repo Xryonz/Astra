@@ -14,6 +14,7 @@ import 'package:astra_app/src/rust/api/edicao_do_perfil.dart' show PerfilEditave
 import 'package:astra_app/src/rust/api/membros.dart' show GrupoDeMembros, Membro;
 import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, PaginaDeMensagens;
 import 'package:astra_app/src/rust/api/perfil.dart' show EstadoDePresenca, PerfilDaPessoa;
+import 'package:astra_app/src/rust/api/perfil_ao_vivo.dart' show PerfilAoVivo;
 import 'package:astra_app/src/rust/api/preferencias.dart' show Preferencias;
 import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso, Usuario;
 import 'package:astra_app/src/rust/api/sussurros.dart' show Sussurro;
@@ -139,6 +140,7 @@ void semGravar(Preferencias novas) => throw StateError('gravou a preferência se
 const semAoVivo = AoVivo(
   iniciar: _semEventos,
   iniciarPresenca: _semPresencas,
+  iniciarPerfis: _semPerfis,
   parar: _nada,
   acompanhar: _ninguem,
   acompanharSussurro: _nenhuma,
@@ -184,6 +186,8 @@ Stream<MensagemAoVivo> _semEventos() => const Stream.empty();
 
 Stream<PresencaAoVivo> _semPresencas() => const Stream.empty();
 
+Stream<PerfilAoVivo> _semPerfis() => const Stream.empty();
+
 int _ordemDaLista(Membro a, Membro b) {
   if (a.online != b.online) return a.online ? -1 : 1;
   return a.nome.toLowerCase().compareTo(b.nome.toLowerCase());
@@ -209,6 +213,32 @@ List<GrupoDeMembros> presencaDeTeste({
     ),
 ];
 
+List<GrupoDeMembros> perfilNosMembrosDeTeste({required List<GrupoDeMembros> grupos, required PerfilAoVivo perfil}) => [
+  for (final grupo in grupos)
+    GrupoDeMembros(
+      titulo: grupo.titulo,
+      membros: [
+        for (final membro in grupo.membros)
+          membro.id == perfil.pessoa
+              ? Membro(
+                  id: membro.id,
+                  nome: perfil.nome,
+                  online: membro.online,
+                  cargos: membro.cargos,
+                  avatar: perfil.avatar,
+                )
+              : membro,
+      ]..sort(_ordemDaLista),
+    ),
+];
+
+List<Sussurro> perfilNosSussurrosDeTeste({required List<Sussurro> sussurros, required PerfilAoVivo perfil}) => [
+  for (final sussurro in sussurros)
+    sussurro.pessoa == perfil.pessoa
+        ? Sussurro(id: sussurro.id, com: perfil.nome, pessoa: sussurro.pessoa, avatar: perfil.avatar)
+        : sussurro,
+];
+
 void _nada() {}
 
 void _ninguem({String? canal}) {}
@@ -218,6 +248,7 @@ void _nenhuma({String? conversa}) {}
 class AoVivoFalso {
   final eventos = StreamController<MensagemAoVivo>();
   final presencas = StreamController<PresencaAoVivo>();
+  final perfis = StreamController<PerfilAoVivo>();
   final acompanhados = <String?>[];
   final acompanhadosDeSussurro = <String?>[];
   var iniciadas = 0;
@@ -229,6 +260,9 @@ class AoVivoFalso {
       return eventos.stream;
     },
     iniciarPresenca: () => presencas.stream,
+    iniciarPerfis: () => perfis.stream,
+    perfilNosMembros: perfilNosMembrosDeTeste,
+    perfilNosSussurros: perfilNosSussurrosDeTeste,
     parar: () => paradas++,
     acompanhar: ({canal}) => acompanhados.add(canal),
     acompanharSussurro: ({conversa}) => acompanhadosDeSussurro.add(conversa),
@@ -381,6 +415,7 @@ Future<void> abrirLarga(
   Voz voz = semVoz,
   AplicarPresenca aplicarPresenca = presencaDeTeste,
   ApiDeSussurros sussurros = semSussurros,
+  VoidCallback aoSalvarPerfil = semAviso,
 }) async {
   tester.view.physicalSize = Size(largura, 720);
   tester.view.devicePixelRatio = 1;
@@ -394,6 +429,7 @@ Future<void> abrirLarga(
       voz: voz,
       aplicarPresenca: aplicarPresenca,
       sussurros: sussurros,
+      aoSalvarPerfil: aoSalvarPerfil,
       tamanho: Size(largura, 720),
     ),
   );
@@ -1644,6 +1680,7 @@ void main() {
           aoVivo: AoVivo(
             iniciar: () => eventos.stream,
             iniciarPresenca: _semPresencas,
+            iniciarPerfis: _semPerfis,
             parar: () {},
             acompanhar: ({canal}) {},
           ),
@@ -2616,6 +2653,210 @@ void main() {
       await tester.pumpWidget(const SizedBox());
 
       expect(aoVivo.presencas.hasListener, isFalse);
+    });
+  });
+
+  group('perfil ao vivo na coluna de membros', () {
+    late AoVivoFalso aoVivo;
+
+    setUp(() => aoVivo = AoVivoFalso());
+    tearDown(() {
+      unawaited(aoVivo.eventos.close());
+      unawaited(aoVivo.presencas.close());
+      unawaited(aoVivo.perfis.close());
+    });
+
+    const trio = [
+      GrupoDeMembros(
+        titulo: 'Trickster',
+        membros: [
+          Membro(id: 'u2', nome: 'Beto', online: true, cargos: []),
+          Membro(id: 'u3', nome: 'ana', online: false, cargos: []),
+          Membro(id: 'u4', nome: 'Duda', online: false, cargos: []),
+        ],
+      ),
+    ];
+
+    Future<List<GrupoDeMembros>> comTrio({required String constelacao}) async => trio;
+
+    const reconectou = PresencaAoVivo(tipo: TipoDePresenca.reconectou, pessoa: '', online: false);
+
+    Future<void> entregar(WidgetTester tester, PerfilAoVivo perfil) async {
+      aoVivo.perfis.add(perfil);
+      await tester.pump();
+      await tester.pump();
+    }
+
+    Future<void> reconectar(WidgetTester tester) async {
+      aoVivo.presencas.add(reconectou);
+      await tester.pump();
+      await tester.pump();
+    }
+
+    List<String> ordem(WidgetTester tester, List<String> nomes) {
+      final topos = {for (final nome in nomes) nome: tester.getTopLeft(find.text(nome)).dy};
+      return topos.keys.toList()..sort((a, b) => topos[a]!.compareTo(topos[b]!));
+    }
+
+    testWidgets('o nome novo troca o da linha e o antigo some', (tester) async {
+      await abrirLarga(tester, aoVivo: aoVivo.ao);
+
+      await entregar(tester, const PerfilAoVivo(pessoa: 'u3', nome: 'Ana Souza'));
+
+      expect(find.text('Ana Souza'), findsOneWidget);
+      expect(find.text('ana'), findsNothing);
+    });
+
+    testWidgets('o nome novo reordena a lista do grupo pelo nome', (tester) async {
+      await abrirLarga(tester, aoVivo: aoVivo.ao, membros: comTrio);
+      expect(ordem(tester, ['Beto', 'ana', 'Duda']), ['Beto', 'ana', 'Duda']);
+
+      await entregar(tester, const PerfilAoVivo(pessoa: 'u3', nome: 'Zélia'));
+
+      expect(ordem(tester, ['Beto', 'Duda', 'Zélia']), ['Beto', 'Duda', 'Zélia']);
+    });
+
+    testWidgets('a ponte recebe a lista que está na tela e o perfil do aviso', (tester) async {
+      final chamadas = <(List<GrupoDeMembros>, PerfilAoVivo)>[];
+      const perfil = PerfilAoVivo(pessoa: 'u3', nome: 'Ana Souza', avatar: 'https://cdn.exemplo/ana.webp');
+      final aoVivoDaPonte = AoVivo(
+        iniciar: _semEventos,
+        iniciarPresenca: _semPresencas,
+        iniciarPerfis: () => aoVivo.perfis.stream,
+        parar: () {},
+        perfilNosMembros: ({required grupos, required perfil}) {
+          chamadas.add((grupos, perfil));
+          return grupos;
+        },
+      );
+      await abrirLarga(tester, aoVivo: aoVivoDaPonte);
+
+      await entregar(tester, perfil);
+
+      expect(chamadas, [(gruposDeMembros, perfil)]);
+    });
+
+    testWidgets('aviso de quem não está na lista passa sem mudar nada', (tester) async {
+      await abrirLarga(tester, aoVivo: aoVivo.ao, membros: comTrio);
+
+      await entregar(tester, const PerfilAoVivo(pessoa: 'fantasma', nome: 'Zélia'));
+
+      expect(ordem(tester, ['Beto', 'ana', 'Duda']), ['Beto', 'ana', 'Duda']);
+      expect(find.text('Zélia'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('aviso que chega enquanto a lista carrega vale quando ela chegar', (tester) async {
+      final espera = Completer<List<GrupoDeMembros>>();
+      await abrirLarga(tester, aoVivo: aoVivo.ao, membros: ({required constelacao}) => espera.future);
+      expect(find.text('Carregando membros…'), findsOneWidget);
+
+      await entregar(tester, const PerfilAoVivo(pessoa: 'u3', nome: 'Ana Souza'));
+      espera.complete(gruposDeMembros);
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Ana Souza'), findsOneWidget);
+      expect(find.text('ana'), findsNothing);
+    });
+
+    testWidgets('aviso que chega durante a releitura vale também sobre a lista nova', (tester) async {
+      final segunda = Completer<List<GrupoDeMembros>>();
+      var pedidas = 0;
+      await abrirLarga(
+        tester,
+        aoVivo: aoVivo.ao,
+        membros: ({required constelacao}) {
+          pedidas++;
+          return pedidas == 1 ? comMembros(constelacao: constelacao) : segunda.future;
+        },
+      );
+      await reconectar(tester);
+
+      await entregar(tester, const PerfilAoVivo(pessoa: 'u3', nome: 'Ana Souza'));
+      expect(find.text('Ana Souza'), findsOneWidget);
+
+      segunda.complete(gruposDeMembros);
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Ana Souza'), findsOneWidget);
+      expect(find.text('ana'), findsNothing);
+    });
+
+    testWidgets('a releitura descarta o aviso guardado antes de ela começar', (tester) async {
+      final primeira = Completer<List<GrupoDeMembros>>();
+      final segunda = Completer<List<GrupoDeMembros>>();
+      var pedidas = 0;
+      await abrirLarga(
+        tester,
+        aoVivo: aoVivo.ao,
+        membros: ({required constelacao}) {
+          pedidas++;
+          return pedidas == 1 ? primeira.future : segunda.future;
+        },
+      );
+      await entregar(tester, const PerfilAoVivo(pessoa: 'u3', nome: 'Ana Souza'));
+      await reconectar(tester);
+
+      segunda.complete(gruposDeMembros);
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('ana'), findsOneWidget);
+      expect(find.text('Ana Souza'), findsNothing);
+    });
+
+    testWidgets('o aviso do próprio perfil pede ao app reler o usuário', (tester) async {
+      var pedidos = 0;
+      await abrirLarga(tester, aoVivo: aoVivo.ao, aoSalvarPerfil: () => pedidos++);
+
+      await entregar(tester, const PerfilAoVivo(pessoa: 'u1', nome: 'Pessoa Nova'));
+
+      expect(pedidos, 1);
+      expect(find.text('Pessoa Nova'), findsOneWidget);
+    });
+
+    testWidgets('o aviso de outra pessoa não pede nada ao app', (tester) async {
+      var pedidos = 0;
+      await abrirLarga(tester, aoVivo: aoVivo.ao, aoSalvarPerfil: () => pedidos++);
+
+      await entregar(tester, const PerfilAoVivo(pessoa: 'u3', nome: 'Ana Souza'));
+
+      expect(pedidos, 0);
+    });
+
+    testWidgets('depois de trocar de constelação o aviso não mexe na coluna que saiu', (tester) async {
+      await abrirLarga(
+        tester,
+        aoVivo: aoVivo.ao,
+        constelacoes: const [orbita, sala],
+        membros: ({required constelacao}) async => constelacao == 'c1'
+            ? gruposDeMembros
+            : const [
+                GrupoDeMembros(
+                  titulo: 'Convidados',
+                  membros: [Membro(id: 'u9', nome: 'Caio', online: true, cargos: [])],
+                ),
+              ],
+      );
+      await tester.tap(tiles.at(1));
+      await tester.pump();
+      await tester.pump();
+
+      await entregar(tester, const PerfilAoVivo(pessoa: 'u3', nome: 'Ana Souza'));
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Caio'), findsOneWidget);
+    });
+
+    testWidgets('sair da tela cancela a assinatura dos perfis', (tester) async {
+      await abrirLarga(tester, aoVivo: aoVivo.ao);
+      expect(aoVivo.perfis.hasListener, isTrue);
+
+      await tester.pumpWidget(const SizedBox());
+
+      expect(aoVivo.perfis.hasListener, isFalse);
     });
   });
 
@@ -3742,6 +3983,127 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(leituras, 2);
+    });
+
+    group('perfil ao vivo', () {
+      const mariaDeU2 = Sussurro(id: 'd1', com: 'Maria', pessoa: 'u2');
+      const joaoDeU4 = Sussurro(id: 'd2', com: 'João', pessoa: 'u4');
+
+      Future<void> entregar(WidgetTester tester, PerfilAoVivo perfil) async {
+        aoVivo.perfis.add(perfil);
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('a linha da conversa com a pessoa ganha o nome novo e as outras ficam', (tester) async {
+        await abrirSussurros(tester, api(listar: () async => [mariaDeU2, joaoDeU4]));
+
+        await entregar(tester, const PerfilAoVivo(pessoa: 'u2', nome: 'Maria Souza'));
+
+        expect(find.text('Maria Souza'), findsOneWidget);
+        expect(find.text('Maria'), findsNothing);
+        expect(find.text('João'), findsOneWidget);
+      });
+
+      testWidgets('a conversa sem pessoa conhecida nunca é tocada', (tester) async {
+        await abrirSussurros(tester, api());
+
+        await entregar(tester, const PerfilAoVivo(pessoa: 'u2', nome: 'Maria Souza'));
+
+        expect(find.text('Maria'), findsOneWidget);
+        expect(find.text('Maria Souza'), findsNothing);
+      });
+
+      testWidgets('o aviso de quem não tem conversa passa sem mudar nada', (tester) async {
+        await abrirSussurros(tester, api(listar: () async => [mariaDeU2, joaoDeU4]));
+
+        await entregar(tester, const PerfilAoVivo(pessoa: 'fantasma', nome: 'Zélia'));
+
+        expect(find.text('Maria'), findsOneWidget);
+        expect(find.text('João'), findsOneWidget);
+        expect(find.text('Zélia'), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('a conversa aberta ganha o título novo sem ler as mensagens de novo', (tester) async {
+        var leituras = 0;
+        await abrirSussurros(
+          tester,
+          api(
+            listar: () async => [mariaDeU2, joaoDeU4],
+            paginas: ({required conversa, antes}) {
+              leituras++;
+              return duas(conversa: conversa);
+            },
+          ),
+        );
+        await abrirConversa(tester, 'Maria');
+
+        await entregar(tester, const PerfilAoVivo(pessoa: 'u2', nome: 'Maria Souza'));
+
+        expect(find.descendant(of: conversa, matching: find.text('Maria Souza')), findsOneWidget);
+        expect(find.text('Escreva para Maria Souza…'), findsOneWidget);
+        expect(leituras, 1);
+      });
+
+      testWidgets('depois de sair dos sussurros o aviso deixa de mexer na lista', (tester) async {
+        await abrirSussurros(tester, api(listar: () async => [mariaDeU2, joaoDeU4]));
+        await tester.tap(tiles.at(0));
+        await tester.pumpAndSettle();
+
+        await entregar(tester, const PerfilAoVivo(pessoa: 'u2', nome: 'Maria Souza'));
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Maria Souza'), findsNothing);
+      });
+
+      testWidgets('o aviso que chega enquanto a lista carrega vale quando ela chegar', (tester) async {
+        final espera = Completer<List<Sussurro>>();
+        await tester.pumpWidget(
+          tela(
+            listar: () async => [orbita, sala],
+            sussurros: api(listar: () => espera.future),
+            aoVivo: aoVivo.ao,
+          ),
+        );
+        await tester.pump();
+        await tester.tap(tileDeSussurros);
+        await tester.pump();
+        expect(find.text('Carregando sussurros…'), findsOneWidget);
+
+        await entregar(tester, const PerfilAoVivo(pessoa: 'u2', nome: 'Maria Souza'));
+        espera.complete([mariaDeU2, joaoDeU4]);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Maria Souza'), findsOneWidget);
+        expect(find.text('Maria'), findsNothing);
+      });
+
+      testWidgets('a releitura descarta o aviso guardado antes de ela começar', (tester) async {
+        final primeira = Completer<List<Sussurro>>();
+        var leituras = 0;
+        await tester.pumpWidget(
+          tela(
+            listar: () async => [orbita, sala],
+            sussurros: api(
+              listar: () {
+                leituras++;
+                return leituras == 1 ? primeira.future : Future.value([mariaDeU2, joaoDeU4]);
+              },
+            ),
+            aoVivo: aoVivo.ao,
+          ),
+        );
+        await tester.pump();
+        await tester.tap(tileDeSussurros);
+        await tester.pump();
+        await entregar(tester, const PerfilAoVivo(pessoa: 'u2', nome: 'Maria Souza'));
+
+        aoVivo.eventos.add(aviso('d9', fala('m9', 'Ana', 'primeira vez')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Maria'), findsOneWidget);
+        expect(find.text('Maria Souza'), findsNothing);
+      });
     });
 
     group('lista viva', () {

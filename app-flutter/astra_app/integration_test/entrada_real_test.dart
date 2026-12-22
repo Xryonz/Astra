@@ -205,6 +205,29 @@ Future<void> apagarSussurroComoOutra(String mensagem) async {
   await noSussurroComoOutra('DELETE', mensagem: mensagem);
 }
 
+Future<void> mudarPerfilDaOutra(Map<String, Object?> corpo) async {
+  final servidor = Platform.environment['ASTRA_API']!;
+  final acesso = await acessoDaOutra(servidor);
+  await pedirJson('PATCH', '$servidor/api/profile', token: acesso, corpo: corpo);
+}
+
+Future<void> trocarFotoDaOutra(String arquivo) async {
+  final servidor = Platform.environment['ASTRA_API']!;
+  final acesso = await acessoDaOutra(servidor);
+  final enviada = await pedirJson(
+    'POST',
+    '$servidor/api/profile/foto',
+    token: acesso,
+    corpo: {
+      'imagem': 'data:image/jpeg;base64,${base64Encode(File(arquivo).readAsBytesSync())}',
+      'recorte': {'x': 0, 'y': 0, 'lado': 20},
+    },
+  ) as Map<String, dynamic>;
+  await mudarPerfilDaOutra({'avatarUrl': (enviada['data'] as Map<String, dynamic>)['url']});
+}
+
+Future<void> devolverPerfilDaOutra() => mudarPerfilDaOutra({'displayName': 'Outra Pessoa', 'avatarUrl': null});
+
 Finder get botaoDosSussurros =>
     find.byWidgetPredicate((widget) => widget is ItemDaBarra && widget.rotulo == 'Sussurros');
 
@@ -388,11 +411,11 @@ Future<void> pedirParaMudarAPresenca(String gatilho, String estado) async {
   }
 }
 
-List<String> ordemDosMembros(WidgetTester tester) {
-  final topos = {
-    for (final nome in ['Pessoa de Teste', 'Outra Pessoa', 'Terceira Pessoa'])
-      nome: tester.getRect(find.text(nome)).top,
-  };
+List<String> ordemDosMembros(
+  WidgetTester tester, {
+  List<String> nomes = const ['Pessoa de Teste', 'Outra Pessoa', 'Terceira Pessoa'],
+}) {
+  final topos = {for (final nome in nomes) nome: tester.getRect(find.text(nome)).top};
   return topos.keys.toList()..sort((a, b) => topos[a]!.compareTo(topos[b]!));
 }
 
@@ -1224,6 +1247,63 @@ void main() {
     final resposta = (await mensagensDoSussurro(tester, 'Outra Pessoa')).singleWhere((m) => m.conteudo == 'tréplica');
     expect(resposta.respondeA?.autor, 'Outra Pessoa');
     expect(resposta.respondeA?.resumo, 'chegou em segredo');
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('o perfil de outra pessoa muda ao vivo pelo socket real: nome, ordem e foto na coluna de membros', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const Aplicativo());
+    await aguardar(tester, find.text('E-mail'));
+    await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
+    await aguardar(tester, find.text('Terceira Pessoa'));
+    await tester.runAsync(() => Future<void>.delayed(_paraConectarAoVivo));
+    expect(ordemDosMembros(tester), ['Outra Pessoa', 'Pessoa de Teste', 'Terceira Pessoa']);
+
+    try {
+      await tester.runAsync(() => mudarPerfilDaOutra({'displayName': 'Zélia Souza'}));
+      await aguardar(tester, find.text('Zélia Souza'));
+      expect(find.text('Outra Pessoa'), findsNothing);
+      expect(
+        ordemDosMembros(tester, nomes: ['Pessoa de Teste', 'Zélia Souza', 'Terceira Pessoa']),
+        ['Pessoa de Teste', 'Zélia Souza', 'Terceira Pessoa'],
+      );
+      final linha = find.ancestor(of: find.text('Zélia Souza'), matching: find.byType(ItemDeLista));
+      expect(imagemDesenhada(tester, linha), isFalse);
+
+      await tester.runAsync(() => trocarFotoDaOutra(fixtura('jpeg_reto.jpg')));
+      await aguardarImagem(tester, linha);
+    } finally {
+      await tester.runAsync(devolverPerfilDaOutra);
+    }
+    await aguardar(tester, find.text('Outra Pessoa'));
+    expect(find.text('Zélia Souza'), findsNothing);
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('sussurros: o nome novo de quem conversa chega ao vivo na lista e no título da conversa aberta', (
+    tester,
+  ) async {
+    await abrirSussurros(tester);
+    await tester.tap(find.text('Outra Pessoa'));
+    await aguardar(tester, find.text('Escreva para Outra Pessoa…'));
+    await tester.runAsync(() => Future<void>.delayed(_paraConectarAoVivo));
+    final comONomeAntigo = tester.widgetList(find.text('Outra Pessoa')).length;
+
+    try {
+      await tester.runAsync(() => mudarPerfilDaOutra({'displayName': 'Zélia Souza'}));
+      await aguardar(tester, find.text('Escreva para Zélia Souza…'));
+      expect(find.text('Zélia Souza'), findsNWidgets(2));
+      expect(find.text('Outra Pessoa'), findsNWidgets(comONomeAntigo - 2));
+      expect(find.text('Terceira Pessoa'), findsOneWidget);
+    } finally {
+      await tester.runAsync(devolverPerfilDaOutra);
+    }
+    await aguardar(tester, find.text('Escreva para Outra Pessoa…'));
 
     await tester.tap(find.text('Sair'));
     await aguardar(tester, find.text('E-mail'));

@@ -14,6 +14,7 @@ import 'package:astra_app/src/rust/api/conta.dart' show DadosDaConta;
 import 'package:astra_app/src/rust/api/membros.dart' show GrupoDeMembros;
 import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, PaginaDeMensagens;
 import 'package:astra_app/src/rust/api/perfil.dart' show PerfilDaPessoa;
+import 'package:astra_app/src/rust/api/perfil_ao_vivo.dart' show PerfilAoVivo;
 import 'package:astra_app/src/rust/api/preferencias.dart' show Preferencias;
 import 'package:astra_app/src/rust/api/sessao.dart' show Usuario;
 import 'package:astra_app/src/rust/api/sussurros.dart' show Sussurro;
@@ -97,9 +98,11 @@ class _TelaInicialState extends State<TelaInicial> {
   Future<PaginaDeMensagens>? _mensagens;
   final _novas = StreamController<MensagemAoVivo>.broadcast();
   final _presencas = StreamController<PresencaAoVivo>.broadcast();
+  final _perfis = StreamController<PerfilAoVivo>.broadcast();
   final _rascunhos = <String, String>{};
   late final StreamSubscription<MensagemAoVivo> _assinatura;
   late final StreamSubscription<PresencaAoVivo> _assinaturaDaPresenca;
+  late final StreamSubscription<PerfilAoVivo> _assinaturaDosPerfis;
   late final StreamSubscription<EstadoDaVoz> _assinaturaDaVoz;
   final _chamada = ValueNotifier<SituacaoDaChamada?>(null);
   final _naChamada = ValueNotifier<NaChamada>(NaChamada.ninguem);
@@ -109,6 +112,7 @@ class _TelaInicialState extends State<TelaInicial> {
     super.initState();
     _assinatura = widget.aoVivo.iniciar().listen(_novas.add);
     _assinaturaDaPresenca = widget.aoVivo.iniciarPresenca().listen(_presencas.add);
+    _assinaturaDosPerfis = widget.aoVivo.iniciarPerfis().listen(_aoPerfil);
     _assinaturaDaVoz = widget.voz.iniciar().listen((estado) {
       _chamada.value = situacaoDaChamada(estado);
       _naChamada.value = naChamada(estado, meuId: widget.usuario.id);
@@ -119,13 +123,20 @@ class _TelaInicialState extends State<TelaInicial> {
   void dispose() {
     unawaited(_assinatura.cancel());
     unawaited(_assinaturaDaPresenca.cancel());
+    unawaited(_assinaturaDosPerfis.cancel());
     unawaited(_assinaturaDaVoz.cancel());
     unawaited(_presencas.close());
+    unawaited(_perfis.close());
     widget.aoVivo.parar();
     widget.voz.sair();
     _chamada.dispose();
     _naChamada.dispose();
     super.dispose();
+  }
+
+  void _aoPerfil(PerfilAoVivo perfil) {
+    if (perfil.pessoa == widget.usuario.id) widget.aoSalvarPerfil();
+    _perfis.add(perfil);
   }
 
   void _recarregar() {
@@ -207,6 +218,8 @@ class _TelaInicialState extends State<TelaInicial> {
     carregarPerfil: (pessoa) => widget.obterPerfil(pessoa: pessoa),
     presencas: _presencas.stream,
     aplicarPresenca: widget.aplicarPresenca,
+    perfis: _perfis.stream,
+    aplicarPerfil: widget.aoVivo.perfilNosMembros,
     meuId: widget.usuario.id,
     aoSussurrar: _sussurrarCom,
   );
@@ -293,6 +306,7 @@ class _TelaInicialState extends State<TelaInicial> {
                             anexos: widget.anexos,
                             aoVivo: widget.aoVivo,
                             novas: _novas.stream,
+                            perfis: _perfis.stream,
                             meuId: widget.usuario.id,
                             rascunhos: _rascunhos,
                             inicial: _sussurroInicial,

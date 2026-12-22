@@ -9,6 +9,7 @@ import 'package:astra_app/falha.dart';
 import 'package:astra_app/l10n/textos.dart';
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, TipoDeAviso;
 import 'package:astra_app/src/rust/api/mensagens.dart' show PaginaDeMensagens;
+import 'package:astra_app/src/rust/api/perfil_ao_vivo.dart' show PerfilAoVivo;
 import 'package:astra_app/src/rust/api/sussurros.dart' show Sussurro;
 import 'package:astra_app/tela_inicial/coluna.dart';
 import 'package:astra_ui/astra_ui.dart';
@@ -20,6 +21,7 @@ class AreaDosSussurros extends StatefulWidget {
     required this.api,
     required this.aoVivo,
     required this.novas,
+    required this.perfis,
     required this.meuId,
     required this.rascunhos,
     this.inicial,
@@ -29,6 +31,7 @@ class AreaDosSussurros extends StatefulWidget {
   final ApiDeSussurros api;
   final AoVivo aoVivo;
   final Stream<MensagemAoVivo> novas;
+  final Stream<PerfilAoVivo> perfis;
   final String meuId;
   final Map<String, String> rascunhos;
   final Sussurro? inicial;
@@ -42,7 +45,10 @@ class _AreaDosSussurrosState extends State<AreaDosSussurros> {
   List<Sussurro>? _conversas;
   Object? _erro;
   var _leitura = 0;
+  var _lendo = false;
+  final _perfisChegados = <PerfilAoVivo>[];
   late final StreamSubscription<MensagemAoVivo> _assinatura;
+  late final StreamSubscription<PerfilAoVivo> _assinaturaDosPerfis;
   Sussurro? _aberto;
   Future<PaginaDeMensagens>? _mensagens;
 
@@ -50,6 +56,7 @@ class _AreaDosSussurrosState extends State<AreaDosSussurros> {
   void initState() {
     super.initState();
     _assinatura = widget.novas.listen(_aoAviso);
+    _assinaturaDosPerfis = widget.perfis.listen(_aoPerfil);
     if (widget.inicial case final inicial?) _selecionar(inicial);
     unawaited(_ler());
   }
@@ -57,23 +64,42 @@ class _AreaDosSussurrosState extends State<AreaDosSussurros> {
   @override
   void dispose() {
     unawaited(_assinatura.cancel());
+    unawaited(_assinaturaDosPerfis.cancel());
     widget.aoVivo.acompanharSussurro();
     super.dispose();
   }
 
+  List<Sussurro> _comPerfil(List<Sussurro> lista, PerfilAoVivo perfil) =>
+      widget.aoVivo.perfilNosSussurros(sussurros: lista, perfil: perfil);
+
   Future<void> _ler() async {
     final leitura = ++_leitura;
+    _lendo = true;
+    _perfisChegados.clear();
     try {
       final lista = await widget.api.listar();
       if (!mounted || leitura != _leitura) return;
       setState(() {
-        _conversas = lista;
+        _lendo = false;
+        _conversas = _perfisChegados.fold<List<Sussurro>>(lista, _comPerfil);
         _erro = null;
       });
     } catch (erro) {
-      if (!mounted || leitura != _leitura || _conversas != null) return;
+      if (!mounted || leitura != _leitura) return;
+      _lendo = false;
+      if (_conversas != null) return;
       setState(() => _erro = erro);
     }
+  }
+
+  void _aoPerfil(PerfilAoVivo perfil) {
+    if (_lendo) _perfisChegados.add(perfil);
+    final conversas = _conversas;
+    final aberto = _aberto;
+    setState(() {
+      if (conversas != null) _conversas = _comPerfil(conversas, perfil);
+      if (aberto != null) _aberto = _comPerfil([aberto], perfil).single;
+    });
   }
 
   void _recarregarLista() {

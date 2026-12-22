@@ -8,6 +8,7 @@ import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, Presen
 import 'package:astra_app/src/rust/api/constelacoes.dart' show Constelacao;
 import 'package:astra_app/src/rust/api/conta.dart' show DadosDaConta;
 import 'package:astra_app/src/rust/api/edicao_do_perfil.dart' show PerfilEditavel;
+import 'package:astra_app/src/rust/api/perfil_ao_vivo.dart' show PerfilAoVivo;
 import 'package:astra_app/src/rust/api/preferencias.dart' show Densidade, Preferencias, TamanhoDaFonte;
 import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso, Usuario;
 import 'package:astra_app/src/rust/api/voz.dart' show EstadoDaVoz;
@@ -86,6 +87,7 @@ class NucleoFalso {
     aoVivo: AoVivo(
       iniciar: () => const Stream<MensagemAoVivo>.empty(),
       iniciarPresenca: () => const Stream<PresencaAoVivo>.empty(),
+      iniciarPerfis: () => const Stream<PerfilAoVivo>.empty(),
       parar: () {},
       acompanhar: ({canal}) {},
     ),

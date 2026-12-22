@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:astra_app/ao_vivo.dart' show AoVivo;
 import 'package:astra_app/api_de_sussurros.dart' show ApiDeSussurros;
 import 'package:astra_app/conversa.dart' show ColunaDaConversa;
@@ -5,6 +7,7 @@ import 'package:astra_app/perfil.dart';
 import 'package:astra_app/src/rust/api/membros.dart' show GrupoDeMembros, Membro;
 import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, PaginaDeMensagens;
 import 'package:astra_app/src/rust/api/perfil.dart' show EstadoDePresenca, PerfilDaPessoa;
+import 'package:astra_app/src/rust/api/perfil_ao_vivo.dart' show PerfilAoVivo;
 import 'package:astra_app/src/rust/api/sussurros.dart' show Sussurro;
 import 'package:astra_app/tela_inicial/area_dos_sussurros.dart' show AreaDosSussurros;
 import 'package:astra_app/tela_inicial/coluna_de_membros.dart';
@@ -14,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'apoio/imagens_de_teste.dart';
 import 'apoio/textos_de_teste.dart';
+import 'tela_inicial_test.dart' show perfilNosMembrosDeTeste, perfilNosSussurrosDeTeste;
 
 const enderecoDaFoto = 'https://astra.exemplo/uploads/ana.webp';
 
@@ -43,13 +47,19 @@ Widget cenario(ImagensDeTeste imagens, Widget filho) => comTextos(
   ),
 );
 
-Widget colunaDeMembros(ImagensDeTeste imagens, List<Membro> membros) => cenario(
+Widget colunaDeMembros(
+  ImagensDeTeste imagens,
+  List<Membro> membros, {
+  Stream<PerfilAoVivo> perfis = const Stream.empty(),
+}) => cenario(
   imagens,
   ColunaDeMembros(
     carregar: () async => [GrupoDeMembros(titulo: 'Membros', membros: membros)],
     carregarPerfil: (pessoa) async => perfilCom(),
     presencas: const Stream.empty(),
     aplicarPresenca: ({required grupos, required pessoa, required online}) => grupos,
+    perfis: perfis,
+    aplicarPerfil: perfilNosMembrosDeTeste,
     meuId: 'u0',
     aoSussurrar: (pessoa) async {},
   ),
@@ -90,7 +100,11 @@ Widget conversa(ImagensDeTeste imagens, Mensagem mensagem) => cenario(
   ),
 );
 
-Widget sussurros(ImagensDeTeste imagens, List<Sussurro> conversas) => comTextos(
+Widget sussurros(
+  ImagensDeTeste imagens,
+  List<Sussurro> conversas, {
+  Stream<PerfilAoVivo> perfis = const Stream.empty(),
+}) => comTextos(
   Directionality(
     textDirection: TextDirection.ltr,
     child: ProvedorDeImagens(
@@ -116,8 +130,10 @@ Widget sussurros(ImagensDeTeste imagens, List<Sussurro> conversas) => comTextos(
                 parar: () {},
                 acompanhar: ({canal}) {},
                 acompanharSussurro: ({conversa}) {},
+                perfilNosSussurros: perfilNosSussurrosDeTeste,
               ),
               novas: const Stream.empty(),
+              perfis: perfis,
               meuId: 'eu',
               rascunhos: {},
             ),
@@ -149,6 +165,47 @@ void main() {
       expect(fotosAnimadas, findsNothing);
       expect(find.descendant(of: find.byType(AvatarDeInicial), matching: find.text('B')), findsOneWidget);
       expect(find.descendant(of: find.byType(AvatarDeInicial), matching: find.text('A')), findsNothing);
+    });
+
+    testWidgets('o perfil novo com foto troca a inicial pela foto na conversa que já estava na lista', (tester) async {
+      final imagens = await prepararImagens(tester);
+      final perfis = StreamController<PerfilAoVivo>();
+      addTearDown(perfis.close);
+      await tester.pumpWidget(
+        sussurros(imagens, const [Sussurro(id: 'd1', com: 'Ana', pessoa: 'u2')], perfis: perfis.stream),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(fotosNaTela, findsNothing);
+
+      perfis.add(const PerfilAoVivo(pessoa: 'u2', nome: 'Ana', avatar: enderecoDaFoto));
+      await tester.pump();
+      await tester.pump();
+
+      expect(imagens.pedidos, [enderecoDaFoto]);
+      expect(fotosNaTela, findsOneWidget);
+      expect(fotosAnimadas, findsNothing);
+    });
+
+    testWidgets('o perfil novo sem foto devolve a inicial à conversa', (tester) async {
+      final imagens = await prepararImagens(tester);
+      final perfis = StreamController<PerfilAoVivo>();
+      addTearDown(perfis.close);
+      await tester.pumpWidget(
+        sussurros(imagens, const [
+          Sussurro(id: 'd1', com: 'Ana', pessoa: 'u2', avatar: enderecoDaFoto),
+        ], perfis: perfis.stream),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(fotosNaTela, findsOneWidget);
+
+      perfis.add(const PerfilAoVivo(pessoa: 'u2', nome: 'Ana'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(fotosNaTela, findsNothing);
+      expect(find.descendant(of: find.byType(AvatarDeInicial), matching: find.text('A')), findsOneWidget);
     });
   });
 
@@ -222,6 +279,49 @@ void main() {
       await tester.pump();
 
       expect(fotosAnimadas, findsNothing);
+    });
+
+    testWidgets('o perfil novo com foto troca a inicial pela foto na lista', (tester) async {
+      final imagens = await prepararImagens(tester);
+      final perfis = StreamController<PerfilAoVivo>();
+      addTearDown(perfis.close);
+      await tester.pumpWidget(
+        colunaDeMembros(imagens, const [
+          Membro(id: 'u2', nome: 'Ana', online: true, cargos: []),
+        ], perfis: perfis.stream),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(fotosNaTela, findsNothing);
+
+      perfis.add(const PerfilAoVivo(pessoa: 'u2', nome: 'Ana', avatar: enderecoDaFoto));
+      await tester.pump();
+      await tester.pump();
+
+      expect(imagens.pedidos, [enderecoDaFoto]);
+      expect(fotosNaTela, findsOneWidget);
+      expect(fotosAnimadas, findsNothing);
+    });
+
+    testWidgets('o perfil novo sem foto devolve a inicial ao membro', (tester) async {
+      final imagens = await prepararImagens(tester);
+      final perfis = StreamController<PerfilAoVivo>();
+      addTearDown(perfis.close);
+      await tester.pumpWidget(
+        colunaDeMembros(imagens, const [
+          Membro(id: 'u2', nome: 'Ana', online: true, cargos: [], avatar: enderecoDaFoto),
+        ], perfis: perfis.stream),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(fotosNaTela, findsOneWidget);
+
+      perfis.add(const PerfilAoVivo(pessoa: 'u2', nome: 'Ana'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(fotosNaTela, findsNothing);
+      expect(find.text('A'), findsOneWidget);
     });
   });
 

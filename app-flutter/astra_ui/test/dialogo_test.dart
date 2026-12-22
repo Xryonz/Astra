@@ -62,6 +62,8 @@ double opacidadeDoDialogo(WidgetTester tester) => tester.widget<Opacity>(find.by
 
 Finder get painel => find.ancestor(of: find.text('Apagar mensagem'), matching: find.byType(DecoratedBox)).first;
 
+Finder painelDe(String titulo) => find.ancestor(of: find.text(titulo), matching: find.byType(DecoratedBox)).first;
+
 void main() {
   group('pedirConfirmacao', () {
     testWidgets('mostra o título, o texto e os dois botões', (tester) async {
@@ -429,4 +431,113 @@ void main() {
       expect(find.text('Apagar mensagem'), findsNothing);
     });
   });
+
+  group('abrirDialogo', () {
+    const corpoDoPedido = Key('corpo');
+
+    PedidoGenerico<int> pedir(WidgetTester tester) => PedidoGenerico<int>(tester, corpoDoPedido);
+
+    testWidgets('mostra o título e o corpo do chamador, com o mesmo painel e o mesmo respiro', (tester) async {
+      await tester.pumpWidget(app());
+
+      pedir(tester);
+      await tester.pump();
+      await tester.pump(Duracoes.entradaDoDialogo * 2);
+
+      expect(find.text('Escolher'), findsOneWidget);
+      expect(find.byKey(corpoDoPedido), findsOneWidget);
+      final retangulo = tester.getRect(painelDe('Escolher'));
+      expect(retangulo.width, 360);
+      expect(tester.getTopLeft(find.text('Escolher')) - retangulo.topLeft, const Offset(20, 20));
+      expect(
+        tester.getTopLeft(find.byKey(corpoDoPedido)).dy - tester.getBottomLeft(find.text('Escolher')).dy,
+        Espacos.rodapeDoDialogo,
+      );
+      expect(tester.getTopLeft(find.byKey(corpoDoPedido)).dx - retangulo.left, Espacos.respiroDoDialogo);
+    });
+
+    testWidgets('o valor que o corpo responde é o valor do futuro', (tester) async {
+      await tester.pumpWidget(app());
+      final pedido = pedir(tester);
+      await tester.pump();
+      await tester.pump(Duracoes.entradaDoDialogo * 2);
+
+      pedido.responder!(7);
+      await tester.pump();
+
+      expect(pedido.valor, 7);
+      expect(pedido.respondeu, isTrue);
+    });
+
+    testWidgets('só a primeira resposta vale', (tester) async {
+      await tester.pumpWidget(app());
+      final pedido = pedir(tester);
+      await tester.pump();
+      await tester.pump(Duracoes.entradaDoDialogo * 2);
+
+      pedido.responder!(7);
+      pedido.responder!(9);
+      await tester.pump();
+
+      expect(pedido.valor, 7);
+    });
+
+    testWidgets('Esc fecha e responde nulo', (tester) async {
+      await tester.pumpWidget(app());
+      final pedido = pedir(tester);
+      await tester.pump();
+      await tester.pump(Duracoes.entradaDoDialogo * 2);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+
+      expect((pedido.respondeu, pedido.valor), (true, null));
+      await acabarDeSair(tester);
+      expect(find.text('Escolher'), findsNothing);
+    });
+
+    testWidgets('tocar no véu responde nulo', (tester) async {
+      await tester.pumpWidget(app());
+      final pedido = pedir(tester);
+      await tester.pump();
+      await tester.pump(Duracoes.entradaDoDialogo * 2);
+
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pump();
+
+      expect((pedido.respondeu, pedido.valor), (true, null));
+      await acabarDeSair(tester);
+    });
+
+    testWidgets('o corpo enxerga o tema do aplicativo', (tester) async {
+      await tester.pumpWidget(app());
+      final pedido = pedir(tester);
+      await tester.pump();
+      await tester.pump(Duracoes.entradaDoDialogo * 2);
+
+      expect(pedido.tema, Tema.fabrica);
+    });
+  });
+}
+
+class PedidoGenerico<T> {
+  PedidoGenerico(WidgetTester tester, Key chave) {
+    abrirDialogo<T>(
+      tester.element(find.byKey(alvo)),
+      titulo: 'Escolher',
+      corpo: (contexto, responder) {
+        this.responder = responder;
+        tema = contexto.tema;
+        return Focus(autofocus: true, child: SizedBox(key: chave, width: 1000, height: 40));
+      },
+    ).then((resposta) {
+      respondeu = true;
+      valor = resposta;
+    });
+  }
+
+  ValueChanged<T?>? responder;
+  Tema? tema;
+  var respondeu = false;
+  T? valor;
 }

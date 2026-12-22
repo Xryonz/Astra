@@ -1,5 +1,6 @@
 export 'src/anexos.dart';
 export 'src/anexos_pendentes.dart';
+export 'src/area_de_recorte.dart';
 export 'src/avatar.dart';
 export 'src/barra.dart';
 export 'src/botao.dart';
@@ -15,6 +16,7 @@ export 'src/mensagem.dart';
 export 'src/menu.dart';
 export 'src/painel_de_abas.dart';
 export 'src/presenca.dart';
+export 'src/recorte.dart';
 export 'src/referencia.dart';
 export 'src/superficie.dart';
 export 'src/tema.dart';

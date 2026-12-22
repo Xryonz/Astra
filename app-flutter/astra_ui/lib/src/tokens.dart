@@ -110,6 +110,9 @@ abstract final class Medidas {
   static const alturaDoTrilho = 22.0;
   static const bolinhaDoTrilho = 16.0;
   static const margemDaBolinha = 3.0;
+  static const passoDoTecladoNoRecorte = 8.0;
+  static const rolagemPorZoomInteiro = 400.0;
+  static const larguraDoValorDoZoom = 48.0;
   static const escalaDaFontePequena = 0.9;
   static const escalaDaFontePadrao = 1.0;
   static const escalaDaFonteGrande = 1.12;

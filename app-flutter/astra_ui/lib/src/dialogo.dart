@@ -15,8 +15,40 @@ Future<bool> pedirConfirmacao(
   required String texto,
   required String rotuloDeConfirmar,
   required String rotuloDeCancelar,
+}) async =>
+    await abrirDialogo<bool>(
+      context,
+      titulo: titulo,
+      corpo: (contexto, responder) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(texto, style: contexto.tema.corpo.copyWith(color: contexto.tema.text2)),
+          const SizedBox(height: Espacos.respiroDoDialogo),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Botao(
+                texto: rotuloDeCancelar,
+                aoToque: () => responder(false),
+                variante: VarianteDeBotao.secundario,
+                autofoco: true,
+              ),
+              const SizedBox(width: Espacos.rodapeDoDialogo),
+              Botao(texto: rotuloDeConfirmar, aoToque: () => responder(true), variante: VarianteDeBotao.perigo),
+            ],
+          ),
+        ],
+      ),
+    ) ??
+    false;
+
+Future<T?> abrirDialogo<T>(
+  BuildContext context, {
+  required String titulo,
+  required Widget Function(BuildContext contexto, ValueChanged<T?> responder) corpo,
 }) {
-  final resposta = Completer<bool>();
+  final resposta = Completer<T?>();
   late final OverlayEntry entrada;
   var removida = false;
   void remover() {
@@ -27,49 +59,33 @@ Future<bool> pedirConfirmacao(
       ..dispose();
   }
 
-  void responder(bool valor) {
+  void responder(T? valor) {
     if (!resposta.isCompleted) resposta.complete(valor);
   }
 
   entrada = OverlayEntry(
-    builder: (_) => _Dialogo(
-      titulo: titulo,
-      texto: texto,
-      rotuloDeConfirmar: rotuloDeConfirmar,
-      rotuloDeCancelar: rotuloDeCancelar,
-      aoResponder: responder,
-      aoRemover: remover,
-    ),
+    builder: (_) => _Dialogo<T>(titulo: titulo, corpo: corpo, aoResponder: responder, aoRemover: remover),
   );
   Overlay.of(context).insert(entrada);
   return resposta.future;
 }
 
-class _Dialogo extends StatefulWidget {
-  const _Dialogo({
-    required this.titulo,
-    required this.texto,
-    required this.rotuloDeConfirmar,
-    required this.rotuloDeCancelar,
-    required this.aoResponder,
-    required this.aoRemover,
-  });
+class _Dialogo<T> extends StatefulWidget {
+  const _Dialogo({required this.titulo, required this.corpo, required this.aoResponder, required this.aoRemover});
 
   final String titulo;
-  final String texto;
-  final String rotuloDeConfirmar;
-  final String rotuloDeCancelar;
-  final ValueChanged<bool> aoResponder;
+  final Widget Function(BuildContext contexto, ValueChanged<T?> responder) corpo;
+  final ValueChanged<T?> aoResponder;
   final VoidCallback aoRemover;
 
   @override
-  State<_Dialogo> createState() => _DialogoState();
+  State<_Dialogo<T>> createState() => _DialogoState<T>();
 }
 
-class _DialogoState extends State<_Dialogo> {
+class _DialogoState<T> extends State<_Dialogo<T>> {
   var _saindo = false;
 
-  void _responder(bool valor) {
+  void _responder(T? valor) {
     if (MediaQuery.disableAnimationsOf(context)) {
       widget.aoRemover();
     } else {
@@ -80,7 +96,7 @@ class _DialogoState extends State<_Dialogo> {
 
   KeyEventResult _aoTecla(FocusNode no, KeyEvent evento) {
     if (evento.logicalKey != LogicalKeyboardKey.escape) return KeyEventResult.ignored;
-    if (evento is KeyDownEvent) _responder(false);
+    if (evento is KeyDownEvent) _responder(null);
     return KeyEventResult.handled;
   }
 
@@ -92,7 +108,7 @@ class _DialogoState extends State<_Dialogo> {
       opacity: avanco,
       child: Stack(
         children: [
-          ModalBarrier(color: context.tema.veu, onDismiss: () => _responder(false)),
+          ModalBarrier(color: context.tema.veu, onDismiss: () => _responder(null)),
           Center(
             child: Padding(
               padding: const EdgeInsets.all(Espacos.margemDaJanela),
@@ -119,25 +135,7 @@ class _DialogoState extends State<_Dialogo> {
                           children: [
                             Text(widget.titulo, style: context.tema.tituloDoDialogo),
                             const SizedBox(height: Espacos.rodapeDoDialogo),
-                            Text(widget.texto, style: context.tema.corpo.copyWith(color: context.tema.text2)),
-                            const SizedBox(height: Espacos.respiroDoDialogo),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                Botao(
-                                  texto: widget.rotuloDeCancelar,
-                                  aoToque: () => _responder(false),
-                                  variante: VarianteDeBotao.secundario,
-                                  autofoco: true,
-                                ),
-                                const SizedBox(width: Espacos.rodapeDoDialogo),
-                                Botao(
-                                  texto: widget.rotuloDeConfirmar,
-                                  aoToque: () => _responder(true),
-                                  variante: VarianteDeBotao.perigo,
-                                ),
-                              ],
-                            ),
+                            widget.corpo(context, _responder),
                           ],
                         ),
                       ),

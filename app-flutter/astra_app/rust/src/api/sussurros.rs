@@ -5,6 +5,7 @@ use serde_json::json;
 use crate::acesso::{autenticada, identificador_valido, ler_dados, pedido};
 use crate::api::anexos::endereco_da_imagem;
 use crate::api::mensagens::{apagar_em, enviar_em, listar_em, Mensagem, PaginaDeMensagens};
+use crate::api::perfil_ao_vivo::PerfilAoVivo;
 use crate::api::sessao::{nome_para_exibir, ErroDeAcesso};
 
 const PESSOA_DESCONHECIDA: &str = "Usuário";
@@ -13,12 +14,15 @@ const PESSOA_DESCONHECIDA: &str = "Usuário";
 pub struct Sussurro {
     pub id: String,
     pub com: String,
+    pub pessoa: Option<String>,
     pub avatar: Option<String>,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ParticipanteRemoto {
+    #[serde(default)]
+    id: Option<String>,
     username: String,
     display_name: Option<String>,
     avatar_url: Option<String>,
@@ -34,19 +38,38 @@ struct ConversaRemota {
 
 impl From<ConversaRemota> for Sussurro {
     fn from(remota: ConversaRemota) -> Self {
-        let (com, avatar) = match remota.other_user {
-            Some(pessoa) => (
-                nome_para_exibir(pessoa.display_name, &pessoa.username),
-                endereco_da_imagem(pessoa.avatar_url),
+        let (com, pessoa, avatar) = match remota.other_user {
+            Some(outra) => (
+                nome_para_exibir(outra.display_name, &outra.username),
+                outra.id,
+                endereco_da_imagem(outra.avatar_url),
             ),
-            None => (PESSOA_DESCONHECIDA.to_owned(), None),
+            None => (PESSOA_DESCONHECIDA.to_owned(), None, None),
         };
         Self {
             id: remota.id,
             com,
+            pessoa,
             avatar,
         }
     }
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn aplicar_perfil_nos_sussurros(
+    sussurros: Vec<Sussurro>,
+    perfil: PerfilAoVivo,
+) -> Vec<Sussurro> {
+    sussurros
+        .into_iter()
+        .map(|mut sussurro| {
+            if sussurro.pessoa.as_deref() == Some(perfil.pessoa.as_str()) {
+                sussurro.com.clone_from(&perfil.nome);
+                sussurro.avatar.clone_from(&perfil.avatar);
+            }
+            sussurro
+        })
+        .collect()
 }
 
 pub(crate) fn base_da_conversa(conversa: &str) -> Result<String, ErroDeAcesso> {
@@ -168,7 +191,15 @@ mod testes {
         Sussurro {
             id: id.into(),
             com: com.into(),
+            pessoa: None,
             avatar: None,
+        }
+    }
+
+    fn da_pessoa(pessoa: &str, sussurro: Sussurro) -> Sussurro {
+        Sussurro {
+            pessoa: Some(pessoa.into()),
+            ..sussurro
         }
     }
 
@@ -179,18 +210,96 @@ mod testes {
         }
     }
 
+    fn perfil_de(pessoa: &str, nome: &str, avatar: Option<&str>) -> PerfilAoVivo {
+        PerfilAoVivo {
+            pessoa: pessoa.into(),
+            nome: nome.into(),
+            avatar: avatar.map(str::to_owned),
+        }
+    }
+
+    fn conversas() -> Vec<Sussurro> {
+        vec![
+            da_pessoa(
+                "u2",
+                com_avatar(
+                    "d1",
+                    "Outra Pessoa",
+                    "https://cdn.exemplo/outra.webp".into(),
+                ),
+            ),
+            da_pessoa("u3", sussurro("d2", "terceira")),
+            sussurro("d3", "Usuário"),
+        ]
+    }
+
+    #[test]
+    fn o_perfil_novo_troca_nome_e_foto_so_da_conversa_com_aquela_pessoa() {
+        let atualizadas = aplicar_perfil_nos_sussurros(
+            conversas(),
+            perfil_de("u3", "Terceira Souza", Some("https://cdn.exemplo/t.webp")),
+        );
+        assert_eq!(
+            atualizadas,
+            vec![
+                conversas().remove(0),
+                da_pessoa(
+                    "u3",
+                    com_avatar("d2", "Terceira Souza", "https://cdn.exemplo/t.webp".into())
+                ),
+                conversas().remove(2),
+            ]
+        );
+    }
+
+    #[test]
+    fn o_perfil_sem_foto_tira_a_foto_da_conversa() {
+        let atualizadas = aplicar_perfil_nos_sussurros(conversas(), perfil_de("u2", "Outra", None));
+        assert_eq!(atualizadas[0], da_pessoa("u2", sussurro("d1", "Outra")));
+    }
+
+    #[test]
+    fn perfil_de_quem_nao_tem_conversa_nao_muda_nada() {
+        assert_eq!(
+            aplicar_perfil_nos_sussurros(conversas(), perfil_de("u9", "Alguém", None)),
+            conversas()
+        );
+    }
+
+    #[test]
+    fn conversa_sem_pessoa_conhecida_nunca_casa_com_um_perfil() {
+        let atualizadas = aplicar_perfil_nos_sussurros(conversas(), perfil_de("", "Vazio", None));
+        assert_eq!(atualizadas, conversas());
+    }
+
+    #[test]
+    fn mesmo_perfil_repetido_nao_muda_a_lista() {
+        let perfil = perfil_de("u2", "Outra Nova", Some("https://cdn.exemplo/n.webp"));
+        let uma_vez = aplicar_perfil_nos_sussurros(conversas(), perfil.clone());
+        assert_eq!(
+            aplicar_perfil_nos_sussurros(uma_vez.clone(), perfil),
+            uma_vez
+        );
+    }
+
     #[tokio::test]
     async fn conversas_viram_sussurros_na_ordem_da_api_com_o_nome_da_outra_pessoa() {
         let (_serie, servidor) = preparar(api_de_sussurros).await;
         assert_eq!(
             listar_sussurros().await,
             Ok(vec![
-                com_avatar(
-                    "d1",
-                    "Outra Pessoa",
-                    format!("{}/uploads/outra.webp", servidor.endereco)
+                da_pessoa(
+                    "u2",
+                    com_avatar(
+                        "d1",
+                        "Outra Pessoa",
+                        format!("{}/uploads/outra.webp", servidor.endereco)
+                    )
                 ),
-                com_avatar("d2", "terceira", "https://cdn.exemplo/terceira.webp".into()),
+                da_pessoa(
+                    "u3",
+                    com_avatar("d2", "terceira", "https://cdn.exemplo/terceira.webp".into())
+                ),
                 sussurro("d3", "Usuário"),
             ])
         );
@@ -292,7 +401,7 @@ mod testes {
         let (_serie, servidor) = preparar(api_de_abertura).await;
         assert_eq!(
             abrir_sussurro("u9".into()).await,
-            Ok(sussurro("d7", "Pessoa Nova"))
+            Ok(da_pessoa("u9", sussurro("d7", "Pessoa Nova")))
         );
         assert_eq!(servidor.quantos("POST", "/api/dm/open"), 1);
     }

@@ -9,11 +9,20 @@ import 'mensagens.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
+import 'perfil_ao_vivo.dart';
 import 'sessao.dart';
 
 // These functions are ignored because they are not marked as `pub`: `base_da_conversa`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `ConversaRemota`, `ParticipanteRemoto`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `eq`, `fmt`, `from`
+
+List<Sussurro> aplicarPerfilNosSussurros({
+  required List<Sussurro> sussurros,
+  required PerfilAoVivo perfil,
+}) => RustLib.instance.api.crateApiSussurrosAplicarPerfilNosSussurros(
+  sussurros: sussurros,
+  perfil: perfil,
+);
 
 Future<List<Sussurro>> listarSussurros() => RustLib.instance.api.crateApiSussurrosListarSussurros();
 
@@ -49,16 +58,18 @@ Future<void> apagarNoSussurro({
 class Sussurro {
   final String id;
   final String com;
+  final String? pessoa;
   final String? avatar;
 
   const Sussurro({
     required this.id,
     required this.com,
+    this.pessoa,
     this.avatar,
   });
 
   @override
-  int get hashCode => id.hashCode ^ com.hashCode ^ avatar.hashCode;
+  int get hashCode => id.hashCode ^ com.hashCode ^ pessoa.hashCode ^ avatar.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -67,5 +78,6 @@ class Sussurro {
           runtimeType == other.runtimeType &&
           id == other.id &&
           com == other.com &&
+          pessoa == other.pessoa &&
           avatar == other.avatar;
 }

@@ -7,9 +7,10 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
+import 'perfil_ao_vivo.dart';
 import 'sessao.dart';
 
-// These functions are ignored because they are not marked as `pub`: `agrupar_membros`, `cargo_de_destaque`, `com_presenca`, `ler_presenca`, `nomes_dos_cargos`, `ordenar_membros`
+// These functions are ignored because they are not marked as `pub`: `agrupar_membros`, `cargo_de_destaque`, `com_perfil`, `com_presenca`, `ler_presenca`, `nomes_dos_cargos`, `ordenar_membros`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Balde`, `CargoRemoto`, `MembroRemoto`, `UsuarioDeMembroRemoto`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`
 
@@ -21,6 +22,14 @@ List<GrupoDeMembros> aplicarPresenca({
   grupos: grupos,
   pessoa: pessoa,
   online: online,
+);
+
+List<GrupoDeMembros> aplicarPerfilNosMembros({
+  required List<GrupoDeMembros> grupos,
+  required PerfilAoVivo perfil,
+}) => RustLib.instance.api.crateApiMembrosAplicarPerfilNosMembros(
+  grupos: grupos,
+  perfil: perfil,
 );
 
 Future<List<GrupoDeMembros>> listarMembros({required String constelacao}) =>

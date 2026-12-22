@@ -9,6 +9,7 @@ pub mod inicio;
 pub mod membros;
 pub mod mensagens;
 pub mod perfil;
+pub mod perfil_ao_vivo;
 pub mod preferencias;
 pub mod sessao;
 pub mod sussurros;

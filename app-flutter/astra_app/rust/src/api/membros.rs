@@ -6,6 +6,7 @@ use serde::Deserialize;
 
 use crate::acesso::{autenticada, identificador_valido, ler_dados, pedido, sessao};
 use crate::api::anexos::endereco_da_imagem;
+use crate::api::perfil_ao_vivo::PerfilAoVivo;
 use crate::api::sessao::{nome_para_exibir, ErroDeAcesso};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -152,6 +153,29 @@ pub fn aplicar_presenca(
 ) -> Vec<GrupoDeMembros> {
     let meu_id = sessao().as_ref().map(|aberta| aberta.usuario.id.clone());
     com_presenca(grupos, &pessoa, online, meu_id.as_deref())
+}
+
+fn com_perfil(mut grupos: Vec<GrupoDeMembros>, perfil: &PerfilAoVivo) -> Vec<GrupoDeMembros> {
+    for grupo in &mut grupos {
+        if let Some(membro) = grupo
+            .membros
+            .iter_mut()
+            .find(|membro| membro.id == perfil.pessoa)
+        {
+            membro.nome.clone_from(&perfil.nome);
+            membro.avatar.clone_from(&perfil.avatar);
+            ordenar_membros(&mut grupo.membros);
+        }
+    }
+    grupos
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn aplicar_perfil_nos_membros(
+    grupos: Vec<GrupoDeMembros>,
+    perfil: PerfilAoVivo,
+) -> Vec<GrupoDeMembros> {
+    com_perfil(grupos, &perfil)
 }
 
 async fn ler_presenca(ids: &[&str]) -> Result<HashMap<String, String>, ErroDeAcesso> {
@@ -499,6 +523,77 @@ mod testes {
         let mut grupos = lista_de_presenca();
         grupos[1].membros[0].id = "u".into();
         assert_eq!(com_presenca(grupos.clone(), "u", false, Some("u")), grupos);
+    }
+
+    fn perfil_de(pessoa: &str, nome: &str, avatar: Option<&str>) -> PerfilAoVivo {
+        PerfilAoVivo {
+            pessoa: pessoa.into(),
+            nome: nome.into(),
+            avatar: avatar.map(str::to_owned),
+        }
+    }
+
+    #[test]
+    fn o_perfil_novo_troca_nome_e_foto_e_reordena_pelo_nome_novo() {
+        let grupos = com_perfil(
+            lista_de_presenca(),
+            &perfil_de("z", "Abel", Some("https://cdn.exemplo/abel.webp")),
+        );
+        assert_eq!(
+            nomes_do_grupo(&grupos, 1),
+            [("Beto", true), ("Abel", false), ("ana", false)]
+        );
+        assert_eq!(
+            grupos[1].membros[1].avatar.as_deref(),
+            Some("https://cdn.exemplo/abel.webp")
+        );
+    }
+
+    #[test]
+    fn o_perfil_sem_foto_tira_a_foto_do_membro() {
+        let mut grupos = lista_de_presenca();
+        grupos[0].membros[0].avatar = Some("https://cdn.exemplo/dani.webp".into());
+        let grupos = com_perfil(grupos, &perfil_de("d", "Dani", None));
+        assert_eq!(grupos[0].membros[0].avatar, None);
+    }
+
+    #[test]
+    fn o_perfil_mantem_presenca_e_cargos_do_membro() {
+        let mut grupos = lista_de_presenca();
+        grupos[0].membros[1].cargos = vec!["Guarda".into()];
+        let grupos = com_perfil(grupos, &perfil_de("e", "Eduardo", None));
+        let edu = &grupos[0].membros[1];
+        assert_eq!(
+            (edu.nome.as_str(), edu.online, edu.cargos.clone()),
+            ("Eduardo", false, vec!["Guarda".to_owned()])
+        );
+    }
+
+    #[test]
+    fn o_perfil_mexe_so_no_grupo_da_pessoa() {
+        let grupos = com_perfil(lista_de_presenca(), &perfil_de("e", "Eduardo", None));
+        assert_eq!(grupos[1], lista_de_presenca()[1]);
+    }
+
+    #[test]
+    fn perfil_de_quem_nao_esta_na_lista_nao_muda_nada() {
+        assert_eq!(
+            com_perfil(lista_de_presenca(), &perfil_de("fantasma", "Outro", None)),
+            lista_de_presenca()
+        );
+    }
+
+    #[test]
+    fn o_meu_perfil_vale_porque_o_meu_nome_tambem_aparece_na_lista() {
+        let grupos = com_perfil(lista_de_presenca(), &perfil_de("b", "Roberto", None));
+        assert_eq!(grupos[1].membros[0].nome, "Roberto");
+    }
+
+    #[test]
+    fn mesmo_perfil_repetido_nao_muda_a_lista() {
+        let perfil = perfil_de("a", "Aninha", Some("https://cdn.exemplo/a.webp"));
+        let uma_vez = com_perfil(lista_de_presenca(), &perfil);
+        assert_eq!(com_perfil(uma_vez.clone(), &perfil), uma_vez);
     }
 
     #[test]

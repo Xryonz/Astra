@@ -17,6 +17,7 @@ import 'api/inicio.dart';
 import 'api/membros.dart';
 import 'api/mensagens.dart';
 import 'api/perfil.dart';
+import 'api/perfil_ao_vivo.dart';
 import 'api/preferencias.dart';
 import 'api/sessao.dart';
 import 'api/sussurros.dart';
@@ -57,6 +58,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  RustStreamSink<PerfilAoVivo> dco_decode_StreamSink_perfil_ao_vivo_Sse(
+    dynamic raw,
+  );
+
+  @protected
   RustStreamSink<PresencaAoVivo> dco_decode_StreamSink_presenca_ao_vivo_Sse(
     dynamic raw,
   );
@@ -92,6 +98,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   MotivoDaFalhaDaVoz dco_decode_box_autoadd_motivo_da_falha_da_voz(dynamic raw);
+
+  @protected
+  PerfilAoVivo dco_decode_box_autoadd_perfil_ao_vivo(dynamic raw);
 
   @protected
   PerfilEditavel dco_decode_box_autoadd_perfil_editavel(dynamic raw);
@@ -234,6 +243,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ParticipanteDaVoz dco_decode_participante_da_voz(dynamic raw);
 
   @protected
+  PerfilAoVivo dco_decode_perfil_ao_vivo(dynamic raw);
+
+  @protected
   PerfilDaPessoa dco_decode_perfil_da_pessoa(dynamic raw);
 
   @protected
@@ -303,6 +315,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  RustStreamSink<PerfilAoVivo> sse_decode_StreamSink_perfil_ao_vivo_Sse(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   RustStreamSink<PresencaAoVivo> sse_decode_StreamSink_presenca_ao_vivo_Sse(
     SseDeserializer deserializer,
   );
@@ -344,6 +361,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   MotivoDaFalhaDaVoz sse_decode_box_autoadd_motivo_da_falha_da_voz(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PerfilAoVivo sse_decode_box_autoadd_perfil_ao_vivo(
     SseDeserializer deserializer,
   );
 
@@ -514,6 +536,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  PerfilAoVivo sse_decode_perfil_ao_vivo(SseDeserializer deserializer);
+
+  @protected
   PerfilDaPessoa sse_decode_perfil_da_pessoa(SseDeserializer deserializer);
 
   @protected
@@ -591,6 +616,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_StreamSink_perfil_ao_vivo_Sse(
+    RustStreamSink<PerfilAoVivo> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_StreamSink_presenca_ao_vivo_Sse(
     RustStreamSink<PresencaAoVivo> self,
     SseSerializer serializer,
@@ -641,6 +672,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_motivo_da_falha_da_voz(
     MotivoDaFalhaDaVoz self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_perfil_ao_vivo(
+    PerfilAoVivo self,
     SseSerializer serializer,
   );
 
@@ -847,6 +884,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     ParticipanteDaVoz self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_perfil_ao_vivo(PerfilAoVivo self, SseSerializer serializer);
 
   @protected
   void sse_encode_perfil_da_pessoa(

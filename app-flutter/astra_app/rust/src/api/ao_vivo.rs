@@ -13,6 +13,7 @@ use tokio_tungstenite::tungstenite::Message;
 
 use super::membros::PRESENCA_OFFLINE;
 use super::mensagens::{listar_mensagens, Mensagem, MensagemRemota, PaginaDeMensagens};
+use super::perfil_ao_vivo::{self, PerfilAoVivo};
 use super::sussurros::listar_mensagens_do_sussurro;
 use super::sussurros_ao_vivo;
 use super::voz_ao_vivo::{self, PresencaDeVoz, SALA_DE_VOZ};
@@ -119,7 +120,7 @@ struct Ligacao {
     conectado: bool,
 }
 
-struct Laco<E, P, V> {
+struct Laco<E, P, V, F> {
     url: String,
     canal: watch::Receiver<Option<String>>,
     sussurro: watch::Receiver<Option<String>>,
@@ -127,14 +128,16 @@ struct Laco<E, P, V> {
     emitir: Arc<E>,
     presenca: Arc<P>,
     presenca_de_voz: Arc<V>,
+    perfil: Arc<F>,
     tempos: Tempos,
 }
 
-impl<E, P, V> Laco<E, P, V>
+impl<E, P, V, F> Laco<E, P, V, F>
 where
     E: Fn(MensagemAoVivo) + Send + Sync + 'static,
     P: Fn(PresencaAoVivo) + Send + Sync + 'static,
     V: Fn(PresencaDeVoz) + Send + Sync + 'static,
+    F: Fn(PerfilAoVivo) + Send + Sync + 'static,
 {
     async fn manter(mut self) {
         let mut espera = self.tempos.espera_inicial;
@@ -339,6 +342,12 @@ where
                 }
                 None
             }
+            perfil_ao_vivo::EVENTO => {
+                if let Some(mudou) = perfil_ao_vivo::aviso(dados) {
+                    (self.perfil)(mudou);
+                }
+                None
+            }
             _ => sussurros_ao_vivo::aviso(nome, dados),
         };
         if let Some(aviso) = aviso {
@@ -409,6 +418,7 @@ pub async fn iniciar_ao_vivo(mensagens: StreamSink<MensagemAoVivo>) {
         }),
         presenca: Arc::new(emitir_presenca),
         presenca_de_voz: Arc::new(voz_ao_vivo::emitir),
+        perfil: Arc::new(perfil_ao_vivo::emitir),
         tempos: TEMPOS,
     };
     *tarefa() = Some(tokio::spawn(laco.manter()).abort_handle());
@@ -463,6 +473,7 @@ mod testes {
     type Emitidas = Arc<Mutex<Vec<MensagemAoVivo>>>;
     type Presencas = Arc<Mutex<Vec<PresencaAoVivo>>>;
     type AvisosDeVoz = Arc<Mutex<Vec<PresencaDeVoz>>>;
+    type Perfis = Arc<Mutex<Vec<PerfilAoVivo>>>;
 
     const ABERTURA: &str = r#"0{"sid":"s1","upgrades":[],"pingInterval":25000,"pingTimeout":20000,"maxPayload":1000000}"#;
     const ABERTURA_CURTA: &str =
@@ -483,6 +494,8 @@ mod testes {
     const VOZ_SAIU: &str =
         r#"42["voice_presence",{"channelId":"v1","userId":"u2","joined":false}]"#;
     const VOZ_SEM_PESSOA: &str = r#"42["voice_presence",{"channelId":"v1","joined":true}]"#;
+    const PERFIL_MUDOU: &str = r#"42["profile_updated",{"userId":"u2","publico":{"username":"ana","displayName":"Ana Souza","avatarUrl":"https://cdn.exemplo/ana.webp","displayFont":null}}]"#;
+    const PERFIL_SEM_PUBLICO: &str = r#"42["profile_updated",{"userId":"u2"}]"#;
     const OUTRO_EVENTO: &str = r#"42["typing_start",{"userId":"u2","channelId":"c0"}]"#;
     const PRESENCA_ONLINE: &str = r#"42["presence_update",{"userId":"u2","status":"ONLINE"}]"#;
     const PRESENCA_AUSENTE: &str = r#"42["presence_update",{"userId":"u3","status":"IDLE"}]"#;
@@ -657,6 +670,7 @@ mod testes {
         emitidas: Emitidas,
         presencas: Presencas,
         avisos_de_voz: AvisosDeVoz,
+        perfis: Perfis,
         tarefa: JoinHandle<()>,
     }
 
@@ -672,6 +686,10 @@ mod testes {
         fn avisos_de_voz(&self) -> Vec<PresencaDeVoz> {
             self.avisos_de_voz.lock().unwrap().clone()
         }
+
+        fn perfis(&self) -> Vec<PerfilAoVivo> {
+            self.perfis.lock().unwrap().clone()
+        }
     }
 
     impl Drop for Execucao {
@@ -686,13 +704,15 @@ mod testes {
         receptor: watch::Receiver<Option<String>>,
         sussurro_aberto: watch::Receiver<Option<String>>,
         voz_aberta: watch::Receiver<Option<String>>,
-    ) -> (Emitidas, Presencas, AvisosDeVoz, JoinHandle<()>) {
+    ) -> (Emitidas, Presencas, AvisosDeVoz, Perfis, JoinHandle<()>) {
         let emitidas = Emitidas::default();
         let coletor = Arc::clone(&emitidas);
         let presencas = Presencas::default();
         let coletor_de_presenca = Arc::clone(&presencas);
         let avisos_de_voz = AvisosDeVoz::default();
         let coletor_de_voz = Arc::clone(&avisos_de_voz);
+        let perfis = Perfis::default();
+        let coletor_de_perfil = Arc::clone(&perfis);
         let laco = Laco {
             url: url.into(),
             canal: receptor,
@@ -701,12 +721,14 @@ mod testes {
             emitir: Arc::new(move |mensagem| coletor.lock().unwrap().push(mensagem)),
             presenca: Arc::new(move |aviso| coletor_de_presenca.lock().unwrap().push(aviso)),
             presenca_de_voz: Arc::new(move |aviso| coletor_de_voz.lock().unwrap().push(aviso)),
+            perfil: Arc::new(move |aviso| coletor_de_perfil.lock().unwrap().push(aviso)),
             tempos,
         };
         (
             emitidas,
             presencas,
             avisos_de_voz,
+            perfis,
             tokio::spawn(laco.manter()),
         )
     }
@@ -724,7 +746,7 @@ mod testes {
         let (canal, receptor) = watch::channel(canal.map(str::to_owned));
         let (sussurro, sussurro_aberto) = watch::channel(sussurro.map(str::to_owned));
         let (voz, voz_aberta) = watch::channel(None);
-        let (emitidas, presencas, avisos_de_voz, tarefa) =
+        let (emitidas, presencas, avisos_de_voz, perfis, tarefa) =
             lancar(url, tempos, receptor, sussurro_aberto, voz_aberta);
         Execucao {
             canal,
@@ -733,6 +755,7 @@ mod testes {
             emitidas,
             presencas,
             avisos_de_voz,
+            perfis,
             tarefa,
         }
     }
@@ -1373,7 +1396,7 @@ mod testes {
         drop(canal);
         let (_sussurro, sussurro_aberto) = watch::channel(None);
         let (_voz, voz_aberta) = watch::channel(None);
-        let (_emitidas, _presencas, _avisos, mut tarefa) =
+        let (_emitidas, _presencas, _avisos, _perfis, mut tarefa) =
             lancar(&url, TEMPOS_DE_TESTE, receptor, sussurro_aberto, voz_aberta);
         assert!(timeout(LIMITE_DE_LEITURA, &mut tarefa).await.is_ok());
     }
@@ -1675,6 +1698,38 @@ mod testes {
         assert!(anotados_agora(&anotados)[marca..]
             .iter()
             .all(|quadro| quadro == HEARTBEAT));
+    }
+
+    #[tokio::test]
+    async fn perfil_do_servidor_chega_com_pessoa_nome_e_foto_e_o_sem_publico_e_ignorado() {
+        let (_serie, _api) = preparar(api_dos_canais).await;
+        let anotados = Anotados::default();
+        let do_servidor = Arc::clone(&anotados);
+        let (url, _) = soquete_falso(move |mut soquete, _| {
+            let anotados = Arc::clone(&do_servidor);
+            async move {
+                if !receber_conexao(&mut soquete, &anotados, ABERTURA, "velho").await {
+                    return;
+                }
+                dizer(&mut soquete, PERFIL_SEM_PUBLICO).await;
+                dizer(&mut soquete, PERFIL_MUDOU).await;
+                ouvir_tudo(&mut soquete, &anotados).await;
+            }
+        })
+        .await;
+        let execucao = executar(&url, TEMPOS_DE_TESTE, None);
+        esperar_ate(|| !execucao.perfis().is_empty()).await;
+        assert_eq!(
+            execucao.perfis(),
+            vec![PerfilAoVivo {
+                pessoa: "u2".into(),
+                nome: "Ana Souza".into(),
+                avatar: Some("https://cdn.exemplo/ana.webp".into()),
+            }]
+        );
+        assert_eq!(execucao.presencas(), vec![reconectou()]);
+        assert_eq!(execucao.emitidas(), vec![]);
+        assert_eq!(execucao.avisos_de_voz(), vec![]);
     }
 
     #[tokio::test]

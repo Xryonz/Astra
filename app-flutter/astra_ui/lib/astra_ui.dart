@@ -16,6 +16,7 @@ export 'src/mensagem.dart';
 export 'src/menu.dart';
 export 'src/painel_de_abas.dart';
 export 'src/presenca.dart';
+export 'src/primeiro_quadro.dart';
 export 'src/recorte.dart';
 export 'src/referencia.dart';
 export 'src/superficie.dart';

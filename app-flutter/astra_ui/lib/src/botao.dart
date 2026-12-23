@@ -188,6 +188,42 @@ class BotaoIcone extends StatelessWidget {
   );
 }
 
+class CelulaDeImagem extends StatelessWidget {
+  const CelulaDeImagem({
+    super.key,
+    required this.rotulo,
+    required this.aoToque,
+    required this.child,
+    this.autofoco = false,
+  });
+
+  final String rotulo;
+  final VoidCallback aoToque;
+  final Widget child;
+  final bool autofoco;
+
+  @override
+  Widget build(BuildContext context) => _Alvo(
+    rotulo: rotulo,
+    aoToque: aoToque,
+    forma: Raios.padrao,
+    autofoco: autofoco,
+    construir: (contexto, sobre) => ClipRRect(
+      borderRadius: Raios.padrao,
+      child: ColoredBox(
+        color: contexto.tema.overlay,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            child,
+            if (sobre) ColoredBox(color: contexto.tema.camadaSobre),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 class BotaoDeVoltar extends StatelessWidget {
   const BotaoDeVoltar({
     super.key,

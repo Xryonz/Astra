@@ -385,4 +385,43 @@ void main() {
     expect(find.semantics.byLabel('Vale só para as mensagens da conversa'), findsNothing);
     semantica.dispose();
   });
+
+  group('Segmentos', () {
+    Widget sozinho(List<String> registro, {String inicial = 'm'}) {
+      var atual = inicial;
+      return StatefulBuilder(
+        builder: (context, setState) => Segmentos<String>(
+          opcoes: opcoes,
+          escolhida: atual,
+          aoEscolher: (valor) => setState(() {
+            atual = valor;
+            registro.add(valor);
+          }),
+        ),
+      );
+    }
+
+    testWidgets('mostra só as opções, sem o rótulo nem a descrição da linha', (tester) async {
+      await tester.pumpWidget(app(sozinho([])));
+
+      expect(find.text('Pequena'), findsOneWidget);
+      expect(find.text('Maior'), findsOneWidget);
+      expect(find.byType(LinhaDeOpcoes<String>), findsNothing);
+      expect(find.byType(RadioGroup<String>), findsOneWidget);
+    });
+
+    testWidgets('marca a escolhida e passa a marcar a que recebeu o toque', (tester) async {
+      final registro = <String>[];
+      await tester.pumpWidget(app(sozinho(registro)));
+      expect(corDoSegmento(tester, 'Padrão'), Cores.accent);
+      expect(corDoSegmento(tester, 'Grande'), Cores.transparente);
+
+      await tester.tap(find.text('Grande'));
+      await tester.pumpAndSettle();
+
+      expect(registro, ['g']);
+      expect(corDoSegmento(tester, 'Grande'), Cores.accent);
+      expect(corDoSegmento(tester, 'Padrão'), Cores.transparente);
+    });
+  });
 }

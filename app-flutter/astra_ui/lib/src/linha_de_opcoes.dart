@@ -44,13 +44,7 @@ class LinhaDeOpcoes<T> extends StatelessWidget {
                 ],
               ),
             ),
-            RadioGroup<T>(
-              groupValue: escolhida,
-              onChanged: (valor) {
-                if (valor != null) aoEscolher(valor);
-              },
-              child: _Segmentos<T>(opcoes: opcoes),
-            ),
+            Segmentos<T>(opcoes: opcoes, escolhida: escolhida, aoEscolher: aoEscolher),
           ],
         ),
       ),
@@ -58,20 +52,28 @@ class LinhaDeOpcoes<T> extends StatelessWidget {
   );
 }
 
-class _Segmentos<T> extends StatelessWidget {
-  const _Segmentos({required this.opcoes});
+class Segmentos<T> extends StatelessWidget {
+  const Segmentos({super.key, required this.opcoes, required this.escolhida, required this.aoEscolher});
 
   final List<({T valor, String rotulo})> opcoes;
+  final T escolhida;
+  final ValueChanged<T> aoEscolher;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(color: context.tema.overlay, borderRadius: Raios.chave),
-    child: Padding(
-      padding: const EdgeInsets.all(Espacos.encaixeDoSegmento),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: Espacos.encaixeDoSegmento,
-        children: [for (final opcao in opcoes) _Segmento<T>(valor: opcao.valor, rotulo: opcao.rotulo)],
+  Widget build(BuildContext context) => RadioGroup<T>(
+    groupValue: escolhida,
+    onChanged: (valor) {
+      if (valor != null) aoEscolher(valor);
+    },
+    child: DecoratedBox(
+      decoration: BoxDecoration(color: context.tema.overlay, borderRadius: Raios.chave),
+      child: Padding(
+        padding: const EdgeInsets.all(Espacos.encaixeDoSegmento),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: Espacos.encaixeDoSegmento,
+          children: [for (final opcao in opcoes) _Segmento<T>(valor: opcao.valor, rotulo: opcao.rotulo)],
+        ),
       ),
     ),
   );

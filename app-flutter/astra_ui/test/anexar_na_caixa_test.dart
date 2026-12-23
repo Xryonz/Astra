@@ -26,6 +26,7 @@ CaixaDeMensagem caixa(
   VoidCallback? aoEnviar,
   String? rotuloDoAnexar,
   VoidCallback? aoAnexar,
+  Widget? seletor,
   Widget? pendentes,
   bool temAnexos = false,
 }) => CaixaDeMensagem(
@@ -37,6 +38,7 @@ CaixaDeMensagem caixa(
   rotuloDoContador: (restante) => '$restante',
   rotuloDoAnexar: rotuloDoAnexar,
   aoAnexar: aoAnexar,
+  seletor: seletor,
   pendentes: pendentes,
   temAnexos: temAnexos,
 );
@@ -94,5 +96,35 @@ void main() {
     await tester.pumpWidget(app(caixa(controle, temAnexos: true, aoEnviar: () => enviou++)));
     await tester.tap(find.text('Enviar'));
     expect(enviou, 0);
+  });
+
+  testWidgets('o espaço do seletor fica entre o botão Anexar e o campo', (tester) async {
+    await tester.pumpWidget(
+      app(
+        caixa(
+          controle,
+          rotuloDoAnexar: 'Anexar',
+          aoAnexar: () {},
+          seletor: const SizedBox(key: ValueKey('seletor'), width: 34, height: 34),
+        ),
+      ),
+    );
+
+    final anexar = tester.getTopLeft(find.text('Anexar')).dx;
+    final seletor = tester.getTopLeft(find.byKey(const ValueKey('seletor'))).dx;
+    final campo = tester.getTopLeft(find.byType(CartaoDeCampo)).dx;
+    expect(anexar, lessThan(seletor));
+    expect(seletor, lessThan(campo));
+    expect(campo - tester.getBottomRight(find.byKey(const ValueKey('seletor'))).dx, Espacos.rodapeDoDialogo);
+  });
+
+  testWidgets('sem seletor o campo não perde largura', (tester) async {
+    await tester.pumpWidget(app(caixa(controle)));
+    final sem = tester.getSize(find.byType(CartaoDeCampo)).width;
+
+    await tester.pumpWidget(app(caixa(controle, seletor: const SizedBox(width: 34, height: 34))));
+    final com = tester.getSize(find.byType(CartaoDeCampo)).width;
+
+    expect(sem - com, 34 + Espacos.rodapeDoDialogo);
   });
 }

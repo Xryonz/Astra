@@ -24,6 +24,7 @@ class CaixaDeMensagem extends StatefulWidget {
     this.aoCancelar,
     this.rotuloDoAnexar,
     this.aoAnexar,
+    this.seletor,
     this.pendentes,
     this.temAnexos = false,
   });
@@ -39,6 +40,7 @@ class CaixaDeMensagem extends StatefulWidget {
   final VoidCallback? aoCancelar;
   final String? rotuloDoAnexar;
   final VoidCallback? aoAnexar;
+  final Widget? seletor;
   final Widget? pendentes;
   final bool temAnexos;
 
@@ -109,6 +111,7 @@ class _CaixaDeMensagemState extends State<CaixaDeMensagem> {
             Botao(texto: rotulo, aoToque: widget.aoAnexar, variante: VarianteDeBotao.secundario),
             const SizedBox(width: Espacos.rodapeDoDialogo),
           ],
+          if (widget.seletor case final seletor?) ...[seletor, const SizedBox(width: Espacos.rodapeDoDialogo)],
           Expanded(
             child: CartaoDeCampo(
               focado: _foco.hasFocus,

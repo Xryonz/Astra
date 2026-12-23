@@ -487,4 +487,90 @@ void main() {
 
     expect(estilo().color, Cores.text1);
   });
+
+  group('CelulaDeImagem', () {
+    Widget celula({VoidCallback? aoToque, bool autofoco = false}) => SizedBox(
+      width: 120,
+      height: 90,
+      child: CelulaDeImagem(
+        rotulo: 'gato dançando',
+        aoToque: aoToque ?? () {},
+        autofoco: autofoco,
+        child: const ColoredBox(color: Cores.accent),
+      ),
+    );
+
+    testWidgets('leva o rótulo como nome de botão e dispara a ação no toque', (tester) async {
+      final semantica = tester.ensureSemantics();
+      var toques = 0;
+      await tester.pumpWidget(app(celula(aoToque: () => toques++)));
+
+      expect(find.bySemanticsLabel('gato dançando'), findsOneWidget);
+      expect(tester.getSemantics(find.bySemanticsLabel('gato dançando')).flagsCollection.isButton, isTrue);
+      await tester.tap(find.byType(CelulaDeImagem));
+      expect(toques, 1);
+      semantica.dispose();
+    });
+
+    testWidgets('com autofoco nasce focada, com anel, e Enter dispara a ação', (tester) async {
+      var toques = 0;
+      FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
+      addTearDown(() => FocusManager.instance.highlightStrategy = FocusHighlightStrategy.automatic);
+      await tester.pumpWidget(app(celula(aoToque: () => toques++, autofoco: true)));
+      await tester.pump();
+
+      expect(temAnelDeFoco(tester), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(toques, 1);
+    });
+
+    testWidgets('sem autofoco não tem anel ao nascer', (tester) async {
+      FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
+      addTearDown(() => FocusManager.instance.highlightStrategy = FocusHighlightStrategy.automatic);
+      await tester.pumpWidget(app(celula()));
+      await tester.pump();
+
+      expect(temAnelDeFoco(tester), isFalse);
+    });
+
+    testWidgets('põe uma camada clara por cima só com o mouse em cima', (tester) async {
+      FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
+      addTearDown(() => FocusManager.instance.highlightStrategy = FocusHighlightStrategy.automatic);
+      await tester.pumpWidget(app(celula()));
+      final camada = find.byWidgetPredicate((w) => w is ColoredBox && w.color == Cores.camadaSobre);
+      expect(camada, findsNothing);
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.byType(CelulaDeImagem)));
+      await tester.pumpAndSettle();
+      expect(camada, findsOneWidget);
+
+      await mouse.moveTo(const Offset(2000, 2000));
+      await tester.pumpAndSettle();
+      expect(camada, findsNothing);
+    });
+
+    testWidgets('recorta o conteúdo com o canto de 8 dp da casa', (tester) async {
+      await tester.pumpWidget(app(celula()));
+
+      final recorte = tester.widget<ClipRRect>(
+        find.descendant(of: find.byType(CelulaDeImagem), matching: find.byType(ClipRRect)),
+      );
+      expect(recorte.borderRadius, Raios.padrao);
+    });
+
+    testWidgets('o fundo é o degrau overlay e o conteúdo ocupa a célula inteira', (tester) async {
+      await tester.pumpWidget(app(celula()));
+
+      final fundo = find.descendant(
+        of: find.byType(CelulaDeImagem),
+        matching: find.byWidgetPredicate((w) => w is ColoredBox && w.color == Cores.overlay),
+      );
+      expect(fundo, findsOneWidget);
+      final conteudo = find.byWidgetPredicate((w) => w is ColoredBox && w.color == Cores.accent);
+      expect(tester.getSize(conteudo), const Size(120, 90));
+    });
+  });
 }

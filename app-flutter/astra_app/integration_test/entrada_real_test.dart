@@ -17,6 +17,7 @@ import 'package:astra_app/src/rust/api/busca.dart' show buscarMensagens;
 import 'package:astra_app/src/rust/api/constelacoes.dart';
 import 'package:astra_app/src/rust/api/conta.dart';
 import 'package:astra_app/src/rust/api/edicao_do_perfil.dart' show obterPerfilEditavel;
+import 'package:astra_app/src/rust/api/emojis_recentes.dart' show listarEmojisRecentes, registrarEmojiRecente;
 import 'package:astra_app/src/rust/api/fixadas.dart' show desafixarMensagem, fixarMensagem, listarFixadas;
 import 'package:astra_app/src/rust/api/gifs.dart'
     show Gif, enviarGifNoCanal, enviarGifNoSussurro, gifsDisponiveis, listarGifs;
@@ -597,6 +598,10 @@ Finder get alfineteDasFixadas =>
 
 Finder get botaoDoSeletor =>
     find.byWidgetPredicate((widget) => widget is BotaoIcone && widget.rotulo == 'GIF e figurinhas');
+
+Finder botaoDoKit(String rotulo) => find.byWidgetPredicate((widget) => widget is BotaoIcone && widget.rotulo == rotulo);
+
+Finder get botaoDeEmoji => botaoDoKit('Emojis');
 
 Finder celulaDoSeletor(String rotulo) =>
     find.byWidgetPredicate((widget) => widget is CelulaDeImagem && widget.rotulo == rotulo);
@@ -2287,4 +2292,71 @@ void main() {
     await tester.tap(find.text('Sair'));
     await aguardar(tester, find.text('E-mail'));
   });
+  testWidgets('emojis: o núcleo grava os recentes em disco, guarda só os 24 últimos e recusa emoji inválido', (
+    tester,
+  ) async {
+    final escolhidos = [for (var i = 0; i < 30; i++) String.fromCharCode(0x1F600 + i)];
+    for (final emoji in escolhidos) {
+      await registrarEmojiRecente(emoji: emoji);
+    }
+    expect(listarEmojisRecentes(), escolhidos.reversed.take(24).toList());
+
+    final devolvidos = await registrarEmojiRecente(emoji: escolhidos.first);
+    expect(devolvidos, [escolhidos.first, ...escolhidos.reversed.take(23)]);
+    expect(listarEmojisRecentes(), devolvidos);
+
+    for (final invalido in ['', ' ', '😀 🔥', '😀\n']) {
+      await expectLater(registrarEmojiRecente(emoji: invalido), throwsA(anything));
+    }
+    expect(listarEmojisRecentes(), devolvidos);
+  });
+
+  testWidgets(
+    'emojis: o diálogo escreve onde está o cursor, o foco volta ao campo, a API recebe o emoji e ele vira recente',
+    (
+      tester,
+    ) async {
+      await tester.runAsync(() => registrarEmojiRecente(emoji: '🔥'));
+      await abrirGeral(tester);
+      final geral = await canalGeral(tester);
+      final antes = {for (final mensagem in await ultimasDoGeral(tester)) mensagem.id};
+      EditableText campo() => tester.widget<EditableText>(find.byType(EditableText).first);
+
+      await tester.tap(find.byType(EditableText));
+      await tester.enterText(find.byType(EditableText), 'bom dia');
+      campo().controller.selection = const TextSelection.collapsed(offset: 3);
+      await tester.tap(botaoDeEmoji);
+      await aguardar(tester, botaoDoKit('🔥'));
+      expect(tester.getTopLeft(botaoDoKit('🔥')).dx, lessThan(tester.getTopLeft(botaoDoKit('Rostos')).dx));
+
+      await tester.tap(botaoDoKit('🔥'));
+      await tester.pump();
+      expect(campo().controller.text, 'bom🔥 dia');
+      await tester.tap(botaoDoKit('Rostos'));
+      await tester.pump();
+      await tester.tap(botaoDoKit('😎'));
+      await tester.pump();
+      expect(campo().controller.text, 'bom🔥😎 dia');
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await aguardarAusente(tester, find.text('Buscar emoji'));
+      expect(campo().focusNode.hasFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await aguardar(tester, find.text('bom🔥😎 dia'));
+
+      final enviada = (await ultimasDoGeral(tester)).firstWhere((mensagem) => !antes.contains(mensagem.id));
+      expect(enviada.conteudo, 'bom🔥😎 dia');
+      expect(listarEmojisRecentes().take(2), ['😎', '🔥']);
+
+      await tester.tap(botaoDeEmoji);
+      await aguardar(tester, botaoDoKit('😎'));
+      expect(tester.getTopLeft(botaoDoKit('😎')).dx, lessThan(tester.getTopLeft(botaoDoKit('🔥')).dx));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await aguardarAusente(tester, find.text('Buscar emoji'));
+
+      await tester.runAsync(() => apagarMensagem(canal: geral.id, mensagem: enviada.id));
+      await tester.tap(find.text('Sair'));
+      await aguardar(tester, find.text('E-mail'));
+    },
+  );
 }

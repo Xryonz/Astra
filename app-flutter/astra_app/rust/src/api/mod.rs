@@ -4,6 +4,7 @@ pub mod busca;
 pub mod constelacoes;
 pub mod conta;
 pub mod edicao_do_perfil;
+pub mod emojis_recentes;
 pub mod envio_de_anexos;
 pub mod figurinhas;
 pub mod fixadas;

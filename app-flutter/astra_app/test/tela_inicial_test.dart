@@ -4799,6 +4799,11 @@ void main() {
         pedidos.add('figurinha canal $canal ${figurinha.id}');
         return enviada('n3');
       },
+      listarEmojisRecentes: () => ['🔥'],
+      registrarEmojiRecente: ({required emoji}) async {
+        pedidos.add('recente $emoji');
+        return [emoji];
+      },
     );
 
     Finder botaoDoSeletor() =>
@@ -4848,6 +4853,63 @@ void main() {
 
       expect(pedidos, ['lista figurinhas c4', 'figurinha canal chB f1']);
       expect(find.text('enviada n3'), findsOneWidget);
+    });
+
+    Finder botaoDeEmoji() => find.byWidgetPredicate((item) => item is BotaoIcone && item.rotulo == 'Emojis');
+
+    testWidgets('o botão de emoji aparece no canal, ao lado do botão de GIF', (tester) async {
+      await abrirAvisos(tester, seletor: api());
+
+      expect(botaoDeEmoji(), findsOneWidget);
+      expect(tester.getTopLeft(botaoDeEmoji()).dx, lessThan(tester.getTopLeft(botaoDoSeletor()).dx));
+    });
+
+    testWidgets('um emoji escolhido entra no campo, nos recentes abertos primeiro, e vira recente', (tester) async {
+      await abrirAvisos(tester, seletor: api());
+
+      await tester.tap(botaoDeEmoji());
+      for (var i = 0; i < 4; i++) {
+        await tester.pump();
+      }
+      await tester.tap(find.byWidgetPredicate((item) => item is BotaoIcone && item.rotulo == '🔥'));
+      await tester.pump();
+
+      expect(tester.widget<EditableText>(find.byType(EditableText).first).controller.text, '🔥');
+      expect(pedidos, contains('recente 🔥'));
+
+      await tester.tap(find.byWidgetPredicate((item) => item is BotaoIcone && item.rotulo == 'Rostos'));
+      await tester.pump();
+      await tester.tap(find.byWidgetPredicate((item) => item is BotaoIcone && item.rotulo == '😎'));
+      await tester.pump();
+
+      expect(tester.widget<EditableText>(find.byType(EditableText).first).controller.text, '🔥😎');
+      expect(pedidos, contains('recente 😎'));
+    });
+
+    testWidgets('o sussurro também tem o botão de emoji', (tester) async {
+      final sussurros = ApiDeSussurros(
+        listar: () async => [maria],
+        listarMensagens: ({required conversa, antes}) async => const PaginaDeMensagens(mensagens: []),
+        enviar: ({required conversa, required conteudo, respondeA}) => throw StateError('enviou "$conteudo"'),
+        apagar: ({required conversa, required mensagem}) => throw StateError('apagou $mensagem'),
+      );
+      await tester.pumpWidget(
+        tela(listar: () async => [orbita, sala], sussurros: sussurros, aoVivo: aoVivo.ao, seletor: api()),
+      );
+      await tester.pump();
+      await tester.tap(tileDeSussurros);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Maria').first);
+      await tester.pumpAndSettle();
+
+      expect(botaoDeEmoji(), findsOneWidget);
+      expect(botaoDoSeletor(), findsOneWidget);
+    });
+
+    testWidgets('sem a API do seletor também não há botão de emoji', (tester) async {
+      await abrirAvisos(tester);
+
+      expect(botaoDeEmoji(), findsNothing);
     });
 
     testWidgets('no sussurro só há GIFs, e o GIF vai para a conversa aberta', (tester) async {

@@ -1341,6 +1341,84 @@ abstract class Textos {
   /// In pt, this message translates to:
   /// **'Os GIFs não estão disponíveis neste servidor.'**
   String get seletorIndisponivel;
+
+  /// No description provided for @emojiAbrir.
+  ///
+  /// In pt, this message translates to:
+  /// **'Emojis'**
+  String get emojiAbrir;
+
+  /// No description provided for @emojiTitulo.
+  ///
+  /// In pt, this message translates to:
+  /// **'Emojis'**
+  String get emojiTitulo;
+
+  /// No description provided for @emojiRotuloDoCampo.
+  ///
+  /// In pt, this message translates to:
+  /// **'Buscar emoji'**
+  String get emojiRotuloDoCampo;
+
+  /// No description provided for @emojiNadaCom.
+  ///
+  /// In pt, this message translates to:
+  /// **'Nenhum emoji encontrado para “{termo}”.'**
+  String emojiNadaCom(String termo);
+
+  /// No description provided for @emojiCategoriaRecentes.
+  ///
+  /// In pt, this message translates to:
+  /// **'Recentes'**
+  String get emojiCategoriaRecentes;
+
+  /// No description provided for @emojiCategoriaRostos.
+  ///
+  /// In pt, this message translates to:
+  /// **'Rostos'**
+  String get emojiCategoriaRostos;
+
+  /// No description provided for @emojiCategoriaPessoas.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pessoas'**
+  String get emojiCategoriaPessoas;
+
+  /// No description provided for @emojiCategoriaNatureza.
+  ///
+  /// In pt, this message translates to:
+  /// **'Natureza'**
+  String get emojiCategoriaNatureza;
+
+  /// No description provided for @emojiCategoriaComida.
+  ///
+  /// In pt, this message translates to:
+  /// **'Comida'**
+  String get emojiCategoriaComida;
+
+  /// No description provided for @emojiCategoriaAtividades.
+  ///
+  /// In pt, this message translates to:
+  /// **'Atividades'**
+  String get emojiCategoriaAtividades;
+
+  /// No description provided for @emojiCategoriaViagem.
+  ///
+  /// In pt, this message translates to:
+  /// **'Viagem'**
+  String get emojiCategoriaViagem;
+
+  /// No description provided for @emojiCategoriaObjetos.
+  ///
+  /// In pt, this message translates to:
+  /// **'Objetos'**
+  String get emojiCategoriaObjetos;
+
+  /// No description provided for @emojiCategoriaSimbolos.
+  ///
+  /// In pt, this message translates to:
+  /// **'Símbolos'**
+  String get emojiCategoriaSimbolos;
 }
 
 class _TextosDelegate extends LocalizationsDelegate<Textos> {

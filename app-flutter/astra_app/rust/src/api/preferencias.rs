@@ -69,13 +69,13 @@ fn ler(arquivo: &Path) -> Preferencias {
     })
 }
 
-fn gravar(arquivo: &Path, preferencias: &Preferencias) -> io::Result<()> {
+pub(crate) fn gravar<T: Serialize>(arquivo: &Path, valor: &T) -> io::Result<()> {
     let _trava = GRAVACAO.lock().unwrap_or_else(PoisonError::into_inner);
     if let Some(pasta) = arquivo.parent() {
         fs::create_dir_all(pasta)?;
     }
     let temporario = arquivo.with_extension(EXTENSAO_DO_TEMPORARIO);
-    fs::write(&temporario, serde_json::to_vec_pretty(preferencias)?)?;
+    fs::write(&temporario, serde_json::to_vec_pretty(valor)?)?;
     fs::rename(&temporario, arquivo)
 }
 

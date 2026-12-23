@@ -785,4 +785,45 @@ class TextosPt extends Textos {
 
   @override
   String get seletorIndisponivel => 'Os GIFs não estão disponíveis neste servidor.';
+
+  @override
+  String get emojiAbrir => 'Emojis';
+
+  @override
+  String get emojiTitulo => 'Emojis';
+
+  @override
+  String get emojiRotuloDoCampo => 'Buscar emoji';
+
+  @override
+  String emojiNadaCom(String termo) {
+    return 'Nenhum emoji encontrado para “$termo”.';
+  }
+
+  @override
+  String get emojiCategoriaRecentes => 'Recentes';
+
+  @override
+  String get emojiCategoriaRostos => 'Rostos';
+
+  @override
+  String get emojiCategoriaPessoas => 'Pessoas';
+
+  @override
+  String get emojiCategoriaNatureza => 'Natureza';
+
+  @override
+  String get emojiCategoriaComida => 'Comida';
+
+  @override
+  String get emojiCategoriaAtividades => 'Atividades';
+
+  @override
+  String get emojiCategoriaViagem => 'Viagem';
+
+  @override
+  String get emojiCategoriaObjetos => 'Objetos';
+
+  @override
+  String get emojiCategoriaSimbolos => 'Símbolos';
 }

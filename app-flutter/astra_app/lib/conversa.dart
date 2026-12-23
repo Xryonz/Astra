@@ -388,6 +388,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
           aoAnexar: _anexar,
           anexos: _anexos,
           aoAbrirSeletor: widget.seletor == null ? null : () => unawaited(_abrirSeletor()),
+          emojis: widget.seletor?.emojis,
         ),
       ],
     );

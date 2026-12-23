@@ -457,5 +457,23 @@
   },
   "seletorSemFigurinhas": "Esta constelação ainda não tem figurinhas.",
   "seletorMais": "Mostrar mais",
-  "seletorIndisponivel": "Os GIFs não estão disponíveis neste servidor."
+  "seletorIndisponivel": "Os GIFs não estão disponíveis neste servidor.",
+  "emojiAbrir": "Emojis",
+  "emojiTitulo": "Emojis",
+  "emojiRotuloDoCampo": "Buscar emoji",
+  "emojiNadaCom": "Nenhum emoji encontrado para “{termo}”.",
+  "@emojiNadaCom": {
+    "placeholders": {
+      "termo": {"type": "String"}
+    }
+  },
+  "emojiCategoriaRecentes": "Recentes",
+  "emojiCategoriaRostos": "Rostos",
+  "emojiCategoriaPessoas": "Pessoas",
+  "emojiCategoriaNatureza": "Natureza",
+  "emojiCategoriaComida": "Comida",
+  "emojiCategoriaAtividades": "Atividades",
+  "emojiCategoriaViagem": "Viagem",
+  "emojiCategoriaObjetos": "Objetos",
+  "emojiCategoriaSimbolos": "Símbolos"
 }

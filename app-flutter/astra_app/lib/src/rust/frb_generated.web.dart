@@ -12,6 +12,7 @@ import 'api/busca.dart';
 import 'api/constelacoes.dart';
 import 'api/conta.dart';
 import 'api/edicao_do_perfil.dart';
+import 'api/emojis_recentes.dart';
 import 'api/envio_de_anexos.dart';
 import 'api/figurinhas.dart';
 import 'api/fixadas.dart';

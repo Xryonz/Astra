@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1887204762;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 545333910;
 
 // Section: executor
 
@@ -1420,6 +1420,35 @@ fn wire__crate__api__constelacoes__listar_constelacoes_impl(
         },
     )
 }
+fn wire__crate__api__emojis_recentes__listar_emojis_recentes_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "listar_emojis_recentes",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::emojis_recentes::listar_emojis_recentes())?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__figurinhas__listar_figurinhas_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -1878,6 +1907,40 @@ fn wire__crate__api__mensagens__referencia_default_impl(
             move |context| {
                 transform_result_sse::<_, ()>((move || {
                     let output_ok = Ok::<_, ()>(crate::api::mensagens::Referencia::default())?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__emojis_recentes__registrar_emoji_recente_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "registrar_emoji_recente",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_emoji = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok =
+                        crate::api::emojis_recentes::registrar_emoji_recente(api_emoji)?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -3373,47 +3436,53 @@ fn pde_ffi_dispatcher_primary_impl(
             rust_vec_len,
             data_len,
         ),
-        37 => {
+        38 => {
             wire__crate__api__figurinhas__listar_figurinhas_impl(port, ptr, rust_vec_len, data_len)
         }
-        38 => wire__crate__api__fixadas__listar_fixadas_impl(port, ptr, rust_vec_len, data_len),
-        39 => wire__crate__api__gifs__listar_gifs_impl(port, ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__membros__listar_membros_impl(port, ptr, rust_vec_len, data_len),
-        41 => wire__crate__api__mensagens__listar_mensagens_impl(port, ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__sussurros__listar_mensagens_do_sussurro_impl(
+        39 => wire__crate__api__fixadas__listar_fixadas_impl(port, ptr, rust_vec_len, data_len),
+        40 => wire__crate__api__gifs__listar_gifs_impl(port, ptr, rust_vec_len, data_len),
+        41 => wire__crate__api__membros__listar_membros_impl(port, ptr, rust_vec_len, data_len),
+        42 => wire__crate__api__mensagens__listar_mensagens_impl(port, ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__sussurros__listar_mensagens_do_sussurro_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        43 => wire__crate__api__sussurros__listar_sussurros_impl(port, ptr, rust_vec_len, data_len),
-        44 => wire__crate__api__mensagens__mensagem_default_impl(port, ptr, rust_vec_len, data_len),
-        45 => wire__crate__api__conta__obter_conta_impl(port, ptr, rust_vec_len, data_len),
-        46 => wire__crate__api__perfil__obter_perfil_impl(port, ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__edicao_do_perfil__obter_perfil_editavel_impl(
+        44 => wire__crate__api__sussurros__listar_sussurros_impl(port, ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__mensagens__mensagem_default_impl(port, ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__conta__obter_conta_impl(port, ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__perfil__obter_perfil_impl(port, ptr, rust_vec_len, data_len),
+        48 => wire__crate__api__edicao_do_perfil__obter_perfil_editavel_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        49 => {
+        50 => {
             wire__crate__api__mensagens__referencia_default_impl(port, ptr, rust_vec_len, data_len)
         }
-        50 => wire__crate__api__foto_de_perfil__remover_foto_de_perfil_impl(
+        51 => wire__crate__api__emojis_recentes__registrar_emoji_recente_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        51 => wire__crate__api__sessao__restaurar_impl(port, ptr, rust_vec_len, data_len),
-        52 => wire__crate__api__sessao__sair_impl(port, ptr, rust_vec_len, data_len),
-        54 => wire__crate__api__edicao_do_perfil__salvar_perfil_editavel_impl(
+        52 => wire__crate__api__foto_de_perfil__remover_foto_de_perfil_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        55 => wire__crate__api__sessao__sessao_encerrada_impl(port, ptr, rust_vec_len, data_len),
+        53 => wire__crate__api__sessao__restaurar_impl(port, ptr, rust_vec_len, data_len),
+        54 => wire__crate__api__sessao__sair_impl(port, ptr, rust_vec_len, data_len),
+        56 => wire__crate__api__edicao_do_perfil__salvar_perfil_editavel_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        57 => wire__crate__api__sessao__sessao_encerrada_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -3442,11 +3511,16 @@ fn pde_ffi_dispatcher_sync_impl(
         }
         16 => wire__crate__api__voz__ensurdecer_impl(ptr, rust_vec_len, data_len),
         18 => wire__crate__api__voz__entrar_na_voz_impl(ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__ao_vivo__parar_ao_vivo_impl(ptr, rust_vec_len, data_len),
-        53 => wire__crate__api__voz__sair_da_voz_impl(ptr, rust_vec_len, data_len),
-        56 => wire__crate__api__voz__silenciar_microfone_impl(ptr, rust_vec_len, data_len),
-        57 => wire__crate__api__sessao__usuario_atual_impl(ptr, rust_vec_len, data_len),
-        58 => wire__crate__api__inicio__versao_do_aplicativo_impl(ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__emojis_recentes__listar_emojis_recentes_impl(
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        49 => wire__crate__api__ao_vivo__parar_ao_vivo_impl(ptr, rust_vec_len, data_len),
+        55 => wire__crate__api__voz__sair_da_voz_impl(ptr, rust_vec_len, data_len),
+        58 => wire__crate__api__voz__silenciar_microfone_impl(ptr, rust_vec_len, data_len),
+        59 => wire__crate__api__sessao__usuario_atual_impl(ptr, rust_vec_len, data_len),
+        60 => wire__crate__api__inicio__versao_do_aplicativo_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }

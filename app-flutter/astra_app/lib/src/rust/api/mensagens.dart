@@ -58,6 +58,7 @@ class Mensagem {
   final String conteudo;
   final String criadaEm;
   final bool editada;
+  final bool fixada;
   final Referencia? respondeA;
   final List<Anexo> anexos;
 
@@ -69,6 +70,7 @@ class Mensagem {
     required this.conteudo,
     required this.criadaEm,
     required this.editada,
+    required this.fixada,
     this.respondeA,
     required this.anexos,
   });
@@ -84,6 +86,7 @@ class Mensagem {
       conteudo.hashCode ^
       criadaEm.hashCode ^
       editada.hashCode ^
+      fixada.hashCode ^
       respondeA.hashCode ^
       anexos.hashCode;
 
@@ -99,6 +102,7 @@ class Mensagem {
           conteudo == other.conteudo &&
           criadaEm == other.criadaEm &&
           editada == other.editada &&
+          fixada == other.fixada &&
           respondeA == other.respondeA &&
           anexos == other.anexos;
 }

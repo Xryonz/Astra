@@ -11,6 +11,7 @@ Mensagem fala(String id) => Mensagem(
   conteudo: 'texto $id',
   criadaEm: 'sem data',
   editada: false,
+  fixada: false,
   anexos: const [],
 );
 

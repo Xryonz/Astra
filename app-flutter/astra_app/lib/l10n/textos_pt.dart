@@ -710,4 +710,44 @@ class TextosPt extends Textos {
   String buscaRotuloDoAchado(String autor, String canal, String constelacao, String quando, String trecho) {
     return '$autor, canal $canal da constelação $constelacao, $quando: $trecho';
   }
+
+  @override
+  String get conversaFixar => 'Fixar mensagem';
+
+  @override
+  String get conversaDesafixar => 'Desafixar mensagem';
+
+  @override
+  String get conversaFixada => 'fixada';
+
+  @override
+  String get conversaErroFixarSemPermissao => 'Você não tem permissão para fixar esta mensagem.';
+
+  @override
+  String get conversaErroDesafixarSemPermissao => 'Você não tem permissão para desafixar esta mensagem.';
+
+  @override
+  String get conversaErroFixacaoSessao => 'A sessão terminou. Entre de novo para fixar mensagens.';
+
+  @override
+  String get conversaErroFixacaoMuitas => 'Muitas ações seguidas. Aguarde alguns segundos e tente de novo.';
+
+  @override
+  String get fixadasTitulo => 'Mensagens fixadas';
+
+  @override
+  String get fixadasCarregando => 'Buscando as mensagens fixadas…';
+
+  @override
+  String get fixadasVazia => 'Nada fixado neste canal ainda.';
+
+  @override
+  String fixadasQuando(String dia, String hora) {
+    return '$dia, $hora';
+  }
+
+  @override
+  String fixadasRotuloDaLinha(String autor, String quando, String trecho) {
+    return '$autor, $quando: $trecho';
+  }
 }

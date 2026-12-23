@@ -16,6 +16,7 @@ Mensagem msg(
   conteudo: conteudo,
   criadaEm: '2026-12-14T$hora:00.000Z',
   editada: false,
+  fixada: false,
   respondeA: respondeA,
   anexos: anexos,
 );

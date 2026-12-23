@@ -38,3 +38,11 @@ String mensagemDoErroDeExclusao(Textos textos, ErroDeAcesso erro) => switch (err
   ErroDeAcesso.servidor ||
   ErroDeAcesso.recusado => mensagemDoErro(textos, ErroDeAcesso.servidor),
 };
+
+String mensagemDoErroDeFixacao(Textos textos, ErroDeAcesso erro, {required bool fixando}) => switch (erro) {
+  ErroDeAcesso.recusado => fixando ? textos.conversaErroFixarSemPermissao : textos.conversaErroDesafixarSemPermissao,
+  ErroDeAcesso.credenciais => textos.conversaErroFixacaoSessao,
+  ErroDeAcesso.muitasTentativas => textos.conversaErroFixacaoMuitas,
+  ErroDeAcesso.semConexao => mensagemDoErro(textos, erro),
+  ErroDeAcesso.dadosInvalidos || ErroDeAcesso.servidor => mensagemDoErro(textos, ErroDeAcesso.servidor),
+};

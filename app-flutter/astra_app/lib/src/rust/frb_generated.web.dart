@@ -13,6 +13,7 @@ import 'api/constelacoes.dart';
 import 'api/conta.dart';
 import 'api/edicao_do_perfil.dart';
 import 'api/envio_de_anexos.dart';
+import 'api/fixadas.dart';
 import 'api/foto_de_perfil.dart';
 import 'api/inicio.dart';
 import 'api/membros.dart';

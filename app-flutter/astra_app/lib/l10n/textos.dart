@@ -1203,6 +1203,78 @@ abstract class Textos {
   /// In pt, this message translates to:
   /// **'{autor}, canal {canal} da constelação {constelacao}, {quando}: {trecho}'**
   String buscaRotuloDoAchado(String autor, String canal, String constelacao, String quando, String trecho);
+
+  /// No description provided for @conversaFixar.
+  ///
+  /// In pt, this message translates to:
+  /// **'Fixar mensagem'**
+  String get conversaFixar;
+
+  /// No description provided for @conversaDesafixar.
+  ///
+  /// In pt, this message translates to:
+  /// **'Desafixar mensagem'**
+  String get conversaDesafixar;
+
+  /// No description provided for @conversaFixada.
+  ///
+  /// In pt, this message translates to:
+  /// **'fixada'**
+  String get conversaFixada;
+
+  /// No description provided for @conversaErroFixarSemPermissao.
+  ///
+  /// In pt, this message translates to:
+  /// **'Você não tem permissão para fixar esta mensagem.'**
+  String get conversaErroFixarSemPermissao;
+
+  /// No description provided for @conversaErroDesafixarSemPermissao.
+  ///
+  /// In pt, this message translates to:
+  /// **'Você não tem permissão para desafixar esta mensagem.'**
+  String get conversaErroDesafixarSemPermissao;
+
+  /// No description provided for @conversaErroFixacaoSessao.
+  ///
+  /// In pt, this message translates to:
+  /// **'A sessão terminou. Entre de novo para fixar mensagens.'**
+  String get conversaErroFixacaoSessao;
+
+  /// No description provided for @conversaErroFixacaoMuitas.
+  ///
+  /// In pt, this message translates to:
+  /// **'Muitas ações seguidas. Aguarde alguns segundos e tente de novo.'**
+  String get conversaErroFixacaoMuitas;
+
+  /// No description provided for @fixadasTitulo.
+  ///
+  /// In pt, this message translates to:
+  /// **'Mensagens fixadas'**
+  String get fixadasTitulo;
+
+  /// No description provided for @fixadasCarregando.
+  ///
+  /// In pt, this message translates to:
+  /// **'Buscando as mensagens fixadas…'**
+  String get fixadasCarregando;
+
+  /// No description provided for @fixadasVazia.
+  ///
+  /// In pt, this message translates to:
+  /// **'Nada fixado neste canal ainda.'**
+  String get fixadasVazia;
+
+  /// No description provided for @fixadasQuando.
+  ///
+  /// In pt, this message translates to:
+  /// **'{dia}, {hora}'**
+  String fixadasQuando(String dia, String hora);
+
+  /// No description provided for @fixadasRotuloDaLinha.
+  ///
+  /// In pt, this message translates to:
+  /// **'{autor}, {quando}: {trecho}'**
+  String fixadasRotuloDaLinha(String autor, String quando, String trecho);
 }
 
 class _TextosDelegate extends LocalizationsDelegate<Textos> {

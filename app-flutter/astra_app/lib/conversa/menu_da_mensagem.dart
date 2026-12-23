@@ -8,6 +8,8 @@ void abrirMenuDaMensagem(
   required VoidCallback aoResponder,
   VoidCallback? aoEditar,
   VoidCallback? aoApagar,
+  VoidCallback? aoFixar,
+  bool fixada = false,
 }) {
   final textos = Textos.of(context);
   abrirMenuDeContexto(
@@ -15,6 +17,8 @@ void abrirMenuDaMensagem(
     posicao: posicao,
     itens: [
       ItemDeMenu(rotulo: textos.conversaResponder, aoEscolher: aoResponder),
+      if (aoFixar != null)
+        ItemDeMenu(rotulo: fixada ? textos.conversaDesafixar : textos.conversaFixar, aoEscolher: aoFixar),
       if (aoEditar != null) ItemDeMenu(rotulo: textos.conversaEditar, aoEscolher: aoEditar),
       if (aoApagar != null) ItemDeMenu(rotulo: textos.conversaApagar, perigo: true, aoEscolher: aoApagar),
     ],

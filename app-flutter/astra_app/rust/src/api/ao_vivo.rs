@@ -11,6 +11,7 @@ use tokio::time::{interval_at, sleep, sleep_until, timeout, Instant};
 use tokio_tungstenite::connect_async;
 use tokio_tungstenite::tungstenite::Message;
 
+use super::fixadas;
 use super::membros::PRESENCA_OFFLINE;
 use super::mensagens::{listar_mensagens, Mensagem, MensagemRemota, PaginaDeMensagens};
 use super::perfil_ao_vivo::{self, PerfilAoVivo};
@@ -34,6 +35,7 @@ pub enum TipoDeAviso {
     Nova,
     Editada,
     Apagada,
+    Fixacao,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -326,6 +328,7 @@ where
                         },
                     })
             }
+            fixadas::EVENTO => fixadas::aviso(dados),
             EVENTO_DE_PRESENCA => {
                 if let Ok(remota) = serde_json::from_value::<PresencaRemota>(dados) {
                     (self.presenca)(PresencaAoVivo {
@@ -496,6 +499,11 @@ mod testes {
     const VOZ_SEM_PESSOA: &str = r#"42["voice_presence",{"channelId":"v1","joined":true}]"#;
     const PERFIL_MUDOU: &str = r#"42["profile_updated",{"userId":"u2","publico":{"username":"ana","displayName":"Ana Souza","avatarUrl":"https://cdn.exemplo/ana.webp","displayFont":null}}]"#;
     const PERFIL_SEM_PUBLICO: &str = r#"42["profile_updated",{"userId":"u2"}]"#;
+    const FIXADA: &str =
+        r#"42["message_pinned",{"messageId":"m7","channelId":"c0","pinned":true}]"#;
+    const DESAFIXADA: &str =
+        r#"42["message_pinned",{"messageId":"m7","channelId":"c0","pinned":false}]"#;
+    const FIXADA_SEM_ESTADO: &str = r#"42["message_pinned",{"messageId":"m7","channelId":"c0"}]"#;
     const OUTRO_EVENTO: &str = r#"42["typing_start",{"userId":"u2","channelId":"c0"}]"#;
     const PRESENCA_ONLINE: &str = r#"42["presence_update",{"userId":"u2","status":"ONLINE"}]"#;
     const PRESENCA_AUSENTE: &str = r#"42["presence_update",{"userId":"u3","status":"IDLE"}]"#;
@@ -566,6 +574,7 @@ mod testes {
                 conteudo: "ao vivo".into(),
                 criada_em: "2026-12-06T10:00:00.000Z".into(),
                 editada: false,
+                fixada: false,
                 responde_a: None,
                 anexos: vec![],
             },
@@ -935,6 +944,39 @@ mod testes {
             execucao.emitidas(),
             vec![mensagem_editada(), mensagem_apagada()]
         );
+    }
+
+    #[tokio::test]
+    async fn fixar_e_desafixar_no_canal_aberto_chegam_com_o_id_e_o_novo_estado() {
+        let (_serie, _api) = preparar(api_dos_canais).await;
+        let anotados = Anotados::default();
+        let do_servidor = Arc::clone(&anotados);
+        let (url, _) = soquete_falso(move |mut soquete, _| {
+            let anotados = Arc::clone(&do_servidor);
+            async move {
+                if !receber_conexao(&mut soquete, &anotados, ABERTURA, "velho").await {
+                    return;
+                }
+                ouvir(&mut soquete, &anotados).await;
+                dizer(&mut soquete, FIXADA_SEM_ESTADO).await;
+                dizer(&mut soquete, FIXADA).await;
+                dizer(&mut soquete, DESAFIXADA).await;
+                ouvir_tudo(&mut soquete, &anotados).await;
+            }
+        })
+        .await;
+        let execucao = executar(&url, TEMPOS_DE_TESTE, Some("c0"));
+        esperar_ate(|| execucao.emitidas().len() == 2).await;
+        let esperada = |fixada| MensagemAoVivo {
+            canal: "c0".into(),
+            tipo: TipoDeAviso::Fixacao,
+            mensagem: Mensagem {
+                id: "m7".into(),
+                fixada,
+                ..Mensagem::default()
+            },
+        };
+        assert_eq!(execucao.emitidas(), vec![esperada(true), esperada(false)]);
     }
 
     #[tokio::test]

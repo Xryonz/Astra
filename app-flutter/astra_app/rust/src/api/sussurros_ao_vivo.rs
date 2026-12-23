@@ -78,6 +78,7 @@ mod testes {
                 conteudo: "oi".into(),
                 criada_em: "2026-12-14T09:00:00.000Z".into(),
                 editada: false,
+                fixada: false,
                 responde_a: Some(Referencia {
                     id: "m0".into(),
                     autor: "Pessoa".into(),

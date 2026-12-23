@@ -10,7 +10,7 @@ import 'mensagens.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `ao_conectar`, `conexao`, `emitir_presenca`, `endereco_do_socket`, `manter`, `receber`, `recuperar`, `sala_mudou`, `sincronizar`, `tarefa`, `tratar_texto`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `EdicaoRemota`, `Fim`, `Laco`, `Ligacao`, `NovaMensagemRemota`, `PresencaRemota`, `RemocaoRemota`, `Salas`, `Tempos`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `EdicaoRemota`, `Fim`, `FixacaoRemota`, `Laco`, `Ligacao`, `NovaMensagemRemota`, `PresencaRemota`, `RemocaoRemota`, `Salas`, `Tempos`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`
 
 Stream<MensagemAoVivo> iniciarAoVivo() => RustLib.instance.api.crateApiAoVivoIniciarAoVivo();
@@ -76,6 +76,7 @@ enum TipoDeAviso {
   nova,
   editada,
   apagada,
+  fixacao,
 }
 
 enum TipoDePresenca {

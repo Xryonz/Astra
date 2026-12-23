@@ -39,6 +39,7 @@ Mensagem recebida(String id, String texto, {List<Anexo> anexos = const []}) => M
   conteudo: texto,
   criadaEm: DateTime.now().toUtc().toIso8601String(),
   editada: false,
+  fixada: false,
   anexos: anexos,
 );
 

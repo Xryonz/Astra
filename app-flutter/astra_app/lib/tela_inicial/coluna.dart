@@ -1,4 +1,5 @@
 import 'package:astra_app/l10n/textos.dart';
+import 'package:astra_app/titulo_da_coluna.dart';
 import 'package:astra_ui/astra_ui.dart';
 import 'package:flutter/widgets.dart';
 
@@ -27,7 +28,7 @@ class Coluna extends StatelessWidget {
           ),
         )
       else
-        Text(titulo, style: context.tema.rotulo),
+        TituloDaColuna(titulo: titulo),
       const SizedBox(height: Espacos.rodapeDoDialogo),
       Flexible(
         child: Cartao(

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:astra_app/ao_vivo.dart' show AoVivo;
 import 'package:astra_app/api_de_busca.dart' show ApiDeBusca;
+import 'package:astra_app/api_de_fixadas.dart' show ApiDeFixadas;
 import 'package:astra_app/api_de_sussurros.dart' show ApiDeSussurros;
 import 'package:astra_app/busca/dialogo_da_busca.dart' show CorpoDaBusca;
 import 'package:astra_app/conversa.dart' show ColunaDaConversa;
@@ -26,6 +27,7 @@ import 'package:astra_app/src/rust/api/voz_ao_vivo.dart' show PessoasNaSalaDeVoz
 import 'package:astra_app/tela_inicial.dart';
 import 'package:astra_app/tela_inicial/barra_de_voz.dart' show BarraDeVoz;
 import 'package:astra_app/tela_inicial/coluna_de_canais.dart' show ColunaDeCanais;
+import 'package:astra_app/titulo_da_coluna.dart' show TituloDaColuna;
 import 'package:astra_app/voz.dart' show Voz;
 import 'package:astra_ui/astra_ui.dart'
     show
@@ -33,6 +35,7 @@ import 'package:astra_ui/astra_ui.dart'
         BarraLateral,
         Botao,
         BotaoDeVoltar,
+        BotaoIcone,
         Cartao,
         CartaoDeMensagem,
         Cores,
@@ -41,6 +44,7 @@ import 'package:astra_ui/astra_ui.dart'
         Etiqueta,
         ItemDaBarra,
         ItemDeLista,
+        Medidas,
         Presenca,
         SinalDePresenca,
         Tema,
@@ -312,6 +316,7 @@ Mensagem fala(String id, String autor, String texto, {String autorId = ''}) => M
   conteudo: texto,
   criadaEm: DateTime.now().toUtc().toIso8601String(),
   editada: false,
+  fixada: false,
   anexos: [],
 );
 
@@ -337,6 +342,7 @@ Widget tela({
   Voz voz = semVoz,
   ApiDeSussurros sussurros = semSussurros,
   ApiDeBusca busca = const ApiDeBusca(),
+  ApiDeFixadas fixadas = const ApiDeFixadas(),
   Future<DadosDaConta> Function() obterConta = semConta,
   EdicaoDoPerfil edicaoDoPerfil = semEdicaoDoPerfil,
   VoidCallback aoSalvarPerfil = semAviso,
@@ -367,6 +373,7 @@ Widget tela({
           voz: voz,
           sussurros: sussurros,
           busca: busca,
+          fixadas: fixadas,
           obterConta: obterConta,
           edicaoDoPerfil: edicaoDoPerfil,
           aoSalvarPerfil: aoSalvarPerfil,
@@ -1711,6 +1718,7 @@ void main() {
             conteudo: 'dela, de outro jeito',
             criadaEm: '',
             editada: true,
+            fixada: false,
             anexos: [],
           ),
         ),
@@ -3767,12 +3775,25 @@ void main() {
 
       await abrirConversa(tester, 'Maria');
 
-      final titulo = find.descendant(of: conversa, matching: find.text('Maria')).first;
+      final titulo = find.descendant(of: conversa, matching: find.byType(TituloDaColuna)).first;
       expect(tester.getTopLeft(titulo).dy, tester.getTopLeft(conversa).dy);
+      expect(tester.getSize(titulo).height, Medidas.alvoMinimo);
+      expect(find.descendant(of: titulo, matching: find.text('Maria')), findsOneWidget);
       expect(find.text('# Maria'), findsNothing);
       expect(find.text('Escreva para Maria…'), findsOneWidget);
       expect(find.text('fala dela'), findsOneWidget);
       expect(aoVivo.acompanhadosDeSussurro, ['d1']);
+    });
+
+    testWidgets('a conversa aberta não traz o alfinete das fixadas nem Fixar mensagem no menu', (tester) async {
+      await abrirSussurros(tester, api());
+      await abrirConversa(tester, 'Maria');
+
+      await botaoDireito(tester, 'fala dela');
+
+      expect(find.text('Responder'), findsOneWidget);
+      expect(find.text('Fixar mensagem'), findsNothing);
+      expect(find.byType(BotaoIcone), findsNothing);
     });
 
     testWidgets('tocar de novo na conversa aberta não repete a leitura nem o acompanhamento', (tester) async {
@@ -4635,6 +4656,89 @@ void main() {
       expect(conversa, findsNothing);
       expect(lidas, isEmpty);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('mensagens fixadas pela tela inicial', () {
+    late List<String> fixados;
+    late List<String> lidas;
+
+    setUp(() {
+      fixados = [];
+      lidas = [];
+    });
+
+    Future<List<Mensagem>> duas({required String canal}) async => [
+      fala('m1', 'Pessoa de Teste', 'minha fala', autorId: 'u1'),
+      fala('m2', 'Outra', 'fala dela', autorId: 'u2'),
+    ];
+
+    ApiDeFixadas api() => ApiDeFixadas(
+      fixar: ({required canal, required mensagem}) async => fixados.add('$canal/$mensagem'),
+      desafixar: ({required canal, required mensagem}) async => fixados.add('desafixou $canal/$mensagem'),
+      listar: ({required canal}) async {
+        lidas.add(canal);
+        return [fala('m2', 'Outra', 'fala dela', autorId: 'u2')];
+      },
+    );
+
+    Future<void> abrirAvisos(WidgetTester tester) async {
+      await tester.pumpWidget(tela(listar: () async => [dupla], mensagens: duas, fixadas: api()));
+      await tester.pump();
+      await tester.tap(find.text('# avisos'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Fixar no menu manda o canal aberto e o id da mensagem', (tester) async {
+      await abrirAvisos(tester);
+
+      await tester.tapAt(tester.getCenter(find.text('fala dela')), buttons: kSecondaryButton);
+      await tester.pump();
+      await tester.tap(find.text('Fixar mensagem'));
+      await tester.pumpAndSettle();
+
+      expect(fixados, ['chB/m2']);
+    });
+
+    testWidgets('o título de cada coluna é uma linha de 24 dp, na coluna de canais, de membros e da conversa', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1280, 720);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        tela(listar: () async => [dupla], mensagens: duas, fixadas: api(), tamanho: const Size(1280, 720)),
+      );
+      await tester.pump();
+      await tester.tap(find.text('# avisos'));
+      await tester.pumpAndSettle();
+
+      final titulos = find.byType(TituloDaColuna);
+      expect(titulos, findsNWidgets(3));
+      for (final titulo in titulos.evaluate()) {
+        expect(tester.getSize(find.byWidget(titulo.widget)).height, Medidas.alvoMinimo);
+      }
+    });
+
+    testWidgets('o alfinete do cabeçalho abre o painel com as fixadas do canal aberto', (tester) async {
+      await abrirAvisos(tester);
+
+      await tester.tap(find.byType(BotaoIcone));
+      await tester.pumpAndSettle();
+
+      expect(lidas, ['chB']);
+      expect(find.text('Mensagens fixadas'), findsOneWidget);
+    });
+
+    testWidgets('trocar de canal leva o alfinete a ler o canal novo', (tester) async {
+      await abrirAvisos(tester);
+      await tester.tap(find.text('# prosa'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(BotaoIcone));
+      await tester.pumpAndSettle();
+
+      expect(lidas, ['chA']);
     });
   });
 }

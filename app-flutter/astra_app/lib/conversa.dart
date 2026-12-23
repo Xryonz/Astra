@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:astra_app/api_de_anexos.dart' show EnvioDeAnexos;
+import 'package:astra_app/api_de_fixadas.dart';
 import 'package:astra_app/conversa/anexos_a_enviar.dart';
 import 'package:astra_app/conversa/anexos_da_mensagem.dart';
 import 'package:astra_app/conversa/aviso_da_conversa.dart';
@@ -8,17 +9,21 @@ import 'package:astra_app/conversa/caixa_da_conversa.dart';
 import 'package:astra_app/conversa/confirmar_exclusao.dart';
 import 'package:astra_app/conversa/erros_da_conversa.dart';
 import 'package:astra_app/conversa/falha_no_canto.dart';
+import 'package:astra_app/conversa/fixacoes_da_conversa.dart';
 import 'package:astra_app/conversa/historico_da_conversa.dart';
 import 'package:astra_app/conversa/linhas_do_dia.dart';
 import 'package:astra_app/conversa/lista_de_mensagens.dart';
 import 'package:astra_app/conversa/mensagens_visiveis.dart';
 import 'package:astra_app/conversa/menu_da_mensagem.dart';
+import 'package:astra_app/conversa/modo_da_caixa.dart';
 import 'package:astra_app/conversa/pulo_para_mensagem.dart';
 import 'package:astra_app/conversa/referencia_da_resposta.dart';
+import 'package:astra_app/conversa/topo_do_historico.dart';
 import 'package:astra_app/l10n/textos.dart';
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, TipoDeAviso;
 import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, PaginaDeMensagens;
 import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso;
+import 'package:astra_app/titulo_da_coluna.dart';
 import 'package:astra_ui/astra_ui.dart';
 import 'package:flutter/widgets.dart';
 
@@ -43,6 +48,7 @@ class ColunaDaConversa extends StatefulWidget {
     this.sussurro = false,
     this.anexos,
     this.irPara,
+    this.fixadas,
   });
 
   final String canal;
@@ -60,6 +66,7 @@ class ColunaDaConversa extends StatefulWidget {
   final bool sussurro;
   final EnvioDeAnexos? anexos;
   final PedidoDePulo? irPara;
+  final ApiDeFixadas? fixadas;
 
   @override
   State<ColunaDaConversa> createState() => _ColunaDaConversaState();
@@ -78,17 +85,25 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
   final _entrando = <String>{};
   final _editadas = <String, String>{};
   final _apagadas = <String>{};
-  Mensagem? _editando;
-  Mensagem? _respondendo;
-  var _rascunhoSalvo = '';
+  late final _modo = ModoDaCaixa(_texto, () => _erro = null)..addListener(() => setState(() {}));
   late final _anexos = widget.anexos == null ? null : AnexosAEnviar(widget.anexos!);
+  late final _fixacoes = widget.fixadas == null
+      ? null
+      : FixacoesDaConversa(
+          api: widget.fixadas!,
+          canal: widget.canal,
+          aoVivo: widget.aoVivo,
+          aoMudar: () => setState(() {}),
+          aoFalhar: (texto) => setState(() => _erro = texto),
+          irPara: (id) => unawaited(_irAte(PedidoDePulo(id))),
+        );
   var _enviando = false;
   String? _erro;
 
   @override
   void initState() {
     super.initState();
-    _escrever(widget.rascunho);
+    _modo.escrever(widget.rascunho);
     _assinatura = widget.aoVivo.where((aviso) => aviso.canal == widget.canal).listen(_aoAviso);
     if (widget.irPara case final pedido?) unawaited(_irAte(pedido));
   }
@@ -102,19 +117,16 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
   @override
   void dispose() {
     unawaited(_assinatura.cancel());
+    _fixacoes?.descartar();
     _pulo.dispose();
     _historico.dispose();
-    widget.guardarRascunho(_editando == null ? _texto.text : _rascunhoSalvo);
+    widget.guardarRascunho(_modo.rascunho);
+    _modo.dispose();
     _texto.dispose();
     _anexos?.dispose();
     _rolagem.dispose();
     super.dispose();
   }
-
-  void _escrever(String texto) => _texto.value = TextEditingValue(
-    text: texto,
-    selection: TextSelection.collapsed(offset: texto.length),
-  );
 
   void _aoAviso(MensagemAoVivo aviso) {
     final mensagem = aviso.mensagem;
@@ -125,17 +137,14 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
         setState(() => _editadas[mensagem.id] = mensagem.conteudo);
       case TipoDeAviso.apagada:
         _apagou(mensagem.id);
+      case TipoDeAviso.fixacao:
+        _fixacoes?.aoAviso(mensagem.id, fixada: mensagem.fixada);
     }
   }
 
   void _apagou(String id) {
-    final editandoEssa = _editando?.id == id;
-    setState(() {
-      _apagadas.add(id);
-      if (editandoEssa) _editando = null;
-      if (_respondendo?.id == id) _respondendo = null;
-    });
-    if (editandoEssa) _escrever(_rascunhoSalvo);
+    setState(() => _apagadas.add(id));
+    _modo.apagou(id);
   }
 
   void _receber(Mensagem mensagem, {bool propria = false}) {
@@ -182,50 +191,29 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
 
   void _abrirMenu(Mensagem mensagem, Offset posicao) {
     final minha = mensagem.autorId == widget.meuId;
+    final fixacoes = _fixacoes;
     abrirMenuDaMensagem(
       context,
       posicao: posicao,
       aoResponder: () => _comecarResposta(mensagem),
       aoEditar: minha && widget.editar != null ? () => _comecarEdicao(mensagem) : null,
       aoApagar: minha ? () => unawaited(_confirmarExclusao(mensagem)) : null,
+      aoFixar: fixacoes == null ? null : () => _alternarFixacao(fixacoes, mensagem),
+      fixada: fixacoes?.estaFixada(mensagem) ?? false,
     );
   }
 
+  void _alternarFixacao(FixacoesDaConversa fixacoes, Mensagem mensagem) {
+    if (mounted) unawaited(fixacoes.alternar(Textos.of(context), mensagem));
+  }
+
   void _comecarResposta(Mensagem mensagem) {
-    if (!mounted) return;
-    if (_editando != null) _cancelarEdicao();
-    setState(() {
-      _respondendo = mensagem;
-      _erro = null;
-    });
+    if (mounted) _modo.responder(mensagem);
   }
 
   void _comecarEdicao(Mensagem mensagem) {
-    if (!mounted) return;
-    if (_editando == null) _rascunhoSalvo = _texto.text;
-    setState(() {
-      _editando = mensagem;
-      _respondendo = null;
-      _erro = null;
-    });
-    _escrever(_editadas[mensagem.id] ?? mensagem.conteudo);
+    if (mounted) _modo.editar(mensagem, _editadas[mensagem.id] ?? mensagem.conteudo);
   }
-
-  void _cancelarEdicao() {
-    setState(() {
-      _editando = null;
-      _erro = null;
-    });
-    _escrever(_rascunhoSalvo);
-  }
-
-  void _cancelarResposta() => setState(() => _respondendo = null);
-
-  VoidCallback? get _aoCancelar => switch ((_editando, _respondendo)) {
-    (Mensagem(), _) => _cancelarEdicao,
-    (_, Mensagem()) => _cancelarResposta,
-    _ => null,
-  };
 
   Future<void> _confirmarExclusao(Mensagem mensagem) async {
     if (!mounted) return;
@@ -255,7 +243,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
 
   Future<void> _enviar() async {
     final textos = Textos.of(context);
-    final editando = _editando;
+    final editando = _modo.editando;
     setState(() {
       _enviando = true;
       _erro = null;
@@ -263,22 +251,18 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
     try {
       if (editando == null) {
         final enviada = _anexos == null || _anexos.vazio
-            ? await widget.enviar(_texto.text, _respondendo?.id)
-            : await _anexos.enviar(_texto.text, _respondendo?.id);
+            ? await widget.enviar(_texto.text, _modo.respondendo?.id)
+            : await _anexos.enviar(_texto.text, _modo.respondendo?.id);
         if (!mounted) return;
         _texto.clear();
-        setState(() => _respondendo = null);
+        _modo.cancelarResposta();
         _receber(enviada, propria: true);
         _irParaOFim();
       } else if (widget.editar case final editar?) {
         final conteudo = await editar(editando.id, _texto.text);
         if (!mounted) return;
-        final continua = _editando?.id == editando.id;
-        setState(() {
-          _editadas[editando.id] = conteudo;
-          if (continua) _editando = null;
-        });
-        if (continua) _escrever(_rascunhoSalvo);
+        setState(() => _editadas[editando.id] = conteudo);
+        _modo.terminarEdicao(editando.id);
       }
     } catch (erro) {
       if (mounted) {
@@ -318,6 +302,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
         hora: hora,
         texto: m.conteudo,
         editada: m.editada,
+        marca: _fixacoes?.marca(textos, m),
         rotuloDeEditada: textos.conversaEditada,
         destacada: _pulo.destacada == m.id,
         referencia: referenciaDaResposta(
@@ -337,17 +322,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
     if (base.linhas.isEmpty && fim.linhas.isEmpty) {
       return Text(textos.conversaVazia, style: context.tema.apoio);
     }
-    final Widget? topo = switch (_historico.erro) {
-      final erro? => FalhaNoCanto(
-        erro: erro,
-        tentarDeNovo: () {
-          _historico.esquecerOErro();
-          unawaited(_carregarAnteriores(pagina));
-        },
-      ),
-      _ when _historico.carregando => Text(textos.conversaCarregandoAnteriores, style: context.tema.apoio),
-      _ => null,
-    };
+    final topo = topoDoHistorico(context, _historico, () => unawaited(_carregarAnteriores(pagina)));
     final historia = [...base.linhas.reversed, ?topo];
     return ListaDeMensagens(
       rolagem: _rolagem,
@@ -364,7 +339,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(titulo, style: context.tema.rotulo, maxLines: 1, overflow: TextOverflow.ellipsis),
+        TituloDaColuna(titulo: titulo, acao: _fixacoes?.botao(context)),
         const SizedBox(height: Espacos.rodapeDoDialogo),
         Expanded(
           child: Cartao(
@@ -381,11 +356,11 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
           nome: widget.nome,
           sussurro: widget.sussurro,
           controle: _texto,
-          editando: _editando,
-          respondendo: _respondendo,
+          editando: _modo.editando,
+          respondendo: _modo.respondendo,
           enviando: _enviando,
           aoEnviar: _enviar,
-          aoCancelar: _aoCancelar,
+          aoCancelar: _modo.aoCancelar,
           aoAnexar: _anexar,
           anexos: _anexos,
         ),

@@ -25,6 +25,7 @@ pub struct Mensagem {
     pub conteudo: String,
     pub criada_em: String,
     pub editada: bool,
+    pub fixada: bool,
     pub responde_a: Option<Referencia>,
     pub anexos: Vec<Anexo>,
 }
@@ -64,6 +65,8 @@ pub(crate) struct MensagemRemota {
     created_at: String,
     #[serde(default)]
     edited: bool,
+    #[serde(default)]
+    pinned: bool,
     author: AutorRemoto,
     reply_to: Option<ReferenciaRemota>,
     #[serde(default)]
@@ -108,6 +111,7 @@ impl From<MensagemRemota> for Mensagem {
             conteudo: remota.content,
             criada_em: remota.created_at,
             editada: remota.edited,
+            fixada: remota.pinned,
             responde_a: remota.reply_to.map(Referencia::from),
             anexos: anexos_de(&remota.attachments, &endereco("")),
         }
@@ -320,6 +324,7 @@ mod testes {
                 conteudo: "bom dia".into(),
                 criada_em: "2026-12-06T09:00:00.000Z".into(),
                 editada: false,
+                fixada: false,
                 responde_a: None,
                 anexos: vec![],
             },
@@ -331,6 +336,7 @@ mod testes {
                 conteudo: "oi".into(),
                 criada_em: "2026-12-06T09:01:30.000Z".into(),
                 editada: true,
+                fixada: false,
                 responde_a: None,
                 anexos: vec![],
             },
@@ -508,6 +514,7 @@ mod testes {
             conteudo: "olá".into(),
             criada_em: "2026-12-06T10:00:00.000Z".into(),
             editada: false,
+            fixada: false,
             responde_a: None,
             anexos: vec![],
         };

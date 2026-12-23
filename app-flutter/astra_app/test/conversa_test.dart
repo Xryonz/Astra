@@ -44,6 +44,7 @@ Mensagem fala(
   conteudo: texto,
   criadaEm: quando.toUtc().toIso8601String(),
   editada: editada,
+  fixada: false,
   respondeA: respondeA,
   anexos: [],
 );
@@ -265,6 +266,7 @@ void main() {
               conteudo: 'sem data',
               criadaEm: 'ontem à noite',
               editada: false,
+              fixada: false,
               anexos: [],
             ),
           ]),
@@ -651,6 +653,7 @@ void main() {
             conteudo: 'linha $i',
             criadaEm: 'sem data',
             editada: false,
+            fixada: false,
             anexos: [],
           ),
       ];
@@ -1880,6 +1883,61 @@ void main() {
         expect(find.text(mensagemDoErroDeExclusao(textosPt, ErroDeAcesso.semConexao)), findsNothing);
       });
 
+      Future<void> falharAoApagar(WidgetTester tester) async {
+        await tester.pumpWidget(
+          conversa(
+            Future.value([minha, dela]),
+            comOverlay: true,
+            apagar: (mensagem) => Future.error(ErroDeAcesso.semConexao),
+            editar: (mensagem, texto) => Future.error(ErroDeAcesso.semConexao),
+          ),
+        );
+        await tester.pump();
+        await botaoDireito(tester, 'meu texto');
+        await escolher(tester, 'Apagar');
+        await tester.tap(find.widgetWithText(Botao, 'Apagar'));
+        await tester.pumpAndSettle();
+        expect(find.text(mensagemDoErroDeExclusao(textosPt, ErroDeAcesso.semConexao)), findsOneWidget);
+      }
+
+      testWidgets('o erro de exclusão some quando começa uma resposta', (tester) async {
+        await falharAoApagar(tester);
+
+        await botaoDireito(tester, 'texto dela');
+        await escolher(tester, 'Responder');
+
+        expect(find.text(mensagemDoErroDeExclusao(textosPt, ErroDeAcesso.semConexao)), findsNothing);
+      });
+
+      testWidgets('o erro de exclusão some quando começa uma edição', (tester) async {
+        await falharAoApagar(tester);
+
+        await botaoDireito(tester, 'meu texto');
+        await escolher(tester, 'Editar');
+
+        expect(find.text(mensagemDoErroDeExclusao(textosPt, ErroDeAcesso.semConexao)), findsNothing);
+      });
+
+      testWidgets('o erro ao salvar some quando a edição é cancelada', (
+        tester,
+      ) async {
+        await falharAoApagar(tester);
+        await botaoDireito(tester, 'meu texto');
+        await escolher(tester, 'Editar');
+        await tester.enterText(find.byType(EditableText), 'tentativa');
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        final erro = find.text(mensagemDoErroDeEnvio(textosPt, ErroDeAcesso.semConexao));
+        expect(erro, findsOneWidget);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pump();
+        await tester.pump(Duracoes.saidaDaFaixa * 2);
+
+        expect(erro, findsNothing);
+        expect(find.text('Editando mensagem'), findsNothing);
+      });
+
       testWidgets('o foco volta à caixa de mensagem depois de cancelar', (tester) async {
         await tester.pumpWidget(conversa(Future.value([minha]), comOverlay: true));
         await tester.pump();
@@ -1902,13 +1960,31 @@ void main() {
       MensagemAoVivo edicao(String id, String texto, {String canal = 'c1'}) => MensagemAoVivo(
         canal: canal,
         tipo: TipoDeAviso.editada,
-        mensagem: Mensagem(id: id, autor: '', autorId: '', conteudo: texto, criadaEm: '', editada: true, anexos: []),
+        mensagem: Mensagem(
+          id: id,
+          autor: '',
+          autorId: '',
+          conteudo: texto,
+          criadaEm: '',
+          editada: true,
+          fixada: false,
+          anexos: [],
+        ),
       );
 
       MensagemAoVivo remocao(String id, {String canal = 'c1'}) => MensagemAoVivo(
         canal: canal,
         tipo: TipoDeAviso.apagada,
-        mensagem: Mensagem(id: id, autor: '', autorId: '', conteudo: '', criadaEm: '', editada: false, anexos: []),
+        mensagem: Mensagem(
+          id: id,
+          autor: '',
+          autorId: '',
+          conteudo: '',
+          criadaEm: '',
+          editada: false,
+          fixada: false,
+          anexos: [],
+        ),
       );
 
       testWidgets('edição de outra pessoa troca o texto e acende a marca, mantendo autor e hora', (tester) async {
@@ -2320,6 +2396,7 @@ void main() {
               conteudo: 'concordo muito',
               criadaEm: '',
               editada: true,
+              fixada: false,
               anexos: [],
             ),
           ),

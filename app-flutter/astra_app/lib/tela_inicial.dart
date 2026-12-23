@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:astra_app/ao_vivo.dart';
 import 'package:astra_app/api_de_anexos.dart';
 import 'package:astra_app/api_de_busca.dart';
+import 'package:astra_app/api_de_fixadas.dart';
 import 'package:astra_app/api_de_sussurros.dart';
 import 'package:astra_app/busca/dialogo_da_busca.dart';
 import 'package:astra_app/configuracoes/painel_de_configuracoes.dart';
@@ -65,6 +66,7 @@ class TelaInicial extends StatefulWidget {
     required this.aoMudarPreferencias,
     this.anexos,
     this.busca = const ApiDeBusca(),
+    this.fixadas = const ApiDeFixadas(),
   });
 
   final Usuario usuario;
@@ -89,6 +91,7 @@ class TelaInicial extends StatefulWidget {
   final ValueChanged<Preferencias> aoMudarPreferencias;
   final ApiDeAnexos? anexos;
   final ApiDeBusca busca;
+  final ApiDeFixadas fixadas;
 
   @override
   State<TelaInicial> createState() => _TelaInicialState();
@@ -288,6 +291,7 @@ class _TelaInicialState extends State<TelaInicial> {
       guardarRascunho: (texto) => _rascunhos[canal.id] = texto,
       anexos: widget.anexos?.paraCanal(canal.id),
       irPara: _pedido,
+      fixadas: widget.fixadas,
     );
   }
 

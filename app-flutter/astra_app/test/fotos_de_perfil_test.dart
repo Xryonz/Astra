@@ -77,6 +77,7 @@ Mensagem falaDe(String autor, {String? avatar}) => Mensagem(
   conteudo: 'bom dia',
   criadaEm: DateTime.now().toUtc().toIso8601String(),
   editada: false,
+  fixada: false,
   anexos: const [],
 );
 

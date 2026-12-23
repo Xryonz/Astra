@@ -7,13 +7,16 @@ import 'package:astra_app/aplicativo.dart';
 import 'package:astra_app/busca/dialogo_da_busca.dart' show CorpoDaBusca;
 import 'package:astra_app/conversa.dart' show ColunaDaConversa;
 import 'package:astra_app/edicao_do_perfil.dart' show EdicaoDoPerfil;
+import 'package:astra_app/fixadas/linha_da_fixada.dart' show LinhaDaFixada;
 import 'package:astra_app/foto_do_perfil.dart' show FotoDoPerfil;
 import 'package:astra_app/l10n/textos.dart' show lookupTextos;
 import 'package:astra_app/preferencias.dart' show preferenciasPadrao;
 import 'package:astra_app/src/rust/api/anexos.dart' show AnexoDoOriginal;
+import 'package:astra_app/src/rust/api/busca.dart' show buscarMensagens;
 import 'package:astra_app/src/rust/api/constelacoes.dart';
 import 'package:astra_app/src/rust/api/conta.dart';
 import 'package:astra_app/src/rust/api/edicao_do_perfil.dart' show obterPerfilEditavel;
+import 'package:astra_app/src/rust/api/fixadas.dart' show desafixarMensagem, fixarMensagem, listarFixadas;
 import 'package:astra_app/src/rust/api/inicio.dart' show versaoDoAplicativo;
 import 'package:astra_app/src/rust/api/membros.dart';
 import 'package:astra_app/src/rust/api/mensagens.dart';
@@ -26,6 +29,7 @@ import 'package:astra_ui/astra_ui.dart'
     show
         AreaDeRecorte,
         Botao,
+        BotaoIcone,
         Cartao,
         CartaoDeMensagem,
         Cores,
@@ -44,6 +48,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 const _limite = Duration(seconds: 30);
 const _paraVencerOAcesso = Duration(seconds: 4);
@@ -170,7 +175,7 @@ Future<String> acessoDe(String email, String servidor) async {
 
 Future<String> acessoDaOutra(String servidor) => acessoDe('outra@exemplo.com', servidor);
 
-Future<Object?> comoOutra(String metodo, {String? mensagem, Object? corpo}) async {
+Future<Object?> comoOutra(String metodo, {String? mensagem, String sufixo = '', Object? corpo}) async {
   final servidor = Platform.environment['ASTRA_API']!;
   final acesso = await acessoDaOutra(servidor);
   final constelacoes = (await pedirJson('GET', '$servidor/api/servers', token: acesso) as Map<String, dynamic>)['data'];
@@ -180,7 +185,7 @@ Future<Object?> comoOutra(String metodo, {String? mensagem, Object? corpo}) asyn
         if ((canal as Map<String, dynamic>)['name'] == 'geral') canal['id'] as String,
   ].first;
   final fim = mensagem == null ? '' : '/$mensagem';
-  return pedirJson(metodo, '$servidor/api/channels/$geral/messages$fim', token: acesso, corpo: corpo);
+  return pedirJson(metodo, '$servidor/api/channels/$geral/messages$fim$sufixo', token: acesso, corpo: corpo);
 }
 
 Future<Object?> noSussurroDe(String email, String metodo, {String? mensagem, Object? corpo}) async {
@@ -931,6 +936,7 @@ void main() {
     expect(await servidorTem('para apagar'), isTrue);
 
     await abrirMenuDaMensagem(tester, 'para apagar');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -2032,6 +2038,103 @@ void main() {
     await aguardarAusente(tester, find.byType(CorpoDaBusca));
 
     await tester.runAsync(() => apagarComoOutra(id!));
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('fixadas: o menu fixa na API real, a marca aparece, o painel lista e Desafixar tira tudo', (
+    tester,
+  ) async {
+    const texto = 'mensagem para fixar';
+    await abrirGeral(tester);
+    await tester.runAsync(() => Future<void>.delayed(_paraConectarAoVivo));
+    final id = await tester.runAsync(() => falarComoOutra(texto));
+    await aguardar(tester, find.text(texto));
+    final geral = await canalGeral(tester);
+    final marca = find.descendant(of: cartaoDaMensagem(texto), matching: find.byIcon(LucideIcons.pin));
+    expect(marca, findsNothing);
+
+    await abrirMenuDaMensagem(tester, texto);
+    await tester.tap(find.text('Fixar mensagem'));
+    await aguardar(tester, marca);
+    final fixadas = await tester.runAsync(() => listarFixadas(canal: geral.id));
+    expect([for (final fixada in fixadas!) fixada.id], [id]);
+
+    await tester.tap(find.byType(BotaoIcone));
+    await aguardar(tester, find.byType(LinhaDaFixada));
+    expect(find.descendant(of: find.byType(LinhaDaFixada), matching: find.text(texto)), findsOneWidget);
+    expect(find.descendant(of: find.byType(LinhaDaFixada), matching: find.text('Outra Pessoa')), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await aguardarAusente(tester, find.byType(LinhaDaFixada));
+
+    await abrirMenuDaMensagem(tester, texto);
+    await tester.tap(find.text('Desafixar mensagem'));
+    await aguardarAusente(tester, marca);
+    expect(await tester.runAsync(() => listarFixadas(canal: geral.id)), isEmpty);
+
+    await tester.runAsync(() => apagarComoOutra(id!));
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('fixadas: quem fixa a própria mensagem em outro lugar muda a marca e o painel aberto ao vivo', (
+    tester,
+  ) async {
+    const texto = 'fixada por quem escreveu';
+    await abrirGeral(tester);
+    await tester.runAsync(() => Future<void>.delayed(_paraConectarAoVivo));
+    final id = await tester.runAsync(() => falarComoOutra(texto));
+    await aguardar(tester, find.text(texto));
+    final marca = find.descendant(of: cartaoDaMensagem(texto), matching: find.byIcon(LucideIcons.pin));
+
+    await tester.runAsync(() => comoOutra('POST', mensagem: id, sufixo: '/pin'));
+    await aguardar(tester, marca);
+
+    await tester.tap(find.byType(BotaoIcone));
+    await aguardar(tester, find.byType(LinhaDaFixada));
+
+    await tester.runAsync(() => comoOutra('DELETE', mensagem: id, sufixo: '/pin'));
+    await aguardarAusente(tester, marca);
+    await aguardar(tester, find.text(lookupTextos(const Locale('pt')).fixadasVazia));
+    expect(find.byType(LinhaDaFixada), findsNothing);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await aguardarAusente(tester, find.text(lookupTextos(const Locale('pt')).fixadasVazia));
+    await tester.runAsync(() => apagarComoOutra(id!));
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('fixadas: tocar numa fixada antiga pede as páginas anteriores e leva até ela', (tester) async {
+    await abrirGeral(tester);
+    final achados = await tester.runAsync(() => buscarMensagens(termo: 'aviso 0'));
+    final antiga = achados!.single;
+    await tester.runAsync(() => fixarMensagem(canal: antiga.canal, mensagem: antiga.mensagem));
+
+    await tester.tap(find.text('# avisos'));
+    await aguardar(tester, find.text('aviso 69'));
+    expect(find.text('aviso 0'), findsNothing);
+
+    await tester.tap(find.byType(BotaoIcone));
+    await aguardar(tester, find.byType(LinhaDaFixada));
+    await tester.tap(find.byType(LinhaDaFixada));
+    await aguardarAusente(tester, find.byType(LinhaDaFixada));
+    await aguardar(tester, find.text('aviso 0'));
+    await aguardarFundo(tester, 'aviso 0', Cores.overlay);
+
+    final lista = tester.getRect(
+      find.descendant(of: find.byType(ColunaDaConversa), matching: find.byType(Cartao)).first,
+    );
+    final cartao = tester.getRect(cartaoDaMensagem('aviso 0'));
+    expect(
+      lista.contains(cartao.topLeft) && lista.contains(cartao.bottomRight),
+      isTrue,
+      reason: '$cartao fora de $lista',
+    );
+    expect(find.text('aviso 69'), findsNothing);
+    await aguardarFundo(tester, 'aviso 0', Cores.raised);
+
+    await tester.runAsync(() => desafixarMensagem(canal: antiga.canal, mensagem: antiga.mensagem));
     await tester.tap(find.text('Sair'));
     await aguardar(tester, find.text('E-mail'));
   });

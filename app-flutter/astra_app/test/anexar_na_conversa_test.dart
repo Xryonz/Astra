@@ -25,6 +25,7 @@ Mensagem mensagem(String id, String texto, {String autorId = 'eu'}) => Mensagem(
   conteudo: texto,
   criadaEm: DateTime.now().toUtc().toIso8601String(),
   editada: false,
+  fixada: false,
   anexos: const [],
 );
 

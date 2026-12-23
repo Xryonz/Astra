@@ -416,5 +416,30 @@
       "quando": {"type": "String"},
       "trecho": {"type": "String"}
     }
+  },
+  "conversaFixar": "Fixar mensagem",
+  "conversaDesafixar": "Desafixar mensagem",
+  "conversaFixada": "fixada",
+  "conversaErroFixarSemPermissao": "Você não tem permissão para fixar esta mensagem.",
+  "conversaErroDesafixarSemPermissao": "Você não tem permissão para desafixar esta mensagem.",
+  "conversaErroFixacaoSessao": "A sessão terminou. Entre de novo para fixar mensagens.",
+  "conversaErroFixacaoMuitas": "Muitas ações seguidas. Aguarde alguns segundos e tente de novo.",
+  "fixadasTitulo": "Mensagens fixadas",
+  "fixadasCarregando": "Buscando as mensagens fixadas…",
+  "fixadasVazia": "Nada fixado neste canal ainda.",
+  "fixadasQuando": "{dia}, {hora}",
+  "@fixadasQuando": {
+    "placeholders": {
+      "dia": {"type": "String"},
+      "hora": {"type": "String"}
+    }
+  },
+  "fixadasRotuloDaLinha": "{autor}, {quando}: {trecho}",
+  "@fixadasRotuloDaLinha": {
+    "placeholders": {
+      "autor": {"type": "String"},
+      "quando": {"type": "String"},
+      "trecho": {"type": "String"}
+    }
   }
 }

@@ -110,6 +110,7 @@ abstract final class Medidas {
   static const colunasDoSeletor = 3;
   static const proporcaoDaCelulaDoSeletor = 4 / 3;
   static const alturaDaGradeDoSeletor = 320.0;
+  static const tamanhoDoEmoji = 17.0;
   static const larguraDoConteudoDeConfiguracao = 640.0;
   static const larguraMaximaDoPainelDeAbas = 1180.0;
   static const alturaDaLinhaDeConfiguracao = 58.0;

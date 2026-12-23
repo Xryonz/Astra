@@ -27,6 +27,7 @@ class CaixaDeMensagem extends StatefulWidget {
     this.seletor,
     this.pendentes,
     this.temAnexos = false,
+    this.pedidoDeFoco,
   });
 
   final String dica;
@@ -43,6 +44,7 @@ class CaixaDeMensagem extends StatefulWidget {
   final Widget? seletor;
   final Widget? pendentes;
   final bool temAnexos;
+  final Listenable? pedidoDeFoco;
 
   @override
   State<CaixaDeMensagem> createState() => _CaixaDeMensagemState();
@@ -51,9 +53,12 @@ class CaixaDeMensagem extends StatefulWidget {
 class _CaixaDeMensagemState extends State<CaixaDeMensagem> {
   late final _foco = FocusNode(onKeyEvent: _aoTecla);
 
+  void _pedirFoco() => _foco.requestFocus();
+
   @override
   void initState() {
     super.initState();
+    widget.pedidoDeFoco?.addListener(_pedirFoco);
     if (widget.autofoco) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _foco.requestFocus();
@@ -64,11 +69,16 @@ class _CaixaDeMensagemState extends State<CaixaDeMensagem> {
   @override
   void didUpdateWidget(CaixaDeMensagem antigo) {
     super.didUpdateWidget(antigo);
+    if (antigo.pedidoDeFoco != widget.pedidoDeFoco) {
+      antigo.pedidoDeFoco?.removeListener(_pedirFoco);
+      widget.pedidoDeFoco?.addListener(_pedirFoco);
+    }
     if ((antigo.aoCancelar == null) != (widget.aoCancelar == null)) _foco.requestFocus();
   }
 
   @override
   void dispose() {
+    widget.pedidoDeFoco?.removeListener(_pedirFoco);
     _foco.dispose();
     super.dispose();
   }

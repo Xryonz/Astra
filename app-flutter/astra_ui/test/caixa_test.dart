@@ -33,6 +33,7 @@ CaixaDeMensagem caixaDeMensagem({
   VoidCallback? aoCancelar,
   String? rotuloDaFaixa,
   String? rotuloDoBotao,
+  Listenable? pedidoDeFoco,
 }) => CaixaDeMensagem(
   dica: dica,
   controle: controle,
@@ -43,7 +44,16 @@ CaixaDeMensagem caixaDeMensagem({
   rotuloDoContador: contadorDeTeste,
   autofoco: autofoco,
   aoCancelar: aoCancelar,
+  pedidoDeFoco: pedidoDeFoco,
 );
+
+class Pedidos extends ValueNotifier<int> {
+  Pedidos() : super(0);
+
+  bool get ouvido => hasListeners;
+
+  void pedir() => value++;
+}
 
 Future<void> abrir(
   WidgetTester tester,
@@ -390,6 +400,90 @@ void main() {
 
       expect(botao.bottom, greaterThan(campo.bottom - 1));
       expect(botao.top, greaterThan(campo.top));
+    });
+  });
+
+  group('pedido de foco', () {
+    late FocusNode outro;
+
+    setUp(() => outro = FocusNode());
+    tearDown(() => outro.dispose());
+
+    Widget comOutroFoco(Widget caixa) => app(
+      Column(
+        children: [
+          Focus(focusNode: outro, autofocus: true, child: const SizedBox(height: 10)),
+          caixa,
+        ],
+      ),
+    );
+
+    Widget caixaCom(Listenable? pedido) =>
+        caixaDeMensagem(dica: 'Escreva…', controle: TextEditingController(), aoEnviar: () {}, pedidoDeFoco: pedido);
+
+    FocusNode foco(WidgetTester tester) => tester.widget<EditableText>(find.byType(EditableText)).focusNode;
+
+    testWidgets('quando o pedido avisa, a caixa toma o foco que estava em outro lugar', (tester) async {
+      final pedidos = Pedidos();
+      addTearDown(pedidos.dispose);
+      await tester.pumpWidget(comOutroFoco(caixaCom(pedidos)));
+      await tester.pump();
+      expect(outro.hasPrimaryFocus, isTrue);
+
+      pedidos.pedir();
+      await tester.pump();
+
+      expect(foco(tester).hasPrimaryFocus, isTrue);
+      expect(outro.hasPrimaryFocus, isFalse);
+    });
+
+    testWidgets('sem aviso a caixa não toma o foco', (tester) async {
+      final pedidos = Pedidos();
+      addTearDown(pedidos.dispose);
+      await tester.pumpWidget(comOutroFoco(caixaCom(pedidos)));
+      await tester.pump();
+
+      expect(foco(tester).hasFocus, isFalse);
+      expect(outro.hasPrimaryFocus, isTrue);
+    });
+
+    testWidgets('sem pedido nenhum a caixa funciona como antes', (tester) async {
+      await tester.pumpWidget(comOutroFoco(caixaCom(null)));
+      await tester.pump();
+
+      expect(foco(tester).hasFocus, isFalse);
+    });
+
+    testWidgets('trocar de pedido passa a ouvir o novo e esquece o antigo', (tester) async {
+      final antigo = Pedidos();
+      final novo = Pedidos();
+      addTearDown(antigo.dispose);
+      addTearDown(novo.dispose);
+      await tester.pumpWidget(comOutroFoco(caixaCom(antigo)));
+      await tester.pump();
+      await tester.pumpWidget(comOutroFoco(caixaCom(novo)));
+      await tester.pump();
+      expect((antigo.ouvido, novo.ouvido), (false, true));
+
+      antigo.pedir();
+      await tester.pump();
+      expect(foco(tester).hasFocus, isFalse);
+
+      novo.pedir();
+      await tester.pump();
+      expect(foco(tester).hasPrimaryFocus, isTrue);
+    });
+
+    testWidgets('sair da tela faz a caixa parar de ouvir', (tester) async {
+      final pedidos = Pedidos();
+      addTearDown(pedidos.dispose);
+      await tester.pumpWidget(comOutroFoco(caixaCom(pedidos)));
+      await tester.pump();
+      expect(pedidos.ouvido, isTrue);
+
+      await tester.pumpWidget(app(const SizedBox()));
+
+      expect(pedidos.ouvido, isFalse);
     });
   });
 

@@ -144,6 +144,7 @@ class BotaoIcone extends StatelessWidget {
     required this.aoToque,
     this.marcado = false,
     this.perigo = false,
+    this.pequeno = false,
   }) : assert(!(marcado && perigo));
 
   final String rotulo;
@@ -151,6 +152,7 @@ class BotaoIcone extends StatelessWidget {
   final VoidCallback? aoToque;
   final bool marcado;
   final bool perigo;
+  final bool pequeno;
 
   @override
   Widget build(BuildContext context) => _Alvo(
@@ -167,8 +169,8 @@ class BotaoIcone extends StatelessWidget {
       return AnimatedContainer(
         duration: _duracaoDeResposta(contexto),
         curve: Curvas.easeOutStd,
-        width: Medidas.alvoDoIcone,
-        height: Medidas.alvoDoIcone,
+        width: pequeno ? Medidas.alvoMinimo : Medidas.alvoDoIcone,
+        height: pequeno ? Medidas.alvoMinimo : Medidas.alvoDoIcone,
         alignment: Alignment.center,
         decoration: BoxDecoration(color: fundo, borderRadius: Raios.botao),
         child: TweenAnimationBuilder<Color?>(
@@ -176,7 +178,7 @@ class BotaoIcone extends StatelessWidget {
           duration: _duracaoDeResposta(contexto),
           curve: Curvas.easeOutStd,
           builder: (_, atual, filho) => IconTheme(
-            data: IconThemeData(color: atual, size: Medidas.icone),
+            data: IconThemeData(color: atual, size: pequeno ? Medidas.iconeDoBotaoPequeno : Medidas.icone),
             child: filho!,
           ),
           child: icone,

@@ -207,6 +207,56 @@ void main() {
     });
   }
 
+  group('tamanho do botão de ícone', () {
+    Future<double?> tamanhoDoIcone(WidgetTester tester, {required bool pequeno}) async {
+      double? lido;
+      await tester.pumpWidget(
+        app(
+          BotaoIcone(
+            rotulo: 'Fixadas',
+            pequeno: pequeno,
+            icone: Builder(
+              builder: (contexto) {
+                lido = IconTheme.of(contexto).size;
+                return const SizedBox();
+              },
+            ),
+            aoToque: () {},
+          ),
+        ),
+      );
+      return lido;
+    }
+
+    testWidgets('o padrão tem 34 dp de alvo e 16 dp de ícone', (tester) async {
+      final icone = await tamanhoDoIcone(tester, pequeno: false);
+
+      expect(tester.getSize(find.byType(BotaoIcone)), const Size.square(Medidas.alvoDoIcone));
+      expect(icone, Medidas.icone);
+    });
+
+    testWidgets('o pequeno tem 24 dp de alvo e 14 dp de ícone', (tester) async {
+      final icone = await tamanhoDoIcone(tester, pequeno: true);
+
+      expect(tester.getSize(find.byType(BotaoIcone)), const Size.square(Medidas.alvoMinimo));
+      expect(icone, Medidas.iconeDoBotaoPequeno);
+    });
+
+    testWidgets('o pequeno responde ao toque e tem nome para o leitor de tela', (tester) async {
+      final semantica = tester.ensureSemantics();
+      var toques = 0;
+      await tester.pumpWidget(
+        app(BotaoIcone(rotulo: 'Fixadas', pequeno: true, icone: const SizedBox(), aoToque: () => toques++)),
+      );
+
+      await tester.tap(find.byType(BotaoIcone));
+
+      expect(toques, 1);
+      expect(find.bySemanticsLabel('Fixadas'), findsOneWidget);
+      semantica.dispose();
+    });
+  });
+
   testWidgets('o botão de ícone tem 10 dp de raio no fundo e no anel', (tester) async {
     await tester.pumpWidget(app(BotaoIcone(rotulo: 'Silenciar', icone: const SizedBox(), aoToque: () {})));
 

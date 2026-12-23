@@ -44,6 +44,13 @@ class _EntradaDaMensagemState extends State<EntradaDaMensagem> {
   }
 }
 
+class MarcaDaMensagem {
+  const MarcaDaMensagem({required this.icone, required this.rotulo});
+
+  final IconData icone;
+  final String rotulo;
+}
+
 class CartaoDeMensagem extends StatefulWidget {
   const CartaoDeMensagem({
     super.key,
@@ -53,6 +60,7 @@ class CartaoDeMensagem extends StatefulWidget {
     required this.rotuloDeEditada,
     this.foto,
     this.editada = false,
+    this.marca,
     this.referencia,
     this.anexos = const [],
     this.aoAbrirMenu,
@@ -65,6 +73,7 @@ class CartaoDeMensagem extends StatefulWidget {
   final String rotuloDeEditada;
   final String? foto;
   final bool editada;
+  final MarcaDaMensagem? marca;
   final ReferenciaDaMensagem? referencia;
   final List<AnexoDaMensagem> anexos;
   final ValueChanged<Offset>? aoAbrirMenu;
@@ -114,7 +123,8 @@ class _CartaoDeMensagemState extends State<CartaoDeMensagem> {
     final referencia = widget.referencia;
     final quem = widget.hora.isEmpty ? widget.autor : '${widget.autor}, ${widget.hora}';
     final conteudo = [if (widget.texto.isNotEmpty) widget.texto, ...widget.anexos.map((anexo) => anexo.rotulo)];
-    final fala = '${widget.editada ? '$quem, ${widget.rotuloDeEditada}' : quem}: ${conteudo.join('. ')}';
+    final avisos = [quem, ?widget.marca?.rotulo, if (widget.editada) widget.rotuloDeEditada];
+    final fala = '${avisos.join(', ')}: ${conteudo.join('. ')}';
     return Semantics(
       label: referencia == null ? fala : '${referencia.rotulo}. $fala',
       excludeSemantics: true,
@@ -159,6 +169,7 @@ class _CartaoDeMensagemState extends State<CartaoDeMensagem> {
                     texto: widget.texto,
                     editada: widget.editada,
                     rotuloDeEditada: widget.rotuloDeEditada,
+                    marca: widget.marca,
                     anexos: widget.anexos.isEmpty
                         ? null
                         : AnexosDaMensagem(
@@ -185,6 +196,7 @@ class _FalaDaMensagem extends StatelessWidget {
     required this.texto,
     required this.editada,
     required this.rotuloDeEditada,
+    required this.marca,
     required this.anexos,
   });
 
@@ -194,6 +206,7 @@ class _FalaDaMensagem extends StatelessWidget {
   final String texto;
   final bool editada;
   final String rotuloDeEditada;
+  final MarcaDaMensagem? marca;
   final Widget? anexos;
 
   @override
@@ -214,6 +227,10 @@ class _FalaDaMensagem extends StatelessWidget {
                 if (hora.isNotEmpty) ...[
                   const SizedBox(width: Espacos.rodapeDoDialogo),
                   Text(hora, style: context.tema.apoio),
+                ],
+                if (marca != null) ...[
+                  const SizedBox(width: Espacos.rodapeDoDialogo),
+                  Icon(marca!.icone, size: Medidas.iconeNaMensagem, color: context.tema.text3),
                 ],
                 if (editada) ...[
                   const SizedBox(width: Espacos.rodapeDoDialogo),

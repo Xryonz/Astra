@@ -267,6 +267,62 @@ void main() {
       semantica.dispose();
     });
 
+    group('marca', () {
+      const alfinete = IconData(0xe800);
+      const marca = MarcaDaMensagem(icone: alfinete, rotulo: 'fixada');
+
+      Widget comMarca({String hora = '14:32', bool editada = false}) => app(
+        CartaoDeMensagem(
+          rotuloDeEditada: 'editada',
+          autor: 'Ana',
+          hora: hora,
+          texto: 'oi',
+          editada: editada,
+          marca: marca,
+        ),
+      );
+
+      testWidgets('o ícone fica a 8 dp da hora, com 12 dp, em text3 e alinhado ao centro dela', (tester) async {
+        await tester.pumpWidget(comMarca());
+
+        final hora = tester.getRect(find.text('14:32'));
+        final icone = tester.getRect(find.byType(Icon));
+        expect(icone.left, hora.right + Espacos.rodapeDoDialogo);
+        expect(icone.size, const Size.square(Medidas.iconeNaMensagem));
+        expect(icone.center.dy, hora.center.dy);
+        final desenhado = tester.widget<Icon>(find.byType(Icon));
+        expect(desenhado.icon, alfinete);
+        expect(desenhado.color, Cores.text3);
+      });
+
+      testWidgets('sem marca não há ícone', (tester) async {
+        await tester.pumpWidget(app(cartao()));
+
+        expect(find.byType(Icon), findsNothing);
+      });
+
+      testWidgets('com editada, a marca vem antes da palavra', (tester) async {
+        await tester.pumpWidget(comMarca(editada: true));
+
+        final icone = tester.getRect(find.byType(Icon));
+        final editada = tester.getRect(find.text('editada'));
+        expect(editada.left, icone.right + Espacos.rodapeDoDialogo);
+      });
+
+      testWidgets('o leitor de tela lê a marca depois da hora e antes de editada', (tester) async {
+        final semantica = tester.ensureSemantics();
+        await tester.pumpWidget(comMarca());
+        expect(find.bySemanticsLabel('Ana, 14:32, fixada: oi'), findsOneWidget);
+
+        await tester.pumpWidget(comMarca(hora: ''));
+        expect(find.bySemanticsLabel('Ana, fixada: oi'), findsOneWidget);
+
+        await tester.pumpWidget(comMarca(editada: true));
+        expect(find.bySemanticsLabel('Ana, 14:32, fixada, editada: oi'), findsOneWidget);
+        semantica.dispose();
+      });
+    });
+
     testWidgets('botão direito entrega a posição do toque, e o esquerdo não abre nada', (tester) async {
       final posicoes = <Offset>[];
       await tester.pumpWidget(

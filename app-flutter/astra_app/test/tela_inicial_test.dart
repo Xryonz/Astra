@@ -4,6 +4,7 @@ import 'package:astra_app/ao_vivo.dart' show AoVivo;
 import 'package:astra_app/api_de_busca.dart' show ApiDeBusca;
 import 'package:astra_app/api_de_fixadas.dart' show ApiDeFixadas;
 import 'package:astra_app/api_de_sussurros.dart' show ApiDeSussurros;
+import 'package:astra_app/api_do_seletor.dart' show ApiDoSeletor;
 import 'package:astra_app/busca/dialogo_da_busca.dart' show CorpoDaBusca;
 import 'package:astra_app/conversa.dart' show ColunaDaConversa;
 import 'package:astra_app/edicao_do_perfil.dart' show EdicaoDoPerfil;
@@ -15,6 +16,8 @@ import 'package:astra_app/src/rust/api/busca.dart' show ResultadoDeBusca;
 import 'package:astra_app/src/rust/api/constelacoes.dart' show Canal, Constelacao, GrupoDeCanais;
 import 'package:astra_app/src/rust/api/conta.dart' show DadosDaConta;
 import 'package:astra_app/src/rust/api/edicao_do_perfil.dart' show PerfilEditavel;
+import 'package:astra_app/src/rust/api/figurinhas.dart' show Figurinha;
+import 'package:astra_app/src/rust/api/gifs.dart' show Gif, PaginaDeGifs;
 import 'package:astra_app/src/rust/api/membros.dart' show GrupoDeMembros, Membro;
 import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, PaginaDeMensagens;
 import 'package:astra_app/src/rust/api/perfil.dart' show EstadoDePresenca, PerfilDaPessoa;
@@ -38,6 +41,7 @@ import 'package:astra_ui/astra_ui.dart'
         BotaoIcone,
         Cartao,
         CartaoDeMensagem,
+        CelulaDeImagem,
         Cores,
         Duracoes,
         Espacos,
@@ -343,6 +347,7 @@ Widget tela({
   ApiDeSussurros sussurros = semSussurros,
   ApiDeBusca busca = const ApiDeBusca(),
   ApiDeFixadas fixadas = const ApiDeFixadas(),
+  ApiDoSeletor? seletor,
   Future<DadosDaConta> Function() obterConta = semConta,
   EdicaoDoPerfil edicaoDoPerfil = semEdicaoDoPerfil,
   VoidCallback aoSalvarPerfil = semAviso,
@@ -374,6 +379,7 @@ Widget tela({
           sussurros: sussurros,
           busca: busca,
           fixadas: fixadas,
+          seletor: seletor,
           obterConta: obterConta,
           edicaoDoPerfil: edicaoDoPerfil,
           aoSalvarPerfil: aoSalvarPerfil,
@@ -4739,6 +4745,134 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(lidas, ['chA']);
+    });
+  });
+
+  group('seletor de GIF e figurinhas pela tela inicial', () {
+    const maria = Sussurro(id: 'd1', com: 'Maria', pessoa: 'u2');
+    late List<String> pedidos;
+    late AoVivoFalso aoVivo;
+
+    setUp(() {
+      pedidos = [];
+      aoVivo = AoVivoFalso();
+    });
+    tearDown(() => unawaited(aoVivo.eventos.close()));
+
+    Gif gifDe(String id) => Gif(
+      id: id,
+      titulo: 'gato $id',
+      miniatura: 'https://giphy.exemplo/$id/pequeno.gif',
+      url: 'https://giphy.exemplo/$id/inteiro.gif',
+      largura: 480,
+      altura: 270,
+      tamanho: BigInt.from(1000),
+    );
+
+    Figurinha figurinhaDe(String id) => Figurinha(
+      id: id,
+      nome: 'aceno $id',
+      url: '/uploads/$id.png',
+      imagem: 'https://astra.exemplo/uploads/$id.png',
+      largura: 128,
+      altura: 128,
+    );
+
+    Mensagem enviada(String id) => fala(id, 'Pessoa de Teste', 'enviada $id', autorId: 'u1');
+
+    ApiDoSeletor api() => ApiDoSeletor(
+      gifsDisponiveis: () async => true,
+      listarGifs: ({termo, posicao}) async => PaginaDeGifs(gifs: [gifDe('g1')]),
+      enviarGifNoCanal: ({required canal, required gif, respondeA}) async {
+        pedidos.add('gif canal $canal ${gif.id}');
+        return enviada('n1');
+      },
+      enviarGifNoSussurro: ({required conversa, required gif, respondeA}) async {
+        pedidos.add('gif sussurro $conversa ${gif.id}');
+        return enviada('n2');
+      },
+      listarFigurinhas: ({required constelacao}) async {
+        pedidos.add('lista figurinhas $constelacao');
+        return [figurinhaDe('f1')];
+      },
+      enviarFigurinha: ({required canal, required figurinha, respondeA}) async {
+        pedidos.add('figurinha canal $canal ${figurinha.id}');
+        return enviada('n3');
+      },
+    );
+
+    Finder botaoDoSeletor() =>
+        find.byWidgetPredicate((item) => item is BotaoIcone && item.rotulo == 'GIF e figurinhas');
+
+    Future<void> abrirAvisos(WidgetTester tester, {ApiDoSeletor? seletor}) async {
+      await tester.pumpWidget(tela(listar: () async => [dupla], seletor: seletor));
+      await tester.pump();
+      await tester.tap(find.text('# avisos'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> abrirOSeletor(WidgetTester tester) async {
+      await tester.tap(botaoDoSeletor());
+      for (var i = 0; i < 4; i++) {
+        await tester.pump();
+      }
+    }
+
+    testWidgets('sem a API do seletor a conversa não tem o botão', (tester) async {
+      await abrirAvisos(tester);
+
+      expect(botaoDoSeletor(), findsNothing);
+    });
+
+    testWidgets('um GIF escolhido no canal vai para o canal aberto', (tester) async {
+      await abrirAvisos(tester, seletor: api());
+
+      await abrirOSeletor(tester);
+      await tester.tap(find.byWidgetPredicate((item) => item is CelulaDeImagem && item.rotulo == 'gato g1'));
+      await tester.pumpAndSettle();
+
+      expect(pedidos, ['lista figurinhas c4', 'gif canal chB g1']);
+      expect(find.text('enviada n1'), findsOneWidget);
+    });
+
+    testWidgets('as figurinhas vêm da constelação do canal aberto e a escolhida vai para o canal', (tester) async {
+      await abrirAvisos(tester, seletor: api());
+
+      await abrirOSeletor(tester);
+      await tester.tap(find.text('Figurinhas'));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump();
+      }
+      await tester.tap(find.byWidgetPredicate((item) => item is CelulaDeImagem && item.rotulo == 'aceno f1'));
+      await tester.pumpAndSettle();
+
+      expect(pedidos, ['lista figurinhas c4', 'figurinha canal chB f1']);
+      expect(find.text('enviada n3'), findsOneWidget);
+    });
+
+    testWidgets('no sussurro só há GIFs, e o GIF vai para a conversa aberta', (tester) async {
+      final sussurros = ApiDeSussurros(
+        listar: () async => [maria],
+        listarMensagens: ({required conversa, antes}) async => const PaginaDeMensagens(mensagens: []),
+        enviar: ({required conversa, required conteudo, respondeA}) => throw StateError('enviou "$conteudo"'),
+        apagar: ({required conversa, required mensagem}) => throw StateError('apagou $mensagem'),
+      );
+      await tester.pumpWidget(
+        tela(listar: () async => [orbita, sala], sussurros: sussurros, aoVivo: aoVivo.ao, seletor: api()),
+      );
+      await tester.pump();
+      await tester.tap(tileDeSussurros);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Maria').first);
+      await tester.pumpAndSettle();
+
+      await abrirOSeletor(tester);
+      expect(find.text('Figurinhas'), findsNothing);
+      await tester.tap(find.byWidgetPredicate((item) => item is CelulaDeImagem && item.rotulo == 'gato g1'));
+      await tester.pumpAndSettle();
+
+      expect(pedidos, ['gif sussurro d1 g1']);
+      expect(find.text('enviada n2'), findsOneWidget);
     });
   });
 }

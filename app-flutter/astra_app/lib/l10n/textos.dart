@@ -1275,6 +1275,72 @@ abstract class Textos {
   /// In pt, this message translates to:
   /// **'{autor}, {quando}: {trecho}'**
   String fixadasRotuloDaLinha(String autor, String quando, String trecho);
+
+  /// No description provided for @seletorAbrir.
+  ///
+  /// In pt, this message translates to:
+  /// **'GIF e figurinhas'**
+  String get seletorAbrir;
+
+  /// No description provided for @seletorTitulo.
+  ///
+  /// In pt, this message translates to:
+  /// **'GIF e figurinhas'**
+  String get seletorTitulo;
+
+  /// No description provided for @seletorAbaGif.
+  ///
+  /// In pt, this message translates to:
+  /// **'GIF'**
+  String get seletorAbaGif;
+
+  /// No description provided for @seletorAbaFigurinhas.
+  ///
+  /// In pt, this message translates to:
+  /// **'Figurinhas'**
+  String get seletorAbaFigurinhas;
+
+  /// No description provided for @seletorRotuloDoCampo.
+  ///
+  /// In pt, this message translates to:
+  /// **'Buscar GIFs'**
+  String get seletorRotuloDoCampo;
+
+  /// No description provided for @seletorCarregando.
+  ///
+  /// In pt, this message translates to:
+  /// **'Carregando…'**
+  String get seletorCarregando;
+
+  /// No description provided for @seletorGifsSemDestaques.
+  ///
+  /// In pt, this message translates to:
+  /// **'Nenhum GIF em destaque agora.'**
+  String get seletorGifsSemDestaques;
+
+  /// No description provided for @seletorGifsVazio.
+  ///
+  /// In pt, this message translates to:
+  /// **'Nenhum GIF encontrado para “{termo}”.'**
+  String seletorGifsVazio(String termo);
+
+  /// No description provided for @seletorSemFigurinhas.
+  ///
+  /// In pt, this message translates to:
+  /// **'Esta constelação ainda não tem figurinhas.'**
+  String get seletorSemFigurinhas;
+
+  /// No description provided for @seletorMais.
+  ///
+  /// In pt, this message translates to:
+  /// **'Mostrar mais'**
+  String get seletorMais;
+
+  /// No description provided for @seletorIndisponivel.
+  ///
+  /// In pt, this message translates to:
+  /// **'Os GIFs não estão disponíveis neste servidor.'**
+  String get seletorIndisponivel;
 }
 
 class _TextosDelegate extends LocalizationsDelegate<Textos> {

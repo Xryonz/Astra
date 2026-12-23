@@ -210,6 +210,20 @@ pub(crate) async fn enviar_com_anexos_em(
     Ok(Mensagem::from(enviada))
 }
 
+pub(crate) fn base_do_canal(canal: &str) -> Result<String, ErroDeAcesso> {
+    identificador_valido(canal)
+        .then(|| format!("/api/channels/{canal}"))
+        .ok_or(ErroDeAcesso::DadosInvalidos)
+}
+
+pub(crate) async fn enviar_so_o_anexo(
+    base: Result<String, ErroDeAcesso>,
+    responde_a: Option<String>,
+    anexo: Value,
+) -> Result<Mensagem, ErroDeAcesso> {
+    enviar_com_anexos_em(&base?, String::new(), responde_a, vec![anexo]).await
+}
+
 pub async fn editar_mensagem(
     canal: String,
     mensagem: String,

@@ -10,8 +10,10 @@ import 'api/constelacoes.dart';
 import 'api/conta.dart';
 import 'api/edicao_do_perfil.dart';
 import 'api/envio_de_anexos.dart';
+import 'api/figurinhas.dart';
 import 'api/fixadas.dart';
 import 'api/foto_de_perfil.dart';
+import 'api/gifs.dart';
 import 'api/inicio.dart';
 import 'api/membros.dart';
 import 'api/mensagens.dart';
@@ -91,6 +93,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AnexoDoOriginal dco_decode_box_autoadd_anexo_do_original(dynamic raw);
 
   @protected
+  Figurinha dco_decode_box_autoadd_figurinha(dynamic raw);
+
+  @protected
+  Gif dco_decode_box_autoadd_gif(dynamic raw);
+
+  @protected
   Mensagem dco_decode_box_autoadd_mensagem(dynamic raw);
 
   @protected
@@ -151,6 +159,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FaseDaVoz dco_decode_fase_da_voz(dynamic raw);
 
   @protected
+  Figurinha dco_decode_figurinha(dynamic raw);
+
+  @protected
+  Gif dco_decode_gif(dynamic raw);
+
+  @protected
   GrupoDeCanais dco_decode_grupo_de_canais(dynamic raw);
 
   @protected
@@ -170,6 +184,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<Constelacao> dco_decode_list_constelacao(dynamic raw);
+
+  @protected
+  List<Figurinha> dco_decode_list_figurinha(dynamic raw);
+
+  @protected
+  List<Gif> dco_decode_list_gif(dynamic raw);
 
   @protected
   List<GrupoDeCanais> dco_decode_list_grupo_de_canais(dynamic raw);
@@ -238,6 +258,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Usuario? dco_decode_opt_box_autoadd_usuario(dynamic raw);
+
+  @protected
+  PaginaDeGifs dco_decode_pagina_de_gifs(dynamic raw);
 
   @protected
   PaginaDeMensagens dco_decode_pagina_de_mensagens(dynamic raw);
@@ -358,6 +381,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  Figurinha sse_decode_box_autoadd_figurinha(SseDeserializer deserializer);
+
+  @protected
+  Gif sse_decode_box_autoadd_gif(SseDeserializer deserializer);
+
+  @protected
   Mensagem sse_decode_box_autoadd_mensagem(SseDeserializer deserializer);
 
   @protected
@@ -430,6 +459,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FaseDaVoz sse_decode_fase_da_voz(SseDeserializer deserializer);
 
   @protected
+  Figurinha sse_decode_figurinha(SseDeserializer deserializer);
+
+  @protected
+  Gif sse_decode_gif(SseDeserializer deserializer);
+
+  @protected
   GrupoDeCanais sse_decode_grupo_de_canais(SseDeserializer deserializer);
 
   @protected
@@ -449,6 +484,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<Constelacao> sse_decode_list_constelacao(SseDeserializer deserializer);
+
+  @protected
+  List<Figurinha> sse_decode_list_figurinha(SseDeserializer deserializer);
+
+  @protected
+  List<Gif> sse_decode_list_gif(SseDeserializer deserializer);
 
   @protected
   List<GrupoDeCanais> sse_decode_list_grupo_de_canais(
@@ -535,6 +576,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Usuario? sse_decode_opt_box_autoadd_usuario(SseDeserializer deserializer);
+
+  @protected
+  PaginaDeGifs sse_decode_pagina_de_gifs(SseDeserializer deserializer);
 
   @protected
   PaginaDeMensagens sse_decode_pagina_de_mensagens(
@@ -675,6 +719,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_figurinha(
+    Figurinha self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_gif(Gif self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_mensagem(Mensagem self, SseSerializer serializer);
 
   @protected
@@ -759,6 +812,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_fase_da_voz(FaseDaVoz self, SseSerializer serializer);
 
   @protected
+  void sse_encode_figurinha(Figurinha self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_gif(Gif self, SseSerializer serializer);
+
+  @protected
   void sse_encode_grupo_de_canais(GrupoDeCanais self, SseSerializer serializer);
 
   @protected
@@ -784,6 +843,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     List<Constelacao> self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_list_figurinha(
+    List<Figurinha> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_gif(List<Gif> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_grupo_de_canais(
@@ -892,6 +960,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     Usuario? self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_pagina_de_gifs(PaginaDeGifs self, SseSerializer serializer);
 
   @protected
   void sse_encode_pagina_de_mensagens(

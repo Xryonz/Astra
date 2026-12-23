@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:astra_app/ao_vivo.dart';
 import 'package:astra_app/api_de_anexos.dart';
 import 'package:astra_app/api_de_sussurros.dart';
+import 'package:astra_app/api_do_seletor.dart';
 import 'package:astra_app/edicao_do_perfil.dart';
 import 'package:astra_app/l10n/textos.dart';
 import 'package:astra_app/preferencias.dart';
@@ -65,6 +66,7 @@ class Aplicativo extends StatefulWidget {
     this.voz = const Voz(),
     this.sussurros = const ApiDeSussurros(),
     this.anexos = const ApiDeAnexos(),
+    this.seletor = const ApiDoSeletor(),
     this.obterConta = nucleo.obterConta,
     this.edicaoDoPerfil = const EdicaoDoPerfil(),
     this.versao = nucleo.versaoDoAplicativo,
@@ -90,6 +92,7 @@ class Aplicativo extends StatefulWidget {
   final Voz voz;
   final ApiDeSussurros sussurros;
   final ApiDeAnexos anexos;
+  final ApiDoSeletor seletor;
   final Future<DadosDaConta> Function() obterConta;
   final EdicaoDoPerfil edicaoDoPerfil;
   final String Function() versao;
@@ -209,6 +212,7 @@ class _AplicativoState extends State<Aplicativo> {
             preferencias: _preferencias,
             aoMudarPreferencias: _mudarPreferencias,
             anexos: widget.anexos,
+            seletor: widget.seletor,
           ),
         },
       ),

@@ -750,4 +750,39 @@ class TextosPt extends Textos {
   String fixadasRotuloDaLinha(String autor, String quando, String trecho) {
     return '$autor, $quando: $trecho';
   }
+
+  @override
+  String get seletorAbrir => 'GIF e figurinhas';
+
+  @override
+  String get seletorTitulo => 'GIF e figurinhas';
+
+  @override
+  String get seletorAbaGif => 'GIF';
+
+  @override
+  String get seletorAbaFigurinhas => 'Figurinhas';
+
+  @override
+  String get seletorRotuloDoCampo => 'Buscar GIFs';
+
+  @override
+  String get seletorCarregando => 'Carregando…';
+
+  @override
+  String get seletorGifsSemDestaques => 'Nenhum GIF em destaque agora.';
+
+  @override
+  String seletorGifsVazio(String termo) {
+    return 'Nenhum GIF encontrado para “$termo”.';
+  }
+
+  @override
+  String get seletorSemFigurinhas => 'Esta constelação ainda não tem figurinhas.';
+
+  @override
+  String get seletorMais => 'Mostrar mais';
+
+  @override
+  String get seletorIndisponivel => 'Os GIFs não estão disponíveis neste servidor.';
 }

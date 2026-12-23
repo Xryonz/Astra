@@ -5,6 +5,7 @@ import 'package:astra_app/api_de_anexos.dart';
 import 'package:astra_app/api_de_busca.dart';
 import 'package:astra_app/api_de_fixadas.dart';
 import 'package:astra_app/api_de_sussurros.dart';
+import 'package:astra_app/api_do_seletor.dart';
 import 'package:astra_app/busca/dialogo_da_busca.dart';
 import 'package:astra_app/configuracoes/painel_de_configuracoes.dart';
 import 'package:astra_app/conversa.dart';
@@ -67,6 +68,7 @@ class TelaInicial extends StatefulWidget {
     this.anexos,
     this.busca = const ApiDeBusca(),
     this.fixadas = const ApiDeFixadas(),
+    this.seletor,
   });
 
   final Usuario usuario;
@@ -92,6 +94,7 @@ class TelaInicial extends StatefulWidget {
   final ApiDeAnexos? anexos;
   final ApiDeBusca busca;
   final ApiDeFixadas fixadas;
+  final ApiDoSeletor? seletor;
 
   @override
   State<TelaInicial> createState() => _TelaInicialState();
@@ -271,7 +274,7 @@ class _TelaInicialState extends State<TelaInicial> {
     aoSussurrar: _sussurrarCom,
   );
 
-  ColunaDaConversa? _conversa() {
+  ColunaDaConversa? _conversa(String? constelacao) {
     final canal = _canal;
     final mensagens = _mensagens;
     if (canal == null || mensagens == null) return null;
@@ -292,6 +295,7 @@ class _TelaInicialState extends State<TelaInicial> {
       anexos: widget.anexos?.paraCanal(canal.id),
       irPara: _pedido,
       fixadas: widget.fixadas,
+      seletor: constelacao == null ? null : widget.seletor?.paraCanal(canal: canal.id, constelacao: constelacao),
     );
   }
 
@@ -303,7 +307,7 @@ class _TelaInicialState extends State<TelaInicial> {
   }) => ColunasDaCasca(
     lateral: membrosAbertos && escolhida != null ? _membros(escolhida) : _corpo(resultado, escolhida),
     barraDeVoz: BarraDaChamada(chamada: _chamada, constelacoes: resultado.data ?? const [], voz: widget.voz),
-    conversa: _conversa(),
+    conversa: _conversa(escolhida?.id),
     membros: escolhida != null && larga ? _membros(escolhida) : null,
   );
 
@@ -355,6 +359,7 @@ class _TelaInicialState extends State<TelaInicial> {
                         ? AreaDosSussurros(
                             api: widget.sussurros,
                             anexos: widget.anexos,
+                            seletor: widget.seletor,
                             aoVivo: widget.aoVivo,
                             novas: _novas.stream,
                             perfis: _perfis.stream,

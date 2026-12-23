@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:astra_app/api_de_anexos.dart' show EnvioDeAnexos;
 import 'package:astra_app/api_de_fixadas.dart';
+import 'package:astra_app/api_do_seletor.dart' show EnvioDoSeletor;
 import 'package:astra_app/conversa/anexos_a_enviar.dart';
 import 'package:astra_app/conversa/anexos_da_mensagem.dart';
 import 'package:astra_app/conversa/aviso_da_conversa.dart';
@@ -20,6 +21,7 @@ import 'package:astra_app/conversa/pulo_para_mensagem.dart';
 import 'package:astra_app/conversa/referencia_da_resposta.dart';
 import 'package:astra_app/conversa/topo_do_historico.dart';
 import 'package:astra_app/l10n/textos.dart';
+import 'package:astra_app/seletor/dialogo_do_seletor.dart' show abrirSeletor;
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, TipoDeAviso;
 import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, PaginaDeMensagens;
 import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso;
@@ -49,6 +51,7 @@ class ColunaDaConversa extends StatefulWidget {
     this.anexos,
     this.irPara,
     this.fixadas,
+    this.seletor,
   });
 
   final String canal;
@@ -67,6 +70,7 @@ class ColunaDaConversa extends StatefulWidget {
   final EnvioDeAnexos? anexos;
   final PedidoDePulo? irPara;
   final ApiDeFixadas? fixadas;
+  final EnvioDoSeletor? seletor;
 
   @override
   State<ColunaDaConversa> createState() => _ColunaDaConversaState();
@@ -241,14 +245,26 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
     }
   }
 
-  Future<void> _enviar() async {
+  Future<void> _durante(Future<void> Function() envio) async {
     final textos = Textos.of(context);
-    final editando = _modo.editando;
     setState(() {
       _enviando = true;
       _erro = null;
     });
     try {
+      await envio();
+    } catch (erro) {
+      if (mounted) {
+        setState(() => _erro = mensagemDaFalhaNoEnvio(textos, erro));
+      }
+    } finally {
+      if (mounted) setState(() => _enviando = false);
+    }
+  }
+
+  Future<void> _enviar() {
+    final editando = _modo.editando;
+    return _durante(() async {
       if (editando == null) {
         final enviada = _anexos == null || _anexos.vazio
             ? await widget.enviar(_texto.text, _modo.respondendo?.id)
@@ -264,13 +280,21 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
         setState(() => _editadas[editando.id] = conteudo);
         _modo.terminarEdicao(editando.id);
       }
-    } catch (erro) {
-      if (mounted) {
-        setState(() => _erro = mensagemDaFalhaNoEnvio(textos, erro));
-      }
-    } finally {
-      if (mounted) setState(() => _enviando = false);
-    }
+    });
+  }
+
+  Future<void> _abrirSeletor() async {
+    final envio = widget.seletor;
+    if (envio == null) return;
+    final escolhido = await abrirSeletor(context, envio: envio);
+    if (escolhido == null || !mounted) return;
+    await _durante(() async {
+      final enviada = await escolhido(_modo.respondendo?.id);
+      if (!mounted) return;
+      _modo.cancelarResposta();
+      _receber(enviada, propria: true);
+      _irParaOFim();
+    });
   }
 
   Widget _conteudo(AsyncSnapshot<PaginaDeMensagens> resultado) {
@@ -363,6 +387,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
           aoCancelar: _modo.aoCancelar,
           aoAnexar: _anexar,
           anexos: _anexos,
+          aoAbrirSeletor: widget.seletor == null ? null : () => unawaited(_abrirSeletor()),
         ),
       ],
     );

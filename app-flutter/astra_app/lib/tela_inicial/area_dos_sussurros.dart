@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:astra_app/ao_vivo.dart';
 import 'package:astra_app/api_de_anexos.dart';
 import 'package:astra_app/api_de_sussurros.dart';
+import 'package:astra_app/api_do_seletor.dart';
 import 'package:astra_app/conversa.dart';
 import 'package:astra_app/falha.dart';
 import 'package:astra_app/l10n/textos.dart';
@@ -26,6 +27,7 @@ class AreaDosSussurros extends StatefulWidget {
     required this.rascunhos,
     this.inicial,
     this.anexos,
+    this.seletor,
   });
 
   final ApiDeSussurros api;
@@ -36,6 +38,7 @@ class AreaDosSussurros extends StatefulWidget {
   final Map<String, String> rascunhos;
   final Sussurro? inicial;
   final ApiDeAnexos? anexos;
+  final ApiDoSeletor? seletor;
 
   @override
   State<AreaDosSussurros> createState() => _AreaDosSussurrosState();
@@ -177,6 +180,7 @@ class _AreaDosSussurrosState extends State<AreaDosSussurros> {
       rascunho: widget.rascunhos[sussurro.id] ?? '',
       guardarRascunho: (texto) => widget.rascunhos[sussurro.id] = texto,
       anexos: widget.anexos?.paraSussurro(sussurro.id),
+      seletor: widget.seletor?.paraSussurro(sussurro.id),
     );
   }
 

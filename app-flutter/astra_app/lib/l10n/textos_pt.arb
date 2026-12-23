@@ -441,5 +441,21 @@
       "quando": {"type": "String"},
       "trecho": {"type": "String"}
     }
-  }
+  },
+  "seletorAbrir": "GIF e figurinhas",
+  "seletorTitulo": "GIF e figurinhas",
+  "seletorAbaGif": "GIF",
+  "seletorAbaFigurinhas": "Figurinhas",
+  "seletorRotuloDoCampo": "Buscar GIFs",
+  "seletorCarregando": "Carregando…",
+  "seletorGifsSemDestaques": "Nenhum GIF em destaque agora.",
+  "seletorGifsVazio": "Nenhum GIF encontrado para “{termo}”.",
+  "@seletorGifsVazio": {
+    "placeholders": {
+      "termo": {"type": "String"}
+    }
+  },
+  "seletorSemFigurinhas": "Esta constelação ainda não tem figurinhas.",
+  "seletorMais": "Mostrar mais",
+  "seletorIndisponivel": "Os GIFs não estão disponíveis neste servidor."
 }

@@ -11,12 +11,15 @@ import 'package:astra_app/fixadas/linha_da_fixada.dart' show LinhaDaFixada;
 import 'package:astra_app/foto_do_perfil.dart' show FotoDoPerfil;
 import 'package:astra_app/l10n/textos.dart' show lookupTextos;
 import 'package:astra_app/preferencias.dart' show preferenciasPadrao;
+import 'package:astra_app/seletor/dialogo_do_seletor.dart' show AbaDoSeletor;
 import 'package:astra_app/src/rust/api/anexos.dart' show AnexoDoOriginal;
 import 'package:astra_app/src/rust/api/busca.dart' show buscarMensagens;
 import 'package:astra_app/src/rust/api/constelacoes.dart';
 import 'package:astra_app/src/rust/api/conta.dart';
 import 'package:astra_app/src/rust/api/edicao_do_perfil.dart' show obterPerfilEditavel;
 import 'package:astra_app/src/rust/api/fixadas.dart' show desafixarMensagem, fixarMensagem, listarFixadas;
+import 'package:astra_app/src/rust/api/gifs.dart'
+    show Gif, enviarGifNoCanal, enviarGifNoSussurro, gifsDisponiveis, listarGifs;
 import 'package:astra_app/src/rust/api/inicio.dart' show versaoDoAplicativo;
 import 'package:astra_app/src/rust/api/membros.dart';
 import 'package:astra_app/src/rust/api/mensagens.dart';
@@ -32,6 +35,7 @@ import 'package:astra_ui/astra_ui.dart'
         BotaoIcone,
         Cartao,
         CartaoDeMensagem,
+        CelulaDeImagem,
         Cores,
         ItemDaBarra,
         ItemDeLista,
@@ -39,6 +43,7 @@ import 'package:astra_ui/astra_ui.dart'
         Medidas,
         MiniCartaoDeReferencia,
         PainelDeAbas,
+        Segmentos,
         Tema,
         TemaNoContexto;
 import 'package:flutter/foundation.dart' show consolidateHttpClientResponseBytes;
@@ -516,6 +521,23 @@ bool imagemDesenhada(WidgetTester tester, Finder dentro) => tester
     .widgetList<RawImage>(find.descendant(of: dentro, matching: find.byType(RawImage)))
     .any((desenho) => desenho.image != null);
 
+bool figurinhaDesenhada(WidgetTester tester) => find
+    .descendant(of: find.byType(ColunaDaConversa), matching: find.byType(RawImage))
+    .evaluate()
+    .any(
+      (elemento) =>
+          (elemento.widget as RawImage).image != null &&
+          (elemento.renderObject! as RenderBox).size == const Size.square(Medidas.figurinha),
+    );
+
+Future<void> aguardarFigurinha(WidgetTester tester) async {
+  final fim = DateTime.now().add(_limite);
+  while (!figurinhaDesenhada(tester)) {
+    if (!DateTime.now().isBefore(fim)) fail('A figurinha não foi desenhada em ${_limite.inSeconds} s');
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
 Future<void> aguardarImagem(WidgetTester tester, Finder dentro) async {
   final fim = DateTime.now().add(_limite);
   while (!imagemDesenhada(tester, dentro)) {
@@ -523,6 +545,61 @@ Future<void> aguardarImagem(WidgetTester tester, Finder dentro) async {
     await tester.pump(const Duration(milliseconds: 100));
   }
 }
+
+Future<String> criarFigurinhaDaConstelacao(String constelacao, String nome) async {
+  final servidor = Platform.environment['ASTRA_API']!;
+  final acesso = await acessoDe('pessoa@exemplo.com', servidor);
+  final criada = await pedirJson(
+    'POST',
+    '$servidor/api/stickers/$constelacao',
+    token: acesso,
+    corpo: {'name': nome, 'url': arquivoDoServidor('e2e.png'), 'width': 16, 'height': 12},
+  ) as Map<String, dynamic>;
+  return criada['id'] as String;
+}
+
+Future<void> removerFigurinhaDaConstelacao(String constelacao, String figurinha) async {
+  final servidor = Platform.environment['ASTRA_API']!;
+  final acesso = await acessoDe('pessoa@exemplo.com', servidor);
+  await pedirJson('DELETE', '$servidor/api/stickers/$constelacao/$figurinha', token: acesso);
+}
+
+Future<ErroDeAcesso?> erroAoListarGifs() async {
+  try {
+    await listarGifs();
+    return null;
+  } on ErroDeAcesso catch (erro) {
+    return erro;
+  }
+}
+
+Future<ErroDeAcesso?> erroAoEnviarGif(String canal, Gif gif) async {
+  try {
+    await enviarGifNoCanal(canal: canal, gif: gif);
+    return null;
+  } on ErroDeAcesso catch (erro) {
+    return erro;
+  }
+}
+
+Gif gifDoGiphy({String url = 'https://media.giphy.com/media/e2e/giphy.gif'}) => Gif(
+  id: 'e2e',
+  titulo: 'gato dançando',
+  miniatura: 'https://media.giphy.com/media/e2e/200.gif',
+  url: url,
+  largura: 480,
+  altura: 270,
+  tamanho: BigInt.from(12345),
+);
+
+Finder get alfineteDasFixadas =>
+    find.byWidgetPredicate((widget) => widget is BotaoIcone && widget.rotulo == 'Mensagens fixadas');
+
+Finder get botaoDoSeletor =>
+    find.byWidgetPredicate((widget) => widget is BotaoIcone && widget.rotulo == 'GIF e figurinhas');
+
+Finder celulaDoSeletor(String rotulo) =>
+    find.byWidgetPredicate((widget) => widget is CelulaDeImagem && widget.rotulo == rotulo);
 
 Future<ErroDeAcesso?> erroAoListarMensagens(String canal) async {
   try {
@@ -2060,7 +2137,7 @@ void main() {
     final fixadas = await tester.runAsync(() => listarFixadas(canal: geral.id));
     expect([for (final fixada in fixadas!) fixada.id], [id]);
 
-    await tester.tap(find.byType(BotaoIcone));
+    await tester.tap(alfineteDasFixadas);
     await aguardar(tester, find.byType(LinhaDaFixada));
     expect(find.descendant(of: find.byType(LinhaDaFixada), matching: find.text(texto)), findsOneWidget);
     expect(find.descendant(of: find.byType(LinhaDaFixada), matching: find.text('Outra Pessoa')), findsOneWidget);
@@ -2090,7 +2167,7 @@ void main() {
     await tester.runAsync(() => comoOutra('POST', mensagem: id, sufixo: '/pin'));
     await aguardar(tester, marca);
 
-    await tester.tap(find.byType(BotaoIcone));
+    await tester.tap(alfineteDasFixadas);
     await aguardar(tester, find.byType(LinhaDaFixada));
 
     await tester.runAsync(() => comoOutra('DELETE', mensagem: id, sufixo: '/pin'));
@@ -2115,7 +2192,7 @@ void main() {
     await aguardar(tester, find.text('aviso 69'));
     expect(find.text('aviso 0'), findsNothing);
 
-    await tester.tap(find.byType(BotaoIcone));
+    await tester.tap(alfineteDasFixadas);
     await aguardar(tester, find.byType(LinhaDaFixada));
     await tester.tap(find.byType(LinhaDaFixada));
     await aguardarAusente(tester, find.byType(LinhaDaFixada));
@@ -2135,6 +2212,78 @@ void main() {
     await aguardarFundo(tester, 'aviso 0', Cores.raised);
 
     await tester.runAsync(() => desafixarMensagem(canal: antiga.canal, mensagem: antiga.mensagem));
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('seletor: sem a chave do GIPHY o servidor diz que não há GIFs, e o núcleo recusa GIF fora do https', (
+    tester,
+  ) async {
+    await abrirGeral(tester);
+    final geral = await canalGeral(tester);
+    final antes = {for (final mensagem in await ultimasDoGeral(tester)) mensagem.id};
+
+    expect(await tester.runAsync(gifsDisponiveis), isFalse);
+    expect(await tester.runAsync(erroAoListarGifs), ErroDeAcesso.servidor);
+    expect(
+      await tester.runAsync(() => erroAoEnviarGif(geral.id, gifDoGiphy(url: 'http://media.giphy.com/e2e.gif'))),
+      ErroDeAcesso.dadosInvalidos,
+    );
+    expect((await ultimasDoGeral(tester)).where((mensagem) => !antes.contains(mensagem.id)), isEmpty);
+
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('seletor: o GIF do GIPHY enviado pelo núcleo é aceito pela API no canal e no sussurro', (tester) async {
+    await abrirGeral(tester);
+    final geral = await canalGeral(tester);
+    final gato = gifDoGiphy();
+
+    final noCanal = (await tester.runAsync(() => enviarGifNoCanal(canal: geral.id, gif: gato)))!;
+    expect(noCanal.conteudo, isEmpty);
+    final anexo = noCanal.anexos.single;
+    expect(anexo.url, gato.url);
+    expect(anexo.tipo, 'image/gif');
+    expect(anexo.nome, 'gato dançando.gif');
+    expect((anexo.largura, anexo.altura, anexo.figurinha), (480, 270, false));
+    expect((await ultimasDoGeral(tester)).map((mensagem) => mensagem.id), contains(noCanal.id));
+
+    final conversa = (await tester.runAsync(listarSussurros))!.firstWhere((sussurro) => sussurro.com == 'Outra Pessoa');
+    final noSussurro = (await tester.runAsync(() => enviarGifNoSussurro(conversa: conversa.id, gif: gato)))!;
+    expect(noSussurro.anexos.single.url, gato.url);
+    expect((await mensagensDoSussurro(tester, 'Outra Pessoa')).map((mensagem) => mensagem.id), contains(noSussurro.id));
+
+    await tester.runAsync(() => apagarMensagem(canal: geral.id, mensagem: noCanal.id));
+    await tester.runAsync(() => apagarNoSussurro(conversa: conversa.id, mensagem: noSussurro.id));
+    await tester.tap(find.text('Sair'));
+    await aguardar(tester, find.text('E-mail'));
+  });
+
+  testWidgets('seletor: sem GIFs o diálogo mostra só as figurinhas da constelação, e a escolhida chega ao canal', (
+    tester,
+  ) async {
+    await abrirGeral(tester);
+    final constelacao = (await tester.runAsync(listarConstelacoes))!.first;
+    final geral = await canalGeral(tester);
+    final figurinha = (await tester.runAsync(() => criarFigurinhaDaConstelacao(constelacao.id, 'aceno')))!;
+
+    await tester.tap(botaoDoSeletor);
+    await aguardar(tester, celulaDoSeletor('aceno'));
+    expect(find.byType(Segmentos<AbaDoSeletor>), findsNothing);
+    expect(find.text('Buscar GIFs'), findsNothing);
+
+    await tester.tap(celulaDoSeletor('aceno'));
+    await aguardarAusente(tester, celulaDoSeletor('aceno'));
+    await aguardarFigurinha(tester);
+
+    final enviada = (await ultimasDoGeral(tester)).last;
+    expect(enviada.conteudo, isEmpty);
+    final anexo = enviada.anexos.single;
+    expect((anexo.url, anexo.tipo, anexo.figurinha), (arquivoDoServidor('e2e.png'), 'image/png', true));
+
+    await tester.runAsync(() => apagarMensagem(canal: geral.id, mensagem: enviada.id));
+    await tester.runAsync(() => removerFigurinhaDaConstelacao(constelacao.id, figurinha));
     await tester.tap(find.text('Sair'));
     await aguardar(tester, find.text('E-mail'));
   });

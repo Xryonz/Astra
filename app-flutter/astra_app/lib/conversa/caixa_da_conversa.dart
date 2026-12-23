@@ -4,6 +4,7 @@ import 'package:astra_app/l10n/textos.dart';
 import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem;
 import 'package:astra_ui/astra_ui.dart';
 import 'package:flutter/widgets.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class CaixaDaConversa extends StatelessWidget {
   const CaixaDaConversa({
@@ -18,6 +19,7 @@ class CaixaDaConversa extends StatelessWidget {
     required this.aoCancelar,
     required this.aoAnexar,
     required this.anexos,
+    this.aoAbrirSeletor,
   });
 
   final String nome;
@@ -30,6 +32,7 @@ class CaixaDaConversa extends StatelessWidget {
   final VoidCallback? aoCancelar;
   final VoidCallback aoAnexar;
   final AnexosAEnviar? anexos;
+  final VoidCallback? aoAbrirSeletor;
 
   @override
   Widget build(BuildContext context) {
@@ -54,6 +57,13 @@ class CaixaDaConversa extends StatelessWidget {
         aoCancelar: aoCancelar,
         rotuloDoAnexar: anexosDaCaixa == null ? null : textos.conversaAnexar,
         aoAnexar: enviando ? null : aoAnexar,
+        seletor: editando == null && aoAbrirSeletor != null
+            ? BotaoIcone(
+                rotulo: textos.seletorAbrir,
+                icone: const Icon(LucideIcons.sticker),
+                aoToque: enviando ? null : aoAbrirSeletor,
+              )
+            : null,
         pendentes: switch (anexosDaCaixa) {
           AnexosAEnviar(vazio: false) && final pendentes => AnexosPendentes(
             anexos: [

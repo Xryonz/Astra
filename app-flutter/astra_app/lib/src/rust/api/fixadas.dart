@@ -11,7 +11,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'sessao.dart';
 
-// These functions are ignored because they are not marked as `pub`: `alterar_fixacao`, `erro_da_fixacao`
+// These functions are ignored because they are not marked as `pub`: `alterar_fixacao`, `aviso`, `erro_da_fixacao`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `FixacaoRemota`
 
 Future<void> fixarMensagem({required String canal, required String mensagem}) =>
     RustLib.instance.api.crateApiFixadasFixarMensagem(

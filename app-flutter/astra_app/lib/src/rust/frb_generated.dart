@@ -10,8 +10,10 @@ import 'api/constelacoes.dart';
 import 'api/conta.dart';
 import 'api/edicao_do_perfil.dart';
 import 'api/envio_de_anexos.dart';
+import 'api/figurinhas.dart';
 import 'api/fixadas.dart';
 import 'api/foto_de_perfil.dart';
+import 'api/gifs.dart';
 import 'api/inicio.dart';
 import 'api/membros.dart';
 import 'api/mensagens.dart';
@@ -87,7 +89,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 381336293;
+  int get rustContentHash => 1887204762;
 
   static const kDefaultExternalLibraryLoaderConfig = ExternalLibraryLoaderConfig(
     stem: 'astra_nucleo',
@@ -166,9 +168,27 @@ abstract class RustLibApi extends BaseApi {
 
   void crateApiVozEntrarNaVoz({required String canal});
 
+  Future<Mensagem> crateApiFigurinhasEnviarFigurinha({
+    required String canal,
+    required Figurinha figurinha,
+    String? respondeA,
+  });
+
   Future<String> crateApiFotoDePerfilEnviarFotoDePerfil({
     required String caminho,
     required RecorteNaVista vista,
+  });
+
+  Future<Mensagem> crateApiGifsEnviarGifNoCanal({
+    required String canal,
+    required Gif gif,
+    String? respondeA,
+  });
+
+  Future<Mensagem> crateApiGifsEnviarGifNoSussurro({
+    required String conversa,
+    required Gif gif,
+    String? respondeA,
   });
 
   Future<Mensagem> crateApiMensagensEnviarMensagem({
@@ -202,6 +222,8 @@ abstract class RustLibApi extends BaseApi {
     required String mensagem,
   });
 
+  Future<bool> crateApiGifsGifsDisponiveis();
+
   Stream<MensagemAoVivo> crateApiAoVivoIniciarAoVivo();
 
   Future<void> crateApiInicioIniciarNucleo();
@@ -220,7 +242,13 @@ abstract class RustLibApi extends BaseApi {
 
   Future<List<Constelacao>> crateApiConstelacoesListarConstelacoes();
 
+  Future<List<Figurinha>> crateApiFigurinhasListarFigurinhas({
+    required String constelacao,
+  });
+
   Future<List<Mensagem>> crateApiFixadasListarFixadas({required String canal});
+
+  Future<PaginaDeGifs> crateApiGifsListarGifs({String? termo, String? posicao});
 
   Future<List<GrupoDeMembros>> crateApiMembrosListarMembros({
     required String constelacao,
@@ -821,6 +849,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<Mensagem> crateApiFigurinhasEnviarFigurinha({
+    required String canal,
+    required Figurinha figurinha,
+    String? respondeA,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(canal, serializer);
+          sse_encode_box_autoadd_figurinha(figurinha, serializer);
+          sse_encode_opt_String(respondeA, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 19,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_mensagem,
+          decodeErrorData: sse_decode_erro_de_acesso,
+        ),
+        constMeta: kCrateApiFigurinhasEnviarFigurinhaConstMeta,
+        argValues: [canal, figurinha, respondeA],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiFigurinhasEnviarFigurinhaConstMeta => const TaskConstMeta(
+    debugName: "enviar_figurinha",
+    argNames: ["canal", "figurinha", "respondeA"],
+  );
+
+  @override
   Future<String> crateApiFotoDePerfilEnviarFotoDePerfil({
     required String caminho,
     required RecorteNaVista vista,
@@ -834,7 +898,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 19,
+            funcId: 20,
             port: port_,
           );
         },
@@ -855,6 +919,78 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<Mensagem> crateApiGifsEnviarGifNoCanal({
+    required String canal,
+    required Gif gif,
+    String? respondeA,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(canal, serializer);
+          sse_encode_box_autoadd_gif(gif, serializer);
+          sse_encode_opt_String(respondeA, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 21,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_mensagem,
+          decodeErrorData: sse_decode_erro_de_acesso,
+        ),
+        constMeta: kCrateApiGifsEnviarGifNoCanalConstMeta,
+        argValues: [canal, gif, respondeA],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGifsEnviarGifNoCanalConstMeta => const TaskConstMeta(
+    debugName: "enviar_gif_no_canal",
+    argNames: ["canal", "gif", "respondeA"],
+  );
+
+  @override
+  Future<Mensagem> crateApiGifsEnviarGifNoSussurro({
+    required String conversa,
+    required Gif gif,
+    String? respondeA,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(conversa, serializer);
+          sse_encode_box_autoadd_gif(gif, serializer);
+          sse_encode_opt_String(respondeA, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 22,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_mensagem,
+          decodeErrorData: sse_decode_erro_de_acesso,
+        ),
+        constMeta: kCrateApiGifsEnviarGifNoSussurroConstMeta,
+        argValues: [conversa, gif, respondeA],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGifsEnviarGifNoSussurroConstMeta => const TaskConstMeta(
+    debugName: "enviar_gif_no_sussurro",
+    argNames: ["conversa", "gif", "respondeA"],
+  );
+
+  @override
   Future<Mensagem> crateApiMensagensEnviarMensagem({
     required String canal,
     required String conteudo,
@@ -870,7 +1006,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 20,
+            funcId: 23,
             port: port_,
           );
         },
@@ -911,7 +1047,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 21,
+              funcId: 24,
               port: port_,
             );
           },
@@ -949,7 +1085,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 22,
+            funcId: 25,
             port: port_,
           );
         },
@@ -990,7 +1126,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 23,
+              funcId: 26,
               port: port_,
             );
           },
@@ -1026,7 +1162,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 24,
+            funcId: 27,
             port: port_,
           );
         },
@@ -1047,6 +1183,35 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<bool> crateApiGifsGifsDisponiveis() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 28,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bool,
+          decodeErrorData: sse_decode_erro_de_acesso,
+        ),
+        constMeta: kCrateApiGifsGifsDisponiveisConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGifsGifsDisponiveisConstMeta => const TaskConstMeta(
+    debugName: "gifs_disponiveis",
+    argNames: [],
+  );
+
+  @override
   Stream<MensagemAoVivo> crateApiAoVivoIniciarAoVivo() {
     final mensagens = RustStreamSink<MensagemAoVivo>();
     unawaited(
@@ -1058,7 +1223,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 25,
+              funcId: 29,
               port: port_,
             );
           },
@@ -1089,7 +1254,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 26,
+            funcId: 30,
             port: port_,
           );
         },
@@ -1121,7 +1286,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 27,
+              funcId: 31,
               port: port_,
             );
           },
@@ -1155,7 +1320,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 28,
+              funcId: 32,
               port: port_,
             );
           },
@@ -1189,7 +1354,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 29,
+              funcId: 33,
               port: port_,
             );
           },
@@ -1223,7 +1388,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 30,
+              funcId: 34,
               port: port_,
             );
           },
@@ -1257,7 +1422,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 31,
+            funcId: 35,
             port: port_,
           );
         },
@@ -1286,7 +1451,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 32,
+            funcId: 36,
             port: port_,
           );
         },
@@ -1307,6 +1472,38 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<List<Figurinha>> crateApiFigurinhasListarFigurinhas({
+    required String constelacao,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(constelacao, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 37,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_figurinha,
+          decodeErrorData: sse_decode_erro_de_acesso,
+        ),
+        constMeta: kCrateApiFigurinhasListarFigurinhasConstMeta,
+        argValues: [constelacao],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiFigurinhasListarFigurinhasConstMeta => const TaskConstMeta(
+    debugName: "listar_figurinhas",
+    argNames: ["constelacao"],
+  );
+
+  @override
   Future<List<Mensagem>> crateApiFixadasListarFixadas({required String canal}) {
     return handler.executeNormal(
       NormalTask(
@@ -1316,7 +1513,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 33,
+            funcId: 38,
             port: port_,
           );
         },
@@ -1337,6 +1534,40 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<PaginaDeGifs> crateApiGifsListarGifs({
+    String? termo,
+    String? posicao,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_opt_String(termo, serializer);
+          sse_encode_opt_String(posicao, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 39,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_pagina_de_gifs,
+          decodeErrorData: sse_decode_erro_de_acesso,
+        ),
+        constMeta: kCrateApiGifsListarGifsConstMeta,
+        argValues: [termo, posicao],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGifsListarGifsConstMeta => const TaskConstMeta(
+    debugName: "listar_gifs",
+    argNames: ["termo", "posicao"],
+  );
+
+  @override
   Future<List<GrupoDeMembros>> crateApiMembrosListarMembros({
     required String constelacao,
   }) {
@@ -1348,7 +1579,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 34,
+            funcId: 40,
             port: port_,
           );
         },
@@ -1382,7 +1613,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 35,
+            funcId: 41,
             port: port_,
           );
         },
@@ -1416,7 +1647,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 36,
+            funcId: 42,
             port: port_,
           );
         },
@@ -1445,7 +1676,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 37,
+            funcId: 43,
             port: port_,
           );
         },
@@ -1474,7 +1705,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 38,
+            funcId: 44,
             port: port_,
           );
         },
@@ -1503,7 +1734,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 39,
+            funcId: 45,
             port: port_,
           );
         },
@@ -1533,7 +1764,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 40,
+            funcId: 46,
             port: port_,
           );
         },
@@ -1562,7 +1793,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 41,
+            funcId: 47,
             port: port_,
           );
         },
@@ -1588,7 +1819,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 42)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 48)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -1615,7 +1846,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 43,
+            funcId: 49,
             port: port_,
           );
         },
@@ -1644,7 +1875,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 44,
+            funcId: 50,
             port: port_,
           );
         },
@@ -1673,7 +1904,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 45,
+            funcId: 51,
             port: port_,
           );
         },
@@ -1702,7 +1933,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 46,
+            funcId: 52,
             port: port_,
           );
         },
@@ -1728,7 +1959,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 47)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 53)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -1760,7 +1991,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 48,
+            funcId: 54,
             port: port_,
           );
         },
@@ -1792,7 +2023,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 49,
+              funcId: 55,
               port: port_,
             );
           },
@@ -1821,7 +2052,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_bool(silenciado, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 50)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 56)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -1845,7 +2076,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 51)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 57)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_box_autoadd_usuario,
@@ -1869,7 +2100,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 52)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 58)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -1987,6 +2218,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   AnexoDoOriginal dco_decode_box_autoadd_anexo_do_original(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_anexo_do_original(raw);
+  }
+
+  @protected
+  Figurinha dco_decode_box_autoadd_figurinha(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_figurinha(raw);
+  }
+
+  @protected
+  Gif dco_decode_box_autoadd_gif(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_gif(raw);
   }
 
   @protected
@@ -2151,6 +2394,37 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Figurinha dco_decode_figurinha(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6) throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return Figurinha(
+      id: dco_decode_String(arr[0]),
+      nome: dco_decode_String(arr[1]),
+      url: dco_decode_String(arr[2]),
+      imagem: dco_decode_String(arr[3]),
+      largura: dco_decode_opt_box_autoadd_u_32(arr[4]),
+      altura: dco_decode_opt_box_autoadd_u_32(arr[5]),
+    );
+  }
+
+  @protected
+  Gif dco_decode_gif(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 7) throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    return Gif(
+      id: dco_decode_String(arr[0]),
+      titulo: dco_decode_String(arr[1]),
+      miniatura: dco_decode_String(arr[2]),
+      url: dco_decode_String(arr[3]),
+      largura: dco_decode_opt_box_autoadd_u_32(arr[4]),
+      altura: dco_decode_opt_box_autoadd_u_32(arr[5]),
+      tamanho: dco_decode_u_64(arr[6]),
+    );
+  }
+
+  @protected
   GrupoDeCanais dco_decode_grupo_de_canais(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -2200,6 +2474,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<Constelacao> dco_decode_list_constelacao(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_constelacao).toList();
+  }
+
+  @protected
+  List<Figurinha> dco_decode_list_figurinha(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_figurinha).toList();
+  }
+
+  @protected
+  List<Gif> dco_decode_list_gif(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_gif).toList();
   }
 
   @protected
@@ -2361,6 +2647,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Usuario? dco_decode_opt_box_autoadd_usuario(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_usuario(raw);
+  }
+
+  @protected
+  PaginaDeGifs dco_decode_pagina_de_gifs(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2) throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return PaginaDeGifs(
+      gifs: dco_decode_list_gif(arr[0]),
+      proxima: dco_decode_opt_String(arr[1]),
+    );
   }
 
   @protected
@@ -2709,6 +3006,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Figurinha sse_decode_box_autoadd_figurinha(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_figurinha(deserializer));
+  }
+
+  @protected
+  Gif sse_decode_box_autoadd_gif(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_gif(deserializer));
+  }
+
+  @protected
   Mensagem sse_decode_box_autoadd_mensagem(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_mensagem(deserializer));
@@ -2897,6 +3206,46 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Figurinha sse_decode_figurinha(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_String(deserializer);
+    var var_nome = sse_decode_String(deserializer);
+    var var_url = sse_decode_String(deserializer);
+    var var_imagem = sse_decode_String(deserializer);
+    var var_largura = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_altura = sse_decode_opt_box_autoadd_u_32(deserializer);
+    return Figurinha(
+      id: var_id,
+      nome: var_nome,
+      url: var_url,
+      imagem: var_imagem,
+      largura: var_largura,
+      altura: var_altura,
+    );
+  }
+
+  @protected
+  Gif sse_decode_gif(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_String(deserializer);
+    var var_titulo = sse_decode_String(deserializer);
+    var var_miniatura = sse_decode_String(deserializer);
+    var var_url = sse_decode_String(deserializer);
+    var var_largura = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_altura = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_tamanho = sse_decode_u_64(deserializer);
+    return Gif(
+      id: var_id,
+      titulo: var_titulo,
+      miniatura: var_miniatura,
+      url: var_url,
+      largura: var_largura,
+      altura: var_altura,
+      tamanho: var_tamanho,
+    );
+  }
+
+  @protected
   GrupoDeCanais sse_decode_grupo_de_canais(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_categoria = sse_decode_opt_String(deserializer);
@@ -2962,6 +3311,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <Constelacao>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_constelacao(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<Figurinha> sse_decode_list_figurinha(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <Figurinha>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_figurinha(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<Gif> sse_decode_list_gif(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <Gif>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_gif(deserializer));
     }
     return ans_;
   }
@@ -3246,6 +3619,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     } else {
       return null;
     }
+  }
+
+  @protected
+  PaginaDeGifs sse_decode_pagina_de_gifs(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_gifs = sse_decode_list_gif(deserializer);
+    var var_proxima = sse_decode_opt_String(deserializer);
+    return PaginaDeGifs(gifs: var_gifs, proxima: var_proxima);
   }
 
   @protected
@@ -3683,6 +4064,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_figurinha(
+    Figurinha self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_figurinha(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_gif(Gif self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_gif(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_mensagem(
     Mensagem self,
     SseSerializer serializer,
@@ -3852,6 +4248,29 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_figurinha(Figurinha self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.id, serializer);
+    sse_encode_String(self.nome, serializer);
+    sse_encode_String(self.url, serializer);
+    sse_encode_String(self.imagem, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.largura, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.altura, serializer);
+  }
+
+  @protected
+  void sse_encode_gif(Gif self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.id, serializer);
+    sse_encode_String(self.titulo, serializer);
+    sse_encode_String(self.miniatura, serializer);
+    sse_encode_String(self.url, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.largura, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.altura, serializer);
+    sse_encode_u_64(self.tamanho, serializer);
+  }
+
+  @protected
   void sse_encode_grupo_de_canais(
     GrupoDeCanais self,
     SseSerializer serializer,
@@ -3913,6 +4332,27 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_constelacao(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_figurinha(
+    List<Figurinha> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_figurinha(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_gif(List<Gif> self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_gif(item, serializer);
     }
   }
 
@@ -4163,6 +4603,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     if (self != null) {
       sse_encode_box_autoadd_usuario(self, serializer);
     }
+  }
+
+  @protected
+  void sse_encode_pagina_de_gifs(PaginaDeGifs self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_list_gif(self.gifs, serializer);
+    sse_encode_opt_String(self.proxima, serializer);
   }
 
   @protected

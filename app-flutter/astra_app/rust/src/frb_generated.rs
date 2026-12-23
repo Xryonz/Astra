@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 381336293;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1887204762;
 
 // Section: executor
 
@@ -684,6 +684,49 @@ fn wire__crate__api__voz__entrar_na_voz_impl(
         },
     )
 }
+fn wire__crate__api__figurinhas__enviar_figurinha_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "enviar_figurinha",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_canal = <String>::sse_decode(&mut deserializer);
+            let api_figurinha = <crate::api::figurinhas::Figurinha>::sse_decode(&mut deserializer);
+            let api_responde_a = <Option<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::sessao::ErroDeAcesso>(
+                    (move || async move {
+                        let output_ok = crate::api::figurinhas::enviar_figurinha(
+                            api_canal,
+                            api_figurinha,
+                            api_responde_a,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__foto_de_perfil__enviar_foto_de_perfil_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -716,6 +759,92 @@ fn wire__crate__api__foto_de_perfil__enviar_foto_de_perfil_impl(
                         let output_ok = crate::api::foto_de_perfil::enviar_foto_de_perfil(
                             api_caminho,
                             api_vista,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__gifs__enviar_gif_no_canal_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "enviar_gif_no_canal",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_canal = <String>::sse_decode(&mut deserializer);
+            let api_gif = <crate::api::gifs::Gif>::sse_decode(&mut deserializer);
+            let api_responde_a = <Option<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::sessao::ErroDeAcesso>(
+                    (move || async move {
+                        let output_ok = crate::api::gifs::enviar_gif_no_canal(
+                            api_canal,
+                            api_gif,
+                            api_responde_a,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__gifs__enviar_gif_no_sussurro_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "enviar_gif_no_sussurro",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_conversa = <String>::sse_decode(&mut deserializer);
+            let api_gif = <crate::api::gifs::Gif>::sse_decode(&mut deserializer);
+            let api_responde_a = <Option<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::sessao::ErroDeAcesso>(
+                    (move || async move {
+                        let output_ok = crate::api::gifs::enviar_gif_no_sussurro(
+                            api_conversa,
+                            api_gif,
+                            api_responde_a,
                         )
                         .await?;
                         std::result::Result::Ok(output_ok)
@@ -946,6 +1075,41 @@ fn wire__crate__api__fixadas__fixar_mensagem_impl(
                     (move || async move {
                         let output_ok =
                             crate::api::fixadas::fixar_mensagem(api_canal, api_mensagem).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__gifs__gifs_disponiveis_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "gifs_disponiveis",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::sessao::ErroDeAcesso>(
+                    (move || async move {
+                        let output_ok = crate::api::gifs::gifs_disponiveis().await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -1256,6 +1420,43 @@ fn wire__crate__api__constelacoes__listar_constelacoes_impl(
         },
     )
 }
+fn wire__crate__api__figurinhas__listar_figurinhas_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "listar_figurinhas",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_constelacao = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::sessao::ErroDeAcesso>(
+                    (move || async move {
+                        let output_ok =
+                            crate::api::figurinhas::listar_figurinhas(api_constelacao).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__fixadas__listar_fixadas_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -1284,6 +1485,44 @@ fn wire__crate__api__fixadas__listar_fixadas_impl(
                 transform_result_sse::<_, crate::api::sessao::ErroDeAcesso>(
                     (move || async move {
                         let output_ok = crate::api::fixadas::listar_fixadas(api_canal).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__gifs__listar_gifs_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "listar_gifs",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_termo = <Option<String>>::sse_decode(&mut deserializer);
+            let api_posicao = <Option<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::sessao::ErroDeAcesso>(
+                    (move || async move {
+                        let output_ok =
+                            crate::api::gifs::listar_gifs(api_termo, api_posicao).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -2273,6 +2512,48 @@ impl SseDecode for crate::api::voz::FaseDaVoz {
     }
 }
 
+impl SseDecode for crate::api::figurinhas::Figurinha {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_nome = <String>::sse_decode(deserializer);
+        let mut var_url = <String>::sse_decode(deserializer);
+        let mut var_imagem = <String>::sse_decode(deserializer);
+        let mut var_largura = <Option<u32>>::sse_decode(deserializer);
+        let mut var_altura = <Option<u32>>::sse_decode(deserializer);
+        return crate::api::figurinhas::Figurinha {
+            id: var_id,
+            nome: var_nome,
+            url: var_url,
+            imagem: var_imagem,
+            largura: var_largura,
+            altura: var_altura,
+        };
+    }
+}
+
+impl SseDecode for crate::api::gifs::Gif {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_titulo = <String>::sse_decode(deserializer);
+        let mut var_miniatura = <String>::sse_decode(deserializer);
+        let mut var_url = <String>::sse_decode(deserializer);
+        let mut var_largura = <Option<u32>>::sse_decode(deserializer);
+        let mut var_altura = <Option<u32>>::sse_decode(deserializer);
+        let mut var_tamanho = <u64>::sse_decode(deserializer);
+        return crate::api::gifs::Gif {
+            id: var_id,
+            titulo: var_titulo,
+            miniatura: var_miniatura,
+            url: var_url,
+            largura: var_largura,
+            altura: var_altura,
+            tamanho: var_tamanho,
+        };
+    }
+}
+
 impl SseDecode for crate::api::constelacoes::GrupoDeCanais {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2349,6 +2630,32 @@ impl SseDecode for Vec<crate::api::constelacoes::Constelacao> {
             ans_.push(<crate::api::constelacoes::Constelacao>::sse_decode(
                 deserializer,
             ));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::figurinhas::Figurinha> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::figurinhas::Figurinha>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::gifs::Gif> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::gifs::Gif>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -2662,6 +2969,18 @@ impl SseDecode for Option<crate::api::sessao::Usuario> {
         } else {
             return None;
         }
+    }
+}
+
+impl SseDecode for crate::api::gifs::PaginaDeGifs {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_gifs = <Vec<crate::api::gifs::Gif>>::sse_decode(deserializer);
+        let mut var_proxima = <Option<String>>::sse_decode(deserializer);
+        return crate::api::gifs::PaginaDeGifs {
+            gifs: var_gifs,
+            proxima: var_proxima,
+        };
     }
 }
 
@@ -2998,91 +3317,103 @@ fn pde_ffi_dispatcher_primary_impl(
         14 => wire__crate__api__fixadas__desafixar_mensagem_impl(port, ptr, rust_vec_len, data_len),
         15 => wire__crate__api__mensagens__editar_mensagem_impl(port, ptr, rust_vec_len, data_len),
         17 => wire__crate__api__sessao__entrar_impl(port, ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__foto_de_perfil__enviar_foto_de_perfil_impl(
+        19 => {
+            wire__crate__api__figurinhas__enviar_figurinha_impl(port, ptr, rust_vec_len, data_len)
+        }
+        20 => wire__crate__api__foto_de_perfil__enviar_foto_de_perfil_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        20 => wire__crate__api__mensagens__enviar_mensagem_impl(port, ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__envio_de_anexos__enviar_mensagem_com_anexos_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
+        21 => wire__crate__api__gifs__enviar_gif_no_canal_impl(port, ptr, rust_vec_len, data_len),
         22 => {
+            wire__crate__api__gifs__enviar_gif_no_sussurro_impl(port, ptr, rust_vec_len, data_len)
+        }
+        23 => wire__crate__api__mensagens__enviar_mensagem_impl(port, ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__envio_de_anexos__enviar_mensagem_com_anexos_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        25 => {
             wire__crate__api__sussurros__enviar_no_sussurro_impl(port, ptr, rust_vec_len, data_len)
         }
-        23 => wire__crate__api__envio_de_anexos__enviar_no_sussurro_com_anexos_impl(
+        26 => wire__crate__api__envio_de_anexos__enviar_no_sussurro_com_anexos_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        24 => wire__crate__api__fixadas__fixar_mensagem_impl(port, ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__ao_vivo__iniciar_ao_vivo_impl(port, ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__inicio__iniciar_nucleo_impl(port, ptr, rust_vec_len, data_len),
-        27 => {
+        27 => wire__crate__api__fixadas__fixar_mensagem_impl(port, ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__gifs__gifs_disponiveis_impl(port, ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__ao_vivo__iniciar_ao_vivo_impl(port, ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__inicio__iniciar_nucleo_impl(port, ptr, rust_vec_len, data_len),
+        31 => {
             wire__crate__api__perfil_ao_vivo__iniciar_perfis_impl(port, ptr, rust_vec_len, data_len)
         }
-        28 => wire__crate__api__ao_vivo__iniciar_presenca_impl(port, ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__voz_ao_vivo__iniciar_presenca_de_voz_impl(
+        32 => wire__crate__api__ao_vivo__iniciar_presenca_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__voz_ao_vivo__iniciar_presenca_de_voz_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        30 => wire__crate__api__voz__iniciar_voz_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__voz_ao_vivo__ler_presenca_de_voz_impl(
+        34 => wire__crate__api__voz__iniciar_voz_impl(port, ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__voz_ao_vivo__ler_presenca_de_voz_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        32 => wire__crate__api__constelacoes__listar_constelacoes_impl(
+        36 => wire__crate__api__constelacoes__listar_constelacoes_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        33 => wire__crate__api__fixadas__listar_fixadas_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__membros__listar_membros_impl(port, ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__mensagens__listar_mensagens_impl(port, ptr, rust_vec_len, data_len),
-        36 => wire__crate__api__sussurros__listar_mensagens_do_sussurro_impl(
+        37 => {
+            wire__crate__api__figurinhas__listar_figurinhas_impl(port, ptr, rust_vec_len, data_len)
+        }
+        38 => wire__crate__api__fixadas__listar_fixadas_impl(port, ptr, rust_vec_len, data_len),
+        39 => wire__crate__api__gifs__listar_gifs_impl(port, ptr, rust_vec_len, data_len),
+        40 => wire__crate__api__membros__listar_membros_impl(port, ptr, rust_vec_len, data_len),
+        41 => wire__crate__api__mensagens__listar_mensagens_impl(port, ptr, rust_vec_len, data_len),
+        42 => wire__crate__api__sussurros__listar_mensagens_do_sussurro_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        37 => wire__crate__api__sussurros__listar_sussurros_impl(port, ptr, rust_vec_len, data_len),
-        38 => wire__crate__api__mensagens__mensagem_default_impl(port, ptr, rust_vec_len, data_len),
-        39 => wire__crate__api__conta__obter_conta_impl(port, ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__perfil__obter_perfil_impl(port, ptr, rust_vec_len, data_len),
-        41 => wire__crate__api__edicao_do_perfil__obter_perfil_editavel_impl(
+        43 => wire__crate__api__sussurros__listar_sussurros_impl(port, ptr, rust_vec_len, data_len),
+        44 => wire__crate__api__mensagens__mensagem_default_impl(port, ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__conta__obter_conta_impl(port, ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__perfil__obter_perfil_impl(port, ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__edicao_do_perfil__obter_perfil_editavel_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        43 => {
+        49 => {
             wire__crate__api__mensagens__referencia_default_impl(port, ptr, rust_vec_len, data_len)
         }
-        44 => wire__crate__api__foto_de_perfil__remover_foto_de_perfil_impl(
+        50 => wire__crate__api__foto_de_perfil__remover_foto_de_perfil_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        45 => wire__crate__api__sessao__restaurar_impl(port, ptr, rust_vec_len, data_len),
-        46 => wire__crate__api__sessao__sair_impl(port, ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__edicao_do_perfil__salvar_perfil_editavel_impl(
+        51 => wire__crate__api__sessao__restaurar_impl(port, ptr, rust_vec_len, data_len),
+        52 => wire__crate__api__sessao__sair_impl(port, ptr, rust_vec_len, data_len),
+        54 => wire__crate__api__edicao_do_perfil__salvar_perfil_editavel_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        49 => wire__crate__api__sessao__sessao_encerrada_impl(port, ptr, rust_vec_len, data_len),
+        55 => wire__crate__api__sessao__sessao_encerrada_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -3111,11 +3442,11 @@ fn pde_ffi_dispatcher_sync_impl(
         }
         16 => wire__crate__api__voz__ensurdecer_impl(ptr, rust_vec_len, data_len),
         18 => wire__crate__api__voz__entrar_na_voz_impl(ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__ao_vivo__parar_ao_vivo_impl(ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__voz__sair_da_voz_impl(ptr, rust_vec_len, data_len),
-        50 => wire__crate__api__voz__silenciar_microfone_impl(ptr, rust_vec_len, data_len),
-        51 => wire__crate__api__sessao__usuario_atual_impl(ptr, rust_vec_len, data_len),
-        52 => wire__crate__api__inicio__versao_do_aplicativo_impl(ptr, rust_vec_len, data_len),
+        48 => wire__crate__api__ao_vivo__parar_ao_vivo_impl(ptr, rust_vec_len, data_len),
+        53 => wire__crate__api__voz__sair_da_voz_impl(ptr, rust_vec_len, data_len),
+        56 => wire__crate__api__voz__silenciar_microfone_impl(ptr, rust_vec_len, data_len),
+        57 => wire__crate__api__sessao__usuario_atual_impl(ptr, rust_vec_len, data_len),
+        58 => wire__crate__api__inicio__versao_do_aplicativo_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -3402,6 +3733,52 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::voz::FaseDaVoz> for crate::ap
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::figurinhas::Figurinha {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.id.into_into_dart().into_dart(),
+            self.nome.into_into_dart().into_dart(),
+            self.url.into_into_dart().into_dart(),
+            self.imagem.into_into_dart().into_dart(),
+            self.largura.into_into_dart().into_dart(),
+            self.altura.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::figurinhas::Figurinha
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::figurinhas::Figurinha>
+    for crate::api::figurinhas::Figurinha
+{
+    fn into_into_dart(self) -> crate::api::figurinhas::Figurinha {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::gifs::Gif {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.id.into_into_dart().into_dart(),
+            self.titulo.into_into_dart().into_dart(),
+            self.miniatura.into_into_dart().into_dart(),
+            self.url.into_into_dart().into_dart(),
+            self.largura.into_into_dart().into_dart(),
+            self.altura.into_into_dart().into_dart(),
+            self.tamanho.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::gifs::Gif {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::gifs::Gif> for crate::api::gifs::Gif {
+    fn into_into_dart(self) -> crate::api::gifs::Gif {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::constelacoes::GrupoDeCanais {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -3566,6 +3943,27 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::voz::MotivoDaFalhaDaVoz>
     for crate::api::voz::MotivoDaFalhaDaVoz
 {
     fn into_into_dart(self) -> crate::api::voz::MotivoDaFalhaDaVoz {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::gifs::PaginaDeGifs {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.gifs.into_into_dart().into_dart(),
+            self.proxima.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::gifs::PaginaDeGifs
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::gifs::PaginaDeGifs>
+    for crate::api::gifs::PaginaDeGifs
+{
+    fn into_into_dart(self) -> crate::api::gifs::PaginaDeGifs {
         self
     }
 }
@@ -4242,6 +4640,31 @@ impl SseEncode for crate::api::voz::FaseDaVoz {
     }
 }
 
+impl SseEncode for crate::api::figurinhas::Figurinha {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <String>::sse_encode(self.nome, serializer);
+        <String>::sse_encode(self.url, serializer);
+        <String>::sse_encode(self.imagem, serializer);
+        <Option<u32>>::sse_encode(self.largura, serializer);
+        <Option<u32>>::sse_encode(self.altura, serializer);
+    }
+}
+
+impl SseEncode for crate::api::gifs::Gif {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <String>::sse_encode(self.titulo, serializer);
+        <String>::sse_encode(self.miniatura, serializer);
+        <String>::sse_encode(self.url, serializer);
+        <Option<u32>>::sse_encode(self.largura, serializer);
+        <Option<u32>>::sse_encode(self.altura, serializer);
+        <u64>::sse_encode(self.tamanho, serializer);
+    }
+}
+
 impl SseEncode for crate::api::constelacoes::GrupoDeCanais {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -4301,6 +4724,26 @@ impl SseEncode for Vec<crate::api::constelacoes::Constelacao> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::constelacoes::Constelacao>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::figurinhas::Figurinha> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::figurinhas::Figurinha>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::gifs::Gif> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::gifs::Gif>::sse_encode(item, serializer);
         }
     }
 }
@@ -4552,6 +4995,14 @@ impl SseEncode for Option<crate::api::sessao::Usuario> {
         if let Some(value) = self {
             <crate::api::sessao::Usuario>::sse_encode(value, serializer);
         }
+    }
+}
+
+impl SseEncode for crate::api::gifs::PaginaDeGifs {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Vec<crate::api::gifs::Gif>>::sse_encode(self.gifs, serializer);
+        <Option<String>>::sse_encode(self.proxima, serializer);
     }
 }
 

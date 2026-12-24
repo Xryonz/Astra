@@ -8,6 +8,7 @@ export 'src/caixa.dart';
 export 'src/campo.dart';
 export 'src/dialogo.dart';
 export 'src/etiqueta.dart';
+export 'src/faixa_do_perfil.dart';
 export 'src/item.dart';
 export 'src/linha_de_chave.dart';
 export 'src/linha_de_opcoes.dart';

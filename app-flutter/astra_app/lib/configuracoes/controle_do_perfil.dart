@@ -1,3 +1,4 @@
+import 'package:astra_app/cor_do_perfil.dart';
 import 'package:astra_app/edicao_do_perfil.dart';
 import 'package:astra_app/foto_do_perfil.dart' show PreviaDaFoto;
 import 'package:astra_app/src/rust/api/edicao_do_perfil.dart' show PerfilEditavel;
@@ -22,11 +23,12 @@ PerfilEditavel _aparado(PerfilEditavel perfil) => PerfilEditavel(
   sobreMim: perfil.sobreMim.trim(),
   recado: _ouNulo(perfil.recado),
   emojiDoRecado: _ouNulo(perfil.emojiDoRecado),
+  cor: hexDoPerfil(perfil.cor) ?? _ouNulo(perfil.cor),
 );
 
 class ControleDoPerfil extends ChangeNotifier {
   ControleDoPerfil({required this.edicao, required this.aoSalvar}) {
-    for (final campo in [nome, pronomes, sobreMim, recado]) {
+    for (final campo in [nome, pronomes, sobreMim, recado, cor]) {
       campo.addListener(_aoEditar);
     }
     carregar();
@@ -38,6 +40,7 @@ class ControleDoPerfil extends ChangeNotifier {
   final pronomes = TextEditingController();
   final sobreMim = TextEditingController();
   final recado = TextEditingController();
+  final cor = TextEditingController();
 
   var fase = FaseDoPerfil.carregando;
   Object? erroAoCarregar;
@@ -57,6 +60,7 @@ class ControleDoPerfil extends ChangeNotifier {
     sobreMim: sobreMim.text,
     recado: recado.text,
     emojiDoRecado: emojiDoRecado,
+    cor: cor.text,
   );
 
   bool get alterado => _salvo != null && _aparado(_rascunho) != _salvo;
@@ -66,7 +70,8 @@ class ControleDoPerfil extends ChangeNotifier {
       nome.text.trim().length <= limiteDoNome &&
       pronomes.text.trim().length <= limiteDosPronomes &&
       sobreMim.text.trim().length <= limiteDoSobreMim &&
-      recado.text.trim().length <= limiteDoRecado;
+      recado.text.trim().length <= limiteDoRecado &&
+      (cor.text.trim().isEmpty || corDoPerfil(cor.text) != null);
 
   bool get podeSalvar => fase == FaseDoPerfil.pronto && alterado && valido && !salvando;
 
@@ -81,6 +86,7 @@ class ControleDoPerfil extends ChangeNotifier {
     pronomes.text = perfil.pronomes;
     sobreMim.text = perfil.sobreMim;
     recado.text = perfil.recado ?? '';
+    cor.text = perfil.cor ?? '';
     emojiDoRecado = perfil.emojiDoRecado;
   }
 
@@ -181,6 +187,7 @@ class ControleDoPerfil extends ChangeNotifier {
     pronomes.dispose();
     sobreMim.dispose();
     recado.dispose();
+    cor.dispose();
     super.dispose();
   }
 }

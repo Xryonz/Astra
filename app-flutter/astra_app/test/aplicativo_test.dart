@@ -245,6 +245,9 @@ void main() {
   });
 
   testWidgets('salvar um nome novo no perfil troca o nome conectado na barra, sem entrar de novo', (tester) async {
+    tester.view.physicalSize = const Size(1000, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final semantica = tester.ensureSemantics();
     final nucleo = NucleoFalso()..restauravel = pessoa;
     final envios = <PerfilEditavel>[];

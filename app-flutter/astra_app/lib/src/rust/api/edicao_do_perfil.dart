@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'sessao.dart';
 
-// These functions are ignored because they are not marked as `pub`: `alteracoes`, `aparado`, `aparar_opcional`, `cabe`, `com_recado`, `enviar_perfil`, `enviar_recado`, `recado_a_enviar`, `texto_ou_nulo`
+// These functions are ignored because they are not marked as `pub`: `alteracoes`, `aparado`, `aparar_cor`, `aparar_opcional`, `cabe`, `com_recado`, `enviar_perfil`, `enviar_recado`, `recado_a_enviar`, `texto_ou_nulo`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `RecadoSalvo`, `RespostaDoSalvamento`, `UsuarioSalvo`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `eq`, `fmt`
 
@@ -29,6 +29,7 @@ class PerfilEditavel {
   final String sobreMim;
   final String? recado;
   final String? emojiDoRecado;
+  final String? cor;
   final String? avatar;
 
   const PerfilEditavel({
@@ -37,6 +38,7 @@ class PerfilEditavel {
     required this.sobreMim,
     this.recado,
     this.emojiDoRecado,
+    this.cor,
     this.avatar,
   });
 
@@ -47,6 +49,7 @@ class PerfilEditavel {
       sobreMim.hashCode ^
       recado.hashCode ^
       emojiDoRecado.hashCode ^
+      cor.hashCode ^
       avatar.hashCode;
 
   @override
@@ -59,5 +62,6 @@ class PerfilEditavel {
           sobreMim == other.sobreMim &&
           recado == other.recado &&
           emojiDoRecado == other.emojiDoRecado &&
+          cor == other.cor &&
           avatar == other.avatar;
 }

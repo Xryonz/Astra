@@ -4,7 +4,7 @@ use serde_json::{json, Map, Value};
 
 use crate::acesso::{autenticada, ler_dados, pedido, sessao};
 use crate::api::anexos::endereco_da_imagem;
-use crate::api::perfil::obter_perfil;
+use crate::api::perfil::{cor_em_hex, obter_perfil};
 use crate::api::sessao::{nome_para_exibir, ErroDeAcesso};
 
 const LIMITE_DO_NOME: usize = 64;
@@ -20,6 +20,7 @@ pub struct PerfilEditavel {
     pub sobre_mim: String,
     pub recado: Option<String>,
     pub emoji_do_recado: Option<String>,
+    pub cor: Option<String>,
     pub avatar: Option<String>,
 }
 
@@ -27,6 +28,10 @@ fn aparar_opcional(texto: Option<String>) -> Option<String> {
     texto
         .map(|valor| valor.trim().to_owned())
         .filter(|valor| !valor.is_empty())
+}
+
+fn aparar_cor(texto: Option<String>) -> Option<String> {
+    aparar_opcional(texto).map(|valor| cor_em_hex(&valor).unwrap_or(valor))
 }
 
 impl PerfilEditavel {
@@ -37,6 +42,7 @@ impl PerfilEditavel {
             sobre_mim: self.sobre_mim.trim().to_owned(),
             recado: aparar_opcional(self.recado),
             emoji_do_recado: aparar_opcional(self.emoji_do_recado),
+            cor: aparar_cor(self.cor),
             avatar: self.avatar,
         }
     }
@@ -50,6 +56,7 @@ struct UsuarioSalvo {
     pronouns: Option<String>,
     bio: Option<String>,
     status_emoji: Option<String>,
+    banner_color: Option<String>,
     avatar_url: Option<String>,
 }
 
@@ -72,6 +79,7 @@ impl UsuarioSalvo {
             sobre_mim: self.bio.unwrap_or_default(),
             recado,
             emoji_do_recado: aparar_opcional(self.status_emoji),
+            cor: self.banner_color.as_deref().and_then(cor_em_hex),
             avatar: endereco_da_imagem(self.avatar_url),
         }
     }
@@ -125,6 +133,19 @@ fn alteracoes(
             },
         );
     }
+    if novo.cor != original.cor {
+        match novo.cor.as_deref().map(cor_em_hex) {
+            Some(Some(cor)) => {
+                corpo.insert("bannerColor".into(), json!(cor));
+                corpo.insert("profileTheme".into(), json!(cor));
+            }
+            Some(None) => return Err(ErroDeAcesso::DadosInvalidos),
+            None => {
+                corpo.insert("bannerColor".into(), Value::Null);
+                corpo.insert("profileTheme".into(), Value::Null);
+            }
+        }
+    }
     Ok(corpo)
 }
 
@@ -154,6 +175,7 @@ pub async fn obter_perfil_editavel() -> Result<PerfilEditavel, ErroDeAcesso> {
         sobre_mim: perfil.bio.unwrap_or_default(),
         recado: perfil.recado,
         emoji_do_recado: perfil.emoji_do_recado,
+        cor: perfil.cor,
         avatar: perfil.avatar,
     })
 }
@@ -226,7 +248,15 @@ mod testes {
             sobre_mim: sobre_mim.into(),
             recado: None,
             emoji_do_recado: None,
+            cor: None,
             avatar: None,
+        }
+    }
+
+    fn com_cor(cor: Option<&str>) -> PerfilEditavel {
+        PerfilEditavel {
+            cor: cor.map(Into::into),
+            ..base()
         }
     }
 
@@ -587,6 +617,103 @@ mod testes {
             ["/api/profile", "/api/friends/custom-status"]
         );
         assert_eq!(nome_na_sessao(), "Ana Souza");
+    }
+
+    const MEU_PERFIL_COM_COR: &str = r##"{"data":{"user":{"id":"u","username":"pessoa","displayName":"Pessoa Souza",
+        "bio":"Gosto de café.","pronouns":"ela/dela","bannerColor":"#3A7BD5","profileTheme":"#3A7BD5",
+        "effectiveStatus":"ONLINE","createdAt":"2026-03-15T12:00:00.000Z"}}}"##;
+
+    const SALVO_COM_COR: &str = r##"{"data":{"user":{"id":"u","username":"pessoa",
+        "displayName":"Pessoa Souza","bio":"Gosto de café.","pronouns":"ela/dela","bannerColor":"#3A7BD5"}}}"##;
+
+    const SALVO_SEM_COR: &str = r##"{"data":{"user":{"id":"u","username":"pessoa",
+        "displayName":"Pessoa Souza","bio":"Gosto de café.","pronouns":"ela/dela","bannerColor":null}}}"##;
+
+    #[tokio::test]
+    async fn ler_o_perfil_proprio_traz_a_cor_em_minusculo() {
+        let (_serie, _servidor) = preparar(api_com_recado(
+            SALVO_COM_NOME,
+            RECADO_SALVO,
+            MEU_PERFIL_COM_COR,
+        ))
+        .await;
+        assert_eq!(obter_perfil_editavel().await, Ok(com_cor(Some("#3a7bd5"))));
+    }
+
+    #[tokio::test]
+    async fn salvar_so_a_cor_manda_a_cor_do_banner_e_do_tema_normalizadas() {
+        let (_serie, servidor) =
+            preparar(api_com_recado(SALVO_COM_COR, RECADO_SALVO, MEU_PERFIL)).await;
+        let resultado = salvar_perfil_editavel(base(), com_cor(Some(" 3A7BD5 "))).await;
+        assert_eq!(resultado, Ok(com_cor(Some("#3a7bd5"))));
+        let recebidos = servidor.recebidos();
+        assert_eq!(caminhos(&servidor), ["/api/profile"]);
+        assert_eq!(
+            corpo_enviado(&recebidos[0]),
+            json!({"bannerColor": "#3a7bd5", "profileTheme": "#3a7bd5"})
+        );
+    }
+
+    #[tokio::test]
+    async fn tirar_a_cor_manda_nulo_no_banner_e_no_tema() {
+        let (_serie, servidor) = preparar(api_com_recado(
+            SALVO_SEM_COR,
+            RECADO_SALVO,
+            MEU_PERFIL_COM_COR,
+        ))
+        .await;
+        let resultado = salvar_perfil_editavel(com_cor(Some("#3a7bd5")), base()).await;
+        assert_eq!(resultado, Ok(base()));
+        assert_eq!(
+            corpo_enviado(&servidor.recebidos()[0]),
+            json!({"bannerColor": null, "profileTheme": null})
+        );
+    }
+
+    #[tokio::test]
+    async fn a_mesma_cor_escrita_de_outro_jeito_nao_conta_como_mudanca() {
+        let (_serie, servidor) = preparar(api_com_recado(
+            SALVO_COM_COR,
+            RECADO_SALVO,
+            MEU_PERFIL_COM_COR,
+        ))
+        .await;
+        let resultado =
+            salvar_perfil_editavel(com_cor(Some("#3a7bd5")), com_cor(Some("  #3A7BD5"))).await;
+        assert_eq!(resultado, Ok(com_cor(Some("#3a7bd5"))));
+        assert!(servidor.recebidos().is_empty());
+    }
+
+    #[tokio::test]
+    async fn cor_invalida_e_recusada_sem_mandar_nem_o_nome_novo() {
+        let (_serie, servidor) =
+            preparar(api_com_recado(SALVO_COM_COR, RECADO_SALVO, MEU_PERFIL)).await;
+        for cor in [
+            "#fff",
+            "azul",
+            "#3a7bdg",
+            "linear-gradient(135deg,#ff6b9d,#ffd6a5)",
+        ] {
+            let novo = PerfilEditavel {
+                nome: "Ana Souza".into(),
+                ..com_cor(Some(cor))
+            };
+            assert_eq!(
+                salvar_perfil_editavel(base(), novo).await,
+                Err(ErroDeAcesso::DadosInvalidos),
+                "{cor}"
+            );
+        }
+        assert!(servidor.recebidos().is_empty());
+    }
+
+    #[tokio::test]
+    async fn cor_so_de_espacos_conta_como_sem_cor_e_nao_chama_o_servidor() {
+        let (_serie, servidor) =
+            preparar(api_com_recado(SALVO_COM_COR, RECADO_SALVO, MEU_PERFIL)).await;
+        let resultado = salvar_perfil_editavel(base(), com_cor(Some("   "))).await;
+        assert_eq!(resultado, Ok(base()));
+        assert!(servidor.recebidos().is_empty());
     }
 
     #[tokio::test]

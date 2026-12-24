@@ -64,7 +64,7 @@ void main() {
     testWidgets('sem o seletor de emojis o campo aparece sem o botão de emoji', (tester) async {
       await abrir(tester, EdicaoDeTeste(carregado: perfilComRecado));
 
-      expect(campos, findsNWidgets(4));
+      expect(campos, findsNWidgets(5));
       expect(escolherEmoji, findsNothing);
       expect(tirarEmoji, findsNothing);
     });

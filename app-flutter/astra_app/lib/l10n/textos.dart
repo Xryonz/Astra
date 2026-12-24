@@ -880,6 +880,18 @@ abstract class Textos {
   /// **'Tirar o emoji do recado'**
   String get configuracoesPerfilTirarEmojiDoRecado;
 
+  /// No description provided for @configuracoesPerfilCor.
+  ///
+  /// In pt, this message translates to:
+  /// **'Cor do perfil (hexadecimal)'**
+  String get configuracoesPerfilCor;
+
+  /// No description provided for @configuracoesPerfilCorInvalida.
+  ///
+  /// In pt, this message translates to:
+  /// **'A cor precisa ter seis dígitos hexadecimais, como #3a7bd5.'**
+  String get configuracoesPerfilCorInvalida;
+
   /// No description provided for @configuracoesPerfilSalvar.
   ///
   /// In pt, this message translates to:

@@ -2763,7 +2763,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   PerfilDaPessoa dco_decode_perfil_da_pessoa(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 11) throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
+    if (arr.length != 12) throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
     return PerfilDaPessoa(
       avatar: dco_decode_opt_String(arr[0]),
       nome: dco_decode_String(arr[1]),
@@ -2772,10 +2772,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       emojiDoRecado: dco_decode_opt_String(arr[4]),
       recado: dco_decode_opt_String(arr[5]),
       bio: dco_decode_opt_String(arr[6]),
-      estado: dco_decode_estado_de_presenca(arr[7]),
-      criadoEm: dco_decode_String(arr[8]),
-      amigosEmComum: dco_decode_u_32(arr[9]),
-      constelacoesEmComum: dco_decode_u_32(arr[10]),
+      cor: dco_decode_opt_String(arr[7]),
+      estado: dco_decode_estado_de_presenca(arr[8]),
+      criadoEm: dco_decode_String(arr[9]),
+      amigosEmComum: dco_decode_u_32(arr[10]),
+      constelacoesEmComum: dco_decode_u_32(arr[11]),
     );
   }
 
@@ -2783,14 +2784,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   PerfilEditavel dco_decode_perfil_editavel(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 6) throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    if (arr.length != 7) throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
     return PerfilEditavel(
       nome: dco_decode_String(arr[0]),
       pronomes: dco_decode_String(arr[1]),
       sobreMim: dco_decode_String(arr[2]),
       recado: dco_decode_opt_String(arr[3]),
       emojiDoRecado: dco_decode_opt_String(arr[4]),
-      avatar: dco_decode_opt_String(arr[5]),
+      cor: dco_decode_opt_String(arr[5]),
+      avatar: dco_decode_opt_String(arr[6]),
     );
   }
 
@@ -3740,6 +3742,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_emojiDoRecado = sse_decode_opt_String(deserializer);
     var var_recado = sse_decode_opt_String(deserializer);
     var var_bio = sse_decode_opt_String(deserializer);
+    var var_cor = sse_decode_opt_String(deserializer);
     var var_estado = sse_decode_estado_de_presenca(deserializer);
     var var_criadoEm = sse_decode_String(deserializer);
     var var_amigosEmComum = sse_decode_u_32(deserializer);
@@ -3752,6 +3755,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       emojiDoRecado: var_emojiDoRecado,
       recado: var_recado,
       bio: var_bio,
+      cor: var_cor,
       estado: var_estado,
       criadoEm: var_criadoEm,
       amigosEmComum: var_amigosEmComum,
@@ -3767,6 +3771,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_sobreMim = sse_decode_String(deserializer);
     var var_recado = sse_decode_opt_String(deserializer);
     var var_emojiDoRecado = sse_decode_opt_String(deserializer);
+    var var_cor = sse_decode_opt_String(deserializer);
     var var_avatar = sse_decode_opt_String(deserializer);
     return PerfilEditavel(
       nome: var_nome,
@@ -3774,6 +3779,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       sobreMim: var_sobreMim,
       recado: var_recado,
       emojiDoRecado: var_emojiDoRecado,
+      cor: var_cor,
       avatar: var_avatar,
     );
   }
@@ -4724,6 +4730,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.emojiDoRecado, serializer);
     sse_encode_opt_String(self.recado, serializer);
     sse_encode_opt_String(self.bio, serializer);
+    sse_encode_opt_String(self.cor, serializer);
     sse_encode_estado_de_presenca(self.estado, serializer);
     sse_encode_String(self.criadoEm, serializer);
     sse_encode_u_32(self.amigosEmComum, serializer);
@@ -4741,6 +4748,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.sobreMim, serializer);
     sse_encode_opt_String(self.recado, serializer);
     sse_encode_opt_String(self.emojiDoRecado, serializer);
+    sse_encode_opt_String(self.cor, serializer);
     sse_encode_opt_String(self.avatar, serializer);
   }
 

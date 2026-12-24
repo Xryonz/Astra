@@ -520,6 +520,12 @@ class TextosPt extends Textos {
   String get configuracoesPerfilTirarEmojiDoRecado => 'Tirar o emoji do recado';
 
   @override
+  String get configuracoesPerfilCor => 'Cor do perfil (hexadecimal)';
+
+  @override
+  String get configuracoesPerfilCorInvalida => 'A cor precisa ter seis dígitos hexadecimais, como #3a7bd5.';
+
+  @override
   String get configuracoesPerfilSalvar => 'Salvar';
 
   @override

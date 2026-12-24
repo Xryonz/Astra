@@ -1,5 +1,6 @@
 import 'package:astra_app/api_do_seletor.dart' show EmojisDoSeletor;
 import 'package:astra_app/configuracoes/bloco_da_foto.dart';
+import 'package:astra_app/configuracoes/campo_da_cor.dart';
 import 'package:astra_app/configuracoes/campo_do_recado.dart';
 import 'package:astra_app/configuracoes/controle_do_perfil.dart';
 import 'package:astra_app/configuracoes/erros_do_perfil.dart';
@@ -73,6 +74,7 @@ class _Formulario extends StatelessWidget {
               ),
             ),
             _LinhaDeCampo(CampoDoRecado(controle: controle, emojis: emojis, contador: contador)),
+            _LinhaDeCampo(CampoDaCor(controle: controle)),
           ],
         ),
         const SizedBox(height: Espacos.respiroDoDialogo),

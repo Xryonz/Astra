@@ -3099,6 +3099,7 @@ impl SseDecode for crate::api::perfil::PerfilDaPessoa {
         let mut var_emojiDoRecado = <Option<String>>::sse_decode(deserializer);
         let mut var_recado = <Option<String>>::sse_decode(deserializer);
         let mut var_bio = <Option<String>>::sse_decode(deserializer);
+        let mut var_cor = <Option<String>>::sse_decode(deserializer);
         let mut var_estado = <crate::api::perfil::EstadoDePresenca>::sse_decode(deserializer);
         let mut var_criadoEm = <String>::sse_decode(deserializer);
         let mut var_amigosEmComum = <u32>::sse_decode(deserializer);
@@ -3111,6 +3112,7 @@ impl SseDecode for crate::api::perfil::PerfilDaPessoa {
             emoji_do_recado: var_emojiDoRecado,
             recado: var_recado,
             bio: var_bio,
+            cor: var_cor,
             estado: var_estado,
             criado_em: var_criadoEm,
             amigos_em_comum: var_amigosEmComum,
@@ -3127,6 +3129,7 @@ impl SseDecode for crate::api::edicao_do_perfil::PerfilEditavel {
         let mut var_sobreMim = <String>::sse_decode(deserializer);
         let mut var_recado = <Option<String>>::sse_decode(deserializer);
         let mut var_emojiDoRecado = <Option<String>>::sse_decode(deserializer);
+        let mut var_cor = <Option<String>>::sse_decode(deserializer);
         let mut var_avatar = <Option<String>>::sse_decode(deserializer);
         return crate::api::edicao_do_perfil::PerfilEditavel {
             nome: var_nome,
@@ -3134,6 +3137,7 @@ impl SseDecode for crate::api::edicao_do_perfil::PerfilEditavel {
             sobre_mim: var_sobreMim,
             recado: var_recado,
             emoji_do_recado: var_emojiDoRecado,
+            cor: var_cor,
             avatar: var_avatar,
         };
     }
@@ -4122,6 +4126,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::perfil::PerfilDaPessoa {
             self.emoji_do_recado.into_into_dart().into_dart(),
             self.recado.into_into_dart().into_dart(),
             self.bio.into_into_dart().into_dart(),
+            self.cor.into_into_dart().into_dart(),
             self.estado.into_into_dart().into_dart(),
             self.criado_em.into_into_dart().into_dart(),
             self.amigos_em_comum.into_into_dart().into_dart(),
@@ -4150,6 +4155,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::edicao_do_perfil::PerfilEdita
             self.sobre_mim.into_into_dart().into_dart(),
             self.recado.into_into_dart().into_dart(),
             self.emoji_do_recado.into_into_dart().into_dart(),
+            self.cor.into_into_dart().into_dart(),
             self.avatar.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -5123,6 +5129,7 @@ impl SseEncode for crate::api::perfil::PerfilDaPessoa {
         <Option<String>>::sse_encode(self.emoji_do_recado, serializer);
         <Option<String>>::sse_encode(self.recado, serializer);
         <Option<String>>::sse_encode(self.bio, serializer);
+        <Option<String>>::sse_encode(self.cor, serializer);
         <crate::api::perfil::EstadoDePresenca>::sse_encode(self.estado, serializer);
         <String>::sse_encode(self.criado_em, serializer);
         <u32>::sse_encode(self.amigos_em_comum, serializer);
@@ -5138,6 +5145,7 @@ impl SseEncode for crate::api::edicao_do_perfil::PerfilEditavel {
         <String>::sse_encode(self.sobre_mim, serializer);
         <Option<String>>::sse_encode(self.recado, serializer);
         <Option<String>>::sse_encode(self.emoji_do_recado, serializer);
+        <Option<String>>::sse_encode(self.cor, serializer);
         <Option<String>>::sse_encode(self.avatar, serializer);
     }
 }

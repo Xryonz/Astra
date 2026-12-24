@@ -312,6 +312,8 @@
   "configuracoesPerfilRecado": "Recado",
   "configuracoesPerfilEscolherEmojiDoRecado": "Escolher o emoji do recado",
   "configuracoesPerfilTirarEmojiDoRecado": "Tirar o emoji do recado",
+  "configuracoesPerfilCor": "Cor do perfil (hexadecimal)",
+  "configuracoesPerfilCorInvalida": "A cor precisa ter seis dígitos hexadecimais, como #3a7bd5.",
   "configuracoesPerfilSalvar": "Salvar",
   "configuracoesPerfilDescartar": "Descartar",
   "configuracoesPerfilSalvo": "Perfil salvo.",

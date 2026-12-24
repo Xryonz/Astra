@@ -38,12 +38,14 @@ import 'package:astra_ui/astra_ui.dart'
         CartaoDeMensagem,
         CelulaDeImagem,
         Cores,
+        FaixaDoPerfil,
         ItemDaBarra,
         ItemDeLista,
         LinhaDeChave,
         Medidas,
         MiniCartaoDeReferencia,
         PainelDeAbas,
+        PlacaDeCor,
         Segmentos,
         Tema,
         TemaNoContexto;
@@ -1780,7 +1782,7 @@ void main() {
   });
 
   testWidgets(
-    'perfil: nome, pronomes, sobre mim, recado e emoji vão à API real, voltam ao reabrir e o nome troca na barra',
+    'perfil: nome, pronomes, sobre mim, recado, emoji e cor vão à API real, voltam ao reabrir e pintam o cartão',
     (tester) async {
       final textos = lookupTextos(const Locale('pt'));
       await tester.pumpWidget(const Aplicativo());
@@ -1807,8 +1809,19 @@ void main() {
             (item) => item is Botao && item.texto == textos.configuracoesPerfilSalvar && item.aoToque != null,
           ),
         );
+        await tester.ensureVisible(salvar);
         await tester.tap(salvar);
         await aguardar(tester, find.text(textos.configuracoesPerfilSalvo));
+      }
+
+      Future<void> verCorDoCartaoProprio(Color? esperada) async {
+        await aguardar(tester, find.text('Pessoa de Teste'));
+        await tester.tap(find.text('Pessoa de Teste'));
+        await aguardar(tester, find.textContaining('@pessoa'));
+        final faixa = find.descendant(of: find.byType(FaixaDoPerfil), matching: find.byType(PlacaDeCor));
+        expect(tester.widget<PlacaDeCor>(faixa).cor, esperada);
+        await tester.tap(find.text('← Membros'));
+        await aguardar(tester, find.text('Outra Pessoa'));
       }
 
       final escolherEmoji = botaoDoKit(textos.configuracoesPerfilEscolherEmojiDoRecado);
@@ -1816,9 +1829,10 @@ void main() {
       final emojiNoPainel = find.descendant(of: find.byType(PainelDeAbas), matching: find.text('😀'));
 
       await abrirPerfil();
-      final original = [for (var i = 0; i < 4; i++) textoDoCampo(i)];
+      final original = [for (var i = 0; i < 5; i++) textoDoCampo(i)];
       expect(original[0], isNotEmpty);
       expect(original[3], isEmpty);
+      expect(original[4], isEmpty);
       expect(escolherEmoji, findsOneWidget);
 
       await tester.tap(camposDoPerfil.at(0));
@@ -1826,6 +1840,7 @@ void main() {
       await tester.enterText(camposDoPerfil.at(1), 'ele/dele');
       await tester.enterText(camposDoPerfil.at(2), 'Linha um do teste.\nLinha dois.');
       await tester.enterText(camposDoPerfil.at(3), 'Voltando às 18h');
+      await tester.enterText(camposDoPerfil.at(4), '#3A7BD5');
       await tester.tap(escolherEmoji);
       await aguardar(tester, find.text(textos.emojiTitulo));
       await tester.tap(botaoDoKit('😀'));
@@ -1834,14 +1849,14 @@ void main() {
       await salvarPerfil();
       expect(find.bySemanticsLabel('Conectado como Pessoa Teste'), findsOneWidget);
       final guardado = (await tester.runAsync(obterPerfilEditavel))!;
-      expect((guardado.recado, guardado.emojiDoRecado), ('Voltando às 18h', '😀'));
+      expect((guardado.recado, guardado.emojiDoRecado, guardado.cor), ('Voltando às 18h', '😀', '#3a7bd5'));
 
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await aguardarAusente(tester, find.byType(PainelDeAbas));
       await abrirPerfil();
       expect(
-        [for (var i = 0; i < 4; i++) textoDoCampo(i)],
-        ['Pessoa Teste', 'ele/dele', 'Linha um do teste.\nLinha dois.', 'Voltando às 18h'],
+        [for (var i = 0; i < 5; i++) textoDoCampo(i)],
+        ['Pessoa Teste', 'ele/dele', 'Linha um do teste.\nLinha dois.', 'Voltando às 18h', '#3a7bd5'],
       );
       expect(emojiNoPainel, findsOneWidget);
       expect(tirarEmoji, findsOneWidget);
@@ -1854,11 +1869,22 @@ void main() {
       await tester.pump();
       await salvarPerfil();
       final limpo = (await tester.runAsync(obterPerfilEditavel))!;
-      expect((limpo.recado, limpo.emojiDoRecado), (null, null));
+      expect((limpo.recado, limpo.emojiDoRecado, limpo.cor), (null, null, '#3a7bd5'));
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await aguardarAusente(tester, find.byType(PainelDeAbas));
+      await verCorDoCartaoProprio(const Color(0xFF3A7BD5));
+
       await abrirPerfil();
-      expect([for (var i = 0; i < 4; i++) textoDoCampo(i)], original);
+      await tester.enterText(camposDoPerfil.at(4), original[4]);
+      await tester.pump();
+      await salvarPerfil();
+      expect((await tester.runAsync(obterPerfilEditavel))!.cor, isNull);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await aguardarAusente(tester, find.byType(PainelDeAbas));
+      await verCorDoCartaoProprio(null);
+
+      await abrirPerfil();
+      expect([for (var i = 0; i < 5; i++) textoDoCampo(i)], original);
       expect(emojiNoPainel, findsNothing);
       expect(tirarEmoji, findsNothing);
 

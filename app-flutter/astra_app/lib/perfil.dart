@@ -1,3 +1,4 @@
+import 'package:astra_app/cor_do_perfil.dart';
 import 'package:astra_app/falha.dart';
 import 'package:astra_app/l10n/textos.dart';
 import 'package:astra_app/src/rust/api/membros.dart' show Membro;
@@ -95,7 +96,10 @@ class _Corpo extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AvatarDeInicial(nome: perfil.nome, grande: true, foto: perfil.avatar, animada: true),
+        FaixaDoPerfil(
+          cor: corDoPerfil(perfil.cor),
+          avatar: AvatarDeInicial(nome: perfil.nome, grande: true, foto: perfil.avatar, animada: true),
+        ),
         const SizedBox(height: Espacos.rodapeDoDialogo),
         Row(
           children: [

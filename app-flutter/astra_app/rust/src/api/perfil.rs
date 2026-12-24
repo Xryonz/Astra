@@ -23,6 +23,7 @@ pub struct PerfilDaPessoa {
     pub emoji_do_recado: Option<String>,
     pub recado: Option<String>,
     pub bio: Option<String>,
+    pub cor: Option<String>,
     pub estado: EstadoDePresenca,
     pub criado_em: String,
     pub amigos_em_comum: u32,
@@ -39,6 +40,7 @@ struct UsuarioDePerfilRemoto {
     status_emoji: Option<String>,
     custom_status: Option<String>,
     bio: Option<String>,
+    banner_color: Option<String>,
     effective_status: Option<String>,
     created_at: String,
 }
@@ -64,6 +66,13 @@ fn nao_vazio(texto: Option<String>) -> Option<String> {
     texto.filter(|valor| !valor.trim().is_empty())
 }
 
+pub(crate) fn cor_em_hex(texto: &str) -> Option<String> {
+    let texto = texto.trim();
+    let digitos = texto.strip_prefix('#').unwrap_or(texto);
+    (digitos.len() == 6 && digitos.chars().all(|digito| digito.is_ascii_hexdigit()))
+        .then(|| format!("#{}", digitos.to_ascii_lowercase()))
+}
+
 fn estado_de_presenca(efetivo: Option<&str>, propria_pessoa: bool) -> EstadoDePresenca {
     match efetivo {
         Some("ONLINE") => EstadoDePresenca::Online,
@@ -83,6 +92,7 @@ fn perfil_da_api(remoto: PerfilRemoto, propria_pessoa: bool) -> PerfilDaPessoa {
         emoji_do_recado: nao_vazio(usuario.status_emoji),
         recado: nao_vazio(usuario.custom_status),
         bio: nao_vazio(usuario.bio),
+        cor: usuario.banner_color.as_deref().and_then(cor_em_hex),
         estado: estado_de_presenca(usuario.effective_status.as_deref(), propria_pessoa),
         criado_em: usuario.created_at,
         amigos_em_comum: remoto.mutual_friends,
@@ -116,7 +126,7 @@ mod testes {
 
     const PERFIL_DE_OUTRA_PESSOA: &str = r##"{"data":{
         "user":{"id":"u2","username":"ana","displayName":"Ana Souza","avatarUrl":"/uploads/ana.webp","bio":"Gosto de café.",
-                "bannerUrl":null,"pronouns":"ela/dela","statusEmoji":"☕","customStatus":"em foco",
+                "bannerUrl":null,"bannerColor":"#3A7BD5","pronouns":"ela/dela","statusEmoji":"☕","customStatus":"em foco",
                 "displayFont":null,"isBot":false,"status":"IDLE","effectiveStatus":"IDLE",
                 "createdAt":"2026-03-15T12:00:00.000Z"},
         "mutualServers":[
@@ -143,6 +153,7 @@ mod testes {
             emoji_do_recado: Some("☕".into()),
             recado: Some("em foco".into()),
             bio: Some("Gosto de café.".into()),
+            cor: Some("#3a7bd5".into()),
             estado: EstadoDePresenca::Ausente,
             criado_em: "2026-03-15T12:00:00.000Z".into(),
             amigos_em_comum: 4,
@@ -172,12 +183,46 @@ mod testes {
             emoji_do_recado: None,
             recado: None,
             bio: None,
+            cor: None,
             estado: EstadoDePresenca::Offline,
             criado_em: "2026-03-15T12:00:00.000Z".into(),
             amigos_em_comum: 0,
             constelacoes_em_comum: 0,
         };
         assert_eq!(obter_perfil("u2".into()).await, Ok(esperado));
+    }
+
+    #[tokio::test]
+    async fn cor_em_degrade_guardada_por_outro_app_vira_sem_cor() {
+        let corpo = r#"{"data":{"user":{"id":"u2","username":"ana","displayName":"Ana",
+            "bannerColor":"linear-gradient(135deg,#ff6b9d,#ffd6a5)","effectiveStatus":"OFFLINE",
+            "createdAt":"2026-03-15T12:00:00.000Z"}}}"#;
+        let (_serie, _servidor) = preparar(api_de_perfil(corpo)).await;
+        assert_eq!(
+            obter_perfil("u2".into()).await.map(|perfil| perfil.cor),
+            Ok(None)
+        );
+    }
+
+    #[test]
+    fn cor_em_hex_aceita_seis_digitos_com_ou_sem_jogo_da_velha_e_devolve_minusculo() {
+        let casos = [
+            ("#3A7BD5", Some("#3a7bd5")),
+            ("3a7bd5", Some("#3a7bd5")),
+            ("  #3a7bd5 ", Some("#3a7bd5")),
+            ("#000000", Some("#000000")),
+            ("#fff", None),
+            ("#3a7bd5ff", None),
+            ("#3a7bdg", None),
+            ("##3a7bd5", None),
+            ("", None),
+            ("#", None),
+            ("#ééé", None),
+            ("linear-gradient(135deg,#ff6b9d,#ffd6a5)", None),
+        ];
+        for (texto, esperado) in casos {
+            assert_eq!(cor_em_hex(texto).as_deref(), esperado, "{texto:?}");
+        }
     }
 
     #[test]

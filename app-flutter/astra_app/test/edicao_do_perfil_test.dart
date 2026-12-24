@@ -44,6 +44,7 @@ class EdicaoDeTeste {
       sobreMim: novo.sobreMim.trim(),
       recado: novo.recado?.trim(),
       emojiDoRecado: novo.emojiDoRecado,
+      cor: novo.cor?.trim(),
     );
   }
 }
@@ -105,7 +106,7 @@ void main() {
       await tester.pump();
 
       expect(edicao.leituras, 1);
-      expect(campos, findsNWidgets(4));
+      expect(campos, findsNWidgets(5));
     });
 
     testWidgets('enquanto carrega mostra o aviso e nenhum campo', (tester) async {
@@ -125,7 +126,7 @@ void main() {
       await tester.pump();
 
       expect(find.text(textosPt.configuracoesPerfilCarregando), findsNothing);
-      expect(campos, findsNWidgets(4));
+      expect(campos, findsNWidgets(5));
     });
 
     testWidgets('falha ao carregar oferece tentar de novo e a segunda tentativa mostra os campos', (tester) async {
@@ -156,7 +157,7 @@ void main() {
       await abrir(tester, EdicaoDeTeste());
 
       final editaveis = tester.widgetList<EditableText>(campos).toList();
-      expect([for (final campo in editaveis) campo.maxLines], [1, 1, 8, 1]);
+      expect([for (final campo in editaveis) campo.maxLines], [1, 1, 8, 1, 1]);
       expect(editaveis[2].minLines, 4);
     });
   });
@@ -273,7 +274,7 @@ void main() {
       expect(edicao.envios.single.original, perfilDeAna);
       expect(
         edicao.envios.single.novo,
-        const PerfilEditavel(nome: 'Ana Costa', pronomes: '', sobreMim: 'Gosto de café.', recado: ''),
+        const PerfilEditavel(nome: 'Ana Costa', pronomes: '', sobreMim: 'Gosto de café.', recado: '', cor: ''),
       );
       expect(avisos, 1);
       expect(find.text(textosPt.configuracoesPerfilSalvo), findsOneWidget);

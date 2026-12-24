@@ -46,9 +46,11 @@ import 'package:astra_ui/astra_ui.dart'
         Duracoes,
         Espacos,
         Etiqueta,
+        FaixaDoPerfil,
         ItemDaBarra,
         ItemDeLista,
         Medidas,
+        PlacaDeCor,
         Presenca,
         SinalDePresenca,
         Tema,
@@ -468,6 +470,7 @@ PerfilDaPessoa perfilCom({
   String? emojiDoRecado,
   String? recado,
   String? bio,
+  String? cor,
   EstadoDePresenca estado = EstadoDePresenca.online,
   String criadoEm = '2026-03-15T12:00:00.000Z',
   int amigos = 0,
@@ -479,6 +482,7 @@ PerfilDaPessoa perfilCom({
   emojiDoRecado: emojiDoRecado,
   recado: recado,
   bio: bio,
+  cor: cor,
   estado: estado,
   criadoEm: criadoEm,
   amigosEmComum: amigos,
@@ -3029,7 +3033,9 @@ void main() {
       expect(find.text('Cargos'), findsNothing);
       expect(find.byType(Etiqueta), findsNothing);
       expect(find.textContaining('nas estrelas desde'), findsOneWidget);
-      expect(find.descendant(of: cartaoDaColuna('@beto'), matching: find.byType(Cartao)), findsNothing);
+      final aninhados = find.descendant(of: cartaoDaColuna('@beto'), matching: find.byType(Cartao));
+      expect(aninhados, findsOneWidget);
+      expect(find.descendant(of: find.byType(PlacaDeCor), matching: aninhados), findsOneWidget);
     });
 
     testWidgets('só o recado aparece sem espaço na frente', (tester) async {
@@ -3074,15 +3080,41 @@ void main() {
       expect(marca.center.dy, closeTo(nome.center.dy, 1));
     });
 
-    testWidgets('o avatar de 64 dp abre o cartão, a 12 dp da esquerda e 10 dp do alto', (tester) async {
+    final faixa = find.descendant(of: find.byType(FaixaDoPerfil), matching: find.byType(PlacaDeCor));
+
+    testWidgets('a faixa de 80 dp abre o cartão, a 12 dp da esquerda e 10 dp do alto', (tester) async {
       await abrirOPerfil(tester);
 
       final coluna = tester.getRect(cartaoDaColuna('Beto Souza'));
+      final retangulo = tester.getRect(faixa);
+      expect(retangulo.height, Medidas.faixaDoPerfil);
+      expect(retangulo.left - coluna.left, Espacos.cartaoX);
+      expect(retangulo.top - coluna.top, Espacos.cartaoY);
+      expect(retangulo.right, coluna.right - Espacos.cartaoX);
+    });
+
+    testWidgets('o avatar de 64 dp fica sobre a borda de baixo da faixa', (tester) async {
+      await abrirOPerfil(tester);
+
+      final retangulo = tester.getRect(faixa);
       final avatar = tester.getRect(find.byType(AvatarDeInicial));
       expect(avatar.size, const Size.square(64));
-      expect(avatar.left - coluna.left, Espacos.cartaoX);
-      expect(avatar.top - coluna.top, Espacos.cartaoY);
+      expect(avatar.center.dy, retangulo.bottom);
+      expect(avatar.left - retangulo.left, Espacos.cartaoX + Medidas.anelDoAvatar);
       expect(find.descendant(of: find.byType(AvatarDeInicial), matching: find.text('B')), findsOneWidget);
+    });
+
+    testWidgets('a cor do perfil pinta a faixa do cartão', (tester) async {
+      await abrirOPerfil(tester, perfil: perfilFixo(perfilCom(cor: '#3a7bd5')));
+
+      expect(tester.widget<PlacaDeCor>(faixa).cor, const Color(0xFF3A7BD5));
+    });
+
+    testWidgets('sem cor a faixa é o degrau neutro, sem cor nenhuma', (tester) async {
+      await abrirOPerfil(tester);
+
+      expect(tester.widget<PlacaDeCor>(faixa).cor, isNull);
+      expect(find.descendant(of: faixa, matching: find.byType(Cartao)), findsOneWidget);
     });
 
     testWidgets('os cargos do membro viram etiquetas sob o título Cargos, na ordem recebida', (tester) async {

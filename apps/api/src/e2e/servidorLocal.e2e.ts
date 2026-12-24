@@ -207,6 +207,29 @@ describe('servidor local para o app Flutter', () => {
         createdAt: new Date(agora - 60_000),
       },
     ])
+    const historicoLongo = Number(process.env.ASTRA_DM_HISTORICO ?? 0)
+    const trechos = [
+      'bom dia',
+      'combinado então',
+      'vou olhar isso hoje à noite e te falo',
+      'chegou aqui, obrigado',
+      'pode ser amanhã?',
+    ]
+    for (let inicio = 0; inicio < historicoLongo; inicio += 500) {
+      await db.insert(directMessages).values(
+        Array.from({ length: Math.min(500, historicoLongo - inicio) }, (_, j) => {
+          const i = inicio + j
+          const remetente = i % 2 === 0 ? pessoa : outra
+          return {
+            content: `${trechos[i % trechos.length]} ${i}`,
+            senderId: remetente,
+            receiverId: remetente === pessoa ? outra : pessoa,
+            conversationId: comOutra.id,
+            createdAt: new Date(agora - 600_000 - (historicoLongo - i) * 420_000),
+          }
+        }),
+      )
+    }
     const comTerceira = await getOrCreateConversation(pessoa, terceira)
     await db.insert(directMessages).values({
       content: 'uma conversa mais antiga',

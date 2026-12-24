@@ -132,14 +132,19 @@ Future<void> _quadros(int quantidade) async {
 
 Future<void> _esperar(Duration tempo) => Future<void>.delayed(tempo);
 
-Future<void> _rolar({required double passo, required Duration duracao}) async {
+Future<double> _rolar({required double pxPorSegundo, required Duration duracao}) async {
   final vista = WidgetsBinding.instance.platformDispatcher.views.first;
   final onde = Offset(
     vista.physicalSize.width / vista.devicePixelRatio / 2,
     vista.physicalSize.height / vista.devicePixelRatio / 2,
   );
-  final fim = Stopwatch()..start();
-  while (fim.elapsed < duracao) {
+  final antes = _posicaoDaLista()?.pixels ?? 0;
+  final relogio = Stopwatch()..start();
+  var anterior = Duration.zero;
+  while (relogio.elapsed < duracao) {
+    final agora = relogio.elapsed;
+    final passo = pxPorSegundo * (agora - anterior).inMicroseconds / Duration.microsecondsPerSecond;
+    anterior = agora;
     GestureBinding.instance.handlePointerEvent(
       PointerScrollEvent(
         timeStamp: Duration(microseconds: developer.Timeline.now),
@@ -151,7 +156,22 @@ Future<void> _rolar({required double passo, required Duration duracao}) async {
     );
     await _quadros(1);
   }
+  return ((_posicaoDaLista()?.pixels ?? 0) - antes).abs();
 }
+
+class _FaseDeRolagem {
+  const _FaseDeRolagem(this.nome, this.pxPorSegundo, this.duracao);
+
+  final String nome;
+  final double pxPorSegundo;
+  final Duration duracao;
+}
+
+const _fasesDeRolagem = [
+  _FaseDeRolagem('subindo_rapido', -2400, Duration(seconds: 20)),
+  _FaseDeRolagem('descendo_rapido', 2400, Duration(seconds: 10)),
+  _FaseDeRolagem('subindo_devagar', -600, Duration(seconds: 10)),
+];
 
 class _Janela {
   _Janela(this.nome) : inicio = developer.Timeline.now;
@@ -166,7 +186,19 @@ List<double> _ms(Iterable<ui.FrameTiming> quadros, Duration Function(ui.FrameTim
 double _p(List<double> ordenados, double fracao) =>
     ordenados.isEmpty ? double.nan : ordenados[((ordenados.length - 1) * fracao).round()];
 
-String _resumo(int total, _Janela janela, List<ui.FrameTiming> todos, int fim, double deslocamento) {
+List<double> _intervalos(List<ui.FrameTiming> quadros) {
+  final inicios = [for (final quadro in quadros) quadro.timestampInMicroseconds(ui.FramePhase.vsyncStart)]..sort();
+  return [for (var i = 1; i < inicios.length; i++) (inicios[i] - inicios[i - 1]) / 1000]..sort();
+}
+
+String _resumo(
+  int total,
+  _Janela janela,
+  List<ui.FrameTiming> todos,
+  int fim,
+  double deslocamento, {
+  bool continuo = false,
+}) {
   final quadros = [
     for (final quadro in todos)
       if (quadro.timestampInMicroseconds(ui.FramePhase.buildStart) >= janela.inicio &&
@@ -177,12 +209,16 @@ String _resumo(int total, _Janela janela, List<ui.FrameTiming> todos, int fim, d
   final rasterizacao = _ms(quadros, (quadro) => quadro.rasterDuration);
   final totais = _ms(quadros, (quadro) => quadro.totalSpan);
   String f(double valor) => valor.toStringAsFixed(2);
+  final intervalos = continuo ? _intervalos(quadros) : const <double>[];
+  final ritmo = continuo
+      ? ' intervalos>25ms=${intervalos.where((valor) => valor > 25).length} maior_intervalo=${f(_p(intervalos, 1))}'
+      : '';
   return 'N=$total cena=${janela.nome} quadros=${quadros.length} '
       'build p50=${f(_p(construcao, 0.5))} p90=${f(_p(construcao, 0.9))} p99=${f(_p(construcao, 0.99))} max=${f(_p(construcao, 1))} '
       'raster p50=${f(_p(rasterizacao, 0.5))} p99=${f(_p(rasterizacao, 0.99))} '
       'total p99=${f(_p(totais, 0.99))} '
       'build>8.3ms=${construcao.where((valor) => valor > 8.3).length} build>16.7ms=${construcao.where((valor) => valor > 16.7).length} '
-      'deslocamento=${deslocamento.round()}px rss=${(ProcessInfo.currentRss / 1048576).round()}MiB';
+      'deslocamento=${deslocamento.round()}px rss=${(ProcessInfo.currentRss / 1048576).round()}MiB$ritmo';
 }
 
 void _gravar(String linha) {
@@ -204,13 +240,11 @@ Future<void> main() async {
     await _esperar(const Duration(seconds: 2));
     await _fechar(total, montagem, amostras, 0);
 
-    final rolagem = _Janela('rolagem');
-    final posicao = _posicaoDaLista();
-    final antes = posicao?.pixels ?? 0;
-    await _rolar(passo: -60, duracao: const Duration(seconds: 4));
-    final percorrido = (_posicaoDaLista()?.pixels ?? 0) - antes;
-    await _rolar(passo: 60, duracao: const Duration(seconds: 2));
-    await _fechar(total, rolagem, amostras, percorrido);
+    for (final fase in _fasesDeRolagem) {
+      final janela = _Janela(fase.nome);
+      final percorrido = await _rolar(pxPorSegundo: fase.pxPorSegundo, duracao: fase.duracao);
+      await _fechar(total, janela, amostras, percorrido, continuo: true);
+    }
 
     cena.value = _Cena(total);
     await _esperar(const Duration(seconds: 2));
@@ -233,8 +267,14 @@ Future<void> main() async {
   exit(0);
 }
 
-Future<void> _fechar(int total, _Janela janela, List<ui.FrameTiming> amostras, double deslocamento) async {
+Future<void> _fechar(
+  int total,
+  _Janela janela,
+  List<ui.FrameTiming> amostras,
+  double deslocamento, {
+  bool continuo = false,
+}) async {
   final fim = developer.Timeline.now;
   await _esperar(const Duration(milliseconds: 1500));
-  _gravar(_resumo(total, janela, amostras, fim, deslocamento));
+  _gravar(_resumo(total, janela, amostras, fim, deslocamento, continuo: continuo));
 }

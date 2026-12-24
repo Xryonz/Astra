@@ -2783,12 +2783,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   PerfilEditavel dco_decode_perfil_editavel(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 4) throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    if (arr.length != 6) throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
     return PerfilEditavel(
       nome: dco_decode_String(arr[0]),
       pronomes: dco_decode_String(arr[1]),
       sobreMim: dco_decode_String(arr[2]),
-      avatar: dco_decode_opt_String(arr[3]),
+      recado: dco_decode_opt_String(arr[3]),
+      emojiDoRecado: dco_decode_opt_String(arr[4]),
+      avatar: dco_decode_opt_String(arr[5]),
     );
   }
 
@@ -3763,11 +3765,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_nome = sse_decode_String(deserializer);
     var var_pronomes = sse_decode_String(deserializer);
     var var_sobreMim = sse_decode_String(deserializer);
+    var var_recado = sse_decode_opt_String(deserializer);
+    var var_emojiDoRecado = sse_decode_opt_String(deserializer);
     var var_avatar = sse_decode_opt_String(deserializer);
     return PerfilEditavel(
       nome: var_nome,
       pronomes: var_pronomes,
       sobreMim: var_sobreMim,
+      recado: var_recado,
+      emojiDoRecado: var_emojiDoRecado,
       avatar: var_avatar,
     );
   }
@@ -4733,6 +4739,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.nome, serializer);
     sse_encode_String(self.pronomes, serializer);
     sse_encode_String(self.sobreMim, serializer);
+    sse_encode_opt_String(self.recado, serializer);
+    sse_encode_opt_String(self.emojiDoRecado, serializer);
     sse_encode_opt_String(self.avatar, serializer);
   }
 

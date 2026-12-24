@@ -1779,73 +1779,95 @@ void main() {
     await aguardar(tester, find.text('E-mail'));
   });
 
-  testWidgets('perfil: nome, pronomes e sobre mim vão à API real, voltam ao reabrir e o nome troca na barra', (
-    tester,
-  ) async {
-    final textos = lookupTextos(const Locale('pt'));
-    await tester.pumpWidget(const Aplicativo());
-    await aguardar(tester, find.text('E-mail'));
-    await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
-    await aguardar(tester, find.text('# geral'));
-    final configuracoes = find.byWidgetPredicate(
-      (item) => item is ItemDaBarra && item.rotulo == textos.configuracoesTitulo,
-    );
-    final camposDoPerfil = find.descendant(of: find.byType(PainelDeAbas), matching: find.byType(EditableText));
-    String textoDoCampo(int indice) => tester.widget<EditableText>(camposDoPerfil.at(indice)).controller.text;
-
-    Future<void> abrirPerfil() async {
-      await tester.tap(configuracoes);
-      await aguardar(tester, camposDoPerfil);
-      await aguardar(tester, find.widgetWithText(Botao, textos.configuracoesPerfilSalvar));
-    }
-
-    Future<void> salvarPerfil() async {
-      final salvar = find.widgetWithText(Botao, textos.configuracoesPerfilSalvar);
-      await aguardar(
-        tester,
-        find.byWidgetPredicate(
-          (item) => item is Botao && item.texto == textos.configuracoesPerfilSalvar && item.aoToque != null,
-        ),
+  testWidgets(
+    'perfil: nome, pronomes, sobre mim, recado e emoji vão à API real, voltam ao reabrir e o nome troca na barra',
+    (tester) async {
+      final textos = lookupTextos(const Locale('pt'));
+      await tester.pumpWidget(const Aplicativo());
+      await aguardar(tester, find.text('E-mail'));
+      await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
+      await aguardar(tester, find.text('# geral'));
+      final configuracoes = find.byWidgetPredicate(
+        (item) => item is ItemDaBarra && item.rotulo == textos.configuracoesTitulo,
       );
-      await tester.tap(salvar);
-      await aguardar(tester, find.text(textos.configuracoesPerfilSalvo));
-    }
+      final camposDoPerfil = find.descendant(of: find.byType(PainelDeAbas), matching: find.byType(EditableText));
+      String textoDoCampo(int indice) => tester.widget<EditableText>(camposDoPerfil.at(indice)).controller.text;
 
-    await abrirPerfil();
-    final original = [for (var i = 0; i < 3; i++) textoDoCampo(i)];
-    expect(original[0], isNotEmpty);
+      Future<void> abrirPerfil() async {
+        await tester.tap(configuracoes);
+        await aguardar(tester, camposDoPerfil);
+        await aguardar(tester, find.widgetWithText(Botao, textos.configuracoesPerfilSalvar));
+      }
 
-    await tester.tap(camposDoPerfil.at(0));
-    await tester.enterText(camposDoPerfil.at(0), 'Pessoa Teste');
-    await tester.enterText(camposDoPerfil.at(1), 'ele/dele');
-    await tester.enterText(camposDoPerfil.at(2), 'Linha um do teste.\nLinha dois.');
-    await tester.pump();
-    await salvarPerfil();
-    expect(find.bySemanticsLabel('Conectado como Pessoa Teste'), findsOneWidget);
+      Future<void> salvarPerfil() async {
+        final salvar = find.widgetWithText(Botao, textos.configuracoesPerfilSalvar);
+        await aguardar(
+          tester,
+          find.byWidgetPredicate(
+            (item) => item is Botao && item.texto == textos.configuracoesPerfilSalvar && item.aoToque != null,
+          ),
+        );
+        await tester.tap(salvar);
+        await aguardar(tester, find.text(textos.configuracoesPerfilSalvo));
+      }
 
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await aguardarAusente(tester, find.byType(PainelDeAbas));
-    await abrirPerfil();
-    expect(
-      [for (var i = 0; i < 3; i++) textoDoCampo(i)],
-      ['Pessoa Teste', 'ele/dele', 'Linha um do teste.\nLinha dois.'],
-    );
+      final escolherEmoji = botaoDoKit(textos.configuracoesPerfilEscolherEmojiDoRecado);
+      final tirarEmoji = botaoDoKit(textos.configuracoesPerfilTirarEmojiDoRecado);
+      final emojiNoPainel = find.descendant(of: find.byType(PainelDeAbas), matching: find.text('😀'));
 
-    await tester.enterText(camposDoPerfil.at(0), original[0]);
-    await tester.enterText(camposDoPerfil.at(1), original[1]);
-    await tester.enterText(camposDoPerfil.at(2), original[2]);
-    await tester.pump();
-    await salvarPerfil();
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await aguardarAusente(tester, find.byType(PainelDeAbas));
-    await abrirPerfil();
-    expect([for (var i = 0; i < 3; i++) textoDoCampo(i)], original);
+      await abrirPerfil();
+      final original = [for (var i = 0; i < 4; i++) textoDoCampo(i)];
+      expect(original[0], isNotEmpty);
+      expect(original[3], isEmpty);
+      expect(escolherEmoji, findsOneWidget);
 
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await aguardarAusente(tester, find.byType(PainelDeAbas));
-    await tester.tap(find.text('Sair'));
-    await aguardar(tester, find.text('E-mail'));
-  });
+      await tester.tap(camposDoPerfil.at(0));
+      await tester.enterText(camposDoPerfil.at(0), 'Pessoa Teste');
+      await tester.enterText(camposDoPerfil.at(1), 'ele/dele');
+      await tester.enterText(camposDoPerfil.at(2), 'Linha um do teste.\nLinha dois.');
+      await tester.enterText(camposDoPerfil.at(3), 'Voltando às 18h');
+      await tester.tap(escolherEmoji);
+      await aguardar(tester, find.text(textos.emojiTitulo));
+      await tester.tap(botaoDoKit('😀'));
+      await aguardarAusente(tester, find.text(textos.emojiTitulo));
+      await tester.pump();
+      await salvarPerfil();
+      expect(find.bySemanticsLabel('Conectado como Pessoa Teste'), findsOneWidget);
+      final guardado = (await tester.runAsync(obterPerfilEditavel))!;
+      expect((guardado.recado, guardado.emojiDoRecado), ('Voltando às 18h', '😀'));
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await aguardarAusente(tester, find.byType(PainelDeAbas));
+      await abrirPerfil();
+      expect(
+        [for (var i = 0; i < 4; i++) textoDoCampo(i)],
+        ['Pessoa Teste', 'ele/dele', 'Linha um do teste.\nLinha dois.', 'Voltando às 18h'],
+      );
+      expect(emojiNoPainel, findsOneWidget);
+      expect(tirarEmoji, findsOneWidget);
+
+      await tester.enterText(camposDoPerfil.at(0), original[0]);
+      await tester.enterText(camposDoPerfil.at(1), original[1]);
+      await tester.enterText(camposDoPerfil.at(2), original[2]);
+      await tester.enterText(camposDoPerfil.at(3), original[3]);
+      await tester.tap(tirarEmoji);
+      await tester.pump();
+      await salvarPerfil();
+      final limpo = (await tester.runAsync(obterPerfilEditavel))!;
+      expect((limpo.recado, limpo.emojiDoRecado), (null, null));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await aguardarAusente(tester, find.byType(PainelDeAbas));
+      await abrirPerfil();
+      expect([for (var i = 0; i < 4; i++) textoDoCampo(i)], original);
+      expect(emojiNoPainel, findsNothing);
+      expect(tirarEmoji, findsNothing);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await aguardarAusente(tester, find.byType(PainelDeAbas));
+      await tester.tap(find.text('Sair'));
+      await aguardar(tester, find.text('E-mail'));
+    },
+  );
 
   testWidgets('foto: o quadrado de baixo de um JPEG girado chega à API real azul e a foto sai ao remover', (
     tester,

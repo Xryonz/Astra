@@ -52,6 +52,7 @@ vi.mock('../lib/jwt', async (importOriginal) => {
 import authRouter from '../routes/auth'
 import { serversRouter } from '../routes/servers'
 import profileRouter from '../routes/profile'
+import friendsRouter from '../routes/friends'
 import { createMessagesRouter } from '../routes/messages'
 import { createDMRouter } from '../routes/dm'
 import uploadRouter from '../routes/upload'
@@ -113,6 +114,7 @@ describe('servidor local para o app Flutter', () => {
     app.use('/api/auth', authRouter)
     app.use('/api/servers', serversRouter)
     app.use('/api/profile', profileRouter)
+    app.use('/api/friends', friendsRouter)
     app.use('/api/upload', uploadRouter)
     app.use('/api/search', searchRouter)
     app.use('/api/gif', gifRouter)

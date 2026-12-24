@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:astra_app/api_do_seletor.dart' show EmojisDoSeletor;
 import 'package:astra_app/configuracoes/painel_de_configuracoes.dart';
 import 'package:astra_app/edicao_do_perfil.dart';
 import 'package:astra_app/preferencias.dart';
@@ -33,6 +34,7 @@ const naoConferida = DadosDaConta(
 Widget painel({
   Future<DadosDaConta> Function()? obterConta,
   EdicaoDoPerfil edicaoDoPerfil = semEdicaoDoPerfil,
+  EmojisDoSeletor? emojis,
   VoidCallback aoSalvarPerfil = semAviso,
   String versao = '0.1.0',
   ValueNotifier<Preferencias>? preferencias,
@@ -51,6 +53,7 @@ Widget painel({
             child: PainelDeConfiguracoes(
               obterConta: obterConta ?? () async => conferida,
               edicaoDoPerfil: edicaoDoPerfil,
+              emojis: emojis,
               aoSalvarPerfil: aoSalvarPerfil,
               versao: () => versao,
               preferencias: preferencias ?? semPreferencias,

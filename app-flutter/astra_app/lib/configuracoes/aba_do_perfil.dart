@@ -1,4 +1,6 @@
+import 'package:astra_app/api_do_seletor.dart' show EmojisDoSeletor;
 import 'package:astra_app/configuracoes/bloco_da_foto.dart';
+import 'package:astra_app/configuracoes/campo_do_recado.dart';
 import 'package:astra_app/configuracoes/controle_do_perfil.dart';
 import 'package:astra_app/configuracoes/erros_do_perfil.dart';
 import 'package:astra_app/falha.dart';
@@ -7,9 +9,10 @@ import 'package:astra_ui/astra_ui.dart';
 import 'package:flutter/widgets.dart';
 
 class AbaDoPerfil extends StatelessWidget {
-  const AbaDoPerfil({super.key, required this.controle});
+  const AbaDoPerfil({super.key, required this.controle, required this.emojis});
 
   final ControleDoPerfil controle;
+  final EmojisDoSeletor? emojis;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -17,15 +20,16 @@ class AbaDoPerfil extends StatelessWidget {
     builder: (context, _) => switch (controle.fase) {
       FaseDoPerfil.carregando => Text(Textos.of(context).configuracoesPerfilCarregando, style: context.tema.apoio),
       FaseDoPerfil.falhouAoCarregar => Falha(erro: controle.erroAoCarregar!, tentarDeNovo: controle.carregar),
-      FaseDoPerfil.pronto => _Formulario(controle: controle),
+      FaseDoPerfil.pronto => _Formulario(controle: controle, emojis: emojis),
     },
   );
 }
 
 class _Formulario extends StatelessWidget {
-  const _Formulario({required this.controle});
+  const _Formulario({required this.controle, required this.emojis});
 
   final ControleDoPerfil controle;
+  final EmojisDoSeletor? emojis;
 
   @override
   Widget build(BuildContext context) {
@@ -68,6 +72,7 @@ class _Formulario extends StatelessWidget {
                 rotuloDoContador: contador,
               ),
             ),
+            _LinhaDeCampo(CampoDoRecado(controle: controle, emojis: emojis, contador: contador)),
           ],
         ),
         const SizedBox(height: Espacos.respiroDoDialogo),

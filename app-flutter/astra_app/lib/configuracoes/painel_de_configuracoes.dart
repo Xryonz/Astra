@@ -1,3 +1,4 @@
+import 'package:astra_app/api_do_seletor.dart' show EmojisDoSeletor;
 import 'package:astra_app/configuracoes/aba_da_conta.dart';
 import 'package:astra_app/configuracoes/aba_de_acessibilidade.dart';
 import 'package:astra_app/configuracoes/aba_do_perfil.dart';
@@ -16,6 +17,7 @@ class PainelDeConfiguracoes extends StatefulWidget {
     super.key,
     required this.obterConta,
     required this.edicaoDoPerfil,
+    required this.emojis,
     required this.aoSalvarPerfil,
     required this.versao,
     required this.preferencias,
@@ -25,6 +27,7 @@ class PainelDeConfiguracoes extends StatefulWidget {
 
   final Future<DadosDaConta> Function() obterConta;
   final EdicaoDoPerfil edicaoDoPerfil;
+  final EmojisDoSeletor? emojis;
   final VoidCallback aoSalvarPerfil;
   final String Function() versao;
   final ValueListenable<Preferencias> preferencias;
@@ -74,7 +77,7 @@ class _PainelDeConfiguracoesState extends State<PainelDeConfiguracoes> {
       aoEscolher: (indice) => setState(() => _aba = indice),
       aoFechar: widget.aoFechar,
       child: switch (_aba) {
-        0 => AbaDoPerfil(controle: _perfil),
+        0 => AbaDoPerfil(controle: _perfil, emojis: widget.emojis),
         1 => AbaDaConta(conta: _conta, tentarDeNovo: _recarregarConta),
         2 => ValueListenableBuilder<Preferencias>(
           valueListenable: widget.preferencias,

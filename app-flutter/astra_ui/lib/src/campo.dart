@@ -17,6 +17,7 @@ class Campo extends StatefulWidget {
     this.linhasMaximas = 1,
     this.limite,
     this.rotuloDoContador,
+    this.antes,
   }) : assert((limite == null) == (rotuloDoContador == null));
 
   final String rotulo;
@@ -29,6 +30,7 @@ class Campo extends StatefulWidget {
   final int linhasMaximas;
   final int? limite;
   final String Function(int restante)? rotuloDoContador;
+  final Widget? antes;
 
   @override
   State<Campo> createState() => _CampoState();
@@ -58,31 +60,39 @@ class _CampoState extends State<Campo> {
       else
         Text(widget.rotulo, style: context.tema.rotulo),
       const SizedBox(height: Espacos.rotuloAoCampo),
-      ListenableBuilder(
-        listenable: _foco,
-        builder: (context, _) => CartaoDeCampo(
-          focado: _foco.hasFocus,
-          aoToque: _foco.requestFocus,
-          child: Semantics(
-            label: widget.rotulo,
-            child: EditableText(
-              controller: widget.controle,
-              focusNode: _foco,
-              style: context.tema.corpo,
-              cursorColor: context.tema.accent,
-              backgroundCursorColor: context.tema.active,
-              selectionColor: context.tema.accentDim,
-              onChanged: widget.aoMudar,
-              onSubmitted: (_) => widget.aoEnviar?.call(),
-              minLines: widget.linhasMinimas,
-              maxLines: widget.linhasMaximas,
-              obscureText: widget.senha,
-              autocorrect: !widget.senha,
-              enableSuggestions: !widget.senha,
-              autofocus: widget.autofoco,
+      Row(
+        spacing: Espacos.rodapeDoDialogo,
+        children: [
+          ?widget.antes,
+          Expanded(
+            child: ListenableBuilder(
+              listenable: _foco,
+              builder: (context, _) => CartaoDeCampo(
+                focado: _foco.hasFocus,
+                aoToque: _foco.requestFocus,
+                child: Semantics(
+                  label: widget.rotulo,
+                  child: EditableText(
+                    controller: widget.controle,
+                    focusNode: _foco,
+                    style: context.tema.corpo,
+                    cursorColor: context.tema.accent,
+                    backgroundCursorColor: context.tema.active,
+                    selectionColor: context.tema.accentDim,
+                    onChanged: widget.aoMudar,
+                    onSubmitted: (_) => widget.aoEnviar?.call(),
+                    minLines: widget.linhasMinimas,
+                    maxLines: widget.linhasMaximas,
+                    obscureText: widget.senha,
+                    autocorrect: !widget.senha,
+                    enableSuggestions: !widget.senha,
+                    autofocus: widget.autofoco,
+                  ),
+                ),
+              ),
             ),
           ),
-        ),
+        ],
       ),
     ],
   );

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:astra_app/api_do_seletor.dart' show EmojisDoSeletor;
 import 'package:astra_app/configuracoes/erros_do_perfil.dart';
 import 'package:astra_app/edicao_do_perfil.dart';
 import 'package:astra_app/src/rust/api/edicao_do_perfil.dart' show PerfilEditavel;
@@ -37,7 +38,13 @@ class EdicaoDeTeste {
     envios.add((original: original, novo: novo));
     await espera?.future;
     if (erroAoSalvar case final erro?) throw erro;
-    return PerfilEditavel(nome: novo.nome.trim(), pronomes: novo.pronomes.trim(), sobreMim: novo.sobreMim.trim());
+    return PerfilEditavel(
+      nome: novo.nome.trim(),
+      pronomes: novo.pronomes.trim(),
+      sobreMim: novo.sobreMim.trim(),
+      recado: novo.recado?.trim(),
+      emojiDoRecado: novo.emojiDoRecado,
+    );
   }
 }
 
@@ -53,8 +60,18 @@ Finder get salvar => botao(textosPt.configuracoesPerfilSalvar);
 
 Finder get descartar => botao(textosPt.configuracoesPerfilDescartar);
 
-Future<void> abrir(WidgetTester tester, EdicaoDeTeste edicao, {VoidCallback? aoSalvar}) async {
-  await tester.pumpWidget(painel(edicaoDoPerfil: edicao.fachada, aoSalvarPerfil: aoSalvar ?? () {}));
+Future<void> abrir(
+  WidgetTester tester,
+  EdicaoDeTeste edicao, {
+  VoidCallback? aoSalvar,
+  EmojisDoSeletor? emojis,
+}) async {
+  tester.view.physicalSize = const Size(1000, 1600);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    painel(edicaoDoPerfil: edicao.fachada, emojis: emojis, aoSalvarPerfil: aoSalvar ?? () {}),
+  );
   await tester.pump();
   await tester.pump();
 }
@@ -88,7 +105,7 @@ void main() {
       await tester.pump();
 
       expect(edicao.leituras, 1);
-      expect(campos, findsNWidgets(3));
+      expect(campos, findsNWidgets(4));
     });
 
     testWidgets('enquanto carrega mostra o aviso e nenhum campo', (tester) async {
@@ -108,7 +125,7 @@ void main() {
       await tester.pump();
 
       expect(find.text(textosPt.configuracoesPerfilCarregando), findsNothing);
-      expect(campos, findsNWidgets(3));
+      expect(campos, findsNWidgets(4));
     });
 
     testWidgets('falha ao carregar oferece tentar de novo e a segunda tentativa mostra os campos', (tester) async {
@@ -139,7 +156,7 @@ void main() {
       await abrir(tester, EdicaoDeTeste());
 
       final editaveis = tester.widgetList<EditableText>(campos).toList();
-      expect([for (final campo in editaveis) campo.maxLines], [1, 1, 8]);
+      expect([for (final campo in editaveis) campo.maxLines], [1, 1, 8, 1]);
       expect(editaveis[2].minLines, 4);
     });
   });
@@ -256,7 +273,7 @@ void main() {
       expect(edicao.envios.single.original, perfilDeAna);
       expect(
         edicao.envios.single.novo,
-        const PerfilEditavel(nome: 'Ana Costa', pronomes: '', sobreMim: 'Gosto de café.'),
+        const PerfilEditavel(nome: 'Ana Costa', pronomes: '', sobreMim: 'Gosto de café.', recado: ''),
       );
       expect(avisos, 1);
       expect(find.text(textosPt.configuracoesPerfilSalvo), findsOneWidget);

@@ -7,15 +7,26 @@ import 'package:flutter/widgets.dart';
 const limiteDoNome = 64;
 const limiteDosPronomes = 32;
 const limiteDoSobreMim = 300;
+const limiteDoRecado = 100;
 
 enum FaseDoPerfil { carregando, pronto, falhouAoCarregar }
 
-PerfilEditavel _aparado(PerfilEditavel perfil) =>
-    PerfilEditavel(nome: perfil.nome.trim(), pronomes: perfil.pronomes.trim(), sobreMim: perfil.sobreMim.trim());
+String? _ouNulo(String? texto) {
+  final aparado = texto?.trim();
+  return aparado == null || aparado.isEmpty ? null : aparado;
+}
+
+PerfilEditavel _aparado(PerfilEditavel perfil) => PerfilEditavel(
+  nome: perfil.nome.trim(),
+  pronomes: perfil.pronomes.trim(),
+  sobreMim: perfil.sobreMim.trim(),
+  recado: _ouNulo(perfil.recado),
+  emojiDoRecado: _ouNulo(perfil.emojiDoRecado),
+);
 
 class ControleDoPerfil extends ChangeNotifier {
   ControleDoPerfil({required this.edicao, required this.aoSalvar}) {
-    for (final campo in [nome, pronomes, sobreMim]) {
+    for (final campo in [nome, pronomes, sobreMim, recado]) {
       campo.addListener(_aoEditar);
     }
     carregar();
@@ -26,6 +37,7 @@ class ControleDoPerfil extends ChangeNotifier {
   final nome = TextEditingController();
   final pronomes = TextEditingController();
   final sobreMim = TextEditingController();
+  final recado = TextEditingController();
 
   var fase = FaseDoPerfil.carregando;
   Object? erroAoCarregar;
@@ -33,12 +45,19 @@ class ControleDoPerfil extends ChangeNotifier {
   var salvando = false;
   var recemSalvo = false;
   String? avatar;
+  String? emojiDoRecado;
   var fotoOcupada = false;
   Object? erroDaFoto;
   PerfilEditavel? _salvo;
   var _encerrado = false;
 
-  PerfilEditavel get _rascunho => PerfilEditavel(nome: nome.text, pronomes: pronomes.text, sobreMim: sobreMim.text);
+  PerfilEditavel get _rascunho => PerfilEditavel(
+    nome: nome.text,
+    pronomes: pronomes.text,
+    sobreMim: sobreMim.text,
+    recado: recado.text,
+    emojiDoRecado: emojiDoRecado,
+  );
 
   bool get alterado => _salvo != null && _aparado(_rascunho) != _salvo;
 
@@ -46,7 +65,8 @@ class ControleDoPerfil extends ChangeNotifier {
       nome.text.trim().isNotEmpty &&
       nome.text.trim().length <= limiteDoNome &&
       pronomes.text.trim().length <= limiteDosPronomes &&
-      sobreMim.text.trim().length <= limiteDoSobreMim;
+      sobreMim.text.trim().length <= limiteDoSobreMim &&
+      recado.text.trim().length <= limiteDoRecado;
 
   bool get podeSalvar => fase == FaseDoPerfil.pronto && alterado && valido && !salvando;
 
@@ -60,6 +80,13 @@ class ControleDoPerfil extends ChangeNotifier {
     nome.text = perfil.nome;
     pronomes.text = perfil.pronomes;
     sobreMim.text = perfil.sobreMim;
+    recado.text = perfil.recado ?? '';
+    emojiDoRecado = perfil.emojiDoRecado;
+  }
+
+  void escolherEmojiDoRecado(String? emoji) {
+    emojiDoRecado = emoji;
+    _aoEditar();
   }
 
   Future<void> carregar() async {
@@ -144,6 +171,7 @@ class ControleDoPerfil extends ChangeNotifier {
     final salvo = _salvo;
     if (salvo == null || salvando) return;
     _mostrar(salvo);
+    notifyListeners();
   }
 
   @override
@@ -152,6 +180,7 @@ class ControleDoPerfil extends ChangeNotifier {
     nome.dispose();
     pronomes.dispose();
     sobreMim.dispose();
+    recado.dispose();
     super.dispose();
   }
 }

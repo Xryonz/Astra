@@ -9,9 +9,9 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'sessao.dart';
 
-// These functions are ignored because they are not marked as `pub`: `alteracoes`, `aparado`, `cabe`, `texto_ou_nulo`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `RespostaDoSalvamento`, `UsuarioSalvo`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `eq`, `fmt`, `from`
+// These functions are ignored because they are not marked as `pub`: `alteracoes`, `aparado`, `aparar_opcional`, `cabe`, `com_recado`, `enviar_perfil`, `enviar_recado`, `recado_a_enviar`, `texto_ou_nulo`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `RecadoSalvo`, `RespostaDoSalvamento`, `UsuarioSalvo`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `eq`, `fmt`
 
 Future<PerfilEditavel> obterPerfilEditavel() => RustLib.instance.api.crateApiEdicaoDoPerfilObterPerfilEditavel();
 
@@ -27,17 +27,27 @@ class PerfilEditavel {
   final String nome;
   final String pronomes;
   final String sobreMim;
+  final String? recado;
+  final String? emojiDoRecado;
   final String? avatar;
 
   const PerfilEditavel({
     required this.nome,
     required this.pronomes,
     required this.sobreMim,
+    this.recado,
+    this.emojiDoRecado,
     this.avatar,
   });
 
   @override
-  int get hashCode => nome.hashCode ^ pronomes.hashCode ^ sobreMim.hashCode ^ avatar.hashCode;
+  int get hashCode =>
+      nome.hashCode ^
+      pronomes.hashCode ^
+      sobreMim.hashCode ^
+      recado.hashCode ^
+      emojiDoRecado.hashCode ^
+      avatar.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -47,5 +57,7 @@ class PerfilEditavel {
           nome == other.nome &&
           pronomes == other.pronomes &&
           sobreMim == other.sobreMim &&
+          recado == other.recado &&
+          emojiDoRecado == other.emojiDoRecado &&
           avatar == other.avatar;
 }

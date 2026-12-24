@@ -37,6 +37,17 @@ void main() {
     expect(cartao.width, 300);
   });
 
+  testWidgets('a peça de antes fica à esquerda do cartão, a 8 dp, na altura do meio dele', (tester) async {
+    const antes = SizedBox(key: Key('antes'), width: 34, height: 34);
+    await tester.pumpWidget(app(Campo(rotulo: 'Recado', controle: TextEditingController(), antes: antes)));
+
+    final peca = tester.getRect(find.byKey(const Key('antes')));
+    final cartao = tester.getRect(find.byType(CartaoDeCampo));
+    expect(peca.right + 8, cartao.left);
+    expect(peca.center.dy, closeTo(cartao.center.dy, 0.01));
+    expect(cartao.right, tester.getRect(find.byType(Campo)).right);
+  });
+
   testWidgets('o anel acende no destaque quando o campo está em uso e volta ao apagado ao sair', (tester) async {
     final controle = TextEditingController();
     final outro = FocusNode();

@@ -378,6 +378,7 @@ class _TelaInicialState extends State<TelaInicial> {
           PainelDeConfiguracoes(
             obterConta: widget.obterConta,
             edicaoDoPerfil: widget.edicaoDoPerfil,
+            emojis: widget.seletor?.emojis,
             aoSalvarPerfil: widget.aoSalvarPerfil,
             versao: widget.versao,
             preferencias: widget.preferencias,

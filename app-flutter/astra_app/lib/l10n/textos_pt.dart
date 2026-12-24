@@ -511,6 +511,15 @@ class TextosPt extends Textos {
   String get configuracoesPerfilSobreMim => 'Sobre mim';
 
   @override
+  String get configuracoesPerfilRecado => 'Recado';
+
+  @override
+  String get configuracoesPerfilEscolherEmojiDoRecado => 'Escolher o emoji do recado';
+
+  @override
+  String get configuracoesPerfilTirarEmojiDoRecado => 'Tirar o emoji do recado';
+
+  @override
   String get configuracoesPerfilSalvar => 'Salvar';
 
   @override

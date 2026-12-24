@@ -10,13 +10,23 @@ use crate::api::sessao::{nome_para_exibir, ErroDeAcesso};
 const LIMITE_DO_NOME: usize = 64;
 const LIMITE_DOS_PRONOMES: usize = 32;
 const LIMITE_DO_SOBRE_MIM: usize = 300;
+const LIMITE_DO_RECADO: usize = 100;
+const LIMITE_DO_EMOJI: usize = 8;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PerfilEditavel {
     pub nome: String,
     pub pronomes: String,
     pub sobre_mim: String,
+    pub recado: Option<String>,
+    pub emoji_do_recado: Option<String>,
     pub avatar: Option<String>,
+}
+
+fn aparar_opcional(texto: Option<String>) -> Option<String> {
+    texto
+        .map(|valor| valor.trim().to_owned())
+        .filter(|valor| !valor.is_empty())
 }
 
 impl PerfilEditavel {
@@ -25,6 +35,8 @@ impl PerfilEditavel {
             nome: self.nome.trim().to_owned(),
             pronomes: self.pronomes.trim().to_owned(),
             sobre_mim: self.sobre_mim.trim().to_owned(),
+            recado: aparar_opcional(self.recado),
+            emoji_do_recado: aparar_opcional(self.emoji_do_recado),
             avatar: self.avatar,
         }
     }
@@ -37,6 +49,7 @@ struct UsuarioSalvo {
     display_name: Option<String>,
     pronouns: Option<String>,
     bio: Option<String>,
+    status_emoji: Option<String>,
     avatar_url: Option<String>,
 }
 
@@ -45,13 +58,21 @@ struct RespostaDoSalvamento {
     user: UsuarioSalvo,
 }
 
-impl From<UsuarioSalvo> for PerfilEditavel {
-    fn from(salvo: UsuarioSalvo) -> Self {
-        Self {
-            nome: nome_para_exibir(salvo.display_name, &salvo.username),
-            pronomes: salvo.pronouns.unwrap_or_default(),
-            sobre_mim: salvo.bio.unwrap_or_default(),
-            avatar: endereco_da_imagem(salvo.avatar_url),
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RecadoSalvo {
+    custom_status: Option<String>,
+}
+
+impl UsuarioSalvo {
+    fn com_recado(self, recado: Option<String>) -> PerfilEditavel {
+        PerfilEditavel {
+            nome: nome_para_exibir(self.display_name, &self.username),
+            pronomes: self.pronouns.unwrap_or_default(),
+            sobre_mim: self.bio.unwrap_or_default(),
+            recado,
+            emoji_do_recado: aparar_opcional(self.status_emoji),
+            avatar: endereco_da_imagem(self.avatar_url),
         }
     }
 }
@@ -94,7 +115,31 @@ fn alteracoes(
             texto_ou_nulo(&novo.sobre_mim, LIMITE_DO_SOBRE_MIM)?,
         );
     }
+    if novo.emoji_do_recado != original.emoji_do_recado {
+        corpo.insert(
+            "statusEmoji".into(),
+            match &novo.emoji_do_recado {
+                Some(emoji) if cabe(emoji, LIMITE_DO_EMOJI) => json!(emoji),
+                Some(_) => return Err(ErroDeAcesso::DadosInvalidos),
+                None => Value::Null,
+            },
+        );
+    }
     Ok(corpo)
+}
+
+fn recado_a_enviar(
+    original: &PerfilEditavel,
+    novo: &PerfilEditavel,
+) -> Result<Option<Value>, ErroDeAcesso> {
+    if novo.recado == original.recado {
+        return Ok(None);
+    }
+    match &novo.recado {
+        Some(recado) if cabe(recado, LIMITE_DO_RECADO) => Ok(Some(json!(recado))),
+        Some(_) => Err(ErroDeAcesso::DadosInvalidos),
+        None => Ok(Some(Value::Null)),
+    }
 }
 
 pub async fn obter_perfil_editavel() -> Result<PerfilEditavel, ErroDeAcesso> {
@@ -107,19 +152,13 @@ pub async fn obter_perfil_editavel() -> Result<PerfilEditavel, ErroDeAcesso> {
         nome: perfil.nome,
         pronomes: perfil.pronomes.unwrap_or_default(),
         sobre_mim: perfil.bio.unwrap_or_default(),
+        recado: perfil.recado,
+        emoji_do_recado: perfil.emoji_do_recado,
         avatar: perfil.avatar,
     })
 }
 
-pub async fn salvar_perfil_editavel(
-    original: PerfilEditavel,
-    novo: PerfilEditavel,
-) -> Result<PerfilEditavel, ErroDeAcesso> {
-    let (original, novo) = (original.aparado(), novo.aparado());
-    let corpo = alteracoes(&original, &novo)?;
-    if corpo.is_empty() {
-        return Ok(novo);
-    }
+async fn enviar_perfil(corpo: Map<String, Value>) -> Result<UsuarioSalvo, ErroDeAcesso> {
     let corpo = Value::Object(corpo);
     let resposta = autenticada(|acesso| {
         pedido(Method::PATCH, "/api/profile")
@@ -128,9 +167,39 @@ pub async fn salvar_perfil_editavel(
     })
     .await?;
     let salvo: RespostaDoSalvamento = ler_dados(resposta).await?;
-    let salvo = PerfilEditavel::from(salvo.user);
-    if let Some(aberta) = sessao().as_mut() {
-        aberta.usuario.nome_de_exibicao.clone_from(&salvo.nome);
+    Ok(salvo.user)
+}
+
+async fn enviar_recado(recado: Value) -> Result<Option<String>, ErroDeAcesso> {
+    let corpo = json!({ "customStatus": recado });
+    let resposta = autenticada(|acesso| {
+        pedido(Method::PATCH, "/api/friends/custom-status")
+            .bearer_auth(acesso)
+            .json(&corpo)
+    })
+    .await?;
+    let salvo: RecadoSalvo = ler_dados(resposta).await?;
+    Ok(aparar_opcional(salvo.custom_status))
+}
+
+pub async fn salvar_perfil_editavel(
+    original: PerfilEditavel,
+    novo: PerfilEditavel,
+) -> Result<PerfilEditavel, ErroDeAcesso> {
+    let (original, novo) = (original.aparado(), novo.aparado());
+    let corpo = alteracoes(&original, &novo)?;
+    let recado = recado_a_enviar(&original, &novo)?;
+    let mut salvo = if corpo.is_empty() {
+        novo.clone()
+    } else {
+        let usuario = enviar_perfil(corpo).await?.com_recado(novo.recado.clone());
+        if let Some(aberta) = sessao().as_mut() {
+            aberta.usuario.nome_de_exibicao.clone_from(&usuario.nome);
+        }
+        usuario
+    };
+    if let Some(recado) = recado {
+        salvo.recado = enviar_recado(recado).await?;
     }
     Ok(salvo)
 }
@@ -155,7 +224,17 @@ mod testes {
             nome: nome.into(),
             pronomes: pronomes.into(),
             sobre_mim: sobre_mim.into(),
+            recado: None,
+            emoji_do_recado: None,
             avatar: None,
+        }
+    }
+
+    fn com_recado(recado: Option<&str>, emoji: Option<&str>) -> PerfilEditavel {
+        PerfilEditavel {
+            recado: recado.map(Into::into),
+            emoji_do_recado: emoji.map(Into::into),
+            ..base()
         }
     }
 
@@ -383,5 +462,231 @@ mod testes {
             salvar_perfil_editavel(base(), novo).await,
             Err(ErroDeAcesso::Servidor)
         );
+    }
+
+    const MEU_PERFIL_COM_RECADO: &str = r#"{"data":{"user":{"id":"u","username":"pessoa","displayName":"Pessoa Souza",
+        "bio":"Gosto de café.","pronouns":"ela/dela","statusEmoji":"☕","customStatus":"em foco",
+        "effectiveStatus":"ONLINE","createdAt":"2026-03-15T12:00:00.000Z"}}}"#;
+
+    const SALVO_COM_EMOJI: &str = r#"{"data":{"user":{"id":"u","username":"pessoa",
+        "displayName":"Pessoa Souza","bio":"Gosto de café.","pronouns":"ela/dela","statusEmoji":"☕"}}}"#;
+
+    const SALVO_SEM_EMOJI: &str = r#"{"data":{"user":{"id":"u","username":"pessoa",
+        "displayName":"Pessoa Souza","bio":"Gosto de café.","pronouns":"ela/dela","statusEmoji":null}}}"#;
+
+    const RECADO_SALVO: &str = r#"{"data":{"customStatus":"em foco"}}"#;
+    const RECADO_LIMPO: &str = r#"{"data":{"customStatus":null}}"#;
+
+    fn api_com_recado(
+        salvo: &'static str,
+        recado: &'static str,
+        perfil_proprio: &'static str,
+    ) -> impl Fn(&Recebido) -> Resposta {
+        move |recebido| match (
+            recebido.metodo.as_str(),
+            recebido.caminho.as_str(),
+            recebido.portador(),
+        ) {
+            ("GET", "/api/profile/u", Some("velho")) => Resposta::com(200, perfil_proprio),
+            ("PATCH", "/api/profile", Some("velho")) => Resposta::com(200, salvo),
+            ("PATCH", "/api/friends/custom-status", Some("velho")) => Resposta::com(200, recado),
+            _ => Resposta::com(401, RECUSADO),
+        }
+    }
+
+    fn caminhos(servidor: &crate::servidor_falso::ServidorFalso) -> Vec<String> {
+        servidor
+            .recebidos()
+            .iter()
+            .map(|recebido| recebido.caminho.clone())
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn ler_o_perfil_proprio_traz_o_recado_e_o_emoji() {
+        let (_serie, _servidor) = preparar(api_com_recado(
+            SALVO_COM_NOME,
+            RECADO_SALVO,
+            MEU_PERFIL_COM_RECADO,
+        ))
+        .await;
+        assert_eq!(
+            obter_perfil_editavel().await,
+            Ok(com_recado(Some("em foco"), Some("☕")))
+        );
+    }
+
+    #[tokio::test]
+    async fn salvar_so_o_recado_chama_so_a_rota_do_recado() {
+        let (_serie, servidor) =
+            preparar(api_com_recado(SALVO_COM_NOME, RECADO_SALVO, MEU_PERFIL)).await;
+        let resultado = salvar_perfil_editavel(base(), com_recado(Some("  em foco "), None)).await;
+        assert_eq!(resultado, Ok(com_recado(Some("em foco"), None)));
+        let recebidos = servidor.recebidos();
+        assert_eq!(caminhos(&servidor), ["/api/friends/custom-status"]);
+        assert_eq!(
+            corpo_enviado(&recebidos[0]),
+            json!({"customStatus": "em foco"})
+        );
+    }
+
+    #[tokio::test]
+    async fn salvar_so_o_emoji_chama_so_a_rota_do_perfil_com_status_emoji() {
+        let (_serie, servidor) =
+            preparar(api_com_recado(SALVO_COM_EMOJI, RECADO_SALVO, MEU_PERFIL)).await;
+        let resultado = salvar_perfil_editavel(base(), com_recado(None, Some("☕"))).await;
+        assert_eq!(resultado, Ok(com_recado(None, Some("☕"))));
+        let recebidos = servidor.recebidos();
+        assert_eq!(caminhos(&servidor), ["/api/profile"]);
+        assert_eq!(corpo_enviado(&recebidos[0]), json!({"statusEmoji": "☕"}));
+    }
+
+    #[tokio::test]
+    async fn tirar_o_emoji_e_o_recado_manda_nulo_nas_duas_rotas() {
+        let (_serie, servidor) = preparar(api_com_recado(
+            SALVO_SEM_EMOJI,
+            RECADO_LIMPO,
+            MEU_PERFIL_COM_RECADO,
+        ))
+        .await;
+        let resultado =
+            salvar_perfil_editavel(com_recado(Some("em foco"), Some("☕")), base()).await;
+        assert_eq!(resultado, Ok(base()));
+        let recebidos = servidor.recebidos();
+        assert_eq!(corpo_enviado(&recebidos[0]), json!({"statusEmoji": null}));
+        assert_eq!(corpo_enviado(&recebidos[1]), json!({"customStatus": null}));
+    }
+
+    #[tokio::test]
+    async fn recado_so_de_espacos_conta_como_vazio_e_nao_chama_o_servidor() {
+        let (_serie, servidor) =
+            preparar(api_com_recado(SALVO_COM_NOME, RECADO_SALVO, MEU_PERFIL)).await;
+        let resultado = salvar_perfil_editavel(base(), com_recado(Some("   "), Some(" "))).await;
+        assert_eq!(resultado, Ok(base()));
+        assert!(servidor.recebidos().is_empty());
+    }
+
+    #[tokio::test]
+    async fn mudar_o_nome_e_o_recado_manda_o_perfil_primeiro_e_o_recado_depois() {
+        let (_serie, servidor) =
+            preparar(api_com_recado(SALVO_COM_NOME, RECADO_SALVO, MEU_PERFIL)).await;
+        let novo = PerfilEditavel {
+            nome: "Ana Souza".into(),
+            ..com_recado(Some("em foco"), None)
+        };
+        let resultado = salvar_perfil_editavel(base(), novo).await;
+        assert_eq!(
+            resultado,
+            Ok(PerfilEditavel {
+                nome: "Ana Souza".into(),
+                ..com_recado(Some("em foco"), None)
+            })
+        );
+        assert_eq!(
+            caminhos(&servidor),
+            ["/api/profile", "/api/friends/custom-status"]
+        );
+        assert_eq!(nome_na_sessao(), "Ana Souza");
+    }
+
+    #[tokio::test]
+    async fn salvar_o_recado_devolve_o_que_o_servidor_guardou() {
+        let (_serie, _servidor) =
+            preparar(api_com_recado(SALVO_COM_NOME, RECADO_SALVO, MEU_PERFIL)).await;
+        let resultado = salvar_perfil_editavel(base(), com_recado(Some("outro texto"), None)).await;
+        assert_eq!(resultado, Ok(com_recado(Some("em foco"), None)));
+    }
+
+    #[tokio::test]
+    async fn mudar_so_o_nome_com_recado_ja_salvo_mantem_o_recado_no_resultado() {
+        let (_serie, servidor) = preparar(api_com_recado(
+            SALVO_COM_NOME,
+            RECADO_SALVO,
+            MEU_PERFIL_COM_RECADO,
+        ))
+        .await;
+        let original = com_recado(Some("em foco"), Some("☕"));
+        let novo = PerfilEditavel {
+            nome: "Ana Souza".into(),
+            ..original.clone()
+        };
+        let resultado = salvar_perfil_editavel(original, novo).await;
+        assert_eq!(
+            resultado.map(|salvo| salvo.recado),
+            Ok(Some("em foco".into()))
+        );
+        assert_eq!(caminhos(&servidor), ["/api/profile"]);
+    }
+
+    #[tokio::test]
+    async fn perfil_que_falha_nao_envia_o_recado() {
+        let (_serie, servidor) = preparar(|recebido| match recebido.caminho.as_str() {
+            "/api/profile" => Resposta::com(500, r#"{"error":"x"}"#),
+            _ => Resposta::com(200, RECADO_SALVO),
+        })
+        .await;
+        let novo = PerfilEditavel {
+            nome: "Ana Souza".into(),
+            ..com_recado(Some("em foco"), None)
+        };
+        assert_eq!(
+            salvar_perfil_editavel(base(), novo).await,
+            Err(ErroDeAcesso::Servidor)
+        );
+        assert_eq!(caminhos(&servidor), ["/api/profile"]);
+    }
+
+    #[tokio::test]
+    async fn recado_que_falha_depois_do_perfil_salvo_devolve_o_erro_e_mantem_o_nome_novo() {
+        let (_serie, _servidor) = preparar(|recebido| match recebido.caminho.as_str() {
+            "/api/profile" => Resposta::com(200, SALVO_COM_NOME),
+            _ => Resposta::com(500, r#"{"error":"x"}"#),
+        })
+        .await;
+        let novo = PerfilEditavel {
+            nome: "Ana Souza".into(),
+            ..com_recado(Some("em foco"), None)
+        };
+        assert_eq!(
+            salvar_perfil_editavel(base(), novo).await,
+            Err(ErroDeAcesso::Servidor)
+        );
+        assert_eq!(nome_na_sessao(), "Ana Souza");
+    }
+
+    #[tokio::test]
+    async fn recado_invalido_nao_deixa_o_nome_novo_sair_sozinho() {
+        let (_serie, servidor) =
+            preparar(api_com_recado(SALVO_COM_NOME, RECADO_SALVO, MEU_PERFIL)).await;
+        let novo = PerfilEditavel {
+            nome: "Ana Souza".into(),
+            ..com_recado(Some(&"r".repeat(101)), None)
+        };
+        assert_eq!(
+            salvar_perfil_editavel(base(), novo).await,
+            Err(ErroDeAcesso::DadosInvalidos)
+        );
+        assert!(servidor.recebidos().is_empty());
+    }
+
+    #[test]
+    fn limites_do_recado_e_do_emoji_sao_contados_em_unidades_utf16() {
+        let emoji = "😀";
+        let casos = [
+            (com_recado(Some(&"r".repeat(100)), None), true),
+            (com_recado(Some(&"r".repeat(101)), None), false),
+            (com_recado(Some(&emoji.repeat(50)), None), true),
+            (com_recado(Some(&emoji.repeat(51)), None), false),
+            (com_recado(None, Some(&emoji.repeat(4))), true),
+            (
+                com_recado(None, Some(&format!("{}a", emoji.repeat(4)))),
+                false,
+            ),
+        ];
+        for (novo, cabe) in casos {
+            let aceito =
+                alteracoes(&base(), &novo).is_ok() && recado_a_enviar(&base(), &novo).is_ok();
+            assert_eq!(aceito, cabe, "{novo:?}");
+        }
     }
 }

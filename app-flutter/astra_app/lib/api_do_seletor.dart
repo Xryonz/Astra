@@ -59,7 +59,7 @@ class ApiDoSeletor {
   final List<String> Function() listarEmojisRecentes;
   final Future<List<String>> Function({required String emoji}) registrarEmojiRecente;
 
-  EmojisDoSeletor get _emojis => EmojisDoSeletor(
+  EmojisDoSeletor get emojis => EmojisDoSeletor(
     recentes: listarEmojisRecentes,
     registrar: (emoji) => registrarEmojiRecente(emoji: emoji),
   );
@@ -72,13 +72,13 @@ class ApiDoSeletor {
       listar: () => listarFigurinhas(constelacao: constelacao),
       enviar: (figurinha, respondeA) => enviarFigurinha(canal: canal, figurinha: figurinha, respondeA: respondeA),
     ),
-    emojis: _emojis,
+    emojis: emojis,
   );
 
   EnvioDoSeletor paraSussurro(String conversa) => EnvioDoSeletor(
     gifsDisponiveis: gifsDisponiveis,
     listarGifs: listarGifs,
     enviarGif: (gif, respondeA) => enviarGifNoSussurro(conversa: conversa, gif: gif, respondeA: respondeA),
-    emojis: _emojis,
+    emojis: emojis,
   );
 }

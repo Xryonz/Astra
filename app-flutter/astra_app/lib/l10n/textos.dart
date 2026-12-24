@@ -862,6 +862,24 @@ abstract class Textos {
   /// **'Sobre mim'**
   String get configuracoesPerfilSobreMim;
 
+  /// No description provided for @configuracoesPerfilRecado.
+  ///
+  /// In pt, this message translates to:
+  /// **'Recado'**
+  String get configuracoesPerfilRecado;
+
+  /// No description provided for @configuracoesPerfilEscolherEmojiDoRecado.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escolher o emoji do recado'**
+  String get configuracoesPerfilEscolherEmojiDoRecado;
+
+  /// No description provided for @configuracoesPerfilTirarEmojiDoRecado.
+  ///
+  /// In pt, this message translates to:
+  /// **'Tirar o emoji do recado'**
+  String get configuracoesPerfilTirarEmojiDoRecado;
+
   /// No description provided for @configuracoesPerfilSalvar.
   ///
   /// In pt, this message translates to:

@@ -19,6 +19,13 @@ Future<void> abrirEmojis(
   corpo: (_, _) => CorpoDeEmojis(emojis: emojis, aoEscolher: aoEscolher),
 );
 
+Future<String?> escolherUmEmoji(BuildContext context, {required EmojisDoSeletor emojis}) => abrirDialogo<String>(
+  context,
+  titulo: Textos.of(context).emojiTitulo,
+  largura: Medidas.larguraDoDialogoMedio,
+  corpo: (_, responder) => CorpoDeEmojis(emojis: emojis, aoEscolher: responder),
+);
+
 extension RotuloDaCategoriaDeEmoji on Textos {
   String rotuloDaCategoria(CategoriaDeEmoji categoria) => switch (categoria) {
     CategoriaDeEmoji.rostos => emojiCategoriaRostos,

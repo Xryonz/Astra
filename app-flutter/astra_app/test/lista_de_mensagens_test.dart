@@ -57,6 +57,26 @@ double espacoEntreAFimEAHistoria(WidgetTester tester) =>
 double escalaVista(WidgetTester tester, String nome) =>
     MediaQuery.textScalerOf(tester.element(find.byKey(chaveDa(nome)))).scale(10);
 
+class _Contador extends StatefulWidget {
+  const _Contador({super.key, required this.nascimentos});
+
+  final List<Key?> nascimentos;
+
+  @override
+  State<_Contador> createState() => _ContadorState();
+}
+
+class _ContadorState extends State<_Contador> {
+  @override
+  void initState() {
+    super.initState();
+    widget.nascimentos.add(widget.key);
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(height: 20, child: Text('${widget.key}'));
+}
+
 void main() {
   group('sem preferências no ambiente', () {
     testWidgets('o espaço entre as linhas é 8 dp, o de hoje', (tester) async {
@@ -98,6 +118,73 @@ void main() {
       await tester.pumpWidget(lista(rolagem, preferencias: preferenciasPadrao.com(densidade: Densidade.espacosa)));
 
       expect(espacoEntreHistorias(tester), 16);
+    });
+  });
+
+  group('linhas que mudam de lugar', () {
+    Widget com(List<String> ids, List<Key?> nascimentos) => Directionality(
+      textDirection: TextDirection.ltr,
+      child: MediaQuery(
+        data: const MediaQueryData(size: Size(600, 500)),
+        child: SizedBox(
+          height: 400,
+          child: ListaDeMensagens(
+            rolagem: ScrollController(),
+            centro: centro,
+            historia: [for (final id in ids) _Contador(key: ValueKey(id), nascimentos: nascimentos)],
+            aoFim: const [],
+            aoMudarMetricas: () {},
+          ),
+        ),
+      ),
+    );
+
+    testWidgets('uma linha que entra na frente não recria as que já estavam', (tester) async {
+      final nascimentos = <Key?>[];
+      await tester.pumpWidget(com(['b', 'c', 'd'], nascimentos));
+      expect(nascimentos, hasLength(3));
+
+      await tester.pumpWidget(com(['a', 'b', 'c', 'd'], nascimentos));
+
+      expect(nascimentos, [const ValueKey('b'), const ValueKey('c'), const ValueKey('d'), const ValueKey('a')]);
+    });
+
+    testWidgets('uma linha que sai do meio não recria as que ficaram', (tester) async {
+      final nascimentos = <Key?>[];
+      await tester.pumpWidget(com(['a', 'b', 'c', 'd'], nascimentos));
+
+      await tester.pumpWidget(com(['a', 'c', 'd'], nascimentos));
+
+      expect(nascimentos, hasLength(4));
+    });
+
+    testWidgets('as linhas sem chave de texto continuam funcionando ao lado das que têm', (tester) async {
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: MediaQuery(
+            data: const MediaQueryData(size: Size(600, 500)),
+            child: SizedBox(
+              height: 400,
+              child: ListaDeMensagens(
+                rolagem: ScrollController(),
+                centro: centro,
+                historia: [
+                  item('h0'),
+                  const SizedBox(height: 20, child: Text('sem chave')),
+                  item('h1'),
+                ],
+                aoFim: const [],
+                aoMudarMetricas: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('sem chave'), findsOneWidget);
+      expect(find.text('h0'), findsOneWidget);
+      expect(find.text('h1'), findsOneWidget);
     });
   });
 

@@ -317,27 +317,29 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
     final carregadas = {
       for (final m in [...visiveis.principal, ...visiveis.aoFim]) m.id,
     };
-    Widget cartao(Mensagem m, String hora) => EntradaDaMensagem(
+    Widget cartao(Mensagem m, String hora) => Builder(
       key: ValueKey(m.id),
-      consumirEntrada: () => _entrando.remove(m.id),
-      child: CartaoDeMensagem(
-        autor: m.autor,
-        foto: m.avatar,
-        hora: hora,
-        texto: m.conteudo,
-        editada: m.editada,
-        marca: _fixacoes?.marca(textos, m),
-        rotuloDeEditada: textos.conversaEditada,
-        destacada: _pulo.destacada == m.id,
-        referencia: referenciaDaResposta(
-          textos,
-          m.respondeA,
-          _apagadas,
-          carregadas: carregadas,
-          irPara: _irParaOriginal,
+      builder: (_) => EntradaDaMensagem(
+        consumirEntrada: () => _entrando.remove(m.id),
+        child: CartaoDeMensagem(
+          autor: m.autor,
+          foto: m.avatar,
+          hora: hora,
+          texto: m.conteudo,
+          editada: m.editada,
+          marca: _fixacoes?.marca(textos, m),
+          rotuloDeEditada: textos.conversaEditada,
+          destacada: _pulo.destacada == m.id,
+          referencia: referenciaDaResposta(
+            textos,
+            m.respondeA,
+            _apagadas,
+            carregadas: carregadas,
+            irPara: _irParaOriginal,
+          ),
+          anexos: anexosDaMensagem(textos, m.anexos),
+          aoAbrirMenu: (posicao) => _abrirMenu(m, posicao),
         ),
-        anexos: anexosDaMensagem(textos, m.anexos),
-        aoAbrirMenu: (posicao) => _abrirMenu(m, posicao),
       ),
     );
     final hoje = DateTime.now();

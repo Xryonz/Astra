@@ -19,7 +19,10 @@ class ListaDeMensagens extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final indicePorChave = {for (final (indice, linha) in historia.indexed) ?linha.key: indice};
+    final indicePorId = <String, int>{};
+    for (var indice = 0; indice < historia.length; indice++) {
+      if (historia[indice].key case ValueKey<String>(:final value)) indicePorId[value] = indice;
+    }
     final preferencias = PreferenciasDoAplicativo.of(context);
     final espaco = preferencias.densidade.espacoEntreMensagens;
     final escala = preferencias.tamanhoDaFonte.escala * MediaQuery.textScalerOf(context).scale(1);
@@ -46,7 +49,7 @@ class ListaDeMensagens extends StatelessWidget {
               key: centro,
               itemCount: historia.length,
               itemBuilder: (context, indice) => historia[indice],
-              findItemIndexCallback: (chave) => indicePorChave[chave],
+              findItemIndexCallback: (chave) => chave is ValueKey<String> ? indicePorId[chave.value] : null,
               separatorBuilder: (context, indice) => SizedBox(height: espaco),
             ),
           ],

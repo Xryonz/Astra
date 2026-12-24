@@ -3,6 +3,11 @@ import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem;
 import 'package:astra_ui/astra_ui.dart';
 import 'package:flutter/widgets.dart';
 
+final _instantes = Expando<DateTime>();
+
+DateTime? instanteDaMensagem(Mensagem mensagem) =>
+    _instantes[mensagem] ??= DateTime.tryParse(mensagem.criadaEm)?.toLocal();
+
 String _dois(int valor) => valor.toString().padLeft(2, '0');
 
 bool _mesmoDia(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
@@ -28,7 +33,7 @@ List<Mensagem> porHora(List<Mensagem> mensagens) =>
   final linhas = <Widget>[];
   DateTime? diaAnterior = diaInicial;
   for (final mensagem in mensagens) {
-    final instante = DateTime.tryParse(mensagem.criadaEm)?.toLocal();
+    final instante = instanteDaMensagem(mensagem);
     if (instante != null && (diaAnterior == null || !_mesmoDia(instante, diaAnterior))) {
       linhas.add(Center(child: _RotuloDoDia(rotuloDoDia(textos, instante, hoje))));
       diaAnterior = instante;

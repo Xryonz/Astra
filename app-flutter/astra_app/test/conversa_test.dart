@@ -145,6 +145,43 @@ void main() {
     });
   });
 
+  group('instanteDaMensagem', () {
+    test('devolve a hora local da mensagem e a mesma instância nas chamadas seguintes', () {
+      final mensagem = fala('1', 'Ana', 'oi', DateTime.utc(2026, 12, 6, 9, 5));
+
+      final primeiro = instanteDaMensagem(mensagem);
+
+      expect(primeiro, DateTime.utc(2026, 12, 6, 9, 5).toLocal());
+      expect(primeiro!.isUtc, isFalse);
+      expect(identical(instanteDaMensagem(mensagem), primeiro), isTrue);
+    });
+
+    test('mensagens diferentes não compartilham a hora, mesmo com o mesmo texto', () {
+      final cedo = fala('1', 'Ana', 'oi', DateTime.utc(2026, 12, 6, 9, 5));
+      final tarde = fala('2', 'Ana', 'oi', DateTime.utc(2026, 12, 6, 21, 40));
+
+      expect(instanteDaMensagem(cedo), isNot(instanteDaMensagem(tarde)));
+      expect(instanteDaMensagem(cedo), DateTime.utc(2026, 12, 6, 9, 5).toLocal());
+      expect(instanteDaMensagem(tarde), DateTime.utc(2026, 12, 6, 21, 40).toLocal());
+    });
+
+    test('uma data ilegível dá nulo, sem lançar', () {
+      const quebrada = Mensagem(
+        id: 'x',
+        autor: 'Ana',
+        autorId: '',
+        conteudo: 'oi',
+        criadaEm: 'ontem à tarde',
+        editada: false,
+        fixada: false,
+        anexos: [],
+      );
+
+      expect(instanteDaMensagem(quebrada), isNull);
+      expect(instanteDaMensagem(quebrada), isNull);
+    });
+  });
+
   group('rotuloDoDia', () {
     final hoje = DateTime(2026, 12, 6, 15);
 
@@ -203,6 +240,22 @@ void main() {
       ];
       expect(y, orderedEquals([...y]..sort()));
       expect(y.toSet().length, 3);
+    });
+
+    testWidgets('uma conversa de 800 mensagens monta só as que cabem na janela', (tester) async {
+      await tester.pumpWidget(
+        conversa(
+          Future.value([
+            for (var i = 0; i < 800; i++) fala('m$i', 'Ana', 'mensagem $i', hojeAs(9, 0).add(Duration(minutes: i))),
+          ]),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byType(CartaoDeMensagem), findsAtLeastNWidgets(3));
+      expect(find.byType(CartaoDeMensagem).evaluate().length, lessThan(40));
+      expect(find.text('mensagem 799'), findsOneWidget);
+      expect(find.text('mensagem 0'), findsNothing);
     });
 
     testWidgets('com poucas mensagens elas ficam coladas no fim do cartão, como num chat', (tester) async {

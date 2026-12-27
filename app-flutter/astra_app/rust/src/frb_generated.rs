@@ -3100,6 +3100,9 @@ impl SseDecode for crate::api::perfil::PerfilDaPessoa {
         let mut var_recado = <Option<String>>::sse_decode(deserializer);
         let mut var_bio = <Option<String>>::sse_decode(deserializer);
         let mut var_cor = <Option<String>>::sse_decode(deserializer);
+        let mut var_banner = <Option<String>>::sse_decode(deserializer);
+        let mut var_bannerPosicaoY = <u32>::sse_decode(deserializer);
+        let mut var_bannerEscala = <u32>::sse_decode(deserializer);
         let mut var_estado = <crate::api::perfil::EstadoDePresenca>::sse_decode(deserializer);
         let mut var_criadoEm = <String>::sse_decode(deserializer);
         let mut var_amigosEmComum = <u32>::sse_decode(deserializer);
@@ -3113,6 +3116,9 @@ impl SseDecode for crate::api::perfil::PerfilDaPessoa {
             recado: var_recado,
             bio: var_bio,
             cor: var_cor,
+            banner: var_banner,
+            banner_posicao_y: var_bannerPosicaoY,
+            banner_escala: var_bannerEscala,
             estado: var_estado,
             criado_em: var_criadoEm,
             amigos_em_comum: var_amigosEmComum,
@@ -4127,6 +4133,9 @@ impl flutter_rust_bridge::IntoDart for crate::api::perfil::PerfilDaPessoa {
             self.recado.into_into_dart().into_dart(),
             self.bio.into_into_dart().into_dart(),
             self.cor.into_into_dart().into_dart(),
+            self.banner.into_into_dart().into_dart(),
+            self.banner_posicao_y.into_into_dart().into_dart(),
+            self.banner_escala.into_into_dart().into_dart(),
             self.estado.into_into_dart().into_dart(),
             self.criado_em.into_into_dart().into_dart(),
             self.amigos_em_comum.into_into_dart().into_dart(),
@@ -5130,6 +5139,9 @@ impl SseEncode for crate::api::perfil::PerfilDaPessoa {
         <Option<String>>::sse_encode(self.recado, serializer);
         <Option<String>>::sse_encode(self.bio, serializer);
         <Option<String>>::sse_encode(self.cor, serializer);
+        <Option<String>>::sse_encode(self.banner, serializer);
+        <u32>::sse_encode(self.banner_posicao_y, serializer);
+        <u32>::sse_encode(self.banner_escala, serializer);
         <crate::api::perfil::EstadoDePresenca>::sse_encode(self.estado, serializer);
         <String>::sse_encode(self.criado_em, serializer);
         <u32>::sse_encode(self.amigos_em_comum, serializer);

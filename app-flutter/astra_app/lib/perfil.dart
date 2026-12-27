@@ -98,6 +98,9 @@ class _Corpo extends StatelessWidget {
       children: [
         FaixaDoPerfil(
           cor: corDoPerfil(perfil.cor),
+          imagem: perfil.banner,
+          escala: perfil.bannerEscala,
+          posicaoY: perfil.bannerPosicaoY,
           avatar: AvatarDeInicial(nome: perfil.nome, grande: true, foto: perfil.avatar, animada: true),
         ),
         const SizedBox(height: Espacos.rodapeDoDialogo),

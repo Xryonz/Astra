@@ -7,10 +7,12 @@ class PrimeiroQuadro extends StatefulWidget {
     required this.ajuste,
     required this.falha,
     this.carregando = const SizedBox.shrink(),
+    this.alinhamento = Alignment.center,
   });
 
   final ImageProvider fonte;
   final BoxFit ajuste;
+  final Alignment alinhamento;
   final Widget falha;
   final Widget carregando;
 
@@ -76,6 +78,6 @@ class _PrimeiroQuadroState extends State<PrimeiroQuadro> {
     if (_falhou) return widget.falha;
     final quadro = _quadro;
     if (quadro == null) return widget.carregando;
-    return RawImage(image: quadro.image, scale: quadro.scale, fit: widget.ajuste);
+    return RawImage(image: quadro.image, scale: quadro.scale, fit: widget.ajuste, alignment: widget.alinhamento);
   }
 }

@@ -2763,7 +2763,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   PerfilDaPessoa dco_decode_perfil_da_pessoa(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 12) throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
+    if (arr.length != 15) throw Exception('unexpected arr length: expect 15 but see ${arr.length}');
     return PerfilDaPessoa(
       avatar: dco_decode_opt_String(arr[0]),
       nome: dco_decode_String(arr[1]),
@@ -2773,10 +2773,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       recado: dco_decode_opt_String(arr[5]),
       bio: dco_decode_opt_String(arr[6]),
       cor: dco_decode_opt_String(arr[7]),
-      estado: dco_decode_estado_de_presenca(arr[8]),
-      criadoEm: dco_decode_String(arr[9]),
-      amigosEmComum: dco_decode_u_32(arr[10]),
-      constelacoesEmComum: dco_decode_u_32(arr[11]),
+      banner: dco_decode_opt_String(arr[8]),
+      bannerPosicaoY: dco_decode_u_32(arr[9]),
+      bannerEscala: dco_decode_u_32(arr[10]),
+      estado: dco_decode_estado_de_presenca(arr[11]),
+      criadoEm: dco_decode_String(arr[12]),
+      amigosEmComum: dco_decode_u_32(arr[13]),
+      constelacoesEmComum: dco_decode_u_32(arr[14]),
     );
   }
 
@@ -3743,6 +3746,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_recado = sse_decode_opt_String(deserializer);
     var var_bio = sse_decode_opt_String(deserializer);
     var var_cor = sse_decode_opt_String(deserializer);
+    var var_banner = sse_decode_opt_String(deserializer);
+    var var_bannerPosicaoY = sse_decode_u_32(deserializer);
+    var var_bannerEscala = sse_decode_u_32(deserializer);
     var var_estado = sse_decode_estado_de_presenca(deserializer);
     var var_criadoEm = sse_decode_String(deserializer);
     var var_amigosEmComum = sse_decode_u_32(deserializer);
@@ -3756,6 +3762,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       recado: var_recado,
       bio: var_bio,
       cor: var_cor,
+      banner: var_banner,
+      bannerPosicaoY: var_bannerPosicaoY,
+      bannerEscala: var_bannerEscala,
       estado: var_estado,
       criadoEm: var_criadoEm,
       amigosEmComum: var_amigosEmComum,
@@ -4731,6 +4740,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.recado, serializer);
     sse_encode_opt_String(self.bio, serializer);
     sse_encode_opt_String(self.cor, serializer);
+    sse_encode_opt_String(self.banner, serializer);
+    sse_encode_u_32(self.bannerPosicaoY, serializer);
+    sse_encode_u_32(self.bannerEscala, serializer);
     sse_encode_estado_de_presenca(self.estado, serializer);
     sse_encode_String(self.criadoEm, serializer);
     sse_encode_u_32(self.amigosEmComum, serializer);

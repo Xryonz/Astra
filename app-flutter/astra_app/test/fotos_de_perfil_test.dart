@@ -11,7 +11,7 @@ import 'package:astra_app/src/rust/api/perfil_ao_vivo.dart' show PerfilAoVivo;
 import 'package:astra_app/src/rust/api/sussurros.dart' show Sussurro;
 import 'package:astra_app/tela_inicial/area_dos_sussurros.dart' show AreaDosSussurros;
 import 'package:astra_app/tela_inicial/coluna_de_membros.dart';
-import 'package:astra_ui/astra_ui.dart' show AvatarDeInicial, ProvedorDeImagens;
+import 'package:astra_ui/astra_ui.dart' show AvatarDeInicial, FaixaDoPerfil, PlacaDeCor, ProvedorDeImagens;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -20,16 +20,21 @@ import 'apoio/textos_de_teste.dart';
 import 'tela_inicial_test.dart' show perfilNosMembrosDeTeste, perfilNosSussurrosDeTeste;
 
 const enderecoDaFoto = 'https://astra.exemplo/uploads/ana.webp';
+const enderecoDoBanner = 'https://astra.exemplo/uploads/banner-ana.webp';
 
-PerfilDaPessoa perfilCom({String? avatar}) => PerfilDaPessoa(
-  nome: 'Ana Souza',
-  usuario: 'ana',
-  avatar: avatar,
-  estado: EstadoDePresenca.online,
-  criadoEm: '2026-03-15T12:00:00.000Z',
-  amigosEmComum: 0,
-  constelacoesEmComum: 0,
-);
+PerfilDaPessoa perfilCom({String? avatar, String? banner, int bannerPosicaoY = 50, int bannerEscala = 100}) =>
+    PerfilDaPessoa(
+      nome: 'Ana Souza',
+      usuario: 'ana',
+      avatar: avatar,
+      banner: banner,
+      bannerPosicaoY: bannerPosicaoY,
+      bannerEscala: bannerEscala,
+      estado: EstadoDePresenca.online,
+      criadoEm: '2026-03-15T12:00:00.000Z',
+      amigosEmComum: 0,
+      constelacoesEmComum: 0,
+    );
 
 Widget cenario(ImagensDeTeste imagens, Widget filho) => comTextos(
   Directionality(
@@ -367,6 +372,58 @@ void main() {
       expect(imagens.pedidos, isEmpty);
       expect(fotosNaTela, findsNothing);
       expect(find.text('A'), findsOneWidget);
+    });
+  });
+
+  group('banner no cartão de perfil', () {
+    final quadroDoBanner = find.descendant(
+      of: find.byType(FaixaDoPerfil),
+      matching: find.byWidgetPredicate((widget) => widget is RawImage && widget.fit == BoxFit.contain),
+    );
+
+    Future<void> abrir(WidgetTester tester, ImagensDeTeste imagens, PerfilDaPessoa perfil) async {
+      await tester.pumpWidget(
+        cenario(
+          imagens,
+          PerfilDoMembro(
+            membro: const Membro(id: 'u2', nome: 'Ana', online: true, cargos: []),
+            carregar: () async => perfil,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+    }
+
+    testWidgets('quem tem banner mostra a imagem sobre a faixa, com o zoom e a posição guardados', (tester) async {
+      final imagens = await prepararImagens(tester);
+
+      await abrir(tester, imagens, perfilCom(banner: enderecoDoBanner, bannerEscala: 150, bannerPosicaoY: 20));
+
+      expect(imagens.pedidos, [enderecoDoBanner]);
+      expect(quadroDoBanner, findsOneWidget);
+      final faixa = tester.widget<FaixaDoPerfil>(find.byType(FaixaDoPerfil));
+      expect((faixa.imagem, faixa.escala, faixa.posicaoY), (enderecoDoBanner, 150, 20));
+    });
+
+    testWidgets('sem banner a faixa fica só com a cor ou o degrau de superfície, sem pedir imagem', (tester) async {
+      final imagens = await prepararImagens(tester);
+
+      await abrir(tester, imagens, perfilCom());
+
+      expect(imagens.pedidos, isEmpty);
+      expect(quadroDoBanner, findsNothing);
+      expect(find.descendant(of: find.byType(FaixaDoPerfil), matching: find.byType(PlacaDeCor)), findsOneWidget);
+    });
+
+    testWidgets('foto e banner são duas imagens pedidas, cada uma no seu lugar', (tester) async {
+      final imagens = await prepararImagens(tester);
+
+      await abrir(tester, imagens, perfilCom(avatar: enderecoDaFoto, banner: enderecoDoBanner));
+
+      expect(imagens.pedidos, containsAll([enderecoDaFoto, enderecoDoBanner]));
+      expect(quadroDoBanner, findsOneWidget);
+      expect(fotosNaTela, findsOneWidget);
     });
   });
 }

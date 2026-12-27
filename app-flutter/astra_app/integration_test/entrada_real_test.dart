@@ -249,7 +249,14 @@ Future<void> trocarFotoDaOutra(String arquivo) async {
   await mudarPerfilDaOutra({'avatarUrl': (enviada['data'] as Map<String, dynamic>)['url']});
 }
 
-Future<void> devolverPerfilDaOutra() => mudarPerfilDaOutra({'displayName': 'Outra Pessoa', 'avatarUrl': null});
+Future<void> devolverPerfilDaOutra() => mudarPerfilDaOutra({
+  'displayName': 'Outra Pessoa',
+  'avatarUrl': null,
+  'bannerUrl': null,
+  'bannerColor': null,
+  'bannerScale': 100,
+  'bannerPositionY': 50,
+});
 
 Finder get botaoDosSussurros =>
     find.byWidgetPredicate((widget) => widget is ItemDaBarra && widget.rotulo == 'Sussurros');
@@ -1469,6 +1476,57 @@ void main() {
     await tester.tap(find.text('Sair'));
     await aguardar(tester, find.text('E-mail'));
   });
+
+  testWidgets(
+    'banner: o cartão de quem tem banner desenha a imagem do servidor sobre a cor, e sem banner fica só a cor',
+    (
+      tester,
+    ) async {
+      await tester.pumpWidget(const Aplicativo());
+      await aguardar(tester, find.text('E-mail'));
+      await preencherEEntrar(tester, email: 'pessoa@exemplo.com', senha: 'Senha1234');
+      await aguardar(tester, find.text('Outra Pessoa'));
+
+      final quadroDoBanner = find.descendant(
+        of: find.byType(FaixaDoPerfil),
+        matching: find.byWidgetPredicate((widget) => widget is RawImage && widget.fit == BoxFit.contain),
+      );
+      final placa = find.descendant(of: find.byType(FaixaDoPerfil), matching: find.byType(PlacaDeCor));
+
+      try {
+        await tester.runAsync(
+          () => mudarPerfilDaOutra({
+            'bannerUrl': 'data:image/jpeg;base64,${base64Encode(File(fixtura('jpeg_reto.jpg')).readAsBytesSync())}',
+            'bannerColor': '#3A7BD5',
+            'bannerScale': 150,
+            'bannerPositionY': 20,
+          }),
+        );
+        await tester.tap(find.text('Outra Pessoa'));
+        await aguardar(tester, find.textContaining('@outra'));
+        await aguardar(tester, quadroDoBanner);
+        final faixa = tester.widget<FaixaDoPerfil>(find.byType(FaixaDoPerfil));
+        expect((faixa.escala, faixa.posicaoY), (150, 20));
+        expect(faixa.imagem, startsWith('http://127.0.0.1'));
+        expect(tester.widget<PlacaDeCor>(placa).cor, const Color(0xFF3A7BD5));
+      } finally {
+        await tester.runAsync(devolverPerfilDaOutra);
+      }
+
+      await tester.tap(find.text('← Membros'));
+      await aguardar(tester, find.text('Outra Pessoa'));
+      await tester.tap(find.text('Outra Pessoa'));
+      await aguardar(tester, find.textContaining('@outra'));
+      expect(quadroDoBanner, findsNothing);
+      expect(tester.widget<PlacaDeCor>(placa).cor, isNull);
+      expect(tester.widget<FaixaDoPerfil>(find.byType(FaixaDoPerfil)).imagem, isNull);
+
+      await tester.tap(find.text('← Membros'));
+      await aguardar(tester, find.text('Outra Pessoa'));
+      await tester.tap(find.text('Sair'));
+      await aguardar(tester, find.text('E-mail'));
+    },
+  );
 
   testWidgets('sussurros: a lista sobe ao vivo a conversa que recebe mensagem, sem sair e entrar de novo', (
     tester,

@@ -86,6 +86,7 @@ abstract final class Medidas {
   static const alvoMinimo = 24.0;
   static const avatarDoCartao = 64.0;
   static const faixaDoPerfil = 80.0;
+  static const larguraDoBannerNoCartao = 256.0;
   static const anelDoAvatar = 4.0;
   static const avatarNaSala = 20.0;
   static const iconeNaSala = 14.0;

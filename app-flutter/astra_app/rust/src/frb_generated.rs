@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 545333910;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1063516606;
 
 // Section: executor
 
@@ -144,6 +144,47 @@ fn wire__crate__api__ao_vivo__acompanhar_sussurro_impl(
                 })?;
                 std::result::Result::Ok(output_ok)
             })())
+        },
+    )
+}
+fn wire__crate__api__banner_do_perfil__ajustar_banner_do_perfil_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ajustar_banner_do_perfil",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_escala = <u32>::sse_decode(&mut deserializer);
+            let api_posicao_y = <u32>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::foto_de_perfil::ErroDaFoto>(
+                    (move || async move {
+                        let output_ok = crate::api::banner_do_perfil::ajustar_banner_do_perfil(
+                            api_escala,
+                            api_posicao_y,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
         },
     )
 }
@@ -681,6 +722,49 @@ fn wire__crate__api__voz__entrar_na_voz_impl(
                 })?;
                 std::result::Result::Ok(output_ok)
             })())
+        },
+    )
+}
+fn wire__crate__api__banner_do_perfil__enviar_banner_do_perfil_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "enviar_banner_do_perfil",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_caminho = <String>::sse_decode(&mut deserializer);
+            let api_escala = <u32>::sse_decode(&mut deserializer);
+            let api_posicao_y = <u32>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::foto_de_perfil::ErroDaFoto>(
+                    (move || async move {
+                        let output_ok = crate::api::banner_do_perfil::enviar_banner_do_perfil(
+                            api_caminho,
+                            api_escala,
+                            api_posicao_y,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
         },
     )
 }
@@ -1947,6 +2031,42 @@ fn wire__crate__api__emojis_recentes__registrar_emoji_recente_impl(
         },
     )
 }
+fn wire__crate__api__banner_do_perfil__remover_banner_do_perfil_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "remover_banner_do_perfil",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::foto_de_perfil::ErroDaFoto>(
+                    (move || async move {
+                        let output_ok =
+                            crate::api::banner_do_perfil::remover_banner_do_perfil().await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__foto_de_perfil__remover_foto_de_perfil_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -2394,6 +2514,20 @@ impl SseDecode for crate::api::anexos::AnexoDoOriginal {
             1 => crate::api::anexos::AnexoDoOriginal::Gif,
             2 => crate::api::anexos::AnexoDoOriginal::Arquivo,
             _ => unreachable!("Invalid variant for AnexoDoOriginal: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::banner_do_perfil::BannerDoPerfil {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_url = <String>::sse_decode(deserializer);
+        let mut var_posicaoY = <u32>::sse_decode(deserializer);
+        let mut var_escala = <u32>::sse_decode(deserializer);
+        return crate::api::banner_do_perfil::BannerDoPerfil {
+            url: var_url,
+            posicao_y: var_posicaoY,
+            escala: var_escala,
         };
     }
 }
@@ -2963,6 +3097,19 @@ impl SseDecode for Option<crate::api::anexos::AnexoDoOriginal> {
     }
 }
 
+impl SseDecode for Option<crate::api::banner_do_perfil::BannerDoPerfil> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::banner_do_perfil::BannerDoPerfil>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<crate::api::mensagens::Mensagem> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3100,9 +3247,8 @@ impl SseDecode for crate::api::perfil::PerfilDaPessoa {
         let mut var_recado = <Option<String>>::sse_decode(deserializer);
         let mut var_bio = <Option<String>>::sse_decode(deserializer);
         let mut var_cor = <Option<String>>::sse_decode(deserializer);
-        let mut var_banner = <Option<String>>::sse_decode(deserializer);
-        let mut var_bannerPosicaoY = <u32>::sse_decode(deserializer);
-        let mut var_bannerEscala = <u32>::sse_decode(deserializer);
+        let mut var_banner =
+            <Option<crate::api::banner_do_perfil::BannerDoPerfil>>::sse_decode(deserializer);
         let mut var_estado = <crate::api::perfil::EstadoDePresenca>::sse_decode(deserializer);
         let mut var_criadoEm = <String>::sse_decode(deserializer);
         let mut var_amigosEmComum = <u32>::sse_decode(deserializer);
@@ -3117,8 +3263,6 @@ impl SseDecode for crate::api::perfil::PerfilDaPessoa {
             bio: var_bio,
             cor: var_cor,
             banner: var_banner,
-            banner_posicao_y: var_bannerPosicaoY,
-            banner_escala: var_bannerEscala,
             estado: var_estado,
             criado_em: var_criadoEm,
             amigos_em_comum: var_amigosEmComum,
@@ -3137,6 +3281,8 @@ impl SseDecode for crate::api::edicao_do_perfil::PerfilEditavel {
         let mut var_emojiDoRecado = <Option<String>>::sse_decode(deserializer);
         let mut var_cor = <Option<String>>::sse_decode(deserializer);
         let mut var_avatar = <Option<String>>::sse_decode(deserializer);
+        let mut var_banner =
+            <Option<crate::api::banner_do_perfil::BannerDoPerfil>>::sse_decode(deserializer);
         return crate::api::edicao_do_perfil::PerfilEditavel {
             nome: var_nome,
             pronomes: var_pronomes,
@@ -3145,6 +3291,7 @@ impl SseDecode for crate::api::edicao_do_perfil::PerfilEditavel {
             emoji_do_recado: var_emojiDoRecado,
             cor: var_cor,
             avatar: var_avatar,
+            banner: var_banner,
         };
     }
 }
@@ -3373,130 +3520,148 @@ fn pde_ffi_dispatcher_primary_impl(
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
         1 => wire__crate__api__sussurros__abrir_sussurro_impl(port, ptr, rust_vec_len, data_len),
-        4 => wire__crate__api__mensagens__apagar_mensagem_impl(port, ptr, rust_vec_len, data_len),
-        5 => {
+        4 => wire__crate__api__banner_do_perfil__ajustar_banner_do_perfil_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        5 => wire__crate__api__mensagens__apagar_mensagem_impl(port, ptr, rust_vec_len, data_len),
+        6 => {
             wire__crate__api__sussurros__apagar_no_sussurro_impl(port, ptr, rust_vec_len, data_len)
         }
-        9 => wire__crate__api__sessao__atualizar_perfil_impl(port, ptr, rust_vec_len, data_len),
-        10 => wire__crate__api__busca__buscar_mensagens_impl(port, ptr, rust_vec_len, data_len),
-        12 => wire__crate__api__foto_de_perfil__conferir_foto_de_perfil_impl(
+        10 => wire__crate__api__sessao__atualizar_perfil_impl(port, ptr, rust_vec_len, data_len),
+        11 => wire__crate__api__busca__buscar_mensagens_impl(port, ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__foto_de_perfil__conferir_foto_de_perfil_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        13 => wire__crate__api__preferencias__definir_preferencias_impl(
+        14 => wire__crate__api__preferencias__definir_preferencias_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        14 => wire__crate__api__fixadas__desafixar_mensagem_impl(port, ptr, rust_vec_len, data_len),
-        15 => wire__crate__api__mensagens__editar_mensagem_impl(port, ptr, rust_vec_len, data_len),
-        17 => wire__crate__api__sessao__entrar_impl(port, ptr, rust_vec_len, data_len),
-        19 => {
+        15 => wire__crate__api__fixadas__desafixar_mensagem_impl(port, ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__mensagens__editar_mensagem_impl(port, ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__sessao__entrar_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__banner_do_perfil__enviar_banner_do_perfil_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        21 => {
             wire__crate__api__figurinhas__enviar_figurinha_impl(port, ptr, rust_vec_len, data_len)
         }
-        20 => wire__crate__api__foto_de_perfil__enviar_foto_de_perfil_impl(
+        22 => wire__crate__api__foto_de_perfil__enviar_foto_de_perfil_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        21 => wire__crate__api__gifs__enviar_gif_no_canal_impl(port, ptr, rust_vec_len, data_len),
-        22 => {
+        23 => wire__crate__api__gifs__enviar_gif_no_canal_impl(port, ptr, rust_vec_len, data_len),
+        24 => {
             wire__crate__api__gifs__enviar_gif_no_sussurro_impl(port, ptr, rust_vec_len, data_len)
         }
-        23 => wire__crate__api__mensagens__enviar_mensagem_impl(port, ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__envio_de_anexos__enviar_mensagem_com_anexos_impl(
+        25 => wire__crate__api__mensagens__enviar_mensagem_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__envio_de_anexos__enviar_mensagem_com_anexos_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        25 => {
+        27 => {
             wire__crate__api__sussurros__enviar_no_sussurro_impl(port, ptr, rust_vec_len, data_len)
         }
-        26 => wire__crate__api__envio_de_anexos__enviar_no_sussurro_com_anexos_impl(
+        28 => wire__crate__api__envio_de_anexos__enviar_no_sussurro_com_anexos_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        27 => wire__crate__api__fixadas__fixar_mensagem_impl(port, ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__gifs__gifs_disponiveis_impl(port, ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__ao_vivo__iniciar_ao_vivo_impl(port, ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__inicio__iniciar_nucleo_impl(port, ptr, rust_vec_len, data_len),
-        31 => {
+        29 => wire__crate__api__fixadas__fixar_mensagem_impl(port, ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__gifs__gifs_disponiveis_impl(port, ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__ao_vivo__iniciar_ao_vivo_impl(port, ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__inicio__iniciar_nucleo_impl(port, ptr, rust_vec_len, data_len),
+        33 => {
             wire__crate__api__perfil_ao_vivo__iniciar_perfis_impl(port, ptr, rust_vec_len, data_len)
         }
-        32 => wire__crate__api__ao_vivo__iniciar_presenca_impl(port, ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__voz_ao_vivo__iniciar_presenca_de_voz_impl(
+        34 => wire__crate__api__ao_vivo__iniciar_presenca_impl(port, ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__voz_ao_vivo__iniciar_presenca_de_voz_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        34 => wire__crate__api__voz__iniciar_voz_impl(port, ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__voz_ao_vivo__ler_presenca_de_voz_impl(
+        36 => wire__crate__api__voz__iniciar_voz_impl(port, ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__voz_ao_vivo__ler_presenca_de_voz_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        36 => wire__crate__api__constelacoes__listar_constelacoes_impl(
+        38 => wire__crate__api__constelacoes__listar_constelacoes_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        38 => {
+        40 => {
             wire__crate__api__figurinhas__listar_figurinhas_impl(port, ptr, rust_vec_len, data_len)
         }
-        39 => wire__crate__api__fixadas__listar_fixadas_impl(port, ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__gifs__listar_gifs_impl(port, ptr, rust_vec_len, data_len),
-        41 => wire__crate__api__membros__listar_membros_impl(port, ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__mensagens__listar_mensagens_impl(port, ptr, rust_vec_len, data_len),
-        43 => wire__crate__api__sussurros__listar_mensagens_do_sussurro_impl(
+        41 => wire__crate__api__fixadas__listar_fixadas_impl(port, ptr, rust_vec_len, data_len),
+        42 => wire__crate__api__gifs__listar_gifs_impl(port, ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__membros__listar_membros_impl(port, ptr, rust_vec_len, data_len),
+        44 => wire__crate__api__mensagens__listar_mensagens_impl(port, ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__sussurros__listar_mensagens_do_sussurro_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        44 => wire__crate__api__sussurros__listar_sussurros_impl(port, ptr, rust_vec_len, data_len),
-        45 => wire__crate__api__mensagens__mensagem_default_impl(port, ptr, rust_vec_len, data_len),
-        46 => wire__crate__api__conta__obter_conta_impl(port, ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__perfil__obter_perfil_impl(port, ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__edicao_do_perfil__obter_perfil_editavel_impl(
+        46 => wire__crate__api__sussurros__listar_sussurros_impl(port, ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__mensagens__mensagem_default_impl(port, ptr, rust_vec_len, data_len),
+        48 => wire__crate__api__conta__obter_conta_impl(port, ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__perfil__obter_perfil_impl(port, ptr, rust_vec_len, data_len),
+        50 => wire__crate__api__edicao_do_perfil__obter_perfil_editavel_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        50 => {
+        52 => {
             wire__crate__api__mensagens__referencia_default_impl(port, ptr, rust_vec_len, data_len)
         }
-        51 => wire__crate__api__emojis_recentes__registrar_emoji_recente_impl(
+        53 => wire__crate__api__emojis_recentes__registrar_emoji_recente_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        52 => wire__crate__api__foto_de_perfil__remover_foto_de_perfil_impl(
+        54 => wire__crate__api__banner_do_perfil__remover_banner_do_perfil_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        53 => wire__crate__api__sessao__restaurar_impl(port, ptr, rust_vec_len, data_len),
-        54 => wire__crate__api__sessao__sair_impl(port, ptr, rust_vec_len, data_len),
-        56 => wire__crate__api__edicao_do_perfil__salvar_perfil_editavel_impl(
+        55 => wire__crate__api__foto_de_perfil__remover_foto_de_perfil_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        57 => wire__crate__api__sessao__sessao_encerrada_impl(port, ptr, rust_vec_len, data_len),
+        56 => wire__crate__api__sessao__restaurar_impl(port, ptr, rust_vec_len, data_len),
+        57 => wire__crate__api__sessao__sair_impl(port, ptr, rust_vec_len, data_len),
+        59 => wire__crate__api__edicao_do_perfil__salvar_perfil_editavel_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        60 => wire__crate__api__sessao__sessao_encerrada_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -3511,30 +3676,30 @@ fn pde_ffi_dispatcher_sync_impl(
     match func_id {
         2 => wire__crate__api__ao_vivo__acompanhar_canal_impl(ptr, rust_vec_len, data_len),
         3 => wire__crate__api__ao_vivo__acompanhar_sussurro_impl(ptr, rust_vec_len, data_len),
-        6 => {
+        7 => {
             wire__crate__api__membros__aplicar_perfil_nos_membros_impl(ptr, rust_vec_len, data_len)
         }
-        7 => wire__crate__api__sussurros__aplicar_perfil_nos_sussurros_impl(
+        8 => wire__crate__api__sussurros__aplicar_perfil_nos_sussurros_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        8 => wire__crate__api__membros__aplicar_presenca_impl(ptr, rust_vec_len, data_len),
-        11 => {
+        9 => wire__crate__api__membros__aplicar_presenca_impl(ptr, rust_vec_len, data_len),
+        12 => {
             wire__crate__api__preferencias__carregar_preferencias_impl(ptr, rust_vec_len, data_len)
         }
-        16 => wire__crate__api__voz__ensurdecer_impl(ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__voz__entrar_na_voz_impl(ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__emojis_recentes__listar_emojis_recentes_impl(
+        17 => wire__crate__api__voz__ensurdecer_impl(ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__voz__entrar_na_voz_impl(ptr, rust_vec_len, data_len),
+        39 => wire__crate__api__emojis_recentes__listar_emojis_recentes_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        49 => wire__crate__api__ao_vivo__parar_ao_vivo_impl(ptr, rust_vec_len, data_len),
-        55 => wire__crate__api__voz__sair_da_voz_impl(ptr, rust_vec_len, data_len),
-        58 => wire__crate__api__voz__silenciar_microfone_impl(ptr, rust_vec_len, data_len),
-        59 => wire__crate__api__sessao__usuario_atual_impl(ptr, rust_vec_len, data_len),
-        60 => wire__crate__api__inicio__versao_do_aplicativo_impl(ptr, rust_vec_len, data_len),
+        51 => wire__crate__api__ao_vivo__parar_ao_vivo_impl(ptr, rust_vec_len, data_len),
+        58 => wire__crate__api__voz__sair_da_voz_impl(ptr, rust_vec_len, data_len),
+        61 => wire__crate__api__voz__silenciar_microfone_impl(ptr, rust_vec_len, data_len),
+        62 => wire__crate__api__sessao__usuario_atual_impl(ptr, rust_vec_len, data_len),
+        63 => wire__crate__api__inicio__versao_do_aplicativo_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -3583,6 +3748,28 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::anexos::AnexoDoOriginal>
     for crate::api::anexos::AnexoDoOriginal
 {
     fn into_into_dart(self) -> crate::api::anexos::AnexoDoOriginal {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::banner_do_perfil::BannerDoPerfil {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.url.into_into_dart().into_dart(),
+            self.posicao_y.into_into_dart().into_dart(),
+            self.escala.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::banner_do_perfil::BannerDoPerfil
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::banner_do_perfil::BannerDoPerfil>
+    for crate::api::banner_do_perfil::BannerDoPerfil
+{
+    fn into_into_dart(self) -> crate::api::banner_do_perfil::BannerDoPerfil {
         self
     }
 }
@@ -4134,8 +4321,6 @@ impl flutter_rust_bridge::IntoDart for crate::api::perfil::PerfilDaPessoa {
             self.bio.into_into_dart().into_dart(),
             self.cor.into_into_dart().into_dart(),
             self.banner.into_into_dart().into_dart(),
-            self.banner_posicao_y.into_into_dart().into_dart(),
-            self.banner_escala.into_into_dart().into_dart(),
             self.estado.into_into_dart().into_dart(),
             self.criado_em.into_into_dart().into_dart(),
             self.amigos_em_comum.into_into_dart().into_dart(),
@@ -4166,6 +4351,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::edicao_do_perfil::PerfilEdita
             self.emoji_do_recado.into_into_dart().into_dart(),
             self.cor.into_into_dart().into_dart(),
             self.avatar.into_into_dart().into_dart(),
+            self.banner.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -4573,6 +4759,15 @@ impl SseEncode for crate::api::anexos::AnexoDoOriginal {
             },
             serializer,
         );
+    }
+}
+
+impl SseEncode for crate::api::banner_do_perfil::BannerDoPerfil {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.url, serializer);
+        <u32>::sse_encode(self.posicao_y, serializer);
+        <u32>::sse_encode(self.escala, serializer);
     }
 }
 
@@ -5033,6 +5228,16 @@ impl SseEncode for Option<crate::api::anexos::AnexoDoOriginal> {
     }
 }
 
+impl SseEncode for Option<crate::api::banner_do_perfil::BannerDoPerfil> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::banner_do_perfil::BannerDoPerfil>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<crate::api::mensagens::Mensagem> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -5139,9 +5344,7 @@ impl SseEncode for crate::api::perfil::PerfilDaPessoa {
         <Option<String>>::sse_encode(self.recado, serializer);
         <Option<String>>::sse_encode(self.bio, serializer);
         <Option<String>>::sse_encode(self.cor, serializer);
-        <Option<String>>::sse_encode(self.banner, serializer);
-        <u32>::sse_encode(self.banner_posicao_y, serializer);
-        <u32>::sse_encode(self.banner_escala, serializer);
+        <Option<crate::api::banner_do_perfil::BannerDoPerfil>>::sse_encode(self.banner, serializer);
         <crate::api::perfil::EstadoDePresenca>::sse_encode(self.estado, serializer);
         <String>::sse_encode(self.criado_em, serializer);
         <u32>::sse_encode(self.amigos_em_comum, serializer);
@@ -5159,6 +5362,7 @@ impl SseEncode for crate::api::edicao_do_perfil::PerfilEditavel {
         <Option<String>>::sse_encode(self.emoji_do_recado, serializer);
         <Option<String>>::sse_encode(self.cor, serializer);
         <Option<String>>::sse_encode(self.avatar, serializer);
+        <Option<crate::api::banner_do_perfil::BannerDoPerfil>>::sse_encode(self.banner, serializer);
     }
 }
 

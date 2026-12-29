@@ -1,6 +1,8 @@
+import 'package:astra_app/banner_do_perfil.dart';
 import 'package:astra_app/cor_do_perfil.dart';
 import 'package:astra_app/edicao_do_perfil.dart';
 import 'package:astra_app/foto_do_perfil.dart' show PreviaDaFoto;
+import 'package:astra_app/src/rust/api/banner_do_perfil.dart' show BannerDoPerfil;
 import 'package:astra_app/src/rust/api/edicao_do_perfil.dart' show PerfilEditavel;
 import 'package:astra_app/src/rust/api/foto_de_perfil.dart' show RecorteNaVista;
 import 'package:flutter/widgets.dart';
@@ -51,6 +53,9 @@ class ControleDoPerfil extends ChangeNotifier {
   String? emojiDoRecado;
   var fotoOcupada = false;
   Object? erroDaFoto;
+  BannerDoPerfil? banner;
+  var bannerOcupado = false;
+  Object? erroDoBanner;
   PerfilEditavel? _salvo;
   var _encerrado = false;
 
@@ -104,6 +109,7 @@ class ControleDoPerfil extends ChangeNotifier {
       final perfil = _aparado(lido);
       if (_encerrado) return;
       avatar = lido.avatar;
+      banner = lido.banner;
       _salvo = perfil;
       _mostrar(perfil);
       fase = FaseDoPerfil.pronto;
@@ -170,6 +176,54 @@ class ControleDoPerfil extends ChangeNotifier {
     }
     if (_encerrado) return;
     fotoOcupada = false;
+    notifyListeners();
+  }
+
+  Future<void> trocarBanner({
+    required String rotuloDoFiltro,
+    required Future<AjusteDoBanner?> Function(PreviaDaFoto previa, AjusteDoBanner inicial) pedirAjuste,
+  }) => _mexerNoBanner(() async {
+    final foto = edicao.foto;
+    final caminho = await foto.escolher(rotuloDoFiltro);
+    if (caminho == null) return;
+    await foto.conferir(caminho: caminho);
+    final previa = await foto.previa(caminho);
+    try {
+      final ajuste = await pedirAjuste(previa, ajusteQueCobre(previa.tamanho));
+      if (ajuste == null || _encerrado) return;
+      banner = await edicao.banner.enviar(caminho: caminho, escala: ajuste.escala, posicaoY: ajuste.posicaoY);
+    } finally {
+      previa.liberar();
+    }
+  });
+
+  Future<void> ajustarBanner({required Future<AjusteDoBanner?> Function(BannerDoPerfil atual) pedirAjuste}) =>
+      _mexerNoBanner(() async {
+        final atual = banner;
+        if (atual == null) return;
+        final ajuste = await pedirAjuste(atual);
+        if (ajuste == null || _encerrado) return;
+        if (ajuste == (escala: atual.escala, posicaoY: atual.posicaoY)) return;
+        banner = await edicao.banner.ajustar(escala: ajuste.escala, posicaoY: ajuste.posicaoY);
+      });
+
+  Future<void> removerBanner() => _mexerNoBanner(() async {
+    await edicao.banner.remover();
+    banner = null;
+  });
+
+  Future<void> _mexerNoBanner(Future<void> Function() passo) async {
+    if (bannerOcupado) return;
+    bannerOcupado = true;
+    erroDoBanner = null;
+    notifyListeners();
+    try {
+      await passo();
+    } on Object catch (erro) {
+      if (!_encerrado) erroDoBanner = erro;
+    }
+    if (_encerrado) return;
+    bannerOcupado = false;
     notifyListeners();
   }
 

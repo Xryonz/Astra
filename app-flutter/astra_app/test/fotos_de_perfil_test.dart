@@ -4,6 +4,7 @@ import 'package:astra_app/ao_vivo.dart' show AoVivo;
 import 'package:astra_app/api_de_sussurros.dart' show ApiDeSussurros;
 import 'package:astra_app/conversa.dart' show ColunaDaConversa;
 import 'package:astra_app/perfil.dart';
+import 'package:astra_app/src/rust/api/banner_do_perfil.dart' show BannerDoPerfil;
 import 'package:astra_app/src/rust/api/membros.dart' show GrupoDeMembros, Membro;
 import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, PaginaDeMensagens;
 import 'package:astra_app/src/rust/api/perfil.dart' show EstadoDePresenca, PerfilDaPessoa;
@@ -22,19 +23,16 @@ import 'tela_inicial_test.dart' show perfilNosMembrosDeTeste, perfilNosSussurros
 const enderecoDaFoto = 'https://astra.exemplo/uploads/ana.webp';
 const enderecoDoBanner = 'https://astra.exemplo/uploads/banner-ana.webp';
 
-PerfilDaPessoa perfilCom({String? avatar, String? banner, int bannerPosicaoY = 50, int bannerEscala = 100}) =>
-    PerfilDaPessoa(
-      nome: 'Ana Souza',
-      usuario: 'ana',
-      avatar: avatar,
-      banner: banner,
-      bannerPosicaoY: bannerPosicaoY,
-      bannerEscala: bannerEscala,
-      estado: EstadoDePresenca.online,
-      criadoEm: '2026-03-15T12:00:00.000Z',
-      amigosEmComum: 0,
-      constelacoesEmComum: 0,
-    );
+PerfilDaPessoa perfilCom({String? avatar, BannerDoPerfil? banner}) => PerfilDaPessoa(
+  nome: 'Ana Souza',
+  usuario: 'ana',
+  avatar: avatar,
+  banner: banner,
+  estado: EstadoDePresenca.online,
+  criadoEm: '2026-03-15T12:00:00.000Z',
+  amigosEmComum: 0,
+  constelacoesEmComum: 0,
+);
 
 Widget cenario(ImagensDeTeste imagens, Widget filho) => comTextos(
   Directionality(
@@ -398,7 +396,11 @@ void main() {
     testWidgets('quem tem banner mostra a imagem sobre a faixa, com o zoom e a posição guardados', (tester) async {
       final imagens = await prepararImagens(tester);
 
-      await abrir(tester, imagens, perfilCom(banner: enderecoDoBanner, bannerEscala: 150, bannerPosicaoY: 20));
+      await abrir(
+        tester,
+        imagens,
+        perfilCom(banner: const BannerDoPerfil(url: enderecoDoBanner, posicaoY: 20, escala: 150)),
+      );
 
       expect(imagens.pedidos, [enderecoDoBanner]);
       expect(quadroDoBanner, findsOneWidget);
@@ -419,7 +421,14 @@ void main() {
     testWidgets('foto e banner são duas imagens pedidas, cada uma no seu lugar', (tester) async {
       final imagens = await prepararImagens(tester);
 
-      await abrir(tester, imagens, perfilCom(avatar: enderecoDaFoto, banner: enderecoDoBanner));
+      await abrir(
+        tester,
+        imagens,
+        perfilCom(
+          avatar: enderecoDaFoto,
+          banner: const BannerDoPerfil(url: enderecoDoBanner, posicaoY: 50, escala: 100),
+        ),
+      );
 
       expect(imagens.pedidos, containsAll([enderecoDaFoto, enderecoDoBanner]));
       expect(quadroDoBanner, findsOneWidget);

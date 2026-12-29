@@ -24,6 +24,7 @@ class _PrimeiroQuadroState extends State<PrimeiroQuadro> {
   ImageStream? _fluxo;
   ImageInfo? _quadro;
   var _falhou = false;
+  var _ouvindo = false;
   late final _ouvinte = ImageStreamListener(
     _receber,
     onError: (_, _) {
@@ -31,9 +32,15 @@ class _PrimeiroQuadroState extends State<PrimeiroQuadro> {
     },
   );
 
+  void _parar() {
+    if (!_ouvindo) return;
+    _ouvindo = false;
+    _fluxo?.removeListener(_ouvinte);
+  }
+
   void _receber(ImageInfo informacao, bool _) {
     final copia = informacao.clone();
-    _fluxo?.removeListener(_ouvinte);
+    _parar();
     if (!mounted) {
       copia.dispose();
       return;
@@ -45,12 +52,13 @@ class _PrimeiroQuadroState extends State<PrimeiroQuadro> {
   }
 
   void _resolver() {
-    _fluxo?.removeListener(_ouvinte);
+    _parar();
     _quadro?.dispose();
     _quadro = null;
     _falhou = false;
     final fluxo = widget.fonte.resolve(createLocalImageConfiguration(context));
     _fluxo = fluxo;
+    _ouvindo = true;
     fluxo.addListener(_ouvinte);
   }
 
@@ -68,7 +76,7 @@ class _PrimeiroQuadroState extends State<PrimeiroQuadro> {
 
   @override
   void dispose() {
-    _fluxo?.removeListener(_ouvinte);
+    _parar();
     _quadro?.dispose();
     super.dispose();
   }

@@ -12,6 +12,7 @@ import 'package:astra_app/falha.dart' show Falha;
 import 'package:astra_app/l10n/textos.dart' show Textos;
 import 'package:astra_app/preferencias.dart';
 import 'package:astra_app/src/rust/api/ao_vivo.dart' show MensagemAoVivo, PresencaAoVivo, TipoDeAviso, TipoDePresenca;
+import 'package:astra_app/src/rust/api/banner_do_perfil.dart' show BannerDoPerfil;
 import 'package:astra_app/src/rust/api/busca.dart' show ResultadoDeBusca;
 import 'package:astra_app/src/rust/api/constelacoes.dart' show Canal, Constelacao, GrupoDeCanais;
 import 'package:astra_app/src/rust/api/conta.dart' show DadosDaConta;
@@ -471,9 +472,7 @@ PerfilDaPessoa perfilCom({
   String? recado,
   String? bio,
   String? cor,
-  String? banner,
-  int bannerPosicaoY = 50,
-  int bannerEscala = 100,
+  BannerDoPerfil? banner,
   EstadoDePresenca estado = EstadoDePresenca.online,
   String criadoEm = '2026-03-15T12:00:00.000Z',
   int amigos = 0,
@@ -487,8 +486,6 @@ PerfilDaPessoa perfilCom({
   bio: bio,
   cor: cor,
   banner: banner,
-  bannerPosicaoY: bannerPosicaoY,
-  bannerEscala: bannerEscala,
   estado: estado,
   criadoEm: criadoEm,
   amigosEmComum: amigos,

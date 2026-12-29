@@ -1528,6 +1528,83 @@ void main() {
     },
   );
 
+  testWidgets(
+    'banner: Trocar, Ajustar e Remover pela aba Perfil gravam na API real e o cartão próprio mostra o resultado',
+    (tester) async {
+      final textos = lookupTextos(const Locale('pt'));
+      await entrarNoPerfilComFoto(tester, FotoDoPerfil(escolher: (_) async => fixtura('jpeg_reto.jpg')));
+
+      final tituloDoAjuste = find.text(textos.configuracoesBannerTitulo);
+      final aplicar = find.widgetWithText(Botao, textos.configuracoesBannerAplicar);
+      Finder botaoLivre(String texto) =>
+          find.byWidgetPredicate((item) => item is Botao && item.texto == texto && item.aoToque != null);
+      final abrirConfiguracoes = find.byWidgetPredicate(
+        (item) => item is ItemDaBarra && item.rotulo == textos.configuracoesTitulo,
+      );
+
+      Future<void> verCartaoProprio({required (int, int)? banner}) async {
+        await aguardar(tester, find.text('Pessoa de Teste'));
+        await tester.tap(find.text('Pessoa de Teste'));
+        await aguardar(tester, find.textContaining('@pessoa'));
+        final faixa = tester.widget<FaixaDoPerfil>(find.byType(FaixaDoPerfil));
+        expect(faixa.imagem == null ? null : (faixa.escala, faixa.posicaoY), banner);
+        if (banner != null) expect(faixa.imagem, startsWith('http://127.0.0.1'));
+        await tester.tap(find.text('← Membros'));
+        await aguardar(tester, find.text('Outra Pessoa'));
+      }
+
+      final trocar = find.widgetWithText(Botao, textos.configuracoesBannerTrocar);
+      await tester.ensureVisible(trocar);
+      await tester.tap(trocar);
+      await aguardar(tester, tituloDoAjuste);
+      expect(find.text('160%'), findsOneWidget);
+      expect(find.text('50%'), findsOneWidget);
+      await tester.tap(botaoDoKit(textos.configuracoesFotoAproximar));
+      await tester.tap(botaoDoKit(textos.configuracoesBannerBase));
+      await tester.pump();
+      await tester.tap(aplicar);
+      await aguardarAusente(tester, tituloDoAjuste);
+      await aguardar(tester, botaoLivre(textos.configuracoesBannerRemover));
+
+      final enviado = (await tester.runAsync(obterPerfilEditavel))!.banner!;
+      expect((enviado.escala, enviado.posicaoY), (170, 60));
+      expect(enviado.url, startsWith('http://127.0.0.1'));
+      final guardada = (await tester.runAsync(() => baixarImagem(enviado.url)))!;
+      expect((guardada.width, guardada.height), (40, 20));
+
+      await tester.tap(botaoLivre(textos.configuracoesBannerAjustar));
+      await aguardar(tester, tituloDoAjuste);
+      expect(find.text('170%'), findsOneWidget);
+      expect(find.text('60%'), findsOneWidget);
+      await tester.tap(botaoDoKit(textos.configuracoesFotoAfastar));
+      await tester.pump();
+      await tester.tap(aplicar);
+      await aguardarAusente(tester, tituloDoAjuste);
+      await aguardar(tester, botaoLivre(textos.configuracoesBannerAjustar));
+
+      final ajustado = (await tester.runAsync(obterPerfilEditavel))!.banner!;
+      expect((ajustado.escala, ajustado.posicaoY, ajustado.url), (160, 60, enviado.url));
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await aguardarAusente(tester, find.byType(PainelDeAbas));
+      await verCartaoProprio(banner: (160, 60));
+
+      await tester.tap(abrirConfiguracoes);
+      await aguardar(tester, botaoLivre(textos.configuracoesBannerRemover));
+      await tester.ensureVisible(botaoLivre(textos.configuracoesBannerRemover));
+      await tester.tap(botaoLivre(textos.configuracoesBannerRemover));
+      await aguardarAusente(tester, find.widgetWithText(Botao, textos.configuracoesBannerRemover));
+      expect((await tester.runAsync(obterPerfilEditavel))!.banner, isNull);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await aguardarAusente(tester, find.byType(PainelDeAbas));
+      await verCartaoProprio(banner: null);
+
+      await tester.tap(find.text('Sair'));
+      await aguardar(tester, find.text('E-mail'));
+    },
+  );
+
   testWidgets('sussurros: a lista sobe ao vivo a conversa que recebe mensagem, sem sair e entrar de novo', (
     tester,
   ) async {
@@ -1899,6 +1976,7 @@ void main() {
       await tester.enterText(camposDoPerfil.at(2), 'Linha um do teste.\nLinha dois.');
       await tester.enterText(camposDoPerfil.at(3), 'Voltando às 18h');
       await tester.enterText(camposDoPerfil.at(4), '#3A7BD5');
+      await tester.ensureVisible(escolherEmoji);
       await tester.tap(escolherEmoji);
       await aguardar(tester, find.text(textos.emojiTitulo));
       await tester.tap(botaoDoKit('😀'));
@@ -1923,6 +2001,7 @@ void main() {
       await tester.enterText(camposDoPerfil.at(1), original[1]);
       await tester.enterText(camposDoPerfil.at(2), original[2]);
       await tester.enterText(camposDoPerfil.at(3), original[3]);
+      await tester.ensureVisible(tirarEmoji);
       await tester.tap(tirarEmoji);
       await tester.pump();
       await salvarPerfil();

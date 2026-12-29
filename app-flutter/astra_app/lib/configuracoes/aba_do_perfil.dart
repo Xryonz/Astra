@@ -1,5 +1,6 @@
 import 'package:astra_app/api_do_seletor.dart' show EmojisDoSeletor;
 import 'package:astra_app/configuracoes/bloco_da_foto.dart';
+import 'package:astra_app/configuracoes/bloco_do_banner.dart';
 import 'package:astra_app/configuracoes/campo_da_cor.dart';
 import 'package:astra_app/configuracoes/campo_do_recado.dart';
 import 'package:astra_app/configuracoes/controle_do_perfil.dart';
@@ -42,6 +43,8 @@ class _Formulario extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         BlocoDaFoto(controle: controle),
+        const SizedBox(height: Espacos.respiroDoDialogo),
+        BlocoDoBanner(controle: controle),
         const SizedBox(height: Espacos.respiroDoDialogo),
         GrupoDeConfiguracao(
           children: [

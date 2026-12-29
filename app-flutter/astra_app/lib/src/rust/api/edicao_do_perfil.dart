@@ -4,6 +4,7 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+import 'banner_do_perfil.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
@@ -31,6 +32,7 @@ class PerfilEditavel {
   final String? emojiDoRecado;
   final String? cor;
   final String? avatar;
+  final BannerDoPerfil? banner;
 
   const PerfilEditavel({
     required this.nome,
@@ -40,6 +42,7 @@ class PerfilEditavel {
     this.emojiDoRecado,
     this.cor,
     this.avatar,
+    this.banner,
   });
 
   @override
@@ -50,7 +53,8 @@ class PerfilEditavel {
       recado.hashCode ^
       emojiDoRecado.hashCode ^
       cor.hashCode ^
-      avatar.hashCode;
+      avatar.hashCode ^
+      banner.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -63,5 +67,6 @@ class PerfilEditavel {
           recado == other.recado &&
           emojiDoRecado == other.emojiDoRecado &&
           cor == other.cor &&
-          avatar == other.avatar;
+          avatar == other.avatar &&
+          banner == other.banner;
 }

@@ -206,13 +206,13 @@ async fn ler_arquivo(caminho: &str) -> Result<Vec<u8>, ErroDaFoto> {
         .map_err(|_| ErroDaFoto::ArquivoIndisponivel)
 }
 
-async fn ler_imagem(caminho: &str) -> Result<(Vec<u8>, &'static str), ErroDaFoto> {
+pub(crate) async fn ler_imagem(caminho: &str) -> Result<(Vec<u8>, &'static str), ErroDaFoto> {
     let bytes = ler_arquivo(caminho).await?;
     let tipo = tipo_da_imagem(&bytes).ok_or(ErroDaFoto::FormatoNaoSuportado)?;
     Ok((bytes, tipo))
 }
 
-fn erro_da_resposta(status: StatusCode) -> Option<ErroDaFoto> {
+pub(crate) fn erro_da_resposta(status: StatusCode) -> Option<ErroDaFoto> {
     match status.as_u16() {
         413 => Some(ErroDaFoto::ArquivoGrande),
         422 => Some(ErroDaFoto::ImagemRecusada),

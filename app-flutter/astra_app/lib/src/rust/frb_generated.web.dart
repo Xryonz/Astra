@@ -8,6 +8,7 @@
 
 import 'api/anexos.dart';
 import 'api/ao_vivo.dart';
+import 'api/banner_do_perfil.dart';
 import 'api/busca.dart';
 import 'api/constelacoes.dart';
 import 'api/conta.dart';
@@ -90,10 +91,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AnexoDoOriginal dco_decode_anexo_do_original(dynamic raw);
 
   @protected
+  BannerDoPerfil dco_decode_banner_do_perfil(dynamic raw);
+
+  @protected
   bool dco_decode_bool(dynamic raw);
 
   @protected
   AnexoDoOriginal dco_decode_box_autoadd_anexo_do_original(dynamic raw);
+
+  @protected
+  BannerDoPerfil dco_decode_box_autoadd_banner_do_perfil(dynamic raw);
 
   @protected
   Figurinha dco_decode_box_autoadd_figurinha(dynamic raw);
@@ -243,6 +250,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AnexoDoOriginal? dco_decode_opt_box_autoadd_anexo_do_original(dynamic raw);
 
   @protected
+  BannerDoPerfil? dco_decode_opt_box_autoadd_banner_do_perfil(dynamic raw);
+
+  @protected
   Mensagem? dco_decode_opt_box_autoadd_mensagem(dynamic raw);
 
   @protected
@@ -376,10 +386,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AnexoDoOriginal sse_decode_anexo_do_original(SseDeserializer deserializer);
 
   @protected
+  BannerDoPerfil sse_decode_banner_do_perfil(SseDeserializer deserializer);
+
+  @protected
   bool sse_decode_bool(SseDeserializer deserializer);
 
   @protected
   AnexoDoOriginal sse_decode_box_autoadd_anexo_do_original(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BannerDoPerfil sse_decode_box_autoadd_banner_do_perfil(
     SseDeserializer deserializer,
   );
 
@@ -557,6 +575,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BannerDoPerfil? sse_decode_opt_box_autoadd_banner_do_perfil(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   Mensagem? sse_decode_opt_box_autoadd_mensagem(SseDeserializer deserializer);
 
   @protected
@@ -713,11 +736,23 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_banner_do_perfil(
+    BannerDoPerfil self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bool(bool self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_anexo_do_original(
     AnexoDoOriginal self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_banner_do_perfil(
+    BannerDoPerfil self,
     SseSerializer serializer,
   );
 
@@ -928,6 +963,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_anexo_do_original(
     AnexoDoOriginal? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_banner_do_perfil(
+    BannerDoPerfil? self,
     SseSerializer serializer,
   );
 

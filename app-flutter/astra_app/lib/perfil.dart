@@ -1,3 +1,4 @@
+import 'package:astra_app/banner_do_perfil.dart' show posicaoCentral, zoomSemAmpliar;
 import 'package:astra_app/cor_do_perfil.dart';
 import 'package:astra_app/falha.dart';
 import 'package:astra_app/l10n/textos.dart';
@@ -98,9 +99,9 @@ class _Corpo extends StatelessWidget {
       children: [
         FaixaDoPerfil(
           cor: corDoPerfil(perfil.cor),
-          imagem: perfil.banner,
-          escala: perfil.bannerEscala,
-          posicaoY: perfil.bannerPosicaoY,
+          imagem: perfil.banner?.url,
+          escala: perfil.banner?.escala ?? zoomSemAmpliar,
+          posicaoY: perfil.banner?.posicaoY ?? posicaoCentral,
           avatar: AvatarDeInicial(nome: perfil.nome, grande: true, foto: perfil.avatar, animada: true),
         ),
         const SizedBox(height: Espacos.rodapeDoDialogo),

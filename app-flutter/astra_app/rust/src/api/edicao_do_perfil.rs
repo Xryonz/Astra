@@ -4,6 +4,7 @@ use serde_json::{json, Map, Value};
 
 use crate::acesso::{autenticada, ler_dados, pedido, sessao};
 use crate::api::anexos::endereco_da_imagem;
+use crate::api::banner_do_perfil::{banner_da_api, BannerDoPerfil};
 use crate::api::perfil::{cor_em_hex, obter_perfil};
 use crate::api::sessao::{nome_para_exibir, ErroDeAcesso};
 
@@ -22,6 +23,7 @@ pub struct PerfilEditavel {
     pub emoji_do_recado: Option<String>,
     pub cor: Option<String>,
     pub avatar: Option<String>,
+    pub banner: Option<BannerDoPerfil>,
 }
 
 fn aparar_opcional(texto: Option<String>) -> Option<String> {
@@ -44,6 +46,7 @@ impl PerfilEditavel {
             emoji_do_recado: aparar_opcional(self.emoji_do_recado),
             cor: aparar_cor(self.cor),
             avatar: self.avatar,
+            banner: self.banner,
         }
     }
 }
@@ -58,6 +61,9 @@ struct UsuarioSalvo {
     status_emoji: Option<String>,
     banner_color: Option<String>,
     avatar_url: Option<String>,
+    banner_url: Option<String>,
+    banner_position_y: Option<i64>,
+    banner_scale: Option<i64>,
 }
 
 #[derive(Deserialize)]
@@ -81,6 +87,7 @@ impl UsuarioSalvo {
             emoji_do_recado: aparar_opcional(self.status_emoji),
             cor: self.banner_color.as_deref().and_then(cor_em_hex),
             avatar: endereco_da_imagem(self.avatar_url),
+            banner: banner_da_api(self.banner_url, self.banner_position_y, self.banner_scale),
         }
     }
 }
@@ -177,6 +184,7 @@ pub async fn obter_perfil_editavel() -> Result<PerfilEditavel, ErroDeAcesso> {
         emoji_do_recado: perfil.emoji_do_recado,
         cor: perfil.cor,
         avatar: perfil.avatar,
+        banner: perfil.banner,
     })
 }
 
@@ -250,6 +258,7 @@ mod testes {
             emoji_do_recado: None,
             cor: None,
             avatar: None,
+            banner: None,
         }
     }
 
@@ -351,6 +360,71 @@ mod testes {
         assert_eq!(
             salvar_perfil_editavel(base(), com_foto.clone()).await,
             Ok(com_foto)
+        );
+        assert!(servidor.recebidos().is_empty());
+    }
+
+    const MEU_PERFIL_COM_BANNER: &str = r#"{"data":{"user":{"id":"u","username":"pessoa","displayName":"Pessoa Souza",
+        "bannerUrl":"/uploads/banner.webp","bannerPositionY":20,"bannerScale":150,"bio":"Gosto de café.",
+        "pronouns":"ela/dela","statusEmoji":null,"customStatus":null,"effectiveStatus":"ONLINE",
+        "createdAt":"2026-03-15T12:00:00.000Z"}}}"#;
+
+    const SALVO_COM_BANNER: &str = r#"{"data":{"user":{"id":"u","username":"pessoa",
+        "displayName":"Ana Souza","bio":"Gosto de café.","pronouns":"ela/dela",
+        "bannerUrl":"/uploads/banner.webp","bannerPositionY":20,"bannerScale":150}}}"#;
+
+    fn banner_de_teste(endereco: &str) -> BannerDoPerfil {
+        BannerDoPerfil {
+            url: format!("{endereco}/uploads/banner.webp"),
+            posicao_y: 20,
+            escala: 150,
+        }
+    }
+
+    #[tokio::test]
+    async fn ler_o_perfil_proprio_traz_o_banner_com_endereco_completo_zoom_e_posicao() {
+        let (_serie, servidor) = preparar(|recebido| match recebido.portador() {
+            Some("velho") => Resposta::com(200, MEU_PERFIL_COM_BANNER),
+            _ => Resposta::com(401, RECUSADO),
+        })
+        .await;
+        assert_eq!(
+            obter_perfil_editavel().await.map(|perfil| perfil.banner),
+            Ok(Some(banner_de_teste(&servidor.endereco)))
+        );
+    }
+
+    #[tokio::test]
+    async fn ler_o_perfil_proprio_sem_banner_deixa_o_banner_vazio() {
+        let (_serie, _servidor) = preparar(api_do_perfil(SALVO_COM_NOME)).await;
+        assert_eq!(
+            obter_perfil_editavel().await.map(|perfil| perfil.banner),
+            Ok(None)
+        );
+    }
+
+    #[tokio::test]
+    async fn salvar_devolve_o_banner_que_o_servidor_guardou() {
+        let (_serie, servidor) = preparar(api_do_perfil(SALVO_COM_BANNER)).await;
+        let novo = perfil("Ana Souza", "ela/dela", "Gosto de café.");
+        assert_eq!(
+            salvar_perfil_editavel(base(), novo)
+                .await
+                .map(|salvo| salvo.banner),
+            Ok(Some(banner_de_teste(&servidor.endereco)))
+        );
+    }
+
+    #[tokio::test]
+    async fn so_o_banner_diferente_nao_conta_como_mudanca_de_texto() {
+        let (_serie, servidor) = preparar(api_do_perfil(SALVO_COM_NOME)).await;
+        let com_banner = PerfilEditavel {
+            banner: Some(banner_de_teste("http://x")),
+            ..base()
+        };
+        assert_eq!(
+            salvar_perfil_editavel(base(), com_banner.clone()).await,
+            Ok(com_banner)
         );
         assert!(servidor.recebidos().is_empty());
     }

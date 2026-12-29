@@ -4,12 +4,13 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+import 'banner_do_perfil.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'sessao.dart';
 
-// These functions are ignored because they are not marked as `pub`: `cor_em_hex`, `dentro_do_intervalo`, `estado_de_presenca`, `nao_vazio`, `perfil_da_api`
+// These functions are ignored because they are not marked as `pub`: `cor_em_hex`, `estado_de_presenca`, `nao_vazio`, `perfil_da_api`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `ConstelacaoEmComumRemota`, `PerfilRemoto`, `UsuarioDePerfilRemoto`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`
 
@@ -32,9 +33,7 @@ class PerfilDaPessoa {
   final String? recado;
   final String? bio;
   final String? cor;
-  final String? banner;
-  final int bannerPosicaoY;
-  final int bannerEscala;
+  final BannerDoPerfil? banner;
   final EstadoDePresenca estado;
   final String criadoEm;
   final int amigosEmComum;
@@ -50,8 +49,6 @@ class PerfilDaPessoa {
     this.bio,
     this.cor,
     this.banner,
-    required this.bannerPosicaoY,
-    required this.bannerEscala,
     required this.estado,
     required this.criadoEm,
     required this.amigosEmComum,
@@ -69,8 +66,6 @@ class PerfilDaPessoa {
       bio.hashCode ^
       cor.hashCode ^
       banner.hashCode ^
-      bannerPosicaoY.hashCode ^
-      bannerEscala.hashCode ^
       estado.hashCode ^
       criadoEm.hashCode ^
       amigosEmComum.hashCode ^
@@ -90,8 +85,6 @@ class PerfilDaPessoa {
           bio == other.bio &&
           cor == other.cor &&
           banner == other.banner &&
-          bannerPosicaoY == other.bannerPosicaoY &&
-          bannerEscala == other.bannerEscala &&
           estado == other.estado &&
           criadoEm == other.criadoEm &&
           amigosEmComum == other.amigosEmComum &&

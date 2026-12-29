@@ -1024,6 +1024,72 @@ abstract class Textos {
   /// **'O enquadramento ficou fora da imagem. Escolha a foto de novo.'**
   String get configuracoesFotoErroEnquadramento;
 
+  /// No description provided for @configuracoesBannerRotulo.
+  ///
+  /// In pt, this message translates to:
+  /// **'Banner'**
+  String get configuracoesBannerRotulo;
+
+  /// No description provided for @configuracoesBannerTrocar.
+  ///
+  /// In pt, this message translates to:
+  /// **'Trocar banner'**
+  String get configuracoesBannerTrocar;
+
+  /// No description provided for @configuracoesBannerAjustar.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ajustar'**
+  String get configuracoesBannerAjustar;
+
+  /// No description provided for @configuracoesBannerRemover.
+  ///
+  /// In pt, this message translates to:
+  /// **'Remover banner'**
+  String get configuracoesBannerRemover;
+
+  /// No description provided for @configuracoesBannerOcupado.
+  ///
+  /// In pt, this message translates to:
+  /// **'Atualizando o banner…'**
+  String get configuracoesBannerOcupado;
+
+  /// No description provided for @configuracoesBannerTitulo.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ajustar o banner'**
+  String get configuracoesBannerTitulo;
+
+  /// No description provided for @configuracoesBannerZoom.
+  ///
+  /// In pt, this message translates to:
+  /// **'Zoom'**
+  String get configuracoesBannerZoom;
+
+  /// No description provided for @configuracoesBannerPosicao.
+  ///
+  /// In pt, this message translates to:
+  /// **'Posição vertical'**
+  String get configuracoesBannerPosicao;
+
+  /// No description provided for @configuracoesBannerTopo.
+  ///
+  /// In pt, this message translates to:
+  /// **'Mostrar mais o topo'**
+  String get configuracoesBannerTopo;
+
+  /// No description provided for @configuracoesBannerBase.
+  ///
+  /// In pt, this message translates to:
+  /// **'Mostrar mais a base'**
+  String get configuracoesBannerBase;
+
+  /// No description provided for @configuracoesBannerAplicar.
+  ///
+  /// In pt, this message translates to:
+  /// **'Aplicar'**
+  String get configuracoesBannerAplicar;
+
   /// No description provided for @configuracoesContaCarregando.
   ///
   /// In pt, this message translates to:

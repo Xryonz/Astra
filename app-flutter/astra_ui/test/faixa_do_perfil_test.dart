@@ -151,20 +151,23 @@ void main() {
     }
   });
 
-  testWidgets('o zoom de 50 a 300 amplia a camada pelo centro e o excesso é cortado nos cantos da faixa', (
-    tester,
-  ) async {
-    final fonte = _ImagemPronta(await umPixel(tester));
-    for (final (escala, esperado) in [(100, 1.0), (200, 2.0), (300, 3.0), (10, 0.5), (900, 3.0)]) {
-      await tester.pumpWidget(comImagem(fonte, escala: escala));
-      await tester.pump();
+  testWidgets(
+    'o zoom de 50 a 300 amplia a camada a partir da linha da posição e o excesso é cortado nos cantos da faixa',
+    (
+      tester,
+    ) async {
+      final fonte = _ImagemPronta(await umPixel(tester));
+      for (final (escala, esperado) in [(100, 1.0), (200, 2.0), (300, 3.0), (10, 0.5), (900, 3.0)]) {
+        await tester.pumpWidget(comImagem(fonte, escala: escala));
+        await tester.pump();
 
-      final camada = find.descendant(of: find.byType(FaixaDoPerfil), matching: find.byType(Transform));
-      expect(tester.widget<Transform>(camada).transform.storage[0], esperado, reason: 'zoom $escala');
-    }
-    final corte = find.descendant(of: find.byType(FaixaDoPerfil), matching: find.byType(ClipRRect));
-    expect(tester.widget<ClipRRect>(corte).borderRadius, Raios.padrao);
-  });
+        final camada = find.descendant(of: find.byType(FaixaDoPerfil), matching: find.byType(Transform));
+        expect(tester.widget<Transform>(camada).transform.storage[0], esperado, reason: 'zoom $escala');
+      }
+      final corte = find.descendant(of: find.byType(FaixaDoPerfil), matching: find.byType(ClipRRect));
+      expect(tester.widget<ClipRRect>(corte).borderRadius, Raios.padrao);
+    },
+  );
 
   testWidgets('imagem que falha ou que ainda carrega deixa a cor à vista, sem erro', (tester) async {
     await tester.pumpWidget(comImagem(_ImagemComResultado(() => Future<ImageInfo>.error(StateError('falhou')))));

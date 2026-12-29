@@ -20,27 +20,49 @@ class PlacaDeCor extends StatelessWidget {
   };
 }
 
-class _ImagemDaFaixa extends StatelessWidget {
-  const _ImagemDaFaixa({required this.endereco, required this.escala, required this.posicaoY});
+class _ImagemDoBanner extends StatelessWidget {
+  const _ImagemDoBanner({required this.fonte, required this.escala, required this.posicaoY});
 
-  final String endereco;
+  final ImageProvider fonte;
   final int escala;
   final int posicaoY;
 
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: ClipRRect(
-      borderRadius: Raios.padrao,
-      child: Transform.scale(
-        scale: escala.clamp(50, 300) / 100,
-        child: PrimeiroQuadro(
-          fonte: ProvedorDeImagens.of(context)(endereco),
-          ajuste: BoxFit.contain,
-          alinhamento: Alignment(0, posicaoY.clamp(0, 100) / 50 - 1),
-          falha: const SizedBox.shrink(),
+  Widget build(BuildContext context) {
+    final alinhamento = Alignment(0, posicaoY.clamp(0, 100) / 50 - 1);
+    return ExcludeSemantics(
+      child: ClipRRect(
+        borderRadius: Raios.padrao,
+        child: Transform.scale(
+          scale: escala.clamp(50, 300) / 100,
+          alignment: alinhamento,
+          child: PrimeiroQuadro(
+            fonte: fonte,
+            ajuste: BoxFit.contain,
+            alinhamento: alinhamento,
+            falha: const SizedBox.shrink(),
+          ),
         ),
       ),
-    ),
+    );
+  }
+}
+
+class PlacaDoBanner extends StatelessWidget {
+  const PlacaDoBanner({super.key, this.cor, this.fonte, this.escala = 100, this.posicaoY = 50});
+
+  final Color? cor;
+  final ImageProvider? fonte;
+  final int escala;
+  final int posicaoY;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      PlacaDeCor(cor: cor),
+      if (fonte case final fonte?) _ImagemDoBanner(fonte: fonte, escala: escala, posicaoY: posicaoY),
+    ],
   );
 }
 
@@ -68,12 +90,11 @@ class FaixaDoPerfil extends StatelessWidget {
             top: 0,
             right: 0,
             height: Medidas.faixaDoPerfil,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                PlacaDeCor(cor: cor),
-                if (imagem case final endereco?) _ImagemDaFaixa(endereco: endereco, escala: escala, posicaoY: posicaoY),
-              ],
+            child: PlacaDoBanner(
+              cor: cor,
+              fonte: imagem == null ? null : ProvedorDeImagens.of(context)(imagem!),
+              escala: escala,
+              posicaoY: posicaoY,
             ),
           ),
           Positioned(

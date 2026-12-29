@@ -3,6 +3,7 @@ use serde::Deserialize;
 
 use crate::acesso::{autenticada, identificador_valido, ler_dados, pedido, sessao};
 use crate::api::anexos::endereco_da_imagem;
+use crate::api::banner_do_perfil::{banner_da_api, BannerDoPerfil};
 use crate::api::membros::PRESENCA_OFFLINE;
 use crate::api::sessao::{nome_para_exibir, ErroDeAcesso};
 
@@ -24,9 +25,7 @@ pub struct PerfilDaPessoa {
     pub recado: Option<String>,
     pub bio: Option<String>,
     pub cor: Option<String>,
-    pub banner: Option<String>,
-    pub banner_posicao_y: u32,
-    pub banner_escala: u32,
+    pub banner: Option<BannerDoPerfil>,
     pub estado: EstadoDePresenca,
     pub criado_em: String,
     pub amigos_em_comum: u32,
@@ -68,15 +67,6 @@ struct PerfilRemoto {
     mutual_friends: u32,
 }
 
-const POSICAO_Y_DO_BANNER: (u32, u32, u32) = (0, 100, 50);
-const ESCALA_DO_BANNER: (u32, u32, u32) = (50, 300, 100);
-
-fn dentro_do_intervalo(valor: Option<i64>, (minimo, maximo, padrao): (u32, u32, u32)) -> u32 {
-    valor
-        .and_then(|numero| u32::try_from(numero.clamp(i64::from(minimo), i64::from(maximo))).ok())
-        .unwrap_or(padrao)
-}
-
 fn nao_vazio(texto: Option<String>) -> Option<String> {
     texto.filter(|valor| !valor.trim().is_empty())
 }
@@ -108,9 +98,11 @@ fn perfil_da_api(remoto: PerfilRemoto, propria_pessoa: bool) -> PerfilDaPessoa {
         recado: nao_vazio(usuario.custom_status),
         bio: nao_vazio(usuario.bio),
         cor: usuario.banner_color.as_deref().and_then(cor_em_hex),
-        banner: endereco_da_imagem(usuario.banner_url),
-        banner_posicao_y: dentro_do_intervalo(usuario.banner_position_y, POSICAO_Y_DO_BANNER),
-        banner_escala: dentro_do_intervalo(usuario.banner_scale, ESCALA_DO_BANNER),
+        banner: banner_da_api(
+            usuario.banner_url,
+            usuario.banner_position_y,
+            usuario.banner_scale,
+        ),
         estado: estado_de_presenca(usuario.effective_status.as_deref(), propria_pessoa),
         criado_em: usuario.created_at,
         amigos_em_comum: remoto.mutual_friends,
@@ -173,9 +165,11 @@ mod testes {
             recado: Some("em foco".into()),
             bio: Some("Gosto de café.".into()),
             cor: Some("#3a7bd5".into()),
-            banner: Some(format!("{}/uploads/banner-ana.webp", servidor.endereco)),
-            banner_posicao_y: 20,
-            banner_escala: 150,
+            banner: Some(BannerDoPerfil {
+                url: format!("{}/uploads/banner-ana.webp", servidor.endereco),
+                posicao_y: 20,
+                escala: 150,
+            }),
             estado: EstadoDePresenca::Ausente,
             criado_em: "2026-03-15T12:00:00.000Z".into(),
             amigos_em_comum: 4,
@@ -207,8 +201,6 @@ mod testes {
             bio: None,
             cor: None,
             banner: None,
-            banner_posicao_y: 50,
-            banner_escala: 100,
             estado: EstadoDePresenca::Offline,
             criado_em: "2026-03-15T12:00:00.000Z".into(),
             amigos_em_comum: 0,
@@ -227,60 +219,6 @@ mod testes {
             obter_perfil("u2".into()).await.map(|perfil| perfil.cor),
             Ok(None)
         );
-    }
-
-    #[tokio::test]
-    async fn banner_fora_dos_limites_ou_sem_numero_fica_no_limite_ou_no_padrao() {
-        let casos = [
-            (r#""bannerPositionY":-30,"bannerScale":10"#, 0, 50),
-            (r#""bannerPositionY":180,"bannerScale":900"#, 100, 300),
-            (r#""bannerPositionY":null,"bannerScale":null"#, 50, 100),
-            (r#""bannerPositionY":100,"bannerScale":300"#, 100, 300),
-        ];
-        for (campos, posicao_esperada, escala_esperada) in casos {
-            let corpo: &'static str = Box::leak(
-                format!(
-                    r#"{{"data":{{"user":{{"id":"u2","username":"ana","displayName":"Ana",
-                    {campos},"effectiveStatus":"OFFLINE","createdAt":"2026-03-15T12:00:00.000Z"}}}}}}"#
-                )
-                .into_boxed_str(),
-            );
-            let (_serie, _servidor) = preparar(api_de_perfil(corpo)).await;
-            assert_eq!(
-                obter_perfil("u2".into())
-                    .await
-                    .map(|perfil| (perfil.banner_posicao_y, perfil.banner_escala)),
-                Ok((posicao_esperada, escala_esperada)),
-                "{campos}"
-            );
-        }
-    }
-
-    #[tokio::test]
-    async fn banner_de_endereco_sem_servidor_conhecido_vira_sem_banner() {
-        let casos = [
-            (r#""bannerUrl":"//outro.test/b.webp""#, None),
-            (r#""bannerUrl":"uploads/b.webp""#, None),
-            (
-                r#""bannerUrl":"https://cdn.exemplo.test/b.webp""#,
-                Some("https://cdn.exemplo.test/b.webp"),
-            ),
-        ];
-        for (campo, esperado) in casos {
-            let corpo: &'static str = Box::leak(
-                format!(
-                    r#"{{"data":{{"user":{{"id":"u2","username":"ana","displayName":"Ana",
-                    {campo},"effectiveStatus":"OFFLINE","createdAt":"2026-03-15T12:00:00.000Z"}}}}}}"#
-                )
-                .into_boxed_str(),
-            );
-            let (_serie, _servidor) = preparar(api_de_perfil(corpo)).await;
-            assert_eq!(
-                obter_perfil("u2".into()).await.map(|perfil| perfil.banner),
-                Ok(esperado.map(str::to_owned)),
-                "{campo}"
-            );
-        }
     }
 
     #[test]

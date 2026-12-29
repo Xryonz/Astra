@@ -599,6 +599,39 @@ class TextosPt extends Textos {
   String get configuracoesFotoErroEnquadramento => 'O enquadramento ficou fora da imagem. Escolha a foto de novo.';
 
   @override
+  String get configuracoesBannerRotulo => 'Banner';
+
+  @override
+  String get configuracoesBannerTrocar => 'Trocar banner';
+
+  @override
+  String get configuracoesBannerAjustar => 'Ajustar';
+
+  @override
+  String get configuracoesBannerRemover => 'Remover banner';
+
+  @override
+  String get configuracoesBannerOcupado => 'Atualizando o banner…';
+
+  @override
+  String get configuracoesBannerTitulo => 'Ajustar o banner';
+
+  @override
+  String get configuracoesBannerZoom => 'Zoom';
+
+  @override
+  String get configuracoesBannerPosicao => 'Posição vertical';
+
+  @override
+  String get configuracoesBannerTopo => 'Mostrar mais o topo';
+
+  @override
+  String get configuracoesBannerBase => 'Mostrar mais a base';
+
+  @override
+  String get configuracoesBannerAplicar => 'Aplicar';
+
+  @override
   String get configuracoesContaCarregando => 'Carregando conta…';
 
   @override

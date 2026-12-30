@@ -19,7 +19,7 @@ import 'package:astra_app/src/rust/api/mensagens.dart' show Mensagem, PaginaDeMe
 import 'package:astra_app/src/rust/api/perfil.dart' as nucleo;
 import 'package:astra_app/src/rust/api/perfil.dart' show PerfilDaPessoa;
 import 'package:astra_app/src/rust/api/preferencias.dart' as nucleo;
-import 'package:astra_app/src/rust/api/preferencias.dart' show Preferencias;
+import 'package:astra_app/src/rust/api/preferencias.dart' show PlanoDeFundo, Preferencias;
 import 'package:astra_app/src/rust/api/sessao.dart' as nucleo;
 import 'package:astra_app/src/rust/api/sessao.dart' show Usuario;
 import 'package:astra_app/tela_de_entrada.dart';
@@ -104,6 +104,8 @@ class Aplicativo extends StatefulWidget {
 }
 
 class _AplicativoState extends State<Aplicativo> {
+  static const _chaveDoConteudo = ValueKey<String>('conteudo');
+
   final _acesso = ValueNotifier<Acesso>(const Restaurando());
   late final ValueNotifier<Preferencias> _preferencias;
   late final StreamSubscription<void> _encerramentos;
@@ -174,6 +176,7 @@ class _AplicativoState extends State<Aplicativo> {
           fundo: preferencias.fundo,
           altoContraste: preferencias.altoContraste,
         );
+        final estrelas = preferencias.planoDeFundo == PlanoDeFundo.estrelas;
         return PreferenciasDoAplicativo(
           preferencias: preferencias,
           child: TemaDoAstra(
@@ -184,7 +187,16 @@ class _AplicativoState extends State<Aplicativo> {
                 data: MediaQuery.of(context).copyWith(
                   disableAnimations: MediaQuery.disableAnimationsOf(context) || preferencias.reduzirMovimento,
                 ),
-                child: filho!,
+                child: FundoDaJanela(
+                  desenhado: estrelas,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (estrelas) CampoDeEstrelas(cor: tema.accent),
+                      KeyedSubtree(key: _chaveDoConteudo, child: filho!),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),

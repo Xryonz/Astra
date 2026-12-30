@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 
+import 'fundo_da_janela.dart';
 import 'tema.dart';
 import 'tokens.dart';
 
@@ -25,6 +26,7 @@ class Cartao extends StatelessWidget {
     this.comBorda = false,
     this.corDaBorda,
     this.fundo,
+    this.sobreOFundo = false,
     this.raio = Raios.padrao,
     this.respiro = const EdgeInsets.symmetric(horizontal: Espacos.cartaoX, vertical: Espacos.cartaoY),
   });
@@ -33,6 +35,7 @@ class Cartao extends StatelessWidget {
   final bool comBorda;
   final Color? corDaBorda;
   final Color? fundo;
+  final bool sobreOFundo;
   final BorderRadius raio;
   final EdgeInsetsGeometry respiro;
 
@@ -40,11 +43,12 @@ class Cartao extends StatelessWidget {
   Widget build(BuildContext context) {
     final tema = context.tema;
     final nivel = min(NivelDeSuperficie.of(context) + 1, tema.superficies.length - 1);
+    final cor = fundo ?? corDaSuperficie(tema, nivel);
     return NivelDeSuperficie(
       nivel: nivel,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: fundo ?? corDaSuperficie(tema, nivel),
+          color: sobreOFundo ? corSobreOFundo(context, cor) : cor,
           borderRadius: raio,
           border: comBorda ? Border.all(color: corDaBorda ?? tema.borderDim) : null,
         ),

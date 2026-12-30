@@ -49,6 +49,7 @@ class BarraDeVoz extends StatelessWidget {
     final textos = Textos.of(context);
     final falhou = situacao.fase == FaseDaVoz.falhou;
     return Cartao(
+      sobreOFundo: true,
       raio: Raios.colunaDeCanais,
       comBorda: context.tema.comBordaDeRepouso,
       respiro: const EdgeInsets.symmetric(horizontal: Espacos.cartaoX, vertical: Espacos.cartaoYCompacto),

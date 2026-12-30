@@ -2947,10 +2947,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PlanoDeFundo dco_decode_plano_de_fundo(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return PlanoDeFundo.values[raw as int];
+  }
+
+  @protected
   Preferencias dco_decode_preferencias(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 6) throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    if (arr.length != 7) throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
     return Preferencias(
       reduzirMovimento: dco_decode_bool(arr[0]),
       altoContraste: dco_decode_bool(arr[1]),
@@ -2958,6 +2964,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       densidade: dco_decode_densidade(arr[3]),
       destaque: dco_decode_String(arr[4]),
       fundo: dco_decode_String(arr[5]),
+      planoDeFundo: dco_decode_plano_de_fundo(arr[6]),
     );
   }
 
@@ -3974,6 +3981,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PlanoDeFundo sse_decode_plano_de_fundo(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return PlanoDeFundo.values[inner];
+  }
+
+  @protected
   Preferencias sse_decode_preferencias(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_reduzirMovimento = sse_decode_bool(deserializer);
@@ -3982,6 +3996,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_densidade = sse_decode_densidade(deserializer);
     var var_destaque = sse_decode_String(deserializer);
     var var_fundo = sse_decode_String(deserializer);
+    var var_planoDeFundo = sse_decode_plano_de_fundo(deserializer);
     return Preferencias(
       reduzirMovimento: var_reduzirMovimento,
       altoContraste: var_altoContraste,
@@ -3989,6 +4004,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       densidade: var_densidade,
       destaque: var_destaque,
       fundo: var_fundo,
+      planoDeFundo: var_planoDeFundo,
     );
   }
 
@@ -4981,6 +4997,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_plano_de_fundo(PlanoDeFundo self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
   void sse_encode_preferencias(Preferencias self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_bool(self.reduzirMovimento, serializer);
@@ -4989,6 +5011,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_densidade(self.densidade, serializer);
     sse_encode_String(self.destaque, serializer);
     sse_encode_String(self.fundo, serializer);
+    sse_encode_plano_de_fundo(self.planoDeFundo, serializer);
   }
 
   @protected

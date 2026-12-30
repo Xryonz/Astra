@@ -3308,6 +3308,18 @@ impl SseDecode for crate::api::voz_ao_vivo::PessoasNaSalaDeVoz {
     }
 }
 
+impl SseDecode for crate::api::preferencias::PlanoDeFundo {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::preferencias::PlanoDeFundo::Liso,
+            1 => crate::api::preferencias::PlanoDeFundo::Estrelas,
+            _ => unreachable!("Invalid variant for PlanoDeFundo: {}", inner),
+        };
+    }
+}
+
 impl SseDecode for crate::api::preferencias::Preferencias {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3318,6 +3330,8 @@ impl SseDecode for crate::api::preferencias::Preferencias {
         let mut var_densidade = <crate::api::preferencias::Densidade>::sse_decode(deserializer);
         let mut var_destaque = <String>::sse_decode(deserializer);
         let mut var_fundo = <String>::sse_decode(deserializer);
+        let mut var_planoDeFundo =
+            <crate::api::preferencias::PlanoDeFundo>::sse_decode(deserializer);
         return crate::api::preferencias::Preferencias {
             reduzir_movimento: var_reduzirMovimento,
             alto_contraste: var_altoContraste,
@@ -3325,6 +3339,7 @@ impl SseDecode for crate::api::preferencias::Preferencias {
             densidade: var_densidade,
             destaque: var_destaque,
             fundo: var_fundo,
+            plano_de_fundo: var_planoDeFundo,
         };
     }
 }
@@ -4393,6 +4408,27 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::voz_ao_vivo::PessoasNaSalaDeV
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::preferencias::PlanoDeFundo {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Liso => 0.into_dart(),
+            Self::Estrelas => 1.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::preferencias::PlanoDeFundo
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::preferencias::PlanoDeFundo>
+    for crate::api::preferencias::PlanoDeFundo
+{
+    fn into_into_dart(self) -> crate::api::preferencias::PlanoDeFundo {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::preferencias::Preferencias {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -4402,6 +4438,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::preferencias::Preferencias {
             self.densidade.into_into_dart().into_dart(),
             self.destaque.into_into_dart().into_dart(),
             self.fundo.into_into_dart().into_dart(),
+            self.plano_de_fundo.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -5380,6 +5417,22 @@ impl SseEncode for crate::api::voz_ao_vivo::PessoasNaSalaDeVoz {
     }
 }
 
+impl SseEncode for crate::api::preferencias::PlanoDeFundo {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::preferencias::PlanoDeFundo::Liso => 0,
+                crate::api::preferencias::PlanoDeFundo::Estrelas => 1,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
 impl SseEncode for crate::api::preferencias::Preferencias {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -5389,6 +5442,7 @@ impl SseEncode for crate::api::preferencias::Preferencias {
         <crate::api::preferencias::Densidade>::sse_encode(self.densidade, serializer);
         <String>::sse_encode(self.destaque, serializer);
         <String>::sse_encode(self.fundo, serializer);
+        <crate::api::preferencias::PlanoDeFundo>::sse_encode(self.plano_de_fundo, serializer);
     }
 }
 

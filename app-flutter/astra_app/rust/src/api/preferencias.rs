@@ -30,6 +30,13 @@ pub enum Densidade {
     Espacosa,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlanoDeFundo {
+    Liso,
+    Estrelas,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Preferencias {
     #[serde(default)]
@@ -44,6 +51,8 @@ pub struct Preferencias {
     pub destaque: String,
     #[serde(default = "fundo_padrao")]
     pub fundo: String,
+    #[serde(default = "plano_de_fundo_padrao")]
+    pub plano_de_fundo: PlanoDeFundo,
 }
 
 fn tamanho_da_fonte_padrao() -> TamanhoDaFonte {
@@ -62,6 +71,10 @@ fn fundo_padrao() -> String {
     "neutral-black".to_string()
 }
 
+fn plano_de_fundo_padrao() -> PlanoDeFundo {
+    PlanoDeFundo::Liso
+}
+
 fn padrao() -> Preferencias {
     Preferencias {
         reduzir_movimento: false,
@@ -70,6 +83,7 @@ fn padrao() -> Preferencias {
         densidade: densidade_padrao(),
         destaque: destaque_padrao(),
         fundo: fundo_padrao(),
+        plano_de_fundo: plano_de_fundo_padrao(),
     }
 }
 
@@ -148,6 +162,7 @@ mod testes {
             densidade: Densidade::Confortavel,
             destaque: "neutral-white".to_string(),
             fundo: "neutral-black".to_string(),
+            plano_de_fundo: PlanoDeFundo::Liso,
         };
         assert_eq!(padrao(), esperado);
     }
@@ -204,6 +219,7 @@ mod testes {
             densidade: Densidade::Espacosa,
             destaque: "gold".to_string(),
             fundo: "navy".to_string(),
+            plano_de_fundo: PlanoDeFundo::Estrelas,
         };
         gravar(&arquivo, &gravadas).unwrap();
         let texto = fs::read_to_string(&arquivo).unwrap();
@@ -213,6 +229,7 @@ mod testes {
         assert!(texto.contains(r#""densidade": "espacosa""#));
         assert!(texto.contains(r#""destaque": "gold""#));
         assert!(texto.contains(r#""fundo": "navy""#));
+        assert!(texto.contains(r#""plano_de_fundo": "estrelas""#));
         limpar(&arquivo);
     }
 
@@ -251,6 +268,7 @@ mod testes {
         assert!(lidas.reduzir_movimento);
         assert_eq!(lidas.tamanho_da_fonte, TamanhoDaFonte::Padrao);
         assert_eq!(lidas.densidade, Densidade::Confortavel);
+        assert_eq!(lidas.plano_de_fundo, PlanoDeFundo::Liso);
         assert!(!arquivo.with_extension(EXTENSAO_DO_ARQUIVO_RUIM).exists());
         limpar(&arquivo);
     }

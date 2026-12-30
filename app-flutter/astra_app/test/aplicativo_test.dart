@@ -9,13 +9,23 @@ import 'package:astra_app/src/rust/api/constelacoes.dart' show Constelacao;
 import 'package:astra_app/src/rust/api/conta.dart' show DadosDaConta;
 import 'package:astra_app/src/rust/api/edicao_do_perfil.dart' show PerfilEditavel;
 import 'package:astra_app/src/rust/api/perfil_ao_vivo.dart' show PerfilAoVivo;
-import 'package:astra_app/src/rust/api/preferencias.dart' show Densidade, Preferencias, TamanhoDaFonte;
+import 'package:astra_app/src/rust/api/preferencias.dart' show Densidade, PlanoDeFundo, Preferencias, TamanhoDaFonte;
 import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso, Usuario;
 import 'package:astra_app/src/rust/api/voz.dart' show EstadoDaVoz;
 import 'package:astra_app/src/rust/api/voz_ao_vivo.dart' show PresencaDeVoz;
 import 'package:astra_app/voz.dart' show Voz;
 import 'package:astra_ui/astra_ui.dart'
-    show Botao, Cores, ItemDaBarra, ItemDeLista, LinhaDeChave, LinhaDeOpcoes, PainelDeAbas, Tema, TemaNoContexto;
+    show
+        Botao,
+        CampoDeEstrelas,
+        Cores,
+        ItemDaBarra,
+        ItemDeLista,
+        LinhaDeChave,
+        LinhaDeOpcoes,
+        PainelDeAbas,
+        Tema,
+        TemaNoContexto;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -729,6 +739,34 @@ void main() {
       expect(marcado(tester), 'preto-e-branco');
       expect(temaDe(tester, find.text('Solar')), equals(Tema.fabrica));
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('escolher Estrelas põe o céu atrás do aplicativo sem fechar a tela, e Liso o tira', (tester) async {
+      final nucleo = dentro();
+      await abrirAparencia(tester, nucleo);
+      expect(find.byType(CampoDeEstrelas), findsNothing);
+
+      await tocarVisivel(tester, find.text('Estrelas'));
+      await tester.pump();
+
+      expect(find.byType(CampoDeEstrelas), findsOneWidget);
+      expect(find.byType(PainelDeAbas), findsOneWidget);
+      expect(nucleo.gravacoes, [preferenciasPadrao.com(planoDeFundo: PlanoDeFundo.estrelas)]);
+
+      await tocarVisivel(tester, find.text('Liso'));
+      await tester.pump();
+
+      expect(find.byType(CampoDeEstrelas), findsNothing);
+      expect(find.byType(PainelDeAbas), findsOneWidget);
+      expect(nucleo.preferenciasNoDisco, preferenciasPadrao);
+    });
+
+    testWidgets('o fundo gravado faz o aplicativo nascer com as estrelas', (tester) async {
+      final nucleo = dentro()..preferenciasNoDisco = preferenciasPadrao.com(planoDeFundo: PlanoDeFundo.estrelas);
+      await tester.pumpWidget(nucleo.aplicativo());
+      await tester.pump();
+
+      expect(find.byType(CampoDeEstrelas), findsOneWidget);
     });
 
     testWidgets('o tema escolhido e o alto contraste valem juntos, em qualquer ordem', (tester) async {

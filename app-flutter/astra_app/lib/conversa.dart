@@ -369,6 +369,7 @@ class _ColunaDaConversaState extends State<ColunaDaConversa> {
         const SizedBox(height: Espacos.rodapeDoDialogo),
         Expanded(
           child: Cartao(
+            sobreOFundo: true,
             raio: Raios.listaDeMensagens,
             child: FutureBuilder<PaginaDeMensagens>(
               future: widget.mensagens,

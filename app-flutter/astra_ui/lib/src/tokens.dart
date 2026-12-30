@@ -133,6 +133,14 @@ abstract final class Medidas {
   static const escalaDaFontePadrao = 1.0;
   static const escalaDaFonteGrande = 1.12;
   static const escalaDaFonteMaior = 1.25;
+  static const derivaDasEstrelasX = 14.0;
+  static const derivaDasEstrelasY = 9.0;
+  static const vagueioDasEstrelas = 9.0;
+  static const achatamentoDoVagueio = 0.7;
+  static const halo = 2.4;
+  static const caudaDoMeteoro = 0.06;
+  static const espessuraDaCauda = 1.5;
+  static const cabecaDoMeteoro = 2.2;
 }
 
 abstract final class Duracoes {
@@ -151,6 +159,16 @@ abstract final class Duracoes {
   static const rolagemAteAMensagem = painel;
   static const destaqueDaMensagem = Duration(milliseconds: 1200);
   static const esperaDaBusca = Duration(milliseconds: 300);
+  static const quadroDasEstrelas = Duration(microseconds: 33333);
+}
+
+abstract final class Opacidades {
+  static const painelSobreOFundo = 0.62;
+  static const estrelaDeFundo = 0.34;
+  static const piscarMinimo = 0.25;
+  static const piscarAmplitude = 0.7;
+  static const halo = 0.16;
+  static const caudaDoMeteoro = 0.7;
 }
 
 abstract final class Curvas {

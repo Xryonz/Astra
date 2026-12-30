@@ -9,6 +9,7 @@ const preferenciasPadrao = Preferencias(
   densidade: Densidade.confortavel,
   destaque: destaqueDeFabrica,
   fundo: fundoDeFabrica,
+  planoDeFundo: PlanoDeFundo.liso,
 );
 
 class PreferenciasDoAplicativo extends InheritedWidget {
@@ -31,6 +32,7 @@ extension AjustesDePreferencias on Preferencias {
     Densidade? densidade,
     String? destaque,
     String? fundo,
+    PlanoDeFundo? planoDeFundo,
   }) => Preferencias(
     reduzirMovimento: reduzirMovimento ?? this.reduzirMovimento,
     altoContraste: altoContraste ?? this.altoContraste,
@@ -38,6 +40,7 @@ extension AjustesDePreferencias on Preferencias {
     densidade: densidade ?? this.densidade,
     destaque: destaque ?? this.destaque,
     fundo: fundo ?? this.fundo,
+    planoDeFundo: planoDeFundo ?? this.planoDeFundo,
   );
 }
 

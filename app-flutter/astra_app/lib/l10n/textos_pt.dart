@@ -511,6 +511,18 @@ class TextosPt extends Textos {
   String get configuracoesAparenciaFrios => 'Frios';
 
   @override
+  String get configuracoesAparenciaFundo => 'Fundo';
+
+  @override
+  String get configuracoesAparenciaFundoDescricao => 'Liso é o padrão. As estrelas param com Reduzir movimento';
+
+  @override
+  String get configuracoesFundoLiso => 'Liso';
+
+  @override
+  String get configuracoesFundoEstrelas => 'Estrelas';
+
+  @override
   String get configuracoesPerfilCarregando => 'Carregando perfil…';
 
   @override

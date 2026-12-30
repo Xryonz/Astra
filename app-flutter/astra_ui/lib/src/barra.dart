@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
+import 'fundo_da_janela.dart';
 import 'tema.dart';
 import 'tokens.dart';
 
@@ -41,7 +42,7 @@ class _BarraLateralState extends State<BarraLateral> {
         borderRadius: Raios.pilula,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: context.tema.raised,
+            color: corSobreOFundo(context, context.tema.raised),
             borderRadius: Raios.pilula,
             border: context.tema.comBordaDeRepouso
                 ? Border.all(color: context.tema.borderMid, width: Medidas.bordaFina)

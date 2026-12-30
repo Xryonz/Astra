@@ -294,6 +294,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PessoasNaSalaDeVoz dco_decode_pessoas_na_sala_de_voz(dynamic raw);
 
   @protected
+  PlanoDeFundo dco_decode_plano_de_fundo(dynamic raw);
+
+  @protected
   Preferencias dco_decode_preferencias(dynamic raw);
 
   @protected
@@ -629,6 +632,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PessoasNaSalaDeVoz sse_decode_pessoas_na_sala_de_voz(
     SseDeserializer deserializer,
   );
+
+  @protected
+  PlanoDeFundo sse_decode_plano_de_fundo(SseDeserializer deserializer);
 
   @protected
   Preferencias sse_decode_preferencias(SseDeserializer deserializer);
@@ -1040,6 +1046,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     PessoasNaSalaDeVoz self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_plano_de_fundo(PlanoDeFundo self, SseSerializer serializer);
 
   @protected
   void sse_encode_preferencias(Preferencias self, SseSerializer serializer);

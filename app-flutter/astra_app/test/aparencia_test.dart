@@ -1,10 +1,11 @@
 import 'package:astra_app/preferencias.dart';
-import 'package:astra_app/src/rust/api/preferencias.dart' show Densidade, Preferencias, TamanhoDaFonte;
+import 'package:astra_app/src/rust/api/preferencias.dart' show Densidade, PlanoDeFundo, Preferencias, TamanhoDaFonte;
 import 'package:astra_ui/astra_ui.dart' show Cores, GradeDeTemas;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'apoio/textos_de_teste.dart';
+import 'apoio/toque.dart';
 import 'configuracoes_test.dart' show aba, painel;
 
 Finder get cartoes => find.byType(RawRadio<String>);
@@ -115,6 +116,32 @@ void main() {
     await tester.pump();
 
     expect(marcado(tester), 'eclipse');
+  });
+
+  testWidgets('a aba oferece o fundo Liso e Estrelas e marca o que está nas preferências', (tester) async {
+    await abrirAparencia(tester);
+
+    expect(find.text('Fundo'), findsOneWidget);
+    expect(find.text('Liso'), findsOneWidget);
+    expect(find.text('Estrelas'), findsOneWidget);
+    expect(
+      tester.widget<RadioGroup<PlanoDeFundo>>(find.byType(RadioGroup<PlanoDeFundo>)).groupValue,
+      PlanoDeFundo.liso,
+    );
+  });
+
+  testWidgets('escolher Estrelas pede o conjunto com o fundo e conserva o tema', (tester) async {
+    final pedidos = <Preferencias>[];
+    await abrirAparencia(
+      tester,
+      preferencias: ValueNotifier(preferenciasPadrao.com(destaque: 'gold', fundo: 'void')),
+      aoMudar: pedidos.add,
+    );
+
+    await tocarVisivel(tester, find.text('Estrelas'));
+    await tester.pump();
+
+    expect(pedidos, [preferenciasPadrao.com(destaque: 'gold', fundo: 'void', planoDeFundo: PlanoDeFundo.estrelas)]);
   });
 
   testWidgets('o cartão do tema atual leva a borda do destaque do tema de fábrica', (tester) async {

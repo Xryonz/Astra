@@ -862,6 +862,30 @@ abstract class Textos {
   /// **'Frios'**
   String get configuracoesAparenciaFrios;
 
+  /// No description provided for @configuracoesAparenciaFundo.
+  ///
+  /// In pt, this message translates to:
+  /// **'Fundo'**
+  String get configuracoesAparenciaFundo;
+
+  /// No description provided for @configuracoesAparenciaFundoDescricao.
+  ///
+  /// In pt, this message translates to:
+  /// **'Liso é o padrão. As estrelas param com Reduzir movimento'**
+  String get configuracoesAparenciaFundoDescricao;
+
+  /// No description provided for @configuracoesFundoLiso.
+  ///
+  /// In pt, this message translates to:
+  /// **'Liso'**
+  String get configuracoesFundoLiso;
+
+  /// No description provided for @configuracoesFundoEstrelas.
+  ///
+  /// In pt, this message translates to:
+  /// **'Estrelas'**
+  String get configuracoesFundoEstrelas;
+
   /// No description provided for @configuracoesPerfilCarregando.
   ///
   /// In pt, this message translates to:

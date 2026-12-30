@@ -162,7 +162,7 @@ void main() {
       );
       await tester.pump();
 
-      await tester.tap(aba.at(3));
+      await tester.tap(aba.at(4));
       await tester.pump();
       await tester.tap(aba.at(1));
       await tester.pump();
@@ -176,7 +176,7 @@ void main() {
       await tester.pumpWidget(painel(versao: '1.2.3'));
       await tester.pump();
 
-      await tester.tap(aba.at(3));
+      await tester.tap(aba.at(4));
       await tester.pump();
 
       expect(find.text(textosPt.configuracoesSobreVersao), findsOneWidget);
@@ -184,7 +184,7 @@ void main() {
       expect(find.text('@ana'), findsNothing);
     });
 
-    testWidgets('as abas são Perfil, Conta, Acessibilidade e Sobre, nessa ordem', (tester) async {
+    testWidgets('as abas são Perfil, Conta, Aparência, Acessibilidade e Sobre, nessa ordem', (tester) async {
       await tester.pumpWidget(painel());
       await tester.pump();
 
@@ -196,6 +196,7 @@ void main() {
       expect(nomes, [
         textosPt.configuracoesAbaPerfil,
         textosPt.configuracoesAbaConta,
+        textosPt.configuracoesAbaAparencia,
         textosPt.configuracoesAbaAcessibilidade,
         textosPt.configuracoesAbaSobre,
       ]);
@@ -205,7 +206,7 @@ void main() {
       await tester.pumpWidget(painel());
       await tester.pump();
 
-      await tester.tap(aba.at(2));
+      await tester.tap(aba.at(3));
       await tester.pump();
 
       expect(find.text(textosPt.configuracoesAcessibilidadeReduzirMovimento), findsOneWidget);
@@ -218,7 +219,7 @@ void main() {
       await tester.pumpWidget(painel(preferencias: ValueNotifier(preferenciasPadrao.com(reduzirMovimento: true))));
       await tester.pump();
 
-      await tester.tap(aba.at(2));
+      await tester.tap(aba.at(3));
       await tester.pump();
 
       expect(tester.widget<LinhaDeChave>(chaveDoMovimento).ligada, isTrue);
@@ -229,7 +230,7 @@ void main() {
       final preferencias = ValueNotifier(preferenciasPadrao);
       await tester.pumpWidget(painel(preferencias: preferencias, aoMudarPreferencias: pedidos.add));
       await tester.pump();
-      await tester.tap(aba.at(2));
+      await tester.tap(aba.at(3));
       await tester.pump();
 
       await tester.tap(find.text(textosPt.configuracoesAcessibilidadeReduzirMovimento));
@@ -244,7 +245,7 @@ void main() {
       final preferencias = ValueNotifier(preferenciasPadrao);
       await tester.pumpWidget(painel(preferencias: preferencias));
       await tester.pump();
-      await tester.tap(aba.at(2));
+      await tester.tap(aba.at(3));
       await tester.pump();
 
       preferencias.value = preferenciasPadrao.com(reduzirMovimento: true);
@@ -263,7 +264,7 @@ void main() {
     }) async {
       await tester.pumpWidget(painel(preferencias: preferencias, aoMudarPreferencias: aoMudar ?? semGravar));
       await tester.pump();
-      await tester.tap(aba.at(2));
+      await tester.tap(aba.at(3));
       await tester.pump();
     }
 
@@ -315,7 +316,7 @@ void main() {
       await tester.pump();
 
       expect(pedidos, [
-        const Preferencias(
+        preferenciasPadrao.com(
           reduzirMovimento: true,
           altoContraste: true,
           tamanhoDaFonte: TamanhoDaFonte.maior,
@@ -391,7 +392,7 @@ void main() {
       await tester.pump();
 
       expect(pedidos, [
-        const Preferencias(
+        preferenciasPadrao.com(
           reduzirMovimento: true,
           altoContraste: true,
           tamanhoDaFonte: TamanhoDaFonte.maior,
@@ -412,7 +413,7 @@ void main() {
       await tester.pump();
 
       expect(pedidos, [
-        const Preferencias(
+        preferenciasPadrao.com(
           reduzirMovimento: true,
           altoContraste: false,
           tamanhoDaFonte: TamanhoDaFonte.pequena,
@@ -432,7 +433,7 @@ void main() {
       await tester.pump();
 
       expect(pedidos, [
-        const Preferencias(
+        preferenciasPadrao.com(
           reduzirMovimento: true,
           altoContraste: false,
           tamanhoDaFonte: TamanhoDaFonte.grande,
@@ -524,7 +525,7 @@ void main() {
       await tester.tap(itemDeConfiguracoes);
       await tester.pumpAndSettle();
 
-      await tester.tap(aba.at(2));
+      await tester.tap(aba.at(3));
       await tester.pumpAndSettle();
       await tester.tap(find.text(textosPt.configuracoesAcessibilidadeReduzirMovimento));
       await tester.pumpAndSettle();
@@ -541,7 +542,7 @@ void main() {
       await tester.tap(itemDeConfiguracoes);
       await tester.pumpAndSettle();
 
-      await tester.tap(aba.at(2));
+      await tester.tap(aba.at(3));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Grande'));
       await tester.pumpAndSettle();

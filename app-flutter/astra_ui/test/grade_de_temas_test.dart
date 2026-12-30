@@ -338,6 +338,18 @@ void main() {
     expect(registro, ['obsidian', 'amoled', 'obsidian']);
   });
 
+  testWidgets('depois de clicar num cartão as setas continuam dali', (tester) async {
+    telaLarga(tester);
+    final registro = <String>[];
+    await tester.pumpWidget(app(viva(registro)));
+
+    await tester.tap(find.text('Solar'));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+
+    expect(registro, ['solar', 'eclipse']);
+  });
+
   testWidgets('o grupo é um grupo de rádio e cada cartão, um botão de rádio com nome e frase', (tester) async {
     telaLarga(tester);
     final semantica = tester.ensureSemantics();

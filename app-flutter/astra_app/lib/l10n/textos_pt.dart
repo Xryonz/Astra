@@ -493,10 +493,22 @@ class TextosPt extends Textos {
   String get configuracoesAbaConta => 'Conta';
 
   @override
+  String get configuracoesAbaAparencia => 'Aparência';
+
+  @override
   String get configuracoesAbaAcessibilidade => 'Acessibilidade';
 
   @override
   String get configuracoesAbaSobre => 'Sobre';
+
+  @override
+  String get configuracoesAparenciaNeutros => 'Neutros';
+
+  @override
+  String get configuracoesAparenciaQuentes => 'Quentes';
+
+  @override
+  String get configuracoesAparenciaFrios => 'Frios';
 
   @override
   String get configuracoesPerfilCarregando => 'Carregando perfil…';

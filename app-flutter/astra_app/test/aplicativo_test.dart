@@ -291,7 +291,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(configuracoes);
       await tester.pumpAndSettle();
-      await tester.tap(find.descendant(of: find.byType(PainelDeAbas), matching: find.byType(ItemDeLista)).at(2));
+      await tester.tap(find.descendant(of: find.byType(PainelDeAbas), matching: find.byType(ItemDeLista)).at(3));
       await tester.pumpAndSettle();
     }
 
@@ -407,7 +407,7 @@ void main() {
       final nucleo = NucleoFalso()..esperaDaRestauracao = Completer<void>();
       await tester.pumpWidget(nucleo.aplicativo());
 
-      expect(temaDe(tester, find.text('Conectando…')), same(Tema.fabrica));
+      expect(temaDe(tester, find.text('Conectando…')), equals(Tema.fabrica));
     });
 
     testWidgets('o contraste gravado como ligado faz o aplicativo nascer com o tema de alto contraste', (tester) async {
@@ -416,7 +416,7 @@ void main() {
         ..preferenciasNoDisco = preferenciasPadrao.com(altoContraste: true);
       await tester.pumpWidget(nucleo.aplicativo());
 
-      expect(temaDe(tester, find.text('Conectando…')), same(Tema.altoContraste));
+      expect(temaDe(tester, find.text('Conectando…')), equals(Tema.altoContraste));
     });
 
     testWidgets('a aba mostra o contraste como está no disco', (tester) async {
@@ -430,7 +430,7 @@ void main() {
     testWidgets('ligar o alto contraste grava o conjunto e troca o tema do aplicativo inteiro', (tester) async {
       final nucleo = dentro();
       await abrirAcessibilidade(tester, nucleo);
-      expect(temaDe(tester, chaveDoContraste), same(Tema.fabrica));
+      expect(temaDe(tester, chaveDoContraste), equals(Tema.fabrica));
       expect(corDoTexto(tester, textosPt.configuracoesAcessibilidadeAltoContraste), Cores.text1);
 
       await alternarContraste(tester);
@@ -439,22 +439,22 @@ void main() {
       expect(nucleo.gravacoes, [preferenciasPadrao.com(altoContraste: true)]);
       expect(nucleo.preferenciasNoDisco.altoContraste, isTrue);
       expect(contrasteLigado(tester), isTrue);
-      expect(temaDe(tester, chaveDoContraste), same(Tema.altoContraste));
-      expect(temaDe(tester, configuracoes), same(Tema.altoContraste));
+      expect(temaDe(tester, chaveDoContraste), equals(Tema.altoContraste));
+      expect(temaDe(tester, configuracoes), equals(Tema.altoContraste));
       expect(corDoTexto(tester, textosPt.configuracoesAcessibilidadeAltoContraste), Cores.text1Alto);
     });
 
     testWidgets('desligar o alto contraste devolve o tema de fábrica', (tester) async {
       final nucleo = dentro()..preferenciasNoDisco = preferenciasPadrao.com(altoContraste: true);
       await abrirAcessibilidade(tester, nucleo);
-      expect(temaDe(tester, chaveDoContraste), same(Tema.altoContraste));
+      expect(temaDe(tester, chaveDoContraste), equals(Tema.altoContraste));
 
       await alternarContraste(tester);
       await tester.pumpAndSettle();
 
       expect(nucleo.gravacoes, [preferenciasPadrao]);
       expect(contrasteLigado(tester), isFalse);
-      expect(temaDe(tester, chaveDoContraste), same(Tema.fabrica));
+      expect(temaDe(tester, chaveDoContraste), equals(Tema.fabrica));
     });
 
     testWidgets('o contraste muda na hora, antes de a gravação terminar', (tester) async {
@@ -465,7 +465,7 @@ void main() {
       await alternarContraste(tester);
 
       expect(contrasteLigado(tester), isTrue);
-      expect(temaDe(tester, chaveDoContraste), same(Tema.altoContraste));
+      expect(temaDe(tester, chaveDoContraste), equals(Tema.altoContraste));
       expect(nucleo.preferenciasNoDisco.altoContraste, isFalse);
       fim.complete();
       await tester.pumpAndSettle();
@@ -481,7 +481,7 @@ void main() {
 
       expect(nucleo.gravacoes, [preferenciasPadrao.com(altoContraste: true)]);
       expect(contrasteLigado(tester), isFalse);
-      expect(temaDe(tester, chaveDoContraste), same(Tema.fabrica));
+      expect(temaDe(tester, chaveDoContraste), equals(Tema.fabrica));
       expect(tester.takeException(), isNull);
     });
 
@@ -498,7 +498,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(nucleo.gravacoes, [
-        const Preferencias(
+        preferenciasPadrao.com(
           reduzirMovimento: true,
           altoContraste: true,
           tamanhoDaFonte: TamanhoDaFonte.grande,
@@ -534,7 +534,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(nucleo.gravacoes, [
-        const Preferencias(
+        preferenciasPadrao.com(
           reduzirMovimento: true,
           altoContraste: false,
           tamanhoDaFonte: TamanhoDaFonte.maior,
@@ -552,7 +552,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(nucleo.gravacoes, [
-        const Preferencias(
+        preferenciasPadrao.com(
           reduzirMovimento: false,
           altoContraste: false,
           tamanhoDaFonte: TamanhoDaFonte.pequena,
@@ -612,7 +612,7 @@ void main() {
       expect(nucleo.gravacoes, [
         preferenciasPadrao.com(tamanhoDaFonte: TamanhoDaFonte.maior),
         preferenciasPadrao.com(tamanhoDaFonte: TamanhoDaFonte.maior, densidade: Densidade.compacta),
-        const Preferencias(
+        preferenciasPadrao.com(
           reduzirMovimento: true,
           altoContraste: false,
           tamanhoDaFonte: TamanhoDaFonte.maior,
@@ -636,6 +636,141 @@ void main() {
       await tester.pumpAndSettle();
       expect(nucleo.gravacoes, [ligada, desligada]);
       expect(nucleo.preferenciasNoDisco.reduzirMovimento, isFalse);
+    });
+  });
+
+  group('aparência', () {
+    final configuracoes = find.byWidgetPredicate((item) => item is ItemDaBarra && item.rotulo == 'Configurações');
+    final solar = preferenciasPadrao.com(destaque: 'gold', fundo: 'void');
+
+    NucleoFalso dentro() => NucleoFalso()..restauravel = pessoa;
+
+    Future<void> abrirAparencia(WidgetTester tester, NucleoFalso nucleo) async {
+      await tester.pumpWidget(nucleo.aplicativo());
+      await tester.pumpAndSettle();
+      await tester.tap(configuracoes);
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(of: find.byType(PainelDeAbas), matching: find.byType(ItemDeLista)).at(2));
+      await tester.pumpAndSettle();
+    }
+
+    Tema temaDe(WidgetTester tester, Finder dentro) => tester.element(dentro).tema;
+
+    String? marcado(WidgetTester tester) =>
+        tester.widget<RadioGroup<String>>(find.byType(RadioGroup<String>)).groupValue;
+
+    Future<void> escolherSolar(WidgetTester tester) async {
+      await tester.ensureVisible(find.text('Solar'));
+      await tester.tap(find.text('Solar'));
+      await tester.pump();
+    }
+
+    testWidgets('o par gravado faz o aplicativo nascer com o tema derivado dele', (tester) async {
+      final nucleo = NucleoFalso()
+        ..esperaDaRestauracao = Completer<void>()
+        ..preferenciasNoDisco = solar;
+      await tester.pumpWidget(nucleo.aplicativo());
+
+      expect(temaDe(tester, find.text('Conectando…')), Tema.derivar(destaque: 'gold', fundo: 'void'));
+      expect(temaDe(tester, find.text('Conectando…')), isNot(Tema.fabrica));
+    });
+
+    testWidgets('a aba marca o tema que está no disco', (tester) async {
+      await abrirAparencia(tester, dentro()..preferenciasNoDisco = solar);
+
+      expect(marcado(tester), 'solar');
+    });
+
+    testWidgets('sem preferência o marcado é o Preto e branco, o tema de fábrica', (tester) async {
+      await abrirAparencia(tester, dentro());
+
+      expect(marcado(tester), 'preto-e-branco');
+      expect(temaDe(tester, find.text('Solar')), equals(Tema.fabrica));
+    });
+
+    testWidgets('escolher um tema grava o conjunto e troca o tema do aplicativo inteiro', (tester) async {
+      final nucleo = dentro();
+      await abrirAparencia(tester, nucleo);
+
+      await escolherSolar(tester);
+      await tester.pump();
+
+      expect(nucleo.gravacoes, [solar]);
+      expect(nucleo.preferenciasNoDisco, solar);
+      expect(marcado(tester), 'solar');
+      expect(temaDe(tester, find.text('Solar')), Tema.derivar(destaque: 'gold', fundo: 'void'));
+      expect(temaDe(tester, configuracoes), Tema.derivar(destaque: 'gold', fundo: 'void'));
+    });
+
+    testWidgets('o tema muda na hora, antes de a gravação terminar', (tester) async {
+      final fim = Completer<void>();
+      final nucleo = dentro()..esperaDaGravacao = () => fim.future;
+      await abrirAparencia(tester, nucleo);
+
+      await escolherSolar(tester);
+
+      expect(marcado(tester), 'solar');
+      expect(temaDe(tester, find.text('Solar')), Tema.derivar(destaque: 'gold', fundo: 'void'));
+      expect(nucleo.preferenciasNoDisco, preferenciasPadrao);
+      fim.complete();
+      await tester.pumpAndSettle();
+      expect(nucleo.preferenciasNoDisco, solar);
+    });
+
+    testWidgets('se a gravação falha, o tema volta ao que está no disco', (tester) async {
+      final nucleo = dentro()..erroAoGravar = StateError('disco cheio');
+      await abrirAparencia(tester, nucleo);
+
+      await escolherSolar(tester);
+      await tester.pumpAndSettle();
+
+      expect(nucleo.gravacoes, [solar]);
+      expect(marcado(tester), 'preto-e-branco');
+      expect(temaDe(tester, find.text('Solar')), equals(Tema.fabrica));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('o tema escolhido e o alto contraste valem juntos, em qualquer ordem', (tester) async {
+      final nucleo = dentro()..preferenciasNoDisco = preferenciasPadrao.com(altoContraste: true);
+      await abrirAparencia(tester, nucleo);
+      expect(temaDe(tester, find.text('Solar')), equals(Tema.altoContraste));
+
+      await escolherSolar(tester);
+      await tester.pumpAndSettle();
+
+      expect(nucleo.gravacoes, [solar.com(altoContraste: true)]);
+      expect(
+        temaDe(tester, find.text('Solar')),
+        Tema.derivar(destaque: 'gold', fundo: 'void', altoContraste: true),
+      );
+    });
+
+    testWidgets('escolher um tema conserva o movimento, o contraste, a fonte e a densidade do disco', (tester) async {
+      final nucleo = dentro()
+        ..preferenciasNoDisco = preferenciasPadrao.com(
+          reduzirMovimento: true,
+          altoContraste: true,
+          tamanhoDaFonte: TamanhoDaFonte.maior,
+          densidade: Densidade.compacta,
+        );
+      await abrirAparencia(tester, nucleo);
+
+      await escolherSolar(tester);
+      await tester.pumpAndSettle();
+
+      expect(
+        nucleo.gravacoes,
+        [
+          preferenciasPadrao.com(
+            reduzirMovimento: true,
+            altoContraste: true,
+            tamanhoDaFonte: TamanhoDaFonte.maior,
+            densidade: Densidade.compacta,
+            destaque: 'gold',
+            fundo: 'void',
+          ),
+        ],
+      );
     });
   });
 }

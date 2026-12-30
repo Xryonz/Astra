@@ -169,7 +169,11 @@ class _AplicativoState extends State<Aplicativo> {
     builder: (context, _) => ValueListenableBuilder<Preferencias>(
       valueListenable: _preferencias,
       builder: (context, preferencias, filho) {
-        final tema = preferencias.altoContraste ? Tema.altoContraste : Tema.fabrica;
+        final tema = Tema.derivar(
+          destaque: preferencias.destaque,
+          fundo: preferencias.fundo,
+          altoContraste: preferencias.altoContraste,
+        );
         return PreferenciasDoAplicativo(
           preferencias: preferencias,
           child: TemaDoAstra(

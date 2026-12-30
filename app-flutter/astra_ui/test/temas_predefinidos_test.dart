@@ -112,4 +112,79 @@ void main() {
       expect(contraste(musgo.text3, musgo.hover), inInclusiveRange(4.5, 4.6));
     });
   });
+
+  group('as superfícies derivadas, calculadas à mão com a fórmula do Kotlin', () {
+    test('o Solar (dourado sobre o fundo void) tem exatamente estes bytes', () {
+      final solar = Tema.derivar(destaque: 'gold', fundo: 'void');
+
+      expect(solar.vazio, const Color(0xFF030308));
+      expect(solar.base, const Color(0xFF0A0A17));
+      expect(solar.raised, const Color(0xFF0F0F24));
+      expect(solar.overlay, const Color(0xFF1A1A2F));
+      expect(solar.hover, const Color(0xFF222237));
+      expect(solar.active, const Color(0xFF2A2A3F));
+      expect(solar.borderDim, const Color(0xFF353555));
+      expect(solar.borderMid, const Color(0xFF47476E));
+      expect(solar.accent, const Color(0xFFC9A96E));
+    });
+  });
+
+  group('a igualdade do Tema olha cada um dos 17 campos', () {
+    const outra = Color(0xFF123456);
+    const campos = [
+      'vazio',
+      'base',
+      'raised',
+      'overlay',
+      'hover',
+      'active',
+      'accent',
+      'accentDim',
+      'anelApagado',
+      'borderDim',
+      'borderMid',
+      'text1',
+      'text2',
+      'text3',
+      'veu',
+      'camadaSobre',
+      'comBordaDeRepouso',
+    ];
+
+    Tema variante(String campo) {
+      Color cor(String nome, Color original) => nome == campo ? outra : original;
+      const base = Tema.fabrica;
+      return Tema(
+        vazio: cor('vazio', base.vazio),
+        base: cor('base', base.base),
+        raised: cor('raised', base.raised),
+        overlay: cor('overlay', base.overlay),
+        hover: cor('hover', base.hover),
+        active: cor('active', base.active),
+        accent: cor('accent', base.accent),
+        accentDim: cor('accentDim', base.accentDim),
+        anelApagado: cor('anelApagado', base.anelApagado),
+        borderDim: cor('borderDim', base.borderDim),
+        borderMid: cor('borderMid', base.borderMid),
+        text1: cor('text1', base.text1),
+        text2: cor('text2', base.text2),
+        text3: cor('text3', base.text3),
+        veu: cor('veu', base.veu),
+        camadaSobre: cor('camadaSobre', base.camadaSobre),
+        comBordaDeRepouso: campo == 'comBordaDeRepouso' ? !base.comBordaDeRepouso : base.comBordaDeRepouso,
+      );
+    }
+
+    for (final campo in campos) {
+      test('mudar só $campo deixa de ser igual', () {
+        expect(variante(campo), isNot(Tema.fabrica));
+        expect(Tema.fabrica, isNot(variante(campo)));
+      });
+    }
+
+    test('sem mudar nada continua igual', () {
+      expect(variante('nenhum'), Tema.fabrica);
+      expect(variante('nenhum').hashCode, Tema.fabrica.hashCode);
+    });
+  });
 }

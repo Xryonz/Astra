@@ -3316,11 +3316,15 @@ impl SseDecode for crate::api::preferencias::Preferencias {
         let mut var_tamanhoDaFonte =
             <crate::api::preferencias::TamanhoDaFonte>::sse_decode(deserializer);
         let mut var_densidade = <crate::api::preferencias::Densidade>::sse_decode(deserializer);
+        let mut var_destaque = <String>::sse_decode(deserializer);
+        let mut var_fundo = <String>::sse_decode(deserializer);
         return crate::api::preferencias::Preferencias {
             reduzir_movimento: var_reduzirMovimento,
             alto_contraste: var_altoContraste,
             tamanho_da_fonte: var_tamanhoDaFonte,
             densidade: var_densidade,
+            destaque: var_destaque,
+            fundo: var_fundo,
         };
     }
 }
@@ -4396,6 +4400,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::preferencias::Preferencias {
             self.alto_contraste.into_into_dart().into_dart(),
             self.tamanho_da_fonte.into_into_dart().into_dart(),
             self.densidade.into_into_dart().into_dart(),
+            self.destaque.into_into_dart().into_dart(),
+            self.fundo.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -5381,6 +5387,8 @@ impl SseEncode for crate::api::preferencias::Preferencias {
         <bool>::sse_encode(self.alto_contraste, serializer);
         <crate::api::preferencias::TamanhoDaFonte>::sse_encode(self.tamanho_da_fonte, serializer);
         <crate::api::preferencias::Densidade>::sse_encode(self.densidade, serializer);
+        <String>::sse_encode(self.destaque, serializer);
+        <String>::sse_encode(self.fundo, serializer);
     }
 }
 

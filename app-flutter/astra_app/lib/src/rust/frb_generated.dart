@@ -2950,12 +2950,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Preferencias dco_decode_preferencias(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 4) throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    if (arr.length != 6) throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
     return Preferencias(
       reduzirMovimento: dco_decode_bool(arr[0]),
       altoContraste: dco_decode_bool(arr[1]),
       tamanhoDaFonte: dco_decode_tamanho_da_fonte(arr[2]),
       densidade: dco_decode_densidade(arr[3]),
+      destaque: dco_decode_String(arr[4]),
+      fundo: dco_decode_String(arr[5]),
     );
   }
 
@@ -3978,11 +3980,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_altoContraste = sse_decode_bool(deserializer);
     var var_tamanhoDaFonte = sse_decode_tamanho_da_fonte(deserializer);
     var var_densidade = sse_decode_densidade(deserializer);
+    var var_destaque = sse_decode_String(deserializer);
+    var var_fundo = sse_decode_String(deserializer);
     return Preferencias(
       reduzirMovimento: var_reduzirMovimento,
       altoContraste: var_altoContraste,
       tamanhoDaFonte: var_tamanhoDaFonte,
       densidade: var_densidade,
+      destaque: var_destaque,
+      fundo: var_fundo,
     );
   }
 
@@ -4981,6 +4987,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self.altoContraste, serializer);
     sse_encode_tamanho_da_fonte(self.tamanhoDaFonte, serializer);
     sse_encode_densidade(self.densidade, serializer);
+    sse_encode_String(self.destaque, serializer);
+    sse_encode_String(self.fundo, serializer);
   }
 
   @protected

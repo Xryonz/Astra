@@ -40,6 +40,10 @@ pub struct Preferencias {
     pub tamanho_da_fonte: TamanhoDaFonte,
     #[serde(default = "densidade_padrao")]
     pub densidade: Densidade,
+    #[serde(default = "destaque_padrao")]
+    pub destaque: String,
+    #[serde(default = "fundo_padrao")]
+    pub fundo: String,
 }
 
 fn tamanho_da_fonte_padrao() -> TamanhoDaFonte {
@@ -50,12 +54,22 @@ fn densidade_padrao() -> Densidade {
     Densidade::Confortavel
 }
 
+fn destaque_padrao() -> String {
+    "neutral-white".to_string()
+}
+
+fn fundo_padrao() -> String {
+    "neutral-black".to_string()
+}
+
 fn padrao() -> Preferencias {
     Preferencias {
         reduzir_movimento: false,
         alto_contraste: false,
         tamanho_da_fonte: tamanho_da_fonte_padrao(),
         densidade: densidade_padrao(),
+        destaque: destaque_padrao(),
+        fundo: fundo_padrao(),
     }
 }
 
@@ -132,6 +146,8 @@ mod testes {
             alto_contraste: false,
             tamanho_da_fonte: TamanhoDaFonte::Padrao,
             densidade: Densidade::Confortavel,
+            destaque: "neutral-white".to_string(),
+            fundo: "neutral-black".to_string(),
         };
         assert_eq!(padrao(), esperado);
     }
@@ -168,6 +184,7 @@ mod testes {
                         alto_contraste,
                         tamanho_da_fonte,
                         densidade,
+                        ..padrao()
                     };
                     gravar(&arquivo, &gravadas).unwrap();
                     assert_eq!(ler(&arquivo), gravadas);
@@ -185,6 +202,8 @@ mod testes {
             alto_contraste: true,
             tamanho_da_fonte: TamanhoDaFonte::Maior,
             densidade: Densidade::Espacosa,
+            destaque: "gold".to_string(),
+            fundo: "navy".to_string(),
         };
         gravar(&arquivo, &gravadas).unwrap();
         let texto = fs::read_to_string(&arquivo).unwrap();
@@ -192,6 +211,8 @@ mod testes {
         assert!(texto.contains(r#""alto_contraste": true"#));
         assert!(texto.contains(r#""tamanho_da_fonte": "maior""#));
         assert!(texto.contains(r#""densidade": "espacosa""#));
+        assert!(texto.contains(r#""destaque": "gold""#));
+        assert!(texto.contains(r#""fundo": "navy""#));
         limpar(&arquivo);
     }
 
@@ -247,6 +268,67 @@ mod testes {
         assert_eq!(lidas.tamanho_da_fonte, TamanhoDaFonte::Grande);
         assert_eq!(lidas.densidade, Densidade::Espacosa);
         assert!(!arquivo.with_extension(EXTENSAO_DO_ARQUIVO_RUIM).exists());
+        limpar(&arquivo);
+    }
+
+    #[test]
+    fn arquivo_sem_tema_ganha_o_preto_e_branco_sem_perder_o_resto() {
+        let arquivo = arquivo_do_teste("sem-tema");
+        escrever(
+            &arquivo,
+            br#"{"reduzir_movimento": true, "alto_contraste": true, "tamanho_da_fonte": "grande", "densidade": "compacta"}"#,
+        );
+        let lidas = ler(&arquivo);
+        assert_eq!(lidas.destaque, "neutral-white");
+        assert_eq!(lidas.fundo, "neutral-black");
+        assert!(lidas.reduzir_movimento);
+        assert!(lidas.alto_contraste);
+        assert_eq!(lidas.tamanho_da_fonte, TamanhoDaFonte::Grande);
+        assert_eq!(lidas.densidade, Densidade::Compacta);
+        assert!(!arquivo.with_extension(EXTENSAO_DO_ARQUIVO_RUIM).exists());
+        limpar(&arquivo);
+    }
+
+    #[test]
+    fn o_tema_escolhido_volta_na_leitura() {
+        let arquivo = arquivo_do_teste("tema-volta");
+        let gravadas = Preferencias {
+            destaque: "teal".to_string(),
+            fundo: "petrol".to_string(),
+            ..padrao()
+        };
+        gravar(&arquivo, &gravadas).unwrap();
+        assert_eq!(ler(&arquivo), gravadas);
+        limpar(&arquivo);
+    }
+
+    #[test]
+    fn so_o_destaque_no_arquivo_deixa_o_fundo_no_padrao() {
+        let arquivo = arquivo_do_teste("so-o-destaque");
+        escrever(&arquivo, br#"{"destaque": "copper"}"#);
+        let lidas = ler(&arquivo);
+        assert_eq!(lidas.destaque, "copper");
+        assert_eq!(lidas.fundo, "neutral-black");
+        limpar(&arquivo);
+    }
+
+    #[test]
+    fn id_de_tema_que_o_app_nao_conhece_e_guardado_como_veio() {
+        let arquivo = arquivo_do_teste("id-desconhecido");
+        escrever(&arquivo, br#"{"destaque": "magenta", "fundo": "abismo"}"#);
+        let lidas = ler(&arquivo);
+        assert_eq!(lidas.destaque, "magenta");
+        assert_eq!(lidas.fundo, "abismo");
+        assert!(!arquivo.with_extension(EXTENSAO_DO_ARQUIVO_RUIM).exists());
+        limpar(&arquivo);
+    }
+
+    #[test]
+    fn tema_que_nao_e_texto_vira_bak() {
+        let arquivo = arquivo_do_teste("tema-tipo-errado");
+        escrever(&arquivo, br#"{"destaque": 7}"#);
+        assert_eq!(ler(&arquivo), padrao());
+        assert!(arquivo.with_extension(EXTENSAO_DO_ARQUIVO_RUIM).exists());
         limpar(&arquivo);
     }
 
@@ -334,6 +416,7 @@ mod testes {
                         alto_contraste: indice % 2 == 1,
                         tamanho_da_fonte: TamanhoDaFonte::Grande,
                         densidade: Densidade::Compacta,
+                        ..padrao()
                     };
                     gravar(&alvo, &gravadas).unwrap();
                 })

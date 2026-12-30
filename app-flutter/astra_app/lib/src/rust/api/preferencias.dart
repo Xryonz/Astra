@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `densidade_padrao`, `gravar`, `ler`, `padrao`, `tamanho_da_fonte_padrao`
+// These functions are ignored because they are not marked as `pub`: `densidade_padrao`, `destaque_padrao`, `fundo_padrao`, `gravar`, `ler`, `padrao`, `tamanho_da_fonte_padrao`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`
 
 Preferencias carregarPreferencias() => RustLib.instance.api.crateApiPreferenciasCarregarPreferencias();
@@ -26,16 +26,26 @@ class Preferencias {
   final bool altoContraste;
   final TamanhoDaFonte tamanhoDaFonte;
   final Densidade densidade;
+  final String destaque;
+  final String fundo;
 
   const Preferencias({
     required this.reduzirMovimento,
     required this.altoContraste,
     required this.tamanhoDaFonte,
     required this.densidade,
+    required this.destaque,
+    required this.fundo,
   });
 
   @override
-  int get hashCode => reduzirMovimento.hashCode ^ altoContraste.hashCode ^ tamanhoDaFonte.hashCode ^ densidade.hashCode;
+  int get hashCode =>
+      reduzirMovimento.hashCode ^
+      altoContraste.hashCode ^
+      tamanhoDaFonte.hashCode ^
+      densidade.hashCode ^
+      destaque.hashCode ^
+      fundo.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -45,7 +55,9 @@ class Preferencias {
           reduzirMovimento == other.reduzirMovimento &&
           altoContraste == other.altoContraste &&
           tamanhoDaFonte == other.tamanhoDaFonte &&
-          densidade == other.densidade;
+          densidade == other.densidade &&
+          destaque == other.destaque &&
+          fundo == other.fundo;
 }
 
 enum TamanhoDaFonte {

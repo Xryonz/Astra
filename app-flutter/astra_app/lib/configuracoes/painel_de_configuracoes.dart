@@ -1,6 +1,7 @@
 import 'package:astra_app/api_do_seletor.dart' show EmojisDoSeletor;
 import 'package:astra_app/configuracoes/aba_da_conta.dart';
 import 'package:astra_app/configuracoes/aba_de_acessibilidade.dart';
+import 'package:astra_app/configuracoes/aba_de_aparencia.dart';
 import 'package:astra_app/configuracoes/aba_do_perfil.dart';
 import 'package:astra_app/configuracoes/aba_sobre.dart';
 import 'package:astra_app/configuracoes/controle_do_perfil.dart';
@@ -70,6 +71,7 @@ class _PainelDeConfiguracoesState extends State<PainelDeConfiguracoes> {
       abas: [
         textos.configuracoesAbaPerfil,
         textos.configuracoesAbaConta,
+        textos.configuracoesAbaAparencia,
         textos.configuracoesAbaAcessibilidade,
         textos.configuracoesAbaSobre,
       ],
@@ -80,6 +82,11 @@ class _PainelDeConfiguracoesState extends State<PainelDeConfiguracoes> {
         0 => AbaDoPerfil(controle: _perfil, emojis: widget.emojis),
         1 => AbaDaConta(conta: _conta, tentarDeNovo: _recarregarConta),
         2 => ValueListenableBuilder<Preferencias>(
+          valueListenable: widget.preferencias,
+          builder: (context, preferencias, _) =>
+              AbaDeAparencia(preferencias: preferencias, aoMudar: widget.aoMudarPreferencias),
+        ),
+        3 => ValueListenableBuilder<Preferencias>(
           valueListenable: widget.preferencias,
           builder: (context, preferencias, _) =>
               AbaDeAcessibilidade(preferencias: preferencias, aoMudar: widget.aoMudarPreferencias),

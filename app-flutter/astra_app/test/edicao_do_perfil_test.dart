@@ -100,7 +100,7 @@ void main() {
       final edicao = EdicaoDeTeste();
       await abrir(tester, edicao);
 
-      await tester.tap(aba.at(3));
+      await tester.tap(aba.at(4));
       await tester.pump();
       await tester.tap(aba.at(0));
       await tester.pump();

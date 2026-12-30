@@ -826,6 +826,12 @@ abstract class Textos {
   /// **'Conta'**
   String get configuracoesAbaConta;
 
+  /// No description provided for @configuracoesAbaAparencia.
+  ///
+  /// In pt, this message translates to:
+  /// **'Aparência'**
+  String get configuracoesAbaAparencia;
+
   /// No description provided for @configuracoesAbaAcessibilidade.
   ///
   /// In pt, this message translates to:
@@ -837,6 +843,24 @@ abstract class Textos {
   /// In pt, this message translates to:
   /// **'Sobre'**
   String get configuracoesAbaSobre;
+
+  /// No description provided for @configuracoesAparenciaNeutros.
+  ///
+  /// In pt, this message translates to:
+  /// **'Neutros'**
+  String get configuracoesAparenciaNeutros;
+
+  /// No description provided for @configuracoesAparenciaQuentes.
+  ///
+  /// In pt, this message translates to:
+  /// **'Quentes'**
+  String get configuracoesAparenciaQuentes;
+
+  /// No description provided for @configuracoesAparenciaFrios.
+  ///
+  /// In pt, this message translates to:
+  /// **'Frios'**
+  String get configuracoesAparenciaFrios;
 
   /// No description provided for @configuracoesPerfilCarregando.
   ///

@@ -90,6 +90,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AnexoDoOriginal dco_decode_anexo_do_original(dynamic raw);
 
   @protected
+  AparelhosDeVoz dco_decode_aparelhos_de_voz(dynamic raw);
+
+  @protected
   BannerDoPerfil dco_decode_banner_do_perfil(dynamic raw);
 
   @protected
@@ -163,6 +166,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   EventoDoEnvio dco_decode_evento_do_envio(dynamic raw);
+
+  @protected
+  FalhaDosAparelhos dco_decode_falha_dos_aparelhos(dynamic raw);
 
   @protected
   FaseDaVoz dco_decode_fase_da_voz(dynamic raw);
@@ -388,6 +394,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AnexoDoOriginal sse_decode_anexo_do_original(SseDeserializer deserializer);
 
   @protected
+  AparelhosDeVoz sse_decode_aparelhos_de_voz(SseDeserializer deserializer);
+
+  @protected
   BannerDoPerfil sse_decode_banner_do_perfil(SseDeserializer deserializer);
 
   @protected
@@ -477,6 +486,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   EventoDoEnvio sse_decode_evento_do_envio(SseDeserializer deserializer);
+
+  @protected
+  FalhaDosAparelhos sse_decode_falha_dos_aparelhos(
+    SseDeserializer deserializer,
+  );
 
   @protected
   FaseDaVoz sse_decode_fase_da_voz(SseDeserializer deserializer);
@@ -741,6 +755,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_aparelhos_de_voz(
+    AparelhosDeVoz self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_banner_do_perfil(
     BannerDoPerfil self,
     SseSerializer serializer,
@@ -850,6 +870,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_evento_do_envio(EventoDoEnvio self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_falha_dos_aparelhos(
+    FalhaDosAparelhos self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_fase_da_voz(FaseDaVoz self, SseSerializer serializer);

@@ -53,6 +53,10 @@ pub struct Preferencias {
     pub fundo: String,
     #[serde(default = "plano_de_fundo_padrao")]
     pub plano_de_fundo: PlanoDeFundo,
+    #[serde(default)]
+    pub saida_de_voz: String,
+    #[serde(default)]
+    pub entrada_de_voz: String,
 }
 
 fn tamanho_da_fonte_padrao() -> TamanhoDaFonte {
@@ -84,6 +88,8 @@ fn padrao() -> Preferencias {
         destaque: destaque_padrao(),
         fundo: fundo_padrao(),
         plano_de_fundo: plano_de_fundo_padrao(),
+        saida_de_voz: String::new(),
+        entrada_de_voz: String::new(),
     }
 }
 
@@ -117,7 +123,9 @@ pub fn carregar_preferencias() -> Preferencias {
 }
 
 pub fn definir_preferencias(novas: Preferencias) -> Result<(), String> {
-    gravar(&caminho_do_arquivo(), &novas).map_err(|erro| erro.to_string())
+    gravar(&caminho_do_arquivo(), &novas).map_err(|erro| erro.to_string())?;
+    super::voz::aplicar_os_aparelhos(&novas);
+    Ok(())
 }
 
 #[cfg(test)]
@@ -167,6 +175,8 @@ mod testes {
             destaque: "neutral-white".to_string(),
             fundo: "neutral-black".to_string(),
             plano_de_fundo: PlanoDeFundo::Liso,
+            saida_de_voz: String::new(),
+            entrada_de_voz: String::new(),
         };
         assert_eq!(padrao(), esperado);
     }
@@ -224,6 +234,8 @@ mod testes {
             destaque: "gold".to_string(),
             fundo: "navy".to_string(),
             plano_de_fundo: PlanoDeFundo::Estrelas,
+            saida_de_voz: "Caixa".to_string(),
+            entrada_de_voz: "Fone".to_string(),
         };
         gravar(&arquivo, &gravadas).unwrap();
         let texto = fs::read_to_string(&arquivo).unwrap();

@@ -844,6 +844,66 @@ abstract class Textos {
   /// **'Sobre'**
   String get configuracoesAbaSobre;
 
+  /// No description provided for @configuracoesAbaVoz.
+  ///
+  /// In pt, this message translates to:
+  /// **'Voz'**
+  String get configuracoesAbaVoz;
+
+  /// No description provided for @configuracoesVozSaida.
+  ///
+  /// In pt, this message translates to:
+  /// **'Saída'**
+  String get configuracoesVozSaida;
+
+  /// No description provided for @configuracoesVozSaidaDescricao.
+  ///
+  /// In pt, this message translates to:
+  /// **'Quem você ouve'**
+  String get configuracoesVozSaidaDescricao;
+
+  /// No description provided for @configuracoesVozEntrada.
+  ///
+  /// In pt, this message translates to:
+  /// **'Entrada'**
+  String get configuracoesVozEntrada;
+
+  /// No description provided for @configuracoesVozEntradaDescricao.
+  ///
+  /// In pt, this message translates to:
+  /// **'Seu microfone'**
+  String get configuracoesVozEntradaDescricao;
+
+  /// No description provided for @configuracoesVozPadrao.
+  ///
+  /// In pt, this message translates to:
+  /// **'Padrão do sistema'**
+  String get configuracoesVozPadrao;
+
+  /// No description provided for @configuracoesVozIndisponivel.
+  ///
+  /// In pt, this message translates to:
+  /// **'{nome} (indisponível: a chamada usa o padrão do sistema)'**
+  String configuracoesVozIndisponivel(String nome);
+
+  /// No description provided for @configuracoesVozProcurando.
+  ///
+  /// In pt, this message translates to:
+  /// **'Procurando os aparelhos…'**
+  String get configuracoesVozProcurando;
+
+  /// No description provided for @configuracoesVozSemMotor.
+  ///
+  /// In pt, this message translates to:
+  /// **'A voz não está disponível nesta instalação.'**
+  String get configuracoesVozSemMotor;
+
+  /// No description provided for @configuracoesVozNaoListou.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não foi possível listar os aparelhos. Tente de novo.'**
+  String get configuracoesVozNaoListou;
+
   /// No description provided for @configuracoesAparenciaNeutros.
   ///
   /// In pt, this message translates to:

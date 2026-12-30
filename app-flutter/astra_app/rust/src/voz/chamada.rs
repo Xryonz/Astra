@@ -6,6 +6,7 @@ use std::time::Duration;
 use tokio::sync::mpsc;
 use tokio::time::{sleep_until, Instant};
 
+use super::aparelhos::Escolhidos;
 use super::credencial::Credencial;
 use super::motor::Motor;
 use super::protocolo::{Comando, Evento, Sinal};
@@ -17,6 +18,7 @@ pub(crate) enum Pedido {
     Sair,
     Mudo(bool),
     Surdo(bool),
+    Aparelhos(Escolhidos),
 }
 
 pub(crate) type Busca = Pin<Box<dyn Future<Output = Result<Credencial, ErroDeAcesso>> + Send>>;
@@ -128,6 +130,7 @@ pub(crate) struct Chamada<F, C> {
     estado: EstadoDaVoz,
     publicado: Option<EstadoDaVoz>,
     presentes: Presentes,
+    escolhidos: Escolhidos,
     motor: Option<Motor>,
     eventos: Option<Eventos>,
     busca: Option<Busca>,
@@ -157,6 +160,7 @@ impl<F: Fabrica, C: Credenciais> Chamada<F, C> {
             },
             publicado: None,
             presentes: Presentes::default(),
+            escolhidos: Escolhidos::default(),
             motor: None,
             eventos: None,
             busca: None,
@@ -201,6 +205,12 @@ impl<F: Fabrica, C: Credenciais> Chamada<F, C> {
                 self.estado.surdo = surdo;
                 self.comandar(Comando::Surdo(surdo));
                 self.publicar();
+            }
+            Pedido::Aparelhos(novos) => {
+                for comando in novos.comandos_desde(&self.escolhidos) {
+                    self.comandar(comando);
+                }
+                self.escolhidos = novos;
             }
         }
     }
@@ -297,6 +307,9 @@ impl<F: Fabrica, C: Credenciais> Chamada<F, C> {
             Ok(credencial) => {
                 self.comandar(Comando::Mudo(self.estado.mudo));
                 self.comandar(Comando::Surdo(self.estado.surdo));
+                for comando in self.escolhidos.comandos_desde(&Escolhidos::default()) {
+                    self.comandar(comando);
+                }
                 self.comandar(Comando::Sala {
                     url: credencial.url,
                     token: credencial.token,
@@ -343,6 +356,7 @@ impl<F: Fabrica, C: Credenciais> Chamada<F, C> {
                 marcar(conjunto, par, ligado);
                 self.publicar();
             }
+            Evento::Aparelhos { .. } => {}
             Evento::Erro(_) => self.ao_errar(),
             Evento::MotorCaiu(_) => self.ao_perder_o_motor(),
             Evento::SemMotor(_) => self.falhar(MotivoDaFalhaDaVoz::SemMotor),
@@ -818,6 +832,22 @@ mod testes {
         assert_eq!(comandos[0]["ligado"], true);
         assert_eq!(comandos[1]["ligado"], true);
         assert!(teste.ultimo().mudo && teste.ultimo().surdo);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn aparelho_escolhido_vai_antes_da_sala_e_a_volta_ao_padrao_vai_na_hora() {
+        let teste = Teste::novo();
+        teste.pedir(Pedido::Aparelhos(Escolhidos {
+            saida: "Caixa".into(),
+            entrada: String::new(),
+        }));
+        let sidecar = teste.entrar_na_sala("v1").await;
+        assert_eq!(sidecar.nomes(), ["mudo", "surdo", "usar", "sala"]);
+        assert_eq!(sidecar.comandos()[2]["id"], "Caixa");
+        teste.pedir(Pedido::Aparelhos(Escolhidos::default()));
+        assentar().await;
+        assert_eq!(sidecar.nomes()[4..], ["usar"]);
+        assert_eq!(sidecar.comandos()[4]["id"], "");
     }
 
     #[tokio::test(start_paused = true)]

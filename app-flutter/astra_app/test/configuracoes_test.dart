@@ -7,6 +7,7 @@ import 'package:astra_app/preferencias.dart';
 import 'package:astra_app/src/rust/api/conta.dart' show DadosDaConta;
 import 'package:astra_app/src/rust/api/preferencias.dart' show Densidade, Preferencias, TamanhoDaFonte;
 import 'package:astra_app/src/rust/api/sessao.dart' show ErroDeAcesso;
+import 'package:astra_app/src/rust/api/voz.dart' show AparelhosDeVoz, FalhaDosAparelhos;
 import 'package:astra_ui/astra_ui.dart'
     show Botao, ItemDaBarra, ItemDeLista, LinhaDeChave, LinhaDeConfiguracao, LinhaDeOpcoes, PainelDeAbas;
 import 'package:flutter/services.dart';
@@ -31,6 +32,8 @@ const naoConferida = DadosDaConta(
   criadoEm: '2026-03-15T12:00:00.000Z',
 );
 
+const aparelhos = AparelhosDeVoz(saidas: ['Caixa', 'Fone'], entradas: ['Microfone do fone']);
+
 Widget painel({
   Future<DadosDaConta> Function()? obterConta,
   EdicaoDoPerfil edicaoDoPerfil = semEdicaoDoPerfil,
@@ -39,6 +42,7 @@ Widget painel({
   String versao = '0.1.0',
   ValueNotifier<Preferencias>? preferencias,
   ValueChanged<Preferencias> aoMudarPreferencias = semGravar,
+  Future<AparelhosDeVoz> Function()? listarAparelhos,
   VoidCallback? aoFechar,
 }) => comTextos(
   Directionality(
@@ -58,6 +62,7 @@ Widget painel({
               versao: () => versao,
               preferencias: preferencias ?? semPreferencias,
               aoMudarPreferencias: aoMudarPreferencias,
+              listarAparelhos: listarAparelhos ?? () async => aparelhos,
               aoFechar: aoFechar ?? () {},
             ),
           ),
@@ -162,7 +167,7 @@ void main() {
       );
       await tester.pump();
 
-      await tester.tap(aba.at(4));
+      await tester.tap(aba.at(5));
       await tester.pump();
       await tester.tap(aba.at(1));
       await tester.pump();
@@ -176,7 +181,7 @@ void main() {
       await tester.pumpWidget(painel(versao: '1.2.3'));
       await tester.pump();
 
-      await tester.tap(aba.at(4));
+      await tester.tap(aba.at(5));
       await tester.pump();
 
       expect(find.text(textosPt.configuracoesSobreVersao), findsOneWidget);
@@ -184,7 +189,38 @@ void main() {
       expect(find.text('@ana'), findsNothing);
     });
 
-    testWidgets('as abas são Perfil, Conta, Aparência, Acessibilidade e Sobre, nessa ordem', (tester) async {
+    testWidgets('a aba Voz lista os aparelhos e o toque pede a gravação pelo nome', (tester) async {
+      final pedidas = <Preferencias>[];
+      await tester.pumpWidget(painel(aoMudarPreferencias: pedidas.add));
+      await tester.tap(find.text(textosPt.configuracoesAbaVoz));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Fone'));
+      await tester.pump();
+
+      expect(pedidas.single.saidaDeVoz, 'Fone');
+      expect(pedidas.single.entradaDeVoz, '');
+    });
+
+    testWidgets('aparelho escolhido que sumiu aparece como indisponível, sem ser apagado', (tester) async {
+      final guardadas = ValueNotifier(preferenciasPadrao.com(entradaDeVoz: 'Webcam'));
+      await tester.pumpWidget(painel(preferencias: guardadas));
+      await tester.tap(find.text(textosPt.configuracoesAbaVoz));
+      await tester.pumpAndSettle();
+
+      expect(find.text(textosPt.configuracoesVozIndisponivel('Webcam')), findsOneWidget);
+      expect(guardadas.value.entradaDeVoz, 'Webcam');
+    });
+
+    testWidgets('sem motor de voz a aba diz que a voz não está disponível', (tester) async {
+      await tester.pumpWidget(painel(listarAparelhos: () async => throw FalhaDosAparelhos.semMotor));
+      await tester.tap(find.text(textosPt.configuracoesAbaVoz));
+      await tester.pumpAndSettle();
+
+      expect(find.text(textosPt.configuracoesVozSemMotor), findsOneWidget);
+    });
+
+    testWidgets('as abas são Perfil, Conta, Aparência, Acessibilidade, Voz e Sobre, nessa ordem', (tester) async {
       await tester.pumpWidget(painel());
       await tester.pump();
 
@@ -198,6 +234,7 @@ void main() {
         textosPt.configuracoesAbaConta,
         textosPt.configuracoesAbaAparencia,
         textosPt.configuracoesAbaAcessibilidade,
+        textosPt.configuracoesAbaVoz,
         textosPt.configuracoesAbaSobre,
       ]);
     });

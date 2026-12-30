@@ -3,12 +3,29 @@ use std::fmt;
 use serde::Deserialize;
 use serde_json::json;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sentido {
+    Entrada,
+    Saida,
+}
+
+impl Sentido {
+    fn nome(self) -> &'static str {
+        match self {
+            Self::Entrada => "entrada",
+            Self::Saida => "saida",
+        }
+    }
+}
+
 #[derive(Clone, PartialEq, Eq)]
 pub enum Comando {
     Sala { url: String, token: String },
     Deixar,
     Mudo(bool),
     Surdo(bool),
+    Aparelhos,
+    Usar { sentido: Sentido, nome: String },
     Sair,
 }
 
@@ -19,6 +36,10 @@ impl Comando {
             Self::Deixar => json!({ "cmd": "deixar" }),
             Self::Mudo(ligado) => json!({ "cmd": "mudo", "ligado": ligado }),
             Self::Surdo(ligado) => json!({ "cmd": "surdo", "ligado": ligado }),
+            Self::Aparelhos => json!({ "cmd": "aparelhos" }),
+            Self::Usar { sentido, nome } => {
+                json!({ "cmd": "usar", "sentido": sentido.nome(), "id": nome })
+            }
             Self::Sair => json!({ "cmd": "sair" }),
         }
         .to_string()
@@ -35,6 +56,11 @@ impl fmt::Debug for Comando {
             Self::Deixar => formato.write_str("Deixar"),
             Self::Mudo(ligado) => formato.debug_tuple("Mudo").field(ligado).finish(),
             Self::Surdo(ligado) => formato.debug_tuple("Surdo").field(ligado).finish(),
+            Self::Aparelhos => formato.write_str("Aparelhos"),
+            Self::Usar { sentido, .. } => formato
+                .debug_struct("Usar")
+                .field("sentido", sentido)
+                .finish_non_exhaustive(),
             Self::Sair => formato.write_str("Sair"),
         }
     }
@@ -65,6 +91,10 @@ pub enum Evento {
         sinal: Sinal,
         ligado: bool,
     },
+    Aparelhos {
+        sentido: Sentido,
+        nomes: Vec<String>,
+    },
     Erro(String),
     MotorCaiu(String),
     SemMotor(String),
@@ -77,6 +107,26 @@ struct Linha {
     tipo: Option<String>,
     v: Option<String>,
     msg: Option<String>,
+    #[serde(default)]
+    aparelhos: Vec<AparelhoDoMotor>,
+}
+
+#[derive(Deserialize)]
+struct AparelhoDoMotor {
+    nome: String,
+}
+
+fn lista_de_aparelhos(tipo: &str, aparelhos: Vec<AparelhoDoMotor>) -> Option<Evento> {
+    let sentido = match tipo {
+        "entrada" => Sentido::Entrada,
+        "saida" => Sentido::Saida,
+        _ => return None,
+    };
+    let nomes = aparelhos
+        .into_iter()
+        .map(|aparelho| aparelho.nome)
+        .collect();
+    Some(Evento::Aparelhos { sentido, nomes })
 }
 
 pub fn interpretar(texto: &str) -> Option<Evento> {
@@ -91,6 +141,7 @@ pub fn interpretar(texto: &str) -> Option<Evento> {
             falando: ligado,
         }),
         "estado-da-voz" => sinal_do_par(par?, linha.tipo.as_deref()?, ligado),
+        "aparelhos" => lista_de_aparelhos(linha.tipo.as_deref()?, linha.aparelhos),
         "erro" => Some(Evento::Erro(linha.msg.unwrap_or_default())),
         _ => None,
     }
@@ -307,8 +358,38 @@ mod testes {
     }
 
     #[test]
-    fn eventos_de_tela_aparelhos_e_caminho_ficam_de_fora_desta_fatia() {
-        assert_eq!(interpretar(r#"{"ev":"aparelhos","tipo":"entrada"}"#), None);
+    fn lista_de_aparelhos_traz_os_nomes_e_lista_omitida_vem_vazia() {
+        assert_eq!(
+            interpretar(
+                r#"{"ev":"aparelhos","tipo":"saida","aparelhos":[{"id":"index:1","nome":"Caixa"}]}"#
+            ),
+            Some(Evento::Aparelhos {
+                sentido: Sentido::Saida,
+                nomes: vec!["Caixa".into()]
+            })
+        );
+        assert_eq!(
+            interpretar(r#"{"ev":"aparelhos","tipo":"entrada"}"#),
+            Some(Evento::Aparelhos {
+                sentido: Sentido::Entrada,
+                nomes: Vec::new()
+            })
+        );
+    }
+
+    #[test]
+    fn trocar_de_aparelho_leva_o_sentido_e_o_nome() {
+        assert_eq!(
+            como_json(&Comando::Usar {
+                sentido: Sentido::Entrada,
+                nome: "Fone".into()
+            }),
+            json!({"cmd":"usar","sentido":"entrada","id":"Fone"})
+        );
+    }
+
+    #[test]
+    fn eventos_de_tela_e_de_caminho_ficam_de_fora_desta_fatia() {
         assert_eq!(
             interpretar(r#"{"ev":"caminho","tipo":"voz","caminho":{"ida":42}}"#),
             None

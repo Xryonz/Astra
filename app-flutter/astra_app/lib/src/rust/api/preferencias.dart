@@ -34,6 +34,8 @@ class Preferencias {
   final String destaque;
   final String fundo;
   final PlanoDeFundo planoDeFundo;
+  final String saidaDeVoz;
+  final String entradaDeVoz;
 
   const Preferencias({
     required this.reduzirMovimento,
@@ -43,6 +45,8 @@ class Preferencias {
     required this.destaque,
     required this.fundo,
     required this.planoDeFundo,
+    required this.saidaDeVoz,
+    required this.entradaDeVoz,
   });
 
   @override
@@ -53,7 +57,9 @@ class Preferencias {
       densidade.hashCode ^
       destaque.hashCode ^
       fundo.hashCode ^
-      planoDeFundo.hashCode;
+      planoDeFundo.hashCode ^
+      saidaDeVoz.hashCode ^
+      entradaDeVoz.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -66,7 +72,9 @@ class Preferencias {
           densidade == other.densidade &&
           destaque == other.destaque &&
           fundo == other.fundo &&
-          planoDeFundo == other.planoDeFundo;
+          planoDeFundo == other.planoDeFundo &&
+          saidaDeVoz == other.saidaDeVoz &&
+          entradaDeVoz == other.entradaDeVoz;
 }
 
 enum TamanhoDaFonte {

@@ -16,6 +16,7 @@ export 'src/item.dart';
 export 'src/linha_de_chave.dart';
 export 'src/linha_de_opcoes.dart';
 export 'src/linhas_de_configuracao.dart';
+export 'src/lista_de_escolha.dart';
 export 'src/mensagem.dart';
 export 'src/menu.dart';
 export 'src/painel_de_abas.dart';

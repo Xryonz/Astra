@@ -1,3 +1,4 @@
+pub mod aparelhos;
 pub mod chamada;
 pub mod credencial;
 pub mod localizador;

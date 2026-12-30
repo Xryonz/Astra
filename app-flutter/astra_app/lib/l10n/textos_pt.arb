@@ -306,6 +306,21 @@
   "configuracoesAbaAparencia": "Aparência",
   "configuracoesAbaAcessibilidade": "Acessibilidade",
   "configuracoesAbaSobre": "Sobre",
+  "configuracoesAbaVoz": "Voz",
+  "configuracoesVozSaida": "Saída",
+  "configuracoesVozSaidaDescricao": "Quem você ouve",
+  "configuracoesVozEntrada": "Entrada",
+  "configuracoesVozEntradaDescricao": "Seu microfone",
+  "configuracoesVozPadrao": "Padrão do sistema",
+  "configuracoesVozIndisponivel": "{nome} (indisponível: a chamada usa o padrão do sistema)",
+  "@configuracoesVozIndisponivel": {
+    "placeholders": {
+      "nome": {"type": "String"}
+    }
+  },
+  "configuracoesVozProcurando": "Procurando os aparelhos…",
+  "configuracoesVozSemMotor": "A voz não está disponível nesta instalação.",
+  "configuracoesVozNaoListou": "Não foi possível listar os aparelhos. Tente de novo.",
   "configuracoesAparenciaNeutros": "Neutros",
   "configuracoesAparenciaQuentes": "Quentes",
   "configuracoesAparenciaFrios": "Frios",

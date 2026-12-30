@@ -502,6 +502,38 @@ class TextosPt extends Textos {
   String get configuracoesAbaSobre => 'Sobre';
 
   @override
+  String get configuracoesAbaVoz => 'Voz';
+
+  @override
+  String get configuracoesVozSaida => 'Saída';
+
+  @override
+  String get configuracoesVozSaidaDescricao => 'Quem você ouve';
+
+  @override
+  String get configuracoesVozEntrada => 'Entrada';
+
+  @override
+  String get configuracoesVozEntradaDescricao => 'Seu microfone';
+
+  @override
+  String get configuracoesVozPadrao => 'Padrão do sistema';
+
+  @override
+  String configuracoesVozIndisponivel(String nome) {
+    return '$nome (indisponível: a chamada usa o padrão do sistema)';
+  }
+
+  @override
+  String get configuracoesVozProcurando => 'Procurando os aparelhos…';
+
+  @override
+  String get configuracoesVozSemMotor => 'A voz não está disponível nesta instalação.';
+
+  @override
+  String get configuracoesVozNaoListou => 'Não foi possível listar os aparelhos. Tente de novo.';
+
+  @override
   String get configuracoesAparenciaNeutros => 'Neutros';
 
   @override

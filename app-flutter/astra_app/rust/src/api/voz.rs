@@ -1,13 +1,45 @@
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use tokio::sync::mpsc;
 use tokio::task::AbortHandle;
 
+use super::preferencias::{carregar_preferencias, Preferencias};
 use super::voz_ao_vivo::SALA_DE_VOZ;
 use crate::frb_generated::StreamSink;
+use crate::voz::aparelhos::{self, Escolhidos};
 use crate::voz::chamada::{Chamada, Pecas, Pedido, Prazos};
 use crate::voz::credencial::CredenciaisDaApi;
 use crate::voz::localizador::FabricaDoSidecar;
+
+const PRAZO_PARA_LISTAR: Duration = Duration::from_secs(8);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AparelhosDeVoz {
+    pub saidas: Vec<String>,
+    pub entradas: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FalhaDosAparelhos {
+    SemMotor,
+    NaoListou,
+}
+
+pub async fn listar_aparelhos_de_voz() -> Result<AparelhosDeVoz, FalhaDosAparelhos> {
+    aparelhos::listar(&mut FabricaDoSidecar, PRAZO_PARA_LISTAR).await
+}
+
+fn escolhidos(preferencias: &Preferencias) -> Escolhidos {
+    Escolhidos {
+        saida: preferencias.saida_de_voz.clone(),
+        entrada: preferencias.entrada_de_voz.clone(),
+    }
+}
+
+pub(crate) fn aplicar_os_aparelhos(preferencias: &Preferencias) {
+    pedir(Pedido::Aparelhos(escolhidos(preferencias)));
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FaseDaVoz {
@@ -87,6 +119,7 @@ pub async fn iniciar_voz(estados: StreamSink<EstadoDaVoz>) {
     });
     let tarefa = tokio::spawn(chamada.rodar(recebidos)).abort_handle();
     *controle() = Some(Controle { pedidos, tarefa });
+    aplicar_os_aparelhos(&carregar_preferencias());
 }
 
 #[flutter_rust_bridge::frb(sync)]

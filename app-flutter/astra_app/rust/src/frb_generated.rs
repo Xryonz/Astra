@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1267634609;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -98647170;
 
 // Section: executor
 
@@ -1545,6 +1545,41 @@ fn wire__crate__api__voz_ao_vivo__ler_presenca_de_voz_impl(
         },
     )
 }
+fn wire__crate__api__voz__listar_aparelhos_de_voz_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "listar_aparelhos_de_voz",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::voz::FalhaDosAparelhos>(
+                    (move || async move {
+                        let output_ok = crate::api::voz::listar_aparelhos_de_voz().await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__constelacoes__listar_constelacoes_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -2594,6 +2629,18 @@ impl SseDecode for crate::api::anexos::AnexoDoOriginal {
     }
 }
 
+impl SseDecode for crate::api::voz::AparelhosDeVoz {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_saidas = <Vec<String>>::sse_decode(deserializer);
+        let mut var_entradas = <Vec<String>>::sse_decode(deserializer);
+        return crate::api::voz::AparelhosDeVoz {
+            saidas: var_saidas,
+            entradas: var_entradas,
+        };
+    }
+}
+
 impl SseDecode for crate::api::banner_do_perfil::BannerDoPerfil {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2766,6 +2813,18 @@ impl SseDecode for crate::api::envio_de_anexos::EventoDoEnvio {
             total: var_total,
             enviada: var_enviada,
             falha: var_falha,
+        };
+    }
+}
+
+impl SseDecode for crate::api::voz::FalhaDosAparelhos {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::voz::FalhaDosAparelhos::SemMotor,
+            1 => crate::api::voz::FalhaDosAparelhos::NaoListou,
+            _ => unreachable!("Invalid variant for FalhaDosAparelhos: {}", inner),
         };
     }
 }
@@ -3408,6 +3467,8 @@ impl SseDecode for crate::api::preferencias::Preferencias {
         let mut var_fundo = <String>::sse_decode(deserializer);
         let mut var_planoDeFundo =
             <crate::api::preferencias::PlanoDeFundo>::sse_decode(deserializer);
+        let mut var_saidaDeVoz = <String>::sse_decode(deserializer);
+        let mut var_entradaDeVoz = <String>::sse_decode(deserializer);
         return crate::api::preferencias::Preferencias {
             reduzir_movimento: var_reduzirMovimento,
             alto_contraste: var_altoContraste,
@@ -3416,6 +3477,8 @@ impl SseDecode for crate::api::preferencias::Preferencias {
             destaque: var_destaque,
             fundo: var_fundo,
             plano_de_fundo: var_planoDeFundo,
+            saida_de_voz: var_saidaDeVoz,
+            entrada_de_voz: var_entradaDeVoz,
         };
     }
 }
@@ -3710,65 +3773,68 @@ fn pde_ffi_dispatcher_primary_impl(
             rust_vec_len,
             data_len,
         ),
-        40 => wire__crate__api__constelacoes__listar_constelacoes_impl(
+        40 => {
+            wire__crate__api__voz__listar_aparelhos_de_voz_impl(port, ptr, rust_vec_len, data_len)
+        }
+        41 => wire__crate__api__constelacoes__listar_constelacoes_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        42 => {
+        43 => {
             wire__crate__api__figurinhas__listar_figurinhas_impl(port, ptr, rust_vec_len, data_len)
         }
-        43 => wire__crate__api__fixadas__listar_fixadas_impl(port, ptr, rust_vec_len, data_len),
-        44 => wire__crate__api__gifs__listar_gifs_impl(port, ptr, rust_vec_len, data_len),
-        45 => wire__crate__api__membros__listar_membros_impl(port, ptr, rust_vec_len, data_len),
-        46 => wire__crate__api__mensagens__listar_mensagens_impl(port, ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__sussurros__listar_mensagens_do_sussurro_impl(
+        44 => wire__crate__api__fixadas__listar_fixadas_impl(port, ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__gifs__listar_gifs_impl(port, ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__membros__listar_membros_impl(port, ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__mensagens__listar_mensagens_impl(port, ptr, rust_vec_len, data_len),
+        48 => wire__crate__api__sussurros__listar_mensagens_do_sussurro_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        48 => wire__crate__api__sussurros__listar_sussurros_impl(port, ptr, rust_vec_len, data_len),
-        49 => wire__crate__api__mensagens__mensagem_default_impl(port, ptr, rust_vec_len, data_len),
-        50 => wire__crate__api__conta__obter_conta_impl(port, ptr, rust_vec_len, data_len),
-        51 => wire__crate__api__perfil__obter_perfil_impl(port, ptr, rust_vec_len, data_len),
-        52 => wire__crate__api__edicao_do_perfil__obter_perfil_editavel_impl(
+        49 => wire__crate__api__sussurros__listar_sussurros_impl(port, ptr, rust_vec_len, data_len),
+        50 => wire__crate__api__mensagens__mensagem_default_impl(port, ptr, rust_vec_len, data_len),
+        51 => wire__crate__api__conta__obter_conta_impl(port, ptr, rust_vec_len, data_len),
+        52 => wire__crate__api__perfil__obter_perfil_impl(port, ptr, rust_vec_len, data_len),
+        53 => wire__crate__api__edicao_do_perfil__obter_perfil_editavel_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        54 => {
+        55 => {
             wire__crate__api__mensagens__referencia_default_impl(port, ptr, rust_vec_len, data_len)
         }
-        55 => wire__crate__api__emojis_recentes__registrar_emoji_recente_impl(
+        56 => wire__crate__api__emojis_recentes__registrar_emoji_recente_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        56 => wire__crate__api__banner_do_perfil__remover_banner_do_perfil_impl(
+        57 => wire__crate__api__banner_do_perfil__remover_banner_do_perfil_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        57 => wire__crate__api__foto_de_perfil__remover_foto_de_perfil_impl(
+        58 => wire__crate__api__foto_de_perfil__remover_foto_de_perfil_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        58 => wire__crate__api__sessao__restaurar_impl(port, ptr, rust_vec_len, data_len),
-        59 => wire__crate__api__sessao__sair_impl(port, ptr, rust_vec_len, data_len),
-        61 => wire__crate__api__edicao_do_perfil__salvar_perfil_editavel_impl(
+        59 => wire__crate__api__sessao__restaurar_impl(port, ptr, rust_vec_len, data_len),
+        60 => wire__crate__api__sessao__sair_impl(port, ptr, rust_vec_len, data_len),
+        62 => wire__crate__api__edicao_do_perfil__salvar_perfil_editavel_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        62 => wire__crate__api__sessao__sessao_encerrada_impl(port, ptr, rust_vec_len, data_len),
+        63 => wire__crate__api__sessao__sessao_encerrada_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -3797,16 +3863,16 @@ fn pde_ffi_dispatcher_sync_impl(
         }
         18 => wire__crate__api__voz__ensurdecer_impl(ptr, rust_vec_len, data_len),
         20 => wire__crate__api__voz__entrar_na_voz_impl(ptr, rust_vec_len, data_len),
-        41 => wire__crate__api__emojis_recentes__listar_emojis_recentes_impl(
+        42 => wire__crate__api__emojis_recentes__listar_emojis_recentes_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        53 => wire__crate__api__ao_vivo__parar_ao_vivo_impl(ptr, rust_vec_len, data_len),
-        60 => wire__crate__api__voz__sair_da_voz_impl(ptr, rust_vec_len, data_len),
-        63 => wire__crate__api__voz__silenciar_microfone_impl(ptr, rust_vec_len, data_len),
-        64 => wire__crate__api__sessao__usuario_atual_impl(ptr, rust_vec_len, data_len),
-        65 => wire__crate__api__inicio__versao_do_aplicativo_impl(ptr, rust_vec_len, data_len),
+        54 => wire__crate__api__ao_vivo__parar_ao_vivo_impl(ptr, rust_vec_len, data_len),
+        61 => wire__crate__api__voz__sair_da_voz_impl(ptr, rust_vec_len, data_len),
+        64 => wire__crate__api__voz__silenciar_microfone_impl(ptr, rust_vec_len, data_len),
+        65 => wire__crate__api__sessao__usuario_atual_impl(ptr, rust_vec_len, data_len),
+        66 => wire__crate__api__inicio__versao_do_aplicativo_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -3855,6 +3921,27 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::anexos::AnexoDoOriginal>
     for crate::api::anexos::AnexoDoOriginal
 {
     fn into_into_dart(self) -> crate::api::anexos::AnexoDoOriginal {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::voz::AparelhosDeVoz {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.saidas.into_into_dart().into_dart(),
+            self.entradas.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::voz::AparelhosDeVoz
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::voz::AparelhosDeVoz>
+    for crate::api::voz::AparelhosDeVoz
+{
+    fn into_into_dart(self) -> crate::api::voz::AparelhosDeVoz {
         self
     }
 }
@@ -4092,6 +4179,27 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::envio_de_anexos::EventoDoEnvi
     for crate::api::envio_de_anexos::EventoDoEnvio
 {
     fn into_into_dart(self) -> crate::api::envio_de_anexos::EventoDoEnvio {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::voz::FalhaDosAparelhos {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::SemMotor => 0.into_dart(),
+            Self::NaoListou => 1.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::voz::FalhaDosAparelhos
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::voz::FalhaDosAparelhos>
+    for crate::api::voz::FalhaDosAparelhos
+{
+    fn into_into_dart(self) -> crate::api::voz::FalhaDosAparelhos {
         self
     }
 }
@@ -4527,6 +4635,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::preferencias::Preferencias {
             self.destaque.into_into_dart().into_dart(),
             self.fundo.into_into_dart().into_dart(),
             self.plano_de_fundo.into_into_dart().into_dart(),
+            self.saida_de_voz.into_into_dart().into_dart(),
+            self.entrada_de_voz.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -4893,6 +5003,14 @@ impl SseEncode for crate::api::anexos::AnexoDoOriginal {
     }
 }
 
+impl SseEncode for crate::api::voz::AparelhosDeVoz {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Vec<String>>::sse_encode(self.saidas, serializer);
+        <Vec<String>>::sse_encode(self.entradas, serializer);
+    }
+}
+
 impl SseEncode for crate::api::banner_do_perfil::BannerDoPerfil {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -5039,6 +5157,22 @@ impl SseEncode for crate::api::envio_de_anexos::EventoDoEnvio {
         <u64>::sse_encode(self.total, serializer);
         <Option<crate::api::mensagens::Mensagem>>::sse_encode(self.enviada, serializer);
         <Option<crate::api::envio_de_anexos::MotivoDaFalha>>::sse_encode(self.falha, serializer);
+    }
+}
+
+impl SseEncode for crate::api::voz::FalhaDosAparelhos {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::voz::FalhaDosAparelhos::SemMotor => 0,
+                crate::api::voz::FalhaDosAparelhos::NaoListou => 1,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
     }
 }
 
@@ -5531,6 +5665,8 @@ impl SseEncode for crate::api::preferencias::Preferencias {
         <String>::sse_encode(self.destaque, serializer);
         <String>::sse_encode(self.fundo, serializer);
         <crate::api::preferencias::PlanoDeFundo>::sse_encode(self.plano_de_fundo, serializer);
+        <String>::sse_encode(self.saida_de_voz, serializer);
+        <String>::sse_encode(self.entrada_de_voz, serializer);
     }
 }
 

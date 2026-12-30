@@ -383,6 +383,7 @@ class _TelaInicialState extends State<TelaInicial> {
             versao: widget.versao,
             preferencias: widget.preferencias,
             aoMudarPreferencias: widget.aoMudarPreferencias,
+            listarAparelhos: widget.voz.listarAparelhos,
             aoFechar: () => setState(() => _configuracoes = false),
           ),
       ],

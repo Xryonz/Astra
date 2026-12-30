@@ -7,9 +7,11 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `controle`, `parar_a_voz`, `pedir`
+// These functions are ignored because they are not marked as `pub`: `aplicar_os_aparelhos`, `controle`, `escolhidos`, `parar_a_voz`, `pedir`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Controle`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
+
+Future<AparelhosDeVoz> listarAparelhosDeVoz() => RustLib.instance.api.crateApiVozListarAparelhosDeVoz();
 
 Stream<EstadoDaVoz> iniciarVoz() => RustLib.instance.api.crateApiVozIniciarVoz();
 
@@ -21,6 +23,27 @@ void silenciarMicrofone({required bool silenciado}) =>
     RustLib.instance.api.crateApiVozSilenciarMicrofone(silenciado: silenciado);
 
 void ensurdecer({required bool ensurdecido}) => RustLib.instance.api.crateApiVozEnsurdecer(ensurdecido: ensurdecido);
+
+class AparelhosDeVoz {
+  final List<String> saidas;
+  final List<String> entradas;
+
+  const AparelhosDeVoz({
+    required this.saidas,
+    required this.entradas,
+  });
+
+  @override
+  int get hashCode => saidas.hashCode ^ entradas.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AparelhosDeVoz &&
+          runtimeType == other.runtimeType &&
+          saidas == other.saidas &&
+          entradas == other.entradas;
+}
 
 class EstadoDaVoz {
   final FaseDaVoz fase;
@@ -63,6 +86,11 @@ class EstadoDaVoz {
           euFalando == other.euFalando &&
           mudo == other.mudo &&
           surdo == other.surdo;
+}
+
+enum FalhaDosAparelhos {
+  semMotor,
+  naoListou,
 }
 
 enum FaseDaVoz {

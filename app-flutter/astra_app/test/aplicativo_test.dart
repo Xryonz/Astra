@@ -20,6 +20,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'apoio/textos_de_teste.dart';
+import 'apoio/toque.dart';
 import 'tela_inicial_test.dart' show perfilDeAna, semEdicaoDoPerfil;
 
 const pessoa = Usuario(id: 'u1', username: 'pessoa', nomeDeExibicao: 'Pessoa de Teste');
@@ -269,7 +270,7 @@ void main() {
     await tester.tap(campoDoNome);
     await tester.enterText(campoDoNome, 'Ana Costa');
     await tester.pump();
-    await tester.tap(find.widgetWithText(Botao, textosPt.configuracoesPerfilSalvar));
+    await tocarVisivel(tester, find.widgetWithText(Botao, textosPt.configuracoesPerfilSalvar));
     await tester.pumpAndSettle();
 
     expect(envios.single.nome, 'Ana Costa');

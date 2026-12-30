@@ -142,7 +142,7 @@ void main() {
     semantica.dispose();
   });
 
-  testWidgets('ocupa a janela menos a margem, centrado e com no máximo 1180 de largura', (tester) async {
+  testWidgets('em janela grande é um cartão de 900 por 640, no meio da janela nos dois eixos', (tester) async {
     tester.view.physicalSize = const Size(1600, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -150,13 +150,42 @@ void main() {
 
     final retangulo = tester.getRect(painel);
 
-    expect(retangulo.width, Medidas.larguraMaximaDoPainelDeAbas);
-    expect(retangulo.center.dx, 800);
-    expect(retangulo.top, Espacos.margemDaJanela);
-    expect(retangulo.bottom, 900 - Espacos.margemDaJanela);
+    expect(retangulo.size, const Size(900, 640));
+    expect(retangulo.center, const Offset(800, 450));
   });
 
-  testWidgets('em janela estreita o painel respeita a margem dos dois lados', (tester) async {
+  testWidgets('numa janela de 1280 por 720 sobram 40 de cima e de baixo e 190 dos lados', (tester) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await abrir(tester, app(area: const Size(1280, 720)));
+
+    final retangulo = tester.getRect(painel);
+
+    expect(retangulo, const Rect.fromLTWH(190, 40, 900, 640));
+  });
+
+  testWidgets('a largura do cartão é exatamente a das abas mais o conteúdo e o respiro dos dois lados', (tester) async {
+    expect(
+      Medidas.larguraMaximaDoPainelDeAbas,
+      Medidas.larguraDasAbas + 2 * Espacos.respiroDoDialogo + Medidas.larguraDoConteudoDeConfiguracao,
+    );
+    expect(Medidas.alturaMaximaDoPainelDeAbas, 640);
+  });
+
+  testWidgets('conteúdo alto não estica o cartão: ele continua com 640 e rola por dentro', (tester) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await abrir(tester, app(area: const Size(1600, 1000), filho: const SizedBox(height: 3000)));
+
+    expect(tester.getRect(painel).height, Medidas.alturaMaximaDoPainelDeAbas);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('em janela estreita e baixa o cartão encolhe até a margem dos quatro lados e fica no meio', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(800, 600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -166,6 +195,23 @@ void main() {
 
     expect(retangulo.left, Espacos.margemDaJanela);
     expect(retangulo.right, 800 - Espacos.margemDaJanela);
+    expect(retangulo.top, Espacos.margemDaJanela);
+    expect(retangulo.bottom, 600 - Espacos.margemDaJanela);
+  });
+
+  testWidgets('numa janela mais alta que larga o cartão fica no meio e a altura vence a margem só até 640', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(700, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await abrir(tester, app(area: const Size(700, 1000)));
+
+    final retangulo = tester.getRect(painel);
+
+    expect(retangulo.width, 700 - 2 * Espacos.margemDaJanela);
+    expect(retangulo.height, Medidas.alturaMaximaDoPainelDeAbas);
+    expect(retangulo.center, const Offset(350, 500));
   });
 
   testWidgets('a coluna de abas tem 220 de largura e o conteúdo fica a 640 no máximo', (tester) async {

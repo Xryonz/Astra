@@ -11,6 +11,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'apoio/textos_de_teste.dart';
+import 'apoio/toque.dart';
 import 'configuracoes_test.dart' show aba, painel;
 import 'tela_inicial_test.dart' show perfilDeAna;
 
@@ -78,7 +79,7 @@ Future<void> abrir(
 }
 
 Future<void> digitar(WidgetTester tester, int indice, String texto) async {
-  await tester.tap(campos.at(indice));
+  await tocarVisivel(tester, campos.at(indice));
   await tester.enterText(campos.at(indice), texto);
   await tester.pump();
 }
@@ -235,7 +236,7 @@ void main() {
       await digitar(tester, 1, '');
       await digitar(tester, 2, 'Nova vida.');
 
-      await tester.tap(descartar);
+      await tocarVisivel(tester, descartar);
       await tester.pump();
 
       expect([for (var i = 0; i < 3; i++) textoDoCampo(tester, i)], ['Ana Souza', 'ela/dela', 'Gosto de café.']);
@@ -266,7 +267,7 @@ void main() {
       await digitar(tester, 0, 'Ana Costa');
       await digitar(tester, 1, '');
 
-      await tester.tap(salvar);
+      await tocarVisivel(tester, salvar);
       await tester.pump();
       await tester.pump();
 
@@ -286,12 +287,12 @@ void main() {
       final edicao = EdicaoDeTeste();
       await abrir(tester, edicao);
       await digitar(tester, 0, 'Ana Costa');
-      await tester.tap(salvar);
+      await tocarVisivel(tester, salvar);
       await tester.pump();
       await tester.pump();
 
       await digitar(tester, 1, 'ela');
-      await tester.tap(salvar);
+      await tocarVisivel(tester, salvar);
       await tester.pump();
       await tester.pump();
 
@@ -302,7 +303,7 @@ void main() {
     testWidgets('digitar de novo apaga o aviso "Perfil salvo."', (tester) async {
       await abrir(tester, EdicaoDeTeste());
       await digitar(tester, 0, 'Ana Costa');
-      await tester.tap(salvar);
+      await tocarVisivel(tester, salvar);
       await tester.pump();
       await tester.pump();
       expect(find.text(textosPt.configuracoesPerfilSalvo), findsOneWidget);
@@ -315,7 +316,7 @@ void main() {
     testWidgets('tocar num campo sem mudar nada deixa o aviso "Perfil salvo."', (tester) async {
       await abrir(tester, EdicaoDeTeste());
       await digitar(tester, 0, 'Ana Costa');
-      await tester.tap(salvar);
+      await tocarVisivel(tester, salvar);
       await tester.pump();
       await tester.pump();
 
@@ -331,7 +332,7 @@ void main() {
       final edicao = EdicaoDeTeste()..espera = Completer<void>();
       await abrir(tester, edicao);
       await digitar(tester, 0, 'Ana Costa');
-      await tester.tap(salvar);
+      await tocarVisivel(tester, salvar);
       await tester.pump();
 
       await digitar(tester, 1, 'ela');
@@ -375,11 +376,11 @@ void main() {
       await abrir(tester, edicao);
       await digitar(tester, 0, 'Ana Costa');
 
-      await tester.tap(salvar);
+      await tocarVisivel(tester, salvar);
       await tester.pump();
       expect(ligado(tester, textosPt.configuracoesPerfilSalvar), isFalse);
       expect(ligado(tester, textosPt.configuracoesPerfilDescartar), isFalse);
-      await tester.tap(salvar, warnIfMissed: false);
+      await tocarVisivel(tester, salvar, warnIfMissed: false);
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pump();
 
@@ -395,7 +396,7 @@ void main() {
       var avisos = 0;
       await abrir(tester, edicao, aoSalvar: () => avisos++);
       await digitar(tester, 0, 'Ana Costa');
-      await tester.tap(salvar);
+      await tocarVisivel(tester, salvar);
       await tester.pump();
 
       await tester.pumpWidget(const SizedBox.shrink());
@@ -415,7 +416,7 @@ void main() {
       await abrir(tester, edicao, aoSalvar: () => avisos++);
       await digitar(tester, 0, 'Ana Costa');
 
-      await tester.tap(salvar);
+      await tocarVisivel(tester, salvar);
       await tester.pump();
       await tester.pump();
 
@@ -426,7 +427,7 @@ void main() {
       expect(avisos, 0);
 
       edicao.erroAoSalvar = null;
-      await tester.tap(salvar);
+      await tocarVisivel(tester, salvar);
       await tester.pump();
       await tester.pump();
 
@@ -440,7 +441,7 @@ void main() {
       final edicao = EdicaoDeTeste()..erroAoSalvar = ErroDeAcesso.servidor;
       await abrir(tester, edicao);
       await digitar(tester, 0, 'Ana Costa');
-      await tester.tap(salvar);
+      await tocarVisivel(tester, salvar);
       await tester.pump();
       await tester.pump();
       expect(find.text(mensagemDoErroDoPerfil(textosPt, ErroDeAcesso.servidor)), findsOneWidget);
@@ -455,7 +456,7 @@ void main() {
       final edicao = EdicaoDeTeste()..erroAoSalvar = ErroDeAcesso.servidor;
       await abrir(tester, edicao);
       await digitar(tester, 0, 'Ana Costa');
-      await tester.tap(salvar);
+      await tocarVisivel(tester, salvar);
       await tester.pump();
       await tester.pump();
 

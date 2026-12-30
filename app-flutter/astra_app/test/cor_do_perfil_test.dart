@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'apoio/textos_de_teste.dart';
+import 'apoio/toque.dart';
 import 'edicao_do_perfil_test.dart' show EdicaoDeTeste, abrir, campos, descartar, digitar, ligado, salvar, textoDoCampo;
 
 const perfilComCor = PerfilEditavel(
@@ -105,7 +106,7 @@ void main() {
       expect(corDaAmostra(tester), azul);
       expect(mensagem, findsNothing);
       expect(salvarLigado(tester), isTrue);
-      await tester.tap(salvar);
+      await tocarVisivel(tester, salvar);
       await tester.pump();
       await tester.pump();
 
@@ -153,7 +154,7 @@ void main() {
       await digitar(tester, campoDaCor, 'azul');
 
       expect(ligado(tester, textosPt.configuracoesPerfilDescartar), isTrue);
-      await tester.tap(descartar);
+      await tocarVisivel(tester, descartar);
       await tester.pump();
       expect(textoDoCampo(tester, campoDaCor), '');
       expect(mensagem, findsNothing);
@@ -198,7 +199,7 @@ void main() {
       expect(corDaAmostra(tester), isNull);
       expect(mensagem, findsNothing);
       expect(salvarLigado(tester), isTrue);
-      await tester.tap(salvar);
+      await tocarVisivel(tester, salvar);
       await tester.pump();
 
       expect(edicao.envios.single.original.cor, '#3a7bd5');
@@ -219,7 +220,7 @@ void main() {
       await digitar(tester, campoDaCor, '#d53a3a');
       expect(corDaAmostra(tester), const Color(0xFFD53A3A));
 
-      await tester.tap(descartar);
+      await tocarVisivel(tester, descartar);
       await tester.pump();
 
       expect(textoDoCampo(tester, campoDaCor), '#3a7bd5');
@@ -232,7 +233,7 @@ void main() {
       await digitar(tester, campoDaCor, '#3a7');
       expect(mensagem, findsOneWidget);
 
-      await tester.tap(descartar);
+      await tocarVisivel(tester, descartar);
       await tester.pump();
 
       expect(textoDoCampo(tester, campoDaCor), '#3a7bd5');
@@ -254,6 +255,8 @@ void main() {
       final semantica = tester.ensureSemantics();
       await abrir(tester, EdicaoDeTeste());
       await digitar(tester, campoDaCor, '#3a7');
+      await tester.ensureVisible(find.text(textosPt.configuracoesPerfilCorInvalida));
+      await tester.pump();
 
       expect(
         tester.getSemantics(find.text(textosPt.configuracoesPerfilCorInvalida)),

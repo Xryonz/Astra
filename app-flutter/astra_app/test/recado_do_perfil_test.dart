@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'apoio/textos_de_teste.dart';
+import 'apoio/toque.dart';
 import 'edicao_do_perfil_test.dart'
     show EdicaoDeTeste, abrir, botao, campos, descartar, digitar, ligado, salvar, textoDoCampo;
 import 'emoji_test.dart' show botaoDe;
@@ -76,7 +77,7 @@ void main() {
 
       await digitar(tester, camposDoRecado, '  Voltando amanhã ');
       expect(ligado(tester, textosPt.configuracoesPerfilSalvar), isTrue);
-      await tester.tap(salvar);
+      await tocarVisivel(tester, salvar);
       await tester.pump();
 
       expect(edicao.envios.single.novo.recado?.trim(), 'Voltando amanhã');
@@ -87,7 +88,7 @@ void main() {
       final edicao = EdicaoDeTeste();
       await abrirComRecado(tester, edicao);
 
-      await tester.tap(escolherEmoji);
+      await tocarVisivel(tester, escolherEmoji);
       await tester.pump();
       expect(find.text(textosPt.emojiTitulo), findsOneWidget);
 
@@ -100,7 +101,7 @@ void main() {
       expect(tirarEmoji, findsOneWidget);
       expect(ligado(tester, textosPt.configuracoesPerfilSalvar), isTrue);
 
-      await tester.tap(salvar);
+      await tocarVisivel(tester, salvar);
       await tester.pump();
       expect(edicao.envios.single.novo.emojiDoRecado, '😀');
     });
@@ -108,7 +109,7 @@ void main() {
     testWidgets('fechar o seletor sem escolher mantém o emoji que estava', (tester) async {
       await abrirComRecado(tester, EdicaoDeTeste(carregado: perfilComRecado));
 
-      await tester.tap(escolherEmoji);
+      await tocarVisivel(tester, escolherEmoji);
       await tester.pump();
       expect(find.text(textosPt.emojiTitulo), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -135,7 +136,7 @@ void main() {
       final edicao = EdicaoDeTeste(carregado: perfilComRecado);
       await abrirComRecado(tester, edicao);
 
-      await tester.tap(tirarEmoji);
+      await tocarVisivel(tester, tirarEmoji);
       await tester.pump();
 
       expect(find.text('☕'), findsNothing);
@@ -143,7 +144,7 @@ void main() {
       expect(textoDoCampo(tester, camposDoRecado), 'em foco');
       expect(ligado(tester, textosPt.configuracoesPerfilSalvar), isTrue);
 
-      await tester.tap(salvar);
+      await tocarVisivel(tester, salvar);
       await tester.pump();
       expect(edicao.envios.single.novo.emojiDoRecado, isNull);
       expect(edicao.envios.single.original.emojiDoRecado, '☕');
@@ -152,11 +153,11 @@ void main() {
     testWidgets('descartar devolve o emoji que estava salvo', (tester) async {
       await abrirComRecado(tester, EdicaoDeTeste(carregado: perfilComRecado));
 
-      await tester.tap(tirarEmoji);
+      await tocarVisivel(tester, tirarEmoji);
       await tester.pump();
       expect(find.text('☕'), findsNothing);
 
-      await tester.tap(descartar);
+      await tocarVisivel(tester, descartar);
       await tester.pump();
 
       expect(find.text('☕'), findsOneWidget);

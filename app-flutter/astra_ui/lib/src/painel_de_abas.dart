@@ -114,9 +114,12 @@ class _PainelDeAbasState extends State<PainelDeAbas> {
           Padding(
             padding: const EdgeInsets.all(Espacos.margemDaJanela),
             child: Align(
-              alignment: Alignment.topCenter,
+              alignment: Alignment.center,
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: Medidas.larguraMaximaDoPainelDeAbas),
+                constraints: const BoxConstraints(
+                  maxWidth: Medidas.larguraMaximaDoPainelDeAbas,
+                  maxHeight: Medidas.alturaMaximaDoPainelDeAbas,
+                ),
                 child: SizedBox.expand(
                   child: Transform.scale(
                     scale: escala,

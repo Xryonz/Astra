@@ -27,6 +27,7 @@ import 'package:astra_app/src/rust/api/mensagens.dart';
 import 'package:astra_app/src/rust/api/preferencias.dart';
 import 'package:astra_app/src/rust/api/sessao.dart';
 import 'package:astra_app/src/rust/api/sussurros.dart';
+import 'package:astra_app/src/rust/api/tema_da_conta.dart' show enviarTemaParaAConta;
 import 'package:astra_app/src/rust/frb_generated.dart';
 import 'package:astra_app/tela_de_entrada.dart';
 import 'package:astra_ui/astra_ui.dart'
@@ -2288,6 +2289,7 @@ void main() {
     expect(temaDoCanal(), solar);
 
     await definirPreferencias(novas: preferenciasPadrao);
+    await enviarTemaParaAConta(destaque: preferenciasPadrao.destaque, fundo: preferenciasPadrao.fundo);
     await tester.tap(find.text('Sair'));
     await aguardar(tester, find.text('E-mail'));
   });

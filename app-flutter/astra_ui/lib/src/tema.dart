@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import 'derivacao_do_tema.dart';
+import 'temas_predefinidos.dart';
 import 'tokens.dart';
 
 @immutable
@@ -64,6 +66,31 @@ final class Tema {
     comBordaDeRepouso: true,
   );
 
+  factory Tema.derivar({String? destaque, String? fundo, bool altoContraste = false}) {
+    final cor = corDoDestaque(destaque);
+    final (:vazio, :raised) = coresDoFundo(fundo);
+    final hover = elevar(raised, 0.075);
+    return Tema(
+      vazio: afundar(vazio),
+      base: misturar(vazio, raised, 0.4),
+      raised: raised,
+      overlay: elevar(raised, 0.045),
+      hover: hover,
+      active: elevar(raised, 0.105),
+      accent: cor,
+      accentDim: cor.withAlpha(0x33),
+      anelApagado: cor.withAlpha(0),
+      borderDim: altoContraste ? clarear(raised, 2.30, 0.235) : clarear(raised, 1.55, 0.115),
+      borderMid: altoContraste ? clarear(raised, 2.70, 0.310) : clarear(raised, 1.85, 0.17),
+      text1: altoContraste ? Cores.text1Alto : Cores.text1,
+      text2: altoContraste ? Cores.text2Alto : Cores.text2,
+      text3: garantirContraste(altoContraste ? Cores.text3Alto : Cores.text3, sobre: hover),
+      veu: Cores.veu,
+      camadaSobre: Cores.camadaSobre,
+      comBordaDeRepouso: altoContraste,
+    );
+  }
+
   final Color vazio;
   final Color base;
   final Color raised;
@@ -83,6 +110,48 @@ final class Tema {
   final bool comBordaDeRepouso;
 
   List<Color> get superficies => [vazio, base, raised, overlay];
+
+  @override
+  bool operator ==(Object other) =>
+      other is Tema &&
+      other.vazio == vazio &&
+      other.base == base &&
+      other.raised == raised &&
+      other.overlay == overlay &&
+      other.hover == hover &&
+      other.active == active &&
+      other.accent == accent &&
+      other.accentDim == accentDim &&
+      other.anelApagado == anelApagado &&
+      other.borderDim == borderDim &&
+      other.borderMid == borderMid &&
+      other.text1 == text1 &&
+      other.text2 == text2 &&
+      other.text3 == text3 &&
+      other.veu == veu &&
+      other.camadaSobre == camadaSobre &&
+      other.comBordaDeRepouso == comBordaDeRepouso;
+
+  @override
+  int get hashCode => Object.hash(
+    vazio,
+    base,
+    raised,
+    overlay,
+    hover,
+    active,
+    accent,
+    accentDim,
+    anelApagado,
+    borderDim,
+    borderMid,
+    text1,
+    text2,
+    text3,
+    veu,
+    camadaSobre,
+    comBordaDeRepouso,
+  );
 
   TextStyle get corpo => Tipos.corpo.copyWith(color: text1);
   TextStyle get rotulo => Tipos.rotulo.copyWith(color: text2);

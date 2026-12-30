@@ -87,6 +87,10 @@ abstract final class Medidas {
   static const avatarDoCartao = 64.0;
   static const faixaDoPerfil = 80.0;
   static const larguraDoBannerNoCartao = 256.0;
+  static const larguraDaAmostraDeTema = 56.0;
+  static const alturaDaAmostraDeTema = 40.0;
+  static const pontoDaAmostraDeTema = 14.0;
+  static const colunasDeTemas = 2;
   static const anelDoAvatar = 4.0;
   static const avatarNaSala = 20.0;
   static const iconeNaSala = 14.0;
@@ -165,4 +169,44 @@ abstract final class Tipos {
     height: 22 / 17,
     color: Cores.text1,
   );
+}
+
+typedef CoresDoFundo = ({Color vazio, Color raised});
+
+abstract final class Destaques {
+  static const porId = <String, Color>{
+    'neutral-white': Color(0xFFD8D8D8),
+    'white': Color(0xFFD4D8E0),
+    'gold': Color(0xFFC9A96E),
+    'violet': Color(0xFF9B7AC4),
+    'teal': Color(0xFF6AAECA),
+    'crimson': Color(0xFFC46A6A),
+    'emerald': Color(0xFF6EC99B),
+    'indigo': Color(0xFF7A78C4),
+    'sage': Color(0xFF9EB98A),
+    'copper': Color(0xFFC98660),
+    'slate': Color(0xFF7A8DA0),
+    'lilac': Color(0xFFB48CC9),
+    'cobalt': Color(0xFF7B9BC7),
+  };
+}
+
+abstract final class Fundos {
+  static const porId = <String, CoresDoFundo>{
+    'neutral-black': (vazio: Color(0xFF070707), raised: Color(0xFF121212)),
+    'void': (vazio: Color(0xFF06060E), raised: Color(0xFF0F0F24)),
+    'dark': (vazio: Color(0xFF0D0D0D), raised: Color(0xFF161616)),
+    'navy': (vazio: Color(0xFF05080F), raised: Color(0xFF0B1020)),
+    'forest': (vazio: Color(0xFF060E09), raised: Color(0xFF0C1A10)),
+    'wine': (vazio: Color(0xFF0E0609), raised: Color(0xFF1A0C10)),
+    'pure-black': (vazio: Color(0xFF000000), raised: Color(0xFF0A0A0A)),
+    'arctic': (vazio: Color(0xFF070A10), raised: Color(0xFF0F131E)),
+    'clay': (vazio: Color(0xFF0C0805), raised: Color(0xFF1C140D)),
+    'indigo-night': (vazio: Color(0xFF06070F), raised: Color(0xFF0D1026)),
+    'mauve': (vazio: Color(0xFF0A070D), raised: Color(0xFF16121D)),
+    'petrol': (vazio: Color(0xFF05090A), raised: Color(0xFF0B171A)),
+    'olive': (vazio: Color(0xFF080D07), raised: Color(0xFF131F10)),
+    'haze': (vazio: Color(0xFF08070B), raised: Color(0xFF151220)),
+    'lead': (vazio: Color(0xFF06070A), raised: Color(0xFF0E1018)),
+  };
 }

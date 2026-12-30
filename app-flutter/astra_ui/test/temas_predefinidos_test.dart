@@ -28,6 +28,68 @@ void main() {
       expect(Tema.derivar(destaque: null, fundo: null), Tema.fabrica);
     });
 
+    test('reconhece os 20 destaques e os 19 fundos do Kotlin, e cada um muda o tema', () {
+      const destaques = [
+        'neutral-white',
+        'white',
+        'gold',
+        'violet',
+        'teal',
+        'rose',
+        'emerald',
+        'orange',
+        'crimson',
+        'indigo',
+        'sage',
+        'copper',
+        'slate',
+        'lilac',
+        'cobalt',
+        'red',
+        'yellow',
+        'blue',
+        'green',
+        'black',
+      ];
+      const fundos = [
+        'neutral-black',
+        'void',
+        'dark',
+        'navy',
+        'forest',
+        'wine',
+        'pure-black',
+        'pure-red',
+        'pure-yellow',
+        'pure-blue',
+        'pure-green',
+        'arctic',
+        'clay',
+        'indigo-night',
+        'mauve',
+        'petrol',
+        'olive',
+        'haze',
+        'lead',
+      ];
+      expect(Destaques.porId.keys, unorderedEquals(destaques));
+      expect(Fundos.porId.keys, unorderedEquals(fundos));
+      for (final id in destaques.where((id) => id != destaqueDeFabrica)) {
+        expect(
+          Tema.derivar(destaque: id, fundo: fundoDeFabrica),
+          isNot(Tema.fabrica),
+          reason: id,
+        );
+      }
+      for (final id in fundos.where((id) => id != fundoDeFabrica)) {
+        expect(
+          Tema.derivar(destaque: destaqueDeFabrica, fundo: id),
+          isNot(Tema.fabrica),
+          reason: id,
+        );
+      }
+    });
+
     test('o tema compara por valor e muda com o destaque, com o fundo e com o contraste', () {
       expect(Tema.derivar(destaque: 'gold', fundo: 'void'), Tema.derivar(destaque: 'gold', fundo: 'void'));
       expect(

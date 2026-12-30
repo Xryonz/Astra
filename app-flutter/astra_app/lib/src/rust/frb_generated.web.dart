@@ -27,6 +27,7 @@ import 'api/perfil_ao_vivo.dart';
 import 'api/preferencias.dart';
 import 'api/sessao.dart';
 import 'api/sussurros.dart';
+import 'api/tema_da_conta.dart';
 import 'api/voz.dart';
 import 'api/voz_ao_vivo.dart';
 

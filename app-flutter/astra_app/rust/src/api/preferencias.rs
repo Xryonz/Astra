@@ -1,6 +1,6 @@
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
@@ -87,7 +87,7 @@ fn padrao() -> Preferencias {
     }
 }
 
-fn ler(arquivo: &Path) -> Preferencias {
+pub(crate) fn ler(arquivo: &Path) -> Preferencias {
     let Ok(bytes) = fs::read(arquivo) else {
         return padrao();
     };
@@ -107,13 +107,17 @@ pub(crate) fn gravar<T: Serialize>(arquivo: &Path, valor: &T) -> io::Result<()> 
     fs::rename(&temporario, arquivo)
 }
 
+pub(crate) fn caminho_do_arquivo() -> PathBuf {
+    aparelho::pasta_do_aplicativo().join(ARQUIVO)
+}
+
 #[flutter_rust_bridge::frb(sync)]
 pub fn carregar_preferencias() -> Preferencias {
-    ler(&aparelho::pasta_do_aplicativo().join(ARQUIVO))
+    ler(&caminho_do_arquivo())
 }
 
 pub fn definir_preferencias(novas: Preferencias) -> Result<(), String> {
-    gravar(&aparelho::pasta_do_aplicativo().join(ARQUIVO), &novas).map_err(|erro| erro.to_string())
+    gravar(&caminho_do_arquivo(), &novas).map_err(|erro| erro.to_string())
 }
 
 #[cfg(test)]

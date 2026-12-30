@@ -22,6 +22,7 @@ import 'package:astra_app/src/rust/api/preferencias.dart' as nucleo;
 import 'package:astra_app/src/rust/api/preferencias.dart' show PlanoDeFundo, Preferencias;
 import 'package:astra_app/src/rust/api/sessao.dart' as nucleo;
 import 'package:astra_app/src/rust/api/sessao.dart' show Usuario;
+import 'package:astra_app/src/rust/api/tema_da_conta.dart' as nucleo;
 import 'package:astra_app/tela_de_entrada.dart';
 import 'package:astra_app/tela_inicial.dart';
 import 'package:astra_app/voz.dart';
@@ -72,6 +73,8 @@ class Aplicativo extends StatefulWidget {
     this.versao = nucleo.versaoDoAplicativo,
     this.carregarPreferencias = nucleo.carregarPreferencias,
     this.definirPreferencias = nucleo.definirPreferencias,
+    this.adotarTemaDaConta = nucleo.adotarTemaDaConta,
+    this.enviarTemaParaAConta = nucleo.enviarTemaParaAConta,
   });
 
   final Future<Usuario?> Function() restaurar;
@@ -98,6 +101,8 @@ class Aplicativo extends StatefulWidget {
   final String Function() versao;
   final Preferencias Function() carregarPreferencias;
   final Future<void> Function({required Preferencias novas}) definirPreferencias;
+  final Future<bool> Function() adotarTemaDaConta;
+  final Future<void> Function({required String destaque, required String fundo}) enviarTemaParaAConta;
 
   @override
   State<Aplicativo> createState() => _AplicativoState();
@@ -110,6 +115,7 @@ class _AplicativoState extends State<Aplicativo> {
   late final ValueNotifier<Preferencias> _preferencias;
   late final StreamSubscription<void> _encerramentos;
   var _gravacoes = Future<void>.value();
+  var _envios = Future<void>.value();
 
   @override
   void initState() {
@@ -143,7 +149,9 @@ class _AplicativoState extends State<Aplicativo> {
   }
 
   void _mudarPreferencias(Preferencias novas) {
+    final antigas = _preferencias.value;
     _preferencias.value = novas;
+    if (novas.destaque != antigas.destaque || novas.fundo != antigas.fundo) _enviarTema(novas);
     _gravacoes = _gravacoes.then((_) async {
       try {
         await widget.definirPreferencias(novas: novas);
@@ -153,12 +161,33 @@ class _AplicativoState extends State<Aplicativo> {
     });
   }
 
+  void _enviarTema(Preferencias novas) {
+    if (_acesso.value is! Dentro) return;
+    _envios = _envios.then((_) async {
+      try {
+        await widget.enviarTemaParaAConta(destaque: novas.destaque, fundo: novas.fundo);
+      } on Object {
+        return;
+      }
+    });
+  }
+
+  Future<void> _adotarTema() async {
+    try {
+      if (await widget.adotarTemaDaConta() && mounted) _preferencias.value = widget.carregarPreferencias();
+    } on Object {
+      return;
+    }
+  }
+
   void _sincronizar() {
     if (!mounted) return;
+    final antes = _acesso.value;
     _acesso.value = switch (widget.usuarioAtual()) {
       final usuario? => Dentro(usuario),
       null => const Fora(),
     };
+    if (antes is! Dentro && _acesso.value is Dentro) unawaited(_adotarTema());
   }
 
   @override

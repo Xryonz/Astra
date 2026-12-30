@@ -48,6 +48,20 @@ class NucleoFalso {
   final gravacoes = <Preferencias>[];
   Future<void> Function() esperaDaGravacao = () async {};
   Object? erroAoGravar;
+  var adocoesDoTema = 0;
+  Future<bool> Function() adocaoDoTema = () async => false;
+  final temasEnviados = <(String, String)>[];
+  Object? erroAoEnviarTema;
+
+  Future<bool> adotarTemaDaConta() {
+    adocoesDoTema++;
+    return adocaoDoTema();
+  }
+
+  Future<void> enviarTemaParaAConta({required String destaque, required String fundo}) async {
+    temasEnviados.add((destaque, fundo));
+    if (erroAoEnviarTema case final erro?) throw erro;
+  }
 
   Preferencias carregarPreferencias() => preferenciasNoDisco;
 
@@ -95,6 +109,8 @@ class NucleoFalso {
     versao: () => '0.1.0',
     carregarPreferencias: carregarPreferencias,
     definirPreferencias: definirPreferencias,
+    adotarTemaDaConta: adotarTemaDaConta,
+    enviarTemaParaAConta: enviarTemaParaAConta,
     aoVivo: AoVivo(
       iniciar: () => const Stream<MensagemAoVivo>.empty(),
       iniciarPresenca: () => const Stream<PresencaAoVivo>.empty(),
@@ -810,6 +826,81 @@ void main() {
           ),
         ],
       );
+    });
+
+    testWidgets('ao entrar pede o tema da conta uma vez e adota o que ela trouxer', (tester) async {
+      final nucleo = dentro();
+      nucleo.adocaoDoTema = () async {
+        nucleo.preferenciasNoDisco = solar;
+        return true;
+      };
+      await tester.pumpWidget(nucleo.aplicativo());
+      await tester.pumpAndSettle();
+
+      expect(nucleo.adocoesDoTema, 1);
+      expect(temaDe(tester, configuracoes), Tema.derivar(destaque: 'gold', fundo: 'void'));
+      expect(nucleo.temasEnviados, isEmpty);
+    });
+
+    testWidgets('se a conta não trouxe tema novo, o tema do aparelho fica como estava', (tester) async {
+      final nucleo = dentro();
+      await tester.pumpWidget(nucleo.aplicativo());
+      await tester.pumpAndSettle();
+
+      expect(nucleo.adocoesDoTema, 1);
+      expect(temaDe(tester, configuracoes), equals(Tema.fabrica));
+    });
+
+    testWidgets('sem sessão não pede o tema da conta', (tester) async {
+      final nucleo = NucleoFalso();
+      await tester.pumpWidget(nucleo.aplicativo());
+      await tester.pumpAndSettle();
+
+      expect(nucleo.adocoesDoTema, 0);
+    });
+
+    testWidgets('falha ao ler o tema da conta não derruba o aplicativo nem muda o tema', (tester) async {
+      final nucleo = dentro()..adocaoDoTema = () async => throw StateError('sem rede');
+      await tester.pumpWidget(nucleo.aplicativo());
+      await tester.pumpAndSettle();
+
+      expect(find.text('Conectando…'), findsNothing);
+      expect(temaDe(tester, configuracoes), equals(Tema.fabrica));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('escolher um tema manda o par para a conta', (tester) async {
+      final nucleo = dentro();
+      await abrirAparencia(tester, nucleo);
+
+      await escolherSolar(tester);
+      await tester.pumpAndSettle();
+
+      expect(nucleo.temasEnviados, [('gold', 'void')]);
+    });
+
+    testWidgets('mudar só o fundo da janela não manda nada para a conta', (tester) async {
+      final nucleo = dentro();
+      await abrirAparencia(tester, nucleo);
+
+      await tocarVisivel(tester, find.text('Estrelas'));
+      await tester.pump();
+
+      expect(nucleo.gravacoes, hasLength(1));
+      expect(nucleo.temasEnviados, isEmpty);
+    });
+
+    testWidgets('se o envio falha, o tema escolhido continua no aparelho', (tester) async {
+      final nucleo = dentro()..erroAoEnviarTema = StateError('sem rede');
+      await abrirAparencia(tester, nucleo);
+
+      await escolherSolar(tester);
+      await tester.pumpAndSettle();
+
+      expect(nucleo.temasEnviados, [('gold', 'void')]);
+      expect(nucleo.preferenciasNoDisco, solar);
+      expect(marcado(tester), 'solar');
+      expect(tester.takeException(), isNull);
     });
   });
 }

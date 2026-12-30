@@ -207,6 +207,13 @@ abstract final class Destaques {
     'slate': Color(0xFF7A8DA0),
     'lilac': Color(0xFFB48CC9),
     'cobalt': Color(0xFF7B9BC7),
+    'rose': Color(0xFFCA7A9B),
+    'orange': Color(0xFFCA9A6E),
+    'red': Color(0xFFEF4444),
+    'yellow': Color(0xFFFACC15),
+    'blue': Color(0xFF3B82F6),
+    'green': Color(0xFF22C55E),
+    'black': Color(0xFF18181B),
   };
 }
 
@@ -227,5 +234,9 @@ abstract final class Fundos {
     'olive': (vazio: Color(0xFF080D07), raised: Color(0xFF131F10)),
     'haze': (vazio: Color(0xFF08070B), raised: Color(0xFF151220)),
     'lead': (vazio: Color(0xFF06070A), raised: Color(0xFF0E1018)),
+    'pure-red': (vazio: Color(0xFF1A0808), raised: Color(0xFF2A1010)),
+    'pure-yellow': (vazio: Color(0xFF1A1605), raised: Color(0xFF2A2410)),
+    'pure-blue': (vazio: Color(0xFF08081A), raised: Color(0xFF10102A)),
+    'pure-green': (vazio: Color(0xFF081A08), raised: Color(0xFF102A10)),
   };
 }

@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1063516606;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1267634609;
 
 // Section: executor
 
@@ -144,6 +144,41 @@ fn wire__crate__api__ao_vivo__acompanhar_sussurro_impl(
                 })?;
                 std::result::Result::Ok(output_ok)
             })())
+        },
+    )
+}
+fn wire__crate__api__tema_da_conta__adotar_tema_da_conta_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "adotar_tema_da_conta",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::sessao::ErroDeAcesso>(
+                    (move || async move {
+                        let output_ok = crate::api::tema_da_conta::adotar_tema_da_conta().await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
         },
     )
 }
@@ -1121,6 +1156,47 @@ fn wire__crate__api__envio_de_anexos__enviar_no_sussurro_com_anexos_impl(
                             )
                             .await;
                         })?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__tema_da_conta__enviar_tema_para_a_conta_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "enviar_tema_para_a_conta",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_destaque = <String>::sse_decode(&mut deserializer);
+            let api_fundo = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::sessao::ErroDeAcesso>(
+                    (move || async move {
+                        let output_ok = crate::api::tema_da_conta::enviar_tema_para_a_conta(
+                            api_destaque,
+                            api_fundo,
+                        )
+                        .await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -3539,148 +3615,160 @@ fn pde_ffi_dispatcher_primary_impl(
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
         1 => wire__crate__api__sussurros__abrir_sussurro_impl(port, ptr, rust_vec_len, data_len),
-        4 => wire__crate__api__banner_do_perfil__ajustar_banner_do_perfil_impl(
+        4 => wire__crate__api__tema_da_conta__adotar_tema_da_conta_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        5 => wire__crate__api__mensagens__apagar_mensagem_impl(port, ptr, rust_vec_len, data_len),
-        6 => {
+        5 => wire__crate__api__banner_do_perfil__ajustar_banner_do_perfil_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        6 => wire__crate__api__mensagens__apagar_mensagem_impl(port, ptr, rust_vec_len, data_len),
+        7 => {
             wire__crate__api__sussurros__apagar_no_sussurro_impl(port, ptr, rust_vec_len, data_len)
         }
-        10 => wire__crate__api__sessao__atualizar_perfil_impl(port, ptr, rust_vec_len, data_len),
-        11 => wire__crate__api__busca__buscar_mensagens_impl(port, ptr, rust_vec_len, data_len),
-        13 => wire__crate__api__foto_de_perfil__conferir_foto_de_perfil_impl(
+        11 => wire__crate__api__sessao__atualizar_perfil_impl(port, ptr, rust_vec_len, data_len),
+        12 => wire__crate__api__busca__buscar_mensagens_impl(port, ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__foto_de_perfil__conferir_foto_de_perfil_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        14 => wire__crate__api__preferencias__definir_preferencias_impl(
+        15 => wire__crate__api__preferencias__definir_preferencias_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        15 => wire__crate__api__fixadas__desafixar_mensagem_impl(port, ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__mensagens__editar_mensagem_impl(port, ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__sessao__entrar_impl(port, ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__banner_do_perfil__enviar_banner_do_perfil_impl(
+        16 => wire__crate__api__fixadas__desafixar_mensagem_impl(port, ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__mensagens__editar_mensagem_impl(port, ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__sessao__entrar_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__banner_do_perfil__enviar_banner_do_perfil_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        21 => {
+        22 => {
             wire__crate__api__figurinhas__enviar_figurinha_impl(port, ptr, rust_vec_len, data_len)
         }
-        22 => wire__crate__api__foto_de_perfil__enviar_foto_de_perfil_impl(
+        23 => wire__crate__api__foto_de_perfil__enviar_foto_de_perfil_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        23 => wire__crate__api__gifs__enviar_gif_no_canal_impl(port, ptr, rust_vec_len, data_len),
-        24 => {
+        24 => wire__crate__api__gifs__enviar_gif_no_canal_impl(port, ptr, rust_vec_len, data_len),
+        25 => {
             wire__crate__api__gifs__enviar_gif_no_sussurro_impl(port, ptr, rust_vec_len, data_len)
         }
-        25 => wire__crate__api__mensagens__enviar_mensagem_impl(port, ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__envio_de_anexos__enviar_mensagem_com_anexos_impl(
+        26 => wire__crate__api__mensagens__enviar_mensagem_impl(port, ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__envio_de_anexos__enviar_mensagem_com_anexos_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        27 => {
+        28 => {
             wire__crate__api__sussurros__enviar_no_sussurro_impl(port, ptr, rust_vec_len, data_len)
         }
-        28 => wire__crate__api__envio_de_anexos__enviar_no_sussurro_com_anexos_impl(
+        29 => wire__crate__api__envio_de_anexos__enviar_no_sussurro_com_anexos_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        29 => wire__crate__api__fixadas__fixar_mensagem_impl(port, ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__gifs__gifs_disponiveis_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__ao_vivo__iniciar_ao_vivo_impl(port, ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__inicio__iniciar_nucleo_impl(port, ptr, rust_vec_len, data_len),
-        33 => {
+        30 => wire__crate__api__tema_da_conta__enviar_tema_para_a_conta_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        31 => wire__crate__api__fixadas__fixar_mensagem_impl(port, ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__gifs__gifs_disponiveis_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__ao_vivo__iniciar_ao_vivo_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__inicio__iniciar_nucleo_impl(port, ptr, rust_vec_len, data_len),
+        35 => {
             wire__crate__api__perfil_ao_vivo__iniciar_perfis_impl(port, ptr, rust_vec_len, data_len)
         }
-        34 => wire__crate__api__ao_vivo__iniciar_presenca_impl(port, ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__voz_ao_vivo__iniciar_presenca_de_voz_impl(
+        36 => wire__crate__api__ao_vivo__iniciar_presenca_impl(port, ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__voz_ao_vivo__iniciar_presenca_de_voz_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        36 => wire__crate__api__voz__iniciar_voz_impl(port, ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__voz_ao_vivo__ler_presenca_de_voz_impl(
+        38 => wire__crate__api__voz__iniciar_voz_impl(port, ptr, rust_vec_len, data_len),
+        39 => wire__crate__api__voz_ao_vivo__ler_presenca_de_voz_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        38 => wire__crate__api__constelacoes__listar_constelacoes_impl(
+        40 => wire__crate__api__constelacoes__listar_constelacoes_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        40 => {
+        42 => {
             wire__crate__api__figurinhas__listar_figurinhas_impl(port, ptr, rust_vec_len, data_len)
         }
-        41 => wire__crate__api__fixadas__listar_fixadas_impl(port, ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__gifs__listar_gifs_impl(port, ptr, rust_vec_len, data_len),
-        43 => wire__crate__api__membros__listar_membros_impl(port, ptr, rust_vec_len, data_len),
-        44 => wire__crate__api__mensagens__listar_mensagens_impl(port, ptr, rust_vec_len, data_len),
-        45 => wire__crate__api__sussurros__listar_mensagens_do_sussurro_impl(
+        43 => wire__crate__api__fixadas__listar_fixadas_impl(port, ptr, rust_vec_len, data_len),
+        44 => wire__crate__api__gifs__listar_gifs_impl(port, ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__membros__listar_membros_impl(port, ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__mensagens__listar_mensagens_impl(port, ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__sussurros__listar_mensagens_do_sussurro_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        46 => wire__crate__api__sussurros__listar_sussurros_impl(port, ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__mensagens__mensagem_default_impl(port, ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__conta__obter_conta_impl(port, ptr, rust_vec_len, data_len),
-        49 => wire__crate__api__perfil__obter_perfil_impl(port, ptr, rust_vec_len, data_len),
-        50 => wire__crate__api__edicao_do_perfil__obter_perfil_editavel_impl(
+        48 => wire__crate__api__sussurros__listar_sussurros_impl(port, ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__mensagens__mensagem_default_impl(port, ptr, rust_vec_len, data_len),
+        50 => wire__crate__api__conta__obter_conta_impl(port, ptr, rust_vec_len, data_len),
+        51 => wire__crate__api__perfil__obter_perfil_impl(port, ptr, rust_vec_len, data_len),
+        52 => wire__crate__api__edicao_do_perfil__obter_perfil_editavel_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        52 => {
+        54 => {
             wire__crate__api__mensagens__referencia_default_impl(port, ptr, rust_vec_len, data_len)
         }
-        53 => wire__crate__api__emojis_recentes__registrar_emoji_recente_impl(
+        55 => wire__crate__api__emojis_recentes__registrar_emoji_recente_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        54 => wire__crate__api__banner_do_perfil__remover_banner_do_perfil_impl(
+        56 => wire__crate__api__banner_do_perfil__remover_banner_do_perfil_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        55 => wire__crate__api__foto_de_perfil__remover_foto_de_perfil_impl(
+        57 => wire__crate__api__foto_de_perfil__remover_foto_de_perfil_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        56 => wire__crate__api__sessao__restaurar_impl(port, ptr, rust_vec_len, data_len),
-        57 => wire__crate__api__sessao__sair_impl(port, ptr, rust_vec_len, data_len),
-        59 => wire__crate__api__edicao_do_perfil__salvar_perfil_editavel_impl(
+        58 => wire__crate__api__sessao__restaurar_impl(port, ptr, rust_vec_len, data_len),
+        59 => wire__crate__api__sessao__sair_impl(port, ptr, rust_vec_len, data_len),
+        61 => wire__crate__api__edicao_do_perfil__salvar_perfil_editavel_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        60 => wire__crate__api__sessao__sessao_encerrada_impl(port, ptr, rust_vec_len, data_len),
+        62 => wire__crate__api__sessao__sessao_encerrada_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -3695,30 +3783,30 @@ fn pde_ffi_dispatcher_sync_impl(
     match func_id {
         2 => wire__crate__api__ao_vivo__acompanhar_canal_impl(ptr, rust_vec_len, data_len),
         3 => wire__crate__api__ao_vivo__acompanhar_sussurro_impl(ptr, rust_vec_len, data_len),
-        7 => {
+        8 => {
             wire__crate__api__membros__aplicar_perfil_nos_membros_impl(ptr, rust_vec_len, data_len)
         }
-        8 => wire__crate__api__sussurros__aplicar_perfil_nos_sussurros_impl(
+        9 => wire__crate__api__sussurros__aplicar_perfil_nos_sussurros_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        9 => wire__crate__api__membros__aplicar_presenca_impl(ptr, rust_vec_len, data_len),
-        12 => {
+        10 => wire__crate__api__membros__aplicar_presenca_impl(ptr, rust_vec_len, data_len),
+        13 => {
             wire__crate__api__preferencias__carregar_preferencias_impl(ptr, rust_vec_len, data_len)
         }
-        17 => wire__crate__api__voz__ensurdecer_impl(ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__voz__entrar_na_voz_impl(ptr, rust_vec_len, data_len),
-        39 => wire__crate__api__emojis_recentes__listar_emojis_recentes_impl(
+        18 => wire__crate__api__voz__ensurdecer_impl(ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__voz__entrar_na_voz_impl(ptr, rust_vec_len, data_len),
+        41 => wire__crate__api__emojis_recentes__listar_emojis_recentes_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        51 => wire__crate__api__ao_vivo__parar_ao_vivo_impl(ptr, rust_vec_len, data_len),
-        58 => wire__crate__api__voz__sair_da_voz_impl(ptr, rust_vec_len, data_len),
-        61 => wire__crate__api__voz__silenciar_microfone_impl(ptr, rust_vec_len, data_len),
-        62 => wire__crate__api__sessao__usuario_atual_impl(ptr, rust_vec_len, data_len),
-        63 => wire__crate__api__inicio__versao_do_aplicativo_impl(ptr, rust_vec_len, data_len),
+        53 => wire__crate__api__ao_vivo__parar_ao_vivo_impl(ptr, rust_vec_len, data_len),
+        60 => wire__crate__api__voz__sair_da_voz_impl(ptr, rust_vec_len, data_len),
+        63 => wire__crate__api__voz__silenciar_microfone_impl(ptr, rust_vec_len, data_len),
+        64 => wire__crate__api__sessao__usuario_atual_impl(ptr, rust_vec_len, data_len),
+        65 => wire__crate__api__inicio__versao_do_aplicativo_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }

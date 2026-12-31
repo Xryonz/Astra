@@ -4,6 +4,7 @@ mod conta;
 mod conversa;
 mod dados;
 mod exemplo;
+mod fonte;
 mod miniaturas;
 mod tocador;
 
@@ -117,6 +118,7 @@ fn main() -> Result<(), slint::PlatformError> {
         None
     } else {
         let motor = conta::ligar(&tela).map_err(|erro| erro.to_string())?;
+        fonte::ligar_rede(motor.handle().clone());
         dados::ligar(
             &tela,
             motor.handle().clone(),
@@ -225,7 +227,7 @@ fn ligar_anexos(
         };
         if let Some(anexo) = conversa.anexo(&chave) {
             let caixa = caixa_na_tela(&tela);
-            anexacao.miniaturas.pedir(&chave, &anexo.caminho, caixa);
+            anexacao.miniaturas.pedir(&chave, anexo.previa(), caixa);
         }
         Miniatura::default()
     });
@@ -290,7 +292,7 @@ fn ligar_anexos(
             ampliado.and_then(|tocador| da_conversa.borrow().anexo(&tocador.chave).cloned());
         if let Some(anexo) = anexo {
             let caixa = Some(caixa_na_tela(&tela));
-            let tocador = Tocador::ligar(tela.as_weak(), &anexo.chave, &anexo.caminho, caixa);
+            let tocador = Tocador::ligar(tela.as_weak(), &anexo.chave, anexo.inteira(), caixa);
             anexacao.tocador = Some(tocador);
         }
     });
@@ -362,19 +364,19 @@ fn acionar(tela: &Principal, anexacao: &mut Anexacao, anexo: &Anexo) {
         .is_some_and(|tocador| tocador.chave == anexo.chave);
     if animada && !ja_toca {
         let caixa = Some(caixa_na_tela(tela));
-        let tocador = Tocador::ligar(tela.as_weak(), &anexo.chave, &anexo.caminho, caixa);
+        let tocador = Tocador::ligar(tela.as_weak(), &anexo.chave, anexo.inteira(), caixa);
         anexacao.tocador = Some(tocador);
         acoes.invoke_devolver_foco();
         return;
     }
     acoes.set_figura_aberta(miniatura.figura);
     if animada {
-        let tocador = Tocador::ligar(tela.as_weak(), &anexo.chave, &anexo.caminho, None);
+        let tocador = Tocador::ligar(tela.as_weak(), &anexo.chave, anexo.inteira(), None);
         anexacao.tocador = Some(tocador);
     } else {
         anexacao
             .miniaturas
-            .pedir_inteira(&anexo.chave, &anexo.caminho);
+            .pedir_inteira(&anexo.chave, anexo.inteira());
     }
     let (largura, altura) = anexo.dimensoes.unwrap_or_default();
     acoes.set_largura_aberta(largura as i32);

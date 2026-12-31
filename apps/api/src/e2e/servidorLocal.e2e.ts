@@ -38,6 +38,10 @@ vi.mock('../lib/redis', async () => {
     clearUserActivity: async () => {},
   }
 })
+vi.mock('../lib/anexosPerdidos', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/anexosPerdidos')>()),
+  semAnexosPerdidos: <T>(anexos: T[]) => anexos,
+}))
 vi.mock('../lib/sessoes', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/sessoes')>()),
   encerrarAoVivo: async () => {},

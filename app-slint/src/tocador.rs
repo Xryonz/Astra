@@ -1,3 +1,4 @@
+use crate::fonte::Fonte;
 use crate::miniaturas::{limites, reduzir};
 use crate::{Acoes, Principal};
 use image::codecs::gif::GifDecoder;
@@ -5,8 +6,9 @@ use image::codecs::png::PngDecoder;
 use image::codecs::webp::WebPDecoder;
 use image::{AnimationDecoder, DynamicImage, Frames, ImageDecoder, ImageFormat, ImageReader};
 use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer};
-use std::path::Path;
+use std::io::Cursor;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 const ATRASO_NAO_DITO: Duration = Duration::from_millis(100);
@@ -22,13 +24,16 @@ impl Tocador {
     pub fn ligar(
         tela: slint::Weak<Principal>,
         chave: &str,
-        caminho: &Path,
+        fonte: Fonte,
         caixa: Option<(u32, u32)>,
     ) -> Self {
         let (ligado, parada) = channel();
-        let (de, arquivo) = (chave.to_string(), caminho.to_path_buf());
+        let de = chave.to_string();
         std::thread::spawn(move || {
-            tocar(&arquivo, caixa, &parada, |pixels| {
+            let Some(bytes) = fonte.ler() else {
+                return;
+            };
+            tocar(&bytes, caixa, &parada, |pixels| {
                 let de = de.clone();
                 tela.upgrade_in_event_loop(move |tela| {
                     let quadro = Image::from_rgba8(pixels);
@@ -46,13 +51,12 @@ impl Tocador {
     }
 }
 
-pub fn anima(caminho: &Path) -> bool {
-    quadros(caminho).is_some_and(|mut quadros| quadros.nth(1).is_some())
+pub fn anima(bytes: &Arc<[u8]>) -> bool {
+    quadros(bytes).is_some_and(|mut quadros| quadros.nth(1).is_some())
 }
 
-fn quadros(caminho: &Path) -> Option<Frames<'static>> {
-    let leitor = ImageReader::open(caminho)
-        .ok()?
+fn quadros(bytes: &Arc<[u8]>) -> Option<Frames<'static>> {
+    let leitor = ImageReader::new(Cursor::new(bytes.clone()))
         .with_guessed_format()
         .ok()?;
     let formato = leitor.format()?;
@@ -88,7 +92,7 @@ fn atraso(pedido: Duration) -> Duration {
 }
 
 fn tocar(
-    caminho: &Path,
+    bytes: &Arc<[u8]>,
     caixa: Option<(u32, u32)>,
     parada: &Receiver<()>,
     mut mostrar: impl FnMut(SharedPixelBuffer<Rgba8Pixel>) -> bool,
@@ -96,7 +100,7 @@ fn tocar(
     let mut prazo = Instant::now();
     loop {
         let mut mostrados = 0;
-        for quadro in quadros(caminho)? {
+        for quadro in quadros(bytes)? {
             let quadro = quadro.ok()?;
             let duracao = atraso(quadro.delay().into());
             let pixels = reduzir(DynamicImage::ImageRgba8(quadro.into_buffer()), caixa);
@@ -131,10 +135,11 @@ mod testes {
         let mut gif = GifEncoder::new(File::create(&caminho).unwrap());
         gif.encode_frames(quadros).unwrap();
         drop(gif);
+        let bytes: Arc<[u8]> = std::fs::read(&caminho).unwrap().into();
 
         let (_ligado, parada) = channel();
         let mut vistos = Vec::new();
-        tocar(&caminho, Some((4, 4)), &parada, |pixels| {
+        tocar(&bytes, Some((4, 4)), &parada, |pixels| {
             vistos.push((pixels.width(), pixels.height()));
             vistos.len() < 5
         });
@@ -143,7 +148,7 @@ mod testes {
         let (ligado, parada) = channel::<()>();
         drop(ligado);
         let mut depois_de_sair = 0;
-        tocar(&caminho, None, &parada, |_| {
+        tocar(&bytes, None, &parada, |_| {
             depois_de_sair += 1;
             true
         });

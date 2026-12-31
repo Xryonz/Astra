@@ -9,6 +9,7 @@ mod salas;
 use crate::anexos::{self, Anexos, Pendentes};
 use crate::canais::{Categoria, Lista};
 use crate::conversa::{inicial, Conversa, Mensagem};
+use crate::fonte;
 use crate::{Acoes, Canal, Constelacao, Dados, Membro, Principal, Voz};
 use astra_nucleo::api::ao_vivo::{parar_ao_vivo, MensagemAoVivo};
 use astra_nucleo::api::sessao::{self, ErroDeAcesso};
@@ -217,6 +218,7 @@ impl Leitura {
         *self.caixas.borrow_mut() = Default::default();
         self.pendentes.borrow_mut().clear();
         anexos::mostrar(tela, &[], None);
+        fonte::esquecer();
         self.membros_ids.borrow_mut().clear();
         self.na_fila.borrow_mut().clear();
         self.conversa.borrow_mut().substituir(Vec::new());
@@ -581,14 +583,9 @@ fn converter<Z: TimeZone>(
                     let nome = match anexo.nome.as_str() {
                         "" if anexo.figurinha => "Figurinha".into(),
                         "" => "Anexo".into(),
-                        _ => anexo.nome,
+                        _ => anexo.nome.clone(),
                     };
-                    anexos::remoto(
-                        format!("{}-{posicao}", mensagem.id),
-                        nome,
-                        anexo.tamanho.map_or(0, u64::from),
-                        anexo.url,
-                    )
+                    anexos::remoto(format!("{}-{posicao}", mensagem.id), nome, anexo)
                 })
                 .collect();
             let citacao = mensagem.responde_a.as_ref().map(|original| {

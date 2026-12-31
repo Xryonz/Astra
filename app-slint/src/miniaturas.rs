@@ -1,17 +1,20 @@
+use crate::fonte::Fonte;
 use crate::{tocador, Acoes, Miniatura, Principal};
 use image::{DynamicImage, ImageFormat, ImageReader, Limits};
 use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer};
 use std::collections::VecDeque;
-use std::path::{Path, PathBuf};
+use std::io::Cursor;
 use std::sync::mpsc::{channel, Sender};
+use std::sync::{Arc, Mutex, PoisonError};
 
 const GUARDADAS: usize = 40;
+const TRABALHADORES: usize = 4;
 const LADO_MAXIMO: u32 = 8192;
 const MEMORIA_MAXIMA: u64 = 256 * 1024 * 1024;
 
 struct Pedido {
     chave: String,
-    caminho: PathBuf,
+    fonte: Fonte,
     caixa: Option<(u32, u32)>,
 }
 
@@ -28,16 +31,22 @@ pub struct Miniaturas {
 impl Miniaturas {
     pub fn new(tela: slint::Weak<Principal>) -> Self {
         let (pedidos, fila) = channel::<Pedido>();
-        std::thread::spawn(move || {
-            for pedido in fila {
-                let feita = decodificar(&pedido.caminho, pedido.caixa);
+        let fila = Arc::new(Mutex::new(fila));
+        for _ in 0..TRABALHADORES {
+            let (fila, tela) = (fila.clone(), tela.clone());
+            std::thread::spawn(move || loop {
+                let recebido = fila.lock().unwrap_or_else(PoisonError::into_inner).recv();
+                let Ok(pedido) = recebido else {
+                    break;
+                };
+                let feita = decodificar(&pedido.fonte, pedido.caixa);
                 let entregue =
                     tela.upgrade_in_event_loop(move |tela| entregar(&tela, pedido, feita));
                 if entregue.is_err() {
                     break;
                 }
-            }
-        });
+            });
+        }
         Self {
             guardadas: VecDeque::new(),
             pedidos,
@@ -52,13 +61,13 @@ impl Miniaturas {
         Some(miniatura)
     }
 
-    pub fn pedir(&mut self, chave: &str, caminho: &Path, caixa: (u32, u32)) {
+    pub fn pedir(&mut self, chave: &str, fonte: Fonte, caixa: (u32, u32)) {
         self.guardar(chave, Miniatura::default());
-        self.enviar(chave, caminho, Some(caixa));
+        self.enviar(chave, fonte, Some(caixa));
     }
 
-    pub fn pedir_inteira(&self, chave: &str, caminho: &Path) {
-        self.enviar(chave, caminho, None);
+    pub fn pedir_inteira(&self, chave: &str, fonte: Fonte) {
+        self.enviar(chave, fonte, None);
     }
 
     pub fn guardar(&mut self, chave: &str, miniatura: Miniatura) {
@@ -69,10 +78,10 @@ impl Miniaturas {
         }
     }
 
-    fn enviar(&self, chave: &str, caminho: &Path, caixa: Option<(u32, u32)>) {
+    fn enviar(&self, chave: &str, fonte: Fonte, caixa: Option<(u32, u32)>) {
         let _ = self.pedidos.send(Pedido {
             chave: chave.into(),
-            caminho: caminho.into(),
+            fonte,
             caixa,
         });
     }
@@ -121,9 +130,9 @@ pub fn reduzir(
     SharedPixelBuffer::clone_from_slice(rgba.as_raw(), rgba.width(), rgba.height())
 }
 
-fn decodificar(caminho: &Path, caixa: Option<(u32, u32)>) -> Option<Decodificada> {
-    let mut leitor = ImageReader::open(caminho)
-        .ok()?
+fn decodificar(fonte: &Fonte, caixa: Option<(u32, u32)>) -> Option<Decodificada> {
+    let bytes = fonte.ler()?;
+    let mut leitor = ImageReader::new(Cursor::new(bytes.clone()))
         .with_guessed_format()
         .ok()?;
     if !matches!(
@@ -135,6 +144,6 @@ fn decodificar(caminho: &Path, caixa: Option<(u32, u32)>) -> Option<Decodificada
     leitor.limits(limites());
     Some(Decodificada {
         pixels: reduzir(leitor.decode().ok()?, caixa),
-        anima: tocador::anima(caminho),
+        anima: tocador::anima(&bytes),
     })
 }

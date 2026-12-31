@@ -1,6 +1,32 @@
 use serde_json::Value;
 
-use crate::acesso::endereco;
+use crate::acesso::{endereco, enviar, erro_do_status, pedido_sem_identidade};
+use crate::api::sessao::ErroDeAcesso;
+
+const MAXIMO_DA_IMAGEM: usize = 25 * 1024 * 1024;
+
+pub async fn baixar_imagem(endereco_dela: &str) -> Result<Vec<u8>, ErroDeAcesso> {
+    baixar_ate(endereco_dela, MAXIMO_DA_IMAGEM).await
+}
+
+async fn baixar_ate(endereco_dela: &str, limite: usize) -> Result<Vec<u8>, ErroDeAcesso> {
+    let mut resposta = enviar(pedido_sem_identidade(endereco_dela)).await?;
+    if !resposta.status().is_success() {
+        return Err(erro_do_status(resposta.status()));
+    }
+    let mut bytes = Vec::new();
+    while let Some(pedaco) = resposta
+        .chunk()
+        .await
+        .map_err(|_| ErroDeAcesso::SemConexao)?
+    {
+        if bytes.len() + pedaco.len() > limite {
+            return Err(ErroDeAcesso::Servidor);
+        }
+        bytes.extend_from_slice(&pedaco);
+    }
+    Ok(bytes)
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Anexo {
@@ -90,9 +116,39 @@ fn numero(bruto: &Value, campo: &str) -> Option<u32> {
 #[cfg(test)]
 mod testes {
     use super::*;
+    use crate::acesso::apoio::preparar;
+    use crate::servidor_falso::{Recebido, Resposta};
     use serde_json::json;
 
     const BASE: &str = "https://astra.exemplo";
+
+    fn api_da_imagem(recebido: &Recebido) -> Resposta {
+        match recebido.caminho.as_str() {
+            "/uploads/foto.png" => Resposta::com(200, "bytes-da-foto"),
+            _ => Resposta::com(404, ""),
+        }
+    }
+
+    #[tokio::test]
+    async fn baixar_imagem_nao_leva_identidade_e_respeita_o_limite_e_o_status() {
+        let (_serie, servidor) = preparar(api_da_imagem).await;
+        let endereco_dela = format!("{}/uploads/foto.png", servidor.endereco);
+
+        assert_eq!(
+            baixar_imagem(&endereco_dela).await,
+            Ok(b"bytes-da-foto".to_vec())
+        );
+        let pedido = &servidor.recebidos()[0];
+        assert_eq!(pedido.portador(), None);
+        assert!(!pedido.cabecalhos.contains_key("x-device-id"));
+
+        assert_eq!(
+            baixar_ate(&endereco_dela, 4).await,
+            Err(ErroDeAcesso::Servidor)
+        );
+        let sumida = format!("{}/uploads/nada.png", servidor.endereco);
+        assert_eq!(baixar_imagem(&sumida).await, Err(ErroDeAcesso::Servidor));
+    }
 
     fn unico(bruto: Value) -> Option<Anexo> {
         anexos_de(&json!([bruto]), BASE).into_iter().next()

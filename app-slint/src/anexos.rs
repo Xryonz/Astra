@@ -1,4 +1,6 @@
+use crate::fonte::Fonte;
 use crate::{Acoes, LinhaDeAnexo, LinhaDePendente, Principal};
+use astra_nucleo::api::anexos::Anexo as Recebido;
 use slint::{ComponentHandle, ModelRc, VecModel};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -20,6 +22,8 @@ pub struct Anexo {
     pub caminho: PathBuf,
     pub dimensoes: Option<(u32, u32)>,
     imagem: bool,
+    de_rede: bool,
+    miniatura: Option<String>,
 }
 
 #[derive(Clone, Default)]
@@ -49,6 +53,28 @@ impl Anexo {
     pub fn imagem(&self) -> bool {
         self.imagem
     }
+
+    pub fn inteira(&self) -> Fonte {
+        if self.de_rede {
+            Fonte::Rede(self.caminho.to_string_lossy().into_owned())
+        } else {
+            Fonte::Disco(self.caminho.clone())
+        }
+    }
+
+    pub fn previa(&self) -> Fonte {
+        match &self.miniatura {
+            Some(endereco) => Fonte::Rede(endereco.clone()),
+            None => self.inteira(),
+        }
+    }
+}
+
+fn mostravel(mime: &str) -> bool {
+    matches!(
+        mime,
+        "image/png" | "image/jpeg" | "image/gif" | "image/webp"
+    )
 }
 
 fn linha(anexo: &Anexo) -> LinhaDeAnexo {
@@ -67,14 +93,16 @@ fn linha(anexo: &Anexo) -> LinhaDeAnexo {
     }
 }
 
-pub fn remoto(chave: String, nome: String, tamanho: u64, endereco: String) -> Anexo {
+pub fn remoto(chave: String, nome: String, recebido: Recebido) -> Anexo {
     Anexo {
         chave,
         nome,
-        tamanho,
-        caminho: PathBuf::from(endereco),
-        dimensoes: None,
-        imagem: false,
+        tamanho: recebido.tamanho.map_or(0, u64::from),
+        caminho: PathBuf::from(recebido.url),
+        dimensoes: recebido.largura.zip(recebido.altura),
+        imagem: mostravel(&recebido.tipo),
+        de_rede: true,
+        miniatura: recebido.miniatura,
     }
 }
 
@@ -122,10 +150,7 @@ fn mime_da_extensao(caminho: &Path) -> Option<&'static str> {
 
 fn anexo(caminho: PathBuf, mime: &str, tamanho: u64) -> Anexo {
     static CHAVES: AtomicU32 = AtomicU32::new(0);
-    let imagem = matches!(
-        mime,
-        "image/png" | "image/jpeg" | "image/gif" | "image/webp"
-    );
+    let imagem = mostravel(mime);
     Anexo {
         chave: format!("anexo-{}", CHAVES.fetch_add(1, Ordering::Relaxed)),
         nome: caminho.file_name().map_or_else(
@@ -138,6 +163,8 @@ fn anexo(caminho: PathBuf, mime: &str, tamanho: u64) -> Anexo {
             .flatten(),
         caminho,
         imagem,
+        de_rede: false,
+        miniatura: None,
     }
 }
 

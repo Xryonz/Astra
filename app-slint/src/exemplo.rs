@@ -1,7 +1,8 @@
 use crate::canais::Categoria;
-use crate::conversa::Mensagem;
+use crate::conversa::{Conversa, Mensagem};
 use crate::{Canal, Constelacao, Membro, Presente, Usuario};
 use slint::{ModelRc, VecModel};
+use std::sync::atomic::{AtomicU32, Ordering};
 
 pub fn constelacoes() -> Vec<Constelacao> {
     [
@@ -84,32 +85,42 @@ pub fn membros() -> Vec<Membro> {
 }
 
 pub fn mensagens() -> Vec<Mensagem> {
-    let escrita = |autor: &str, dia: &str, minuto: u32, texto: &str| Mensagem {
+    let escrita = |id: &str, autor: &str, dia: &str, minuto: u32, texto: &str| Mensagem {
+        id: id.into(),
         autor: autor.into(),
+        minha: eu().nome == autor,
         dia: dia.into(),
         minuto,
         texto: texto.into(),
         editada: false,
         mencao: false,
         nova: false,
+        fixada: false,
+        resposta: None,
     };
     let as_horas = |horas: u32, minutos: u32| horas * 60 + minutos;
     vec![
         escrita(
+            "1",
             "Outra Pessoa",
             "Ontem",
             as_horas(21, 12),
             "Alguém topa revisar o roteiro da apresentação amanhã?",
         ),
-        escrita(
-            "Pessoa de Teste",
-            "Ontem",
-            as_horas(21, 15),
-            "Topo. Às nove, na sala de estar.",
-        ),
+        Mensagem {
+            resposta: Some("1".into()),
+            ..escrita(
+                "2",
+                "Pessoa de Teste",
+                "Ontem",
+                as_horas(21, 15),
+                "Topo. Às nove, na sala de estar.",
+            )
+        },
         Mensagem {
             editada: true,
             ..escrita(
+                "3",
                 "Outra Pessoa",
                 "Hoje",
                 as_horas(8, 58),
@@ -117,15 +128,17 @@ pub fn mensagens() -> Vec<Mensagem> {
             )
         },
         escrita(
+            "4",
             "Outra Pessoa",
             "Hoje",
             as_horas(8, 59),
             "O primeiro é a ordem dos slides.",
         ),
-        escrita("Pessoa de Teste", "Hoje", as_horas(9, 1), "Entrando 👍"),
+        escrita("5", "Pessoa de Teste", "Hoje", as_horas(9, 1), "Entrando 👍"),
         Mensagem {
             nova: true,
             ..escrita(
+                "6",
                 "Terceira Pessoa",
                 "Hoje",
                 as_horas(9, 3),
@@ -135,20 +148,25 @@ pub fn mensagens() -> Vec<Mensagem> {
         Mensagem {
             mencao: true,
             ..escrita(
+                "7",
                 "Terceira Pessoa",
                 "Hoje",
                 as_horas(9, 4),
                 "@Pessoa de Teste, você abre a chamada?",
             )
         },
-        escrita(
-            "Outra Pessoa",
-            "Hoje",
-            as_horas(9, 6),
-            "O roteiro ficou assim: primeiro a tela de entrada, depois a lista de canais e, por último, a chamada \
-             com a tela compartilhada. Se sobrar tempo, mostramos as configurações de aparência e os temas, que \
-             foi o que mais deu trabalho nas últimas semanas e o que mais muda de um computador para outro.",
-        ),
+        Mensagem {
+            fixada: true,
+            ..escrita(
+                "8",
+                "Outra Pessoa",
+                "Hoje",
+                as_horas(9, 6),
+                "O roteiro ficou assim: primeiro a tela de entrada, depois a lista de canais e, por último, a chamada \
+                 com a tela compartilhada. Se sobrar tempo, mostramos as configurações de aparência e os temas, que \
+                 foi o que mais deu trabalho nas últimas semanas e o que mais muda de um computador para outro.",
+            )
+        },
     ]
 }
 
@@ -156,15 +174,20 @@ pub fn digitando() -> &'static str {
     "Outra Pessoa está digitando…"
 }
 
-pub fn enviada(anterior: Option<&Mensagem>, texto: &str) -> Mensagem {
+pub fn enviada(conversa: &Conversa, texto: &str, resposta: Option<String>) -> Mensagem {
+    static ENVIADAS: AtomicU32 = AtomicU32::new(0);
     Mensagem {
+        id: format!("enviada-{}", ENVIADAS.fetch_add(1, Ordering::Relaxed)),
         autor: eu().nome.into(),
+        minha: true,
         dia: "Hoje".into(),
-        minuto: anterior.map_or(0, |antes| antes.minuto + 1),
+        minuto: conversa.ultima().map_or(0, |antes| antes.minuto + 1),
         texto: texto.into(),
         editada: false,
         mencao: false,
         nova: false,
+        fixada: false,
+        resposta,
     }
 }
 

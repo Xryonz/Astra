@@ -2,10 +2,11 @@ import { Tema } from "tema.slint";
 import { BarraDeConstelacoes, Constelacao } from "barra.slint";
 import { Canal, ColunaDeCanais, GrupoDeCanais, Presente, Usuario } from "canais.slint";
 import { ColunaDeMembros, Membro } from "colunas.slint";
-import { ConversaAberta, LinhaDeMensagem } from "conversa.slint";
+import { ConversaAberta } from "conversa.slint";
 import { Balao, Lado } from "pecas.slint";
+import { Acoes, Cardapio, Confirmacao, Fixadas, LinhaDeMensagem, Opcao } from "acoes.slint";
 
-export { Tema, Constelacao, Canal, GrupoDeCanais, Presente, Usuario, Membro, LinhaDeMensagem }
+export { Tema, Constelacao, Canal, GrupoDeCanais, Presente, Usuario, Membro, LinhaDeMensagem, Acoes, Opcao }
 
 export component Principal inherits Window {
     in property <[Constelacao]> constelacoes;
@@ -24,10 +25,19 @@ export component Principal inherits Window {
     callback canal-escolhido(string);
     callback alternar-categoria(int);
     callback enviar(string);
-    pure callback limitar(string) -> string;
 
     public function ir-para-o-fim() {
         conversa.ir-para-o-fim();
+    }
+
+    public function ir-para(indice: int) {
+        conversa.ir-para(indice);
+    }
+
+    public function copiar(texto: string) {
+        area-de-copia.text = texto;
+        area-de-copia.select-all();
+        area-de-copia.copy();
     }
 
     title: "Astra";
@@ -38,6 +48,12 @@ export component Principal inherits Window {
     background: Tema.vazio;
     default-font-family: "DM Sans";
     default-font-size: 13px;
+
+    area-de-copia := TextInput {
+        width: 0px;
+        height: 0px;
+        enabled: false;
+    }
 
     HorizontalLayout {
         padding: Tema.margem;
@@ -68,12 +84,34 @@ export component Principal inherits Window {
             mensagens: root.mensagens;
             digitando: root.digitando;
             enviar(texto) => { root.enviar(texto); }
-            limitar(texto) => { root.limitar(texto) }
         }
 
         if root.estrelas-abertas: ColunaDeMembros {
             membros: root.membros;
         }
+    }
+
+    if Acoes.camada == "menu" || Acoes.camada == "fixadas": TouchArea {
+        pointer-event(evento) => {
+            if evento.kind == PointerEventKind.down {
+                Acoes.fechar();
+            }
+        }
+    }
+
+    if Acoes.camada == "menu": Cardapio {
+        x: clamp(Acoes.x, 4px, root.width - self.width - 4px);
+        y: Acoes.y + self.height > root.height - 4px ? max(4px, Acoes.y - self.height) : Acoes.y;
+    }
+
+    if Acoes.camada == "fixadas": Fixadas {
+        x: clamp(Acoes.x, 4px, root.width - self.width - 4px);
+        y: Acoes.y;
+    }
+
+    if Acoes.camada == "apagar": Confirmacao {
+        width: root.width;
+        height: root.height;
     }
 
     if Balao.texto != "": Rectangle {

@@ -14,6 +14,7 @@ export component Alvo inherits Rectangle {
     in property <bool> ligado: true;
     in property <bool> selecionavel;
     in property <bool> selecionado;
+    in property <bool> na-ordem-do-tab: true;
     in property <color> fundo: Tema.raised;
     in property <color> fundo-sobre: Tema.hover;
     in property <length> canto-de-cima: root.border-radius;
@@ -22,6 +23,10 @@ export component Alvo inherits Rectangle {
     out property <bool> apertado: root.ligado && toque.pressed;
     out property <bool> focado: foco.has-focus;
     callback acionado();
+
+    public function focar() {
+        foco.focus();
+    }
 
     border-radius: Tema.canto;
     border-top-left-radius: root.canto-de-cima;
@@ -40,6 +45,7 @@ export component Alvo inherits Rectangle {
 
     foco := FocusScope {
         enabled: root.ligado;
+        focus-on-tab-navigation: root.na-ordem-do-tab;
         key-pressed(evento) => {
             if evento.text == Key.Return || evento.text == " " {
                 root.acionado();
@@ -86,6 +92,7 @@ export component Avatar inherits Rectangle {
 export component Botao inherits Alvo {
     in property <string> texto;
     in property <bool> principal;
+    in property <bool> perigo;
 
     rotulo: root.texto;
     height: 32px;
@@ -98,7 +105,7 @@ export component Botao inherits Alvo {
 
     rotulo-visivel := Text {
         text: root.texto;
-        color: !root.ligado ? Tema.texto3 : root.principal || root.sobre ? Tema.texto1 : Tema.texto2;
+        color: !root.ligado ? Tema.texto3 : root.perigo ? Tema.perigo : root.principal || root.sobre ? Tema.texto1 : Tema.texto2;
         horizontal-alignment: center;
         vertical-alignment: center;
     }

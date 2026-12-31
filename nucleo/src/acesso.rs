@@ -251,6 +251,8 @@ pub(crate) mod apoio {
                 id: "u".into(),
                 username: "pessoa".into(),
                 nome_de_exibicao: "Pessoa".into(),
+                email: "pessoa@exemplo.com".into(),
+                email_confirmado: false,
             },
             "velho".into(),
             "renovacao-velha".into(),

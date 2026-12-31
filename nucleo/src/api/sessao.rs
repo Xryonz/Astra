@@ -13,6 +13,8 @@ pub struct Usuario {
     pub id: String,
     pub username: String,
     pub nome_de_exibicao: String,
+    pub email: String,
+    pub email_confirmado: bool,
 }
 
 #[derive(Debug, PartialEq)]
@@ -31,6 +33,21 @@ struct UsuarioRemoto {
     id: String,
     username: String,
     display_name: Option<String>,
+    #[serde(default)]
+    email: String,
+    #[serde(default)]
+    email_verified_at: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Confirmacao {
+    #[serde(default)]
+    verified: bool,
+}
+
+#[derive(Deserialize)]
+struct Motivo {
+    error: String,
 }
 
 #[derive(Deserialize)]
@@ -58,6 +75,8 @@ impl From<UsuarioRemoto> for Usuario {
             nome_de_exibicao: nome_para_exibir(remoto.display_name, &remoto.username),
             id: remoto.id,
             username: remoto.username,
+            email: remoto.email,
+            email_confirmado: remoto.email_verified_at.is_some(),
         }
     }
 }
@@ -67,16 +86,97 @@ pub async fn entrar(email: String, senha: String) -> Result<Usuario, ErroDeAcess
         pedido(Method::POST, "/api/auth/login").json(&json!({ "email": email, "password": senha })),
     )
     .await?;
+    abrir_entrada(resposta).await
+}
+
+#[derive(Debug, PartialEq)]
+pub enum ErroDaConta {
+    EmailEmUso,
+    UsuarioEmUso,
+    CodigoRecusado(String),
+    Acesso(ErroDeAcesso),
+}
+
+impl From<ErroDeAcesso> for ErroDaConta {
+    fn from(erro: ErroDeAcesso) -> Self {
+        Self::Acesso(erro)
+    }
+}
+
+pub async fn criar_conta(
+    email: String,
+    username: String,
+    nome_de_exibicao: String,
+    senha: String,
+) -> Result<Usuario, ErroDaConta> {
+    let resposta = enviar(pedido(Method::POST, "/api/auth/register").json(&json!({
+        "email": email,
+        "username": username,
+        "displayName": nome_de_exibicao,
+        "password": senha,
+    })))
+    .await?;
+    if resposta.status() == StatusCode::CONFLICT {
+        return Err(if motivo(resposta).await.contains("e-mail") {
+            ErroDaConta::EmailEmUso
+        } else {
+            ErroDaConta::UsuarioEmUso
+        });
+    }
+    Ok(abrir_entrada(resposta).await?)
+}
+
+pub async fn confirmar_email(codigo: String) -> Result<(), ErroDaConta> {
+    let resposta = autenticada(|acesso| {
+        pedido(Method::POST, "/api/auth/email/verify")
+            .bearer_auth(acesso)
+            .json(&json!({ "code": codigo }))
+    })
+    .await?;
+    if resposta.status() == StatusCode::BAD_REQUEST {
+        return Err(ErroDaConta::CodigoRecusado(motivo(resposta).await));
+    }
+    ler_dados::<Confirmacao>(resposta).await?;
+    marcar_confirmado();
+    Ok(())
+}
+
+pub async fn reenviar_codigo() -> Result<bool, ErroDaConta> {
+    let resposta =
+        autenticada(|acesso| pedido(Method::POST, "/api/auth/email/resend").bearer_auth(acesso))
+            .await?;
+    let reenvio: Confirmacao = ler_dados(resposta).await?;
+    if reenvio.verified {
+        marcar_confirmado();
+    }
+    Ok(reenvio.verified)
+}
+
+async fn abrir_entrada(resposta: Response) -> Result<Usuario, ErroDeAcesso> {
     let entrada: Entrada = ler_dados(resposta).await?;
     let renovacao = entrada.refresh_token.clone();
     tokio::spawn(async move {
-        Cofre::da_sessao().guardar(&renovacao).await;
+        guardar_no_cofre(&renovacao).await;
     });
     Ok(abrir_sessao(
         entrada.user.into(),
         entrada.access_token,
         entrada.refresh_token,
     ))
+}
+
+async fn motivo(resposta: Response) -> String {
+    resposta
+        .json::<Motivo>()
+        .await
+        .map(|motivo| motivo.error)
+        .unwrap_or_default()
+}
+
+fn marcar_confirmado() {
+    if let Some(aberta) = sessao().as_mut() {
+        aberta.usuario.email_confirmado = true;
+    }
 }
 
 pub async fn acordar_servidor() -> bool {
@@ -200,7 +300,7 @@ mod testes {
 
     #[test]
     fn resposta_de_login_da_api_real_vira_usuario_e_tokens() {
-        let corpo = r#"{"data":{"user":{"id":"u-local","email":"pessoa@exemplo.com","username":"pessoa","coordinate":"c-local","displayName":"Pessoa de Teste","avatarUrl":null,"bannerPositionY":50},"accessToken":"acesso","refreshToken":"renovacao"}}"#;
+        let corpo = r#"{"data":{"user":{"id":"u-local","email":"pessoa@exemplo.com","username":"pessoa","coordinate":"c-local","displayName":"Pessoa de Teste","emailVerifiedAt":"2026-01-01T00:00:00.000Z","avatarUrl":null,"bannerPositionY":50},"accessToken":"acesso","refreshToken":"renovacao"}}"#;
         let envelope: Envelope<Entrada> = serde_json::from_str(corpo).unwrap();
         let entrada = envelope.data;
         let usuario = Usuario::from(entrada.user);
@@ -210,6 +310,8 @@ mod testes {
                 id: "u-local".into(),
                 username: "pessoa".into(),
                 nome_de_exibicao: "Pessoa de Teste".into(),
+                email: "pessoa@exemplo.com".into(),
+                email_confirmado: true,
             }
         );
         assert_eq!(entrada.access_token, "acesso");
@@ -223,6 +325,8 @@ mod testes {
                 id: "u".into(),
                 username: "pessoa".into(),
                 display_name,
+                email: String::new(),
+                email_verified_at: None,
             });
             assert_eq!(usuario.nome_de_exibicao, "pessoa");
         }
@@ -236,6 +340,82 @@ mod testes {
         let perfil = r#"{"data":{"user":{"id":"u","username":"p","displayName":null,"hasPassword":true,"effectiveStatus":"ONLINE"}}}"#;
         let lido: Envelope<Perfil> = serde_json::from_str(perfil).unwrap();
         assert_eq!(lido.data.user.username, "p");
+    }
+
+    const CONTA_NOVA: &str = r#"{"data":{"user":{"id":"n","email":"nova@exemplo.com","username":"nova","displayName":"Nova","emailVerifiedAt":null},"accessToken":"a","refreshToken":"r"}}"#;
+
+    async fn criar_a_nova() -> Result<Usuario, ErroDaConta> {
+        criar_conta(
+            "nova@exemplo.com".into(),
+            "nova".into(),
+            "Nova".into(),
+            "Senha1234".into(),
+        )
+        .await
+    }
+
+    #[tokio::test]
+    async fn criar_conta_abre_a_sessao_ainda_sem_e_mail_confirmado() {
+        let (_serie, servidor) = preparar(|_| Resposta::com(201, CONTA_NOVA)).await;
+        sessao().take();
+        let usuario = criar_a_nova().await.unwrap();
+        assert!(!usuario.email_confirmado);
+        assert_eq!(usuario.email, "nova@exemplo.com");
+        assert_eq!(tokens_da_sessao(), Some(("a".into(), "r".into())));
+        let corpo: serde_json::Value =
+            serde_json::from_str(&servidor.recebidos()[0].corpo).unwrap();
+        assert_eq!(corpo["displayName"], "Nova");
+        assert_eq!(corpo["password"], "Senha1234");
+    }
+
+    #[tokio::test]
+    async fn criar_conta_diz_o_que_ja_esta_em_uso() {
+        for (recusa, esperado) in [
+            (
+                r#"{"error":"Este e-mail já está em uso"}"#,
+                ErroDaConta::EmailEmUso,
+            ),
+            (
+                r#"{"error":"Este username já está em uso"}"#,
+                ErroDaConta::UsuarioEmUso,
+            ),
+        ] {
+            let (_serie, _servidor) = preparar(move |_| Resposta::com(409, recusa)).await;
+            sessao().take();
+            assert_eq!(criar_a_nova().await, Err(esperado));
+            assert_eq!(tokens_da_sessao(), None);
+        }
+    }
+
+    #[tokio::test]
+    async fn codigo_errado_devolve_o_motivo_e_o_certo_confirma() {
+        let (_serie, _servidor) = preparar(|recebido| {
+            if recebido.corpo.contains("111111") {
+                Resposta::com(200, r#"{"data":{"verified":true}}"#)
+            } else {
+                Resposta::com(400, r#"{"error":"Código incorreto"}"#)
+            }
+        })
+        .await;
+        assert_eq!(
+            confirmar_email("000000".into()).await,
+            Err(ErroDaConta::CodigoRecusado("Código incorreto".into()))
+        );
+        assert!(!usuario_atual().unwrap().email_confirmado);
+        assert_eq!(confirmar_email("111111".into()).await, Ok(()));
+        assert!(usuario_atual().unwrap().email_confirmado);
+    }
+
+    #[tokio::test]
+    async fn reenviar_o_codigo_diz_se_a_conta_ja_estava_confirmada() {
+        for (corpo, confirmada) in [
+            (r#"{"data":{"sent":true}}"#, false),
+            (r#"{"data":{"verified":true}}"#, true),
+        ] {
+            let (_serie, _servidor) = preparar(move |_| Resposta::com(200, corpo)).await;
+            assert_eq!(reenviar_codigo().await, Ok(confirmada));
+            assert_eq!(usuario_atual().unwrap().email_confirmado, confirmada);
+        }
     }
 
     #[tokio::test]

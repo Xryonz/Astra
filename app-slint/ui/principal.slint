@@ -3,7 +3,7 @@ import { BarraDeConstelacoes, Constelacao } from "barra.slint";
 import { Canal, ColunaDeCanais, GrupoDeCanais, Presente, Usuario } from "canais.slint";
 import { ColunaDeMembros, Membro } from "colunas.slint";
 import { ConversaAberta } from "conversa.slint";
-import { Balao, Lado } from "pecas.slint";
+import { Balao, Botao, Lado } from "pecas.slint";
 import { Acoes, Cardapio, Confirmacao, Fixadas, LinhaDeAnexo, LinhaDeMensagem, LinhaDePendente, Miniatura, Opcao } from "acoes.slint";
 import { Visor } from "visor.slint";
 import { Entrada, Entrando } from "entrada.slint";
@@ -137,12 +137,47 @@ export component Principal inherits Window {
         background: Tema.base;
         border-radius: Tema.canto-de-painel;
 
-        Text {
-            text: "Suas constelações e canais chegam na próxima etapa.";
-            color: Tema.texto2;
-            font-size: 15px;
-            horizontal-alignment: center;
-            vertical-alignment: center;
+        VerticalLayout {
+            alignment: center;
+            spacing: 14px;
+
+            Text {
+                text: "Suas constelações e canais chegam na próxima etapa.";
+                color: Tema.texto2;
+                font-size: 15px;
+                horizontal-alignment: center;
+            }
+
+            if !Entrando.confirmado: HorizontalLayout {
+                alignment: center;
+
+                Rectangle {
+                    background: Tema.raised;
+                    border-radius: Tema.canto-de-cartao;
+
+                    HorizontalLayout {
+                        padding-left: Tema.cartao-x;
+                        padding-right: Tema.cartao-x;
+                        padding-top: Tema.cartao-y;
+                        padding-bottom: Tema.cartao-y;
+                        spacing: Tema.cartao-x;
+
+                        Text {
+                            text: "Confirme seu e-mail para criar constelações e convidar.";
+                            color: Tema.texto1;
+                            vertical-alignment: center;
+                        }
+
+                        Botao {
+                            texto: "Confirmar";
+                            principal: true;
+                            acionado => {
+                                Entrando.ir("confirmar");
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 

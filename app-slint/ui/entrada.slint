@@ -2,15 +2,32 @@ import { Tema } from "tema.slint";
 import { Botao } from "pecas.slint";
 
 export global Entrando {
-    in property <string> fase: "restaurando";
+    in-out property <string> fase: "restaurando";
     in property <bool> demorando;
     in property <bool> enviando;
-    in property <string> erro;
+    in-out property <string> erro;
+    in-out property <string> recado;
     in property <string> aviso;
     in property <bool> exibida;
+    in property <bool> confirmado: true;
+    in property <string> email-da-conta;
+    in-out property <string> email;
+    in-out property <string> codigo;
     callback entrar(string, string);
+    callback criar(string, string, string, string);
+    callback confirmar(string);
+    callback reenviar();
     callback tentar();
     pure callback valido(string, string) -> bool;
+    pure callback falta(string, string, string, string) -> string;
+    pure callback so-codigo(string) -> string;
+
+    public function ir(destino: string) {
+        self.erro = "";
+        self.recado = "";
+        self.codigo = "";
+        self.fase = destino;
+    }
 }
 
 component Estrela inherits Rectangle {
@@ -181,8 +198,9 @@ component Marca inherits Rectangle {
 component Campo inherits VerticalLayout {
     in property <string> rotulo;
     in property <bool> segredo;
-    out property <string> texto <=> entrada.text;
+    in-out property <string> texto <=> entrada.text;
     property <bool> revelado;
+    callback editado();
     callback enviado();
 
     public function focar() {
@@ -222,6 +240,9 @@ component Campo inherits VerticalLayout {
                 accessible-role: text-input;
                 accessible-label: root.rotulo;
                 accessible-value: self.text;
+                edited => {
+                    root.editado();
+                }
                 accepted => {
                     root.enviado();
                 }
@@ -247,6 +268,23 @@ component Explicacao inherits Text {
     horizontal-alignment: center;
 }
 
+component Titulo inherits Text {
+    color: Tema.texto1;
+    font-size: 22px;
+}
+
+component Recado inherits Text {
+    in property <string> erro;
+    in property <string> dica;
+
+    text: root.erro != "" ? root.erro : root.dica;
+    color: root.erro != "" ? Tema.perigo : Tema.texto2;
+    font-size: 13px;
+    min-height: 18px;
+    wrap: word-wrap;
+    accessible-role: text;
+}
+
 component Formulario inherits VerticalLayout {
     property <bool> pronto: Entrando.valido(email.texto, senha.texto) && !Entrando.enviando;
 
@@ -261,10 +299,8 @@ component Formulario inherits VerticalLayout {
         email.focar();
     }
 
-    Text {
+    Titulo {
         text: "Entrar";
-        color: Tema.texto1;
-        font-size: 22px;
     }
 
     if Entrando.aviso != "": Explicacao {
@@ -274,6 +310,7 @@ component Formulario inherits VerticalLayout {
 
     email := Campo {
         rotulo: "E-mail";
+        texto <=> Entrando.email;
         enviado => {
             senha.focar();
         }
@@ -304,6 +341,191 @@ component Formulario inherits VerticalLayout {
         acionado => {
             root.enviar();
         }
+    }
+
+    HorizontalLayout {
+        alignment: center;
+        Botao {
+            texto: "Criar conta";
+            ligado: !Entrando.enviando;
+            acionado => {
+                Entrando.ir("criar");
+            }
+        }
+    }
+
+    if Entrando.demorando: Explicacao {
+        text: "O servidor está acordando. Isso pode levar até um minuto.";
+    }
+}
+
+component Cadastro inherits VerticalLayout {
+    property <string> falta: Entrando.falta(email.texto, usuario.texto, nome.texto, senha.texto);
+    property <bool> comecado: email.texto != "" || usuario.texto != "" || nome.texto != "" || senha.texto != "";
+    property <bool> pronto: root.falta == "" && !Entrando.enviando;
+
+    function enviar() {
+        if root.pronto {
+            Entrando.criar(email.texto, usuario.texto, nome.texto, senha.texto);
+        }
+    }
+
+    spacing: 14px;
+    init => {
+        email.focar();
+    }
+
+    Titulo {
+        text: "Criar conta";
+    }
+
+    email := Campo {
+        rotulo: "E-mail";
+        texto <=> Entrando.email;
+        editado => {
+            Entrando.erro = "";
+        }
+        enviado => {
+            usuario.focar();
+        }
+    }
+
+    usuario := Campo {
+        rotulo: "Nome de usuário";
+        editado => {
+            self.texto = self.texto.to-lowercase();
+            Entrando.erro = "";
+        }
+        enviado => {
+            nome.focar();
+        }
+    }
+
+    nome := Campo {
+        rotulo: "Nome de exibição";
+        editado => {
+            Entrando.erro = "";
+        }
+        enviado => {
+            senha.focar();
+        }
+    }
+
+    senha := Campo {
+        rotulo: "Senha";
+        segredo: true;
+        editado => {
+            Entrando.erro = "";
+        }
+        enviado => {
+            root.enviar();
+        }
+    }
+
+    Recado {
+        erro: Entrando.erro;
+        dica: root.comecado ? root.falta : "";
+    }
+
+    Botao {
+        width: 340px;
+        height: 40px;
+        texto: Entrando.enviando ? "Criando…" : "Criar conta";
+        principal: true;
+        ligado: root.pronto;
+        acionado => {
+            root.enviar();
+        }
+    }
+
+    HorizontalLayout {
+        alignment: center;
+        Botao {
+            texto: "Já tenho conta";
+            ligado: !Entrando.enviando;
+            acionado => {
+                Entrando.ir("entrar");
+            }
+        }
+    }
+
+    if Entrando.demorando: Explicacao {
+        text: "O servidor está acordando. Isso pode levar até um minuto.";
+    }
+}
+
+component CodigoDoEmail inherits VerticalLayout {
+    property <bool> pronto: codigo.texto.character-count == 6 && !Entrando.enviando;
+
+    function enviar() {
+        if root.pronto {
+            Entrando.confirmar(codigo.texto);
+        }
+    }
+
+    spacing: 14px;
+    init => {
+        codigo.focar();
+    }
+
+    Titulo {
+        text: "Confirme seu e-mail";
+    }
+
+    Explicacao {
+        text: "Enviamos um código de seis dígitos para " + Entrando.email-da-conta + ".";
+        horizontal-alignment: left;
+    }
+
+    codigo := Campo {
+        rotulo: "Código";
+        texto <=> Entrando.codigo;
+        editado => {
+            self.texto = Entrando.so-codigo(self.texto);
+            Entrando.erro = "";
+            root.enviar();
+        }
+        enviado => {
+            root.enviar();
+        }
+    }
+
+    Recado {
+        erro: Entrando.erro;
+        dica: Entrando.recado;
+    }
+
+    Botao {
+        width: 340px;
+        height: 40px;
+        texto: "Confirmar";
+        principal: true;
+        ligado: root.pronto;
+        acionado => {
+            root.enviar();
+        }
+    }
+
+    HorizontalLayout {
+        alignment: space-between;
+        Botao {
+            texto: "Reenviar código";
+            ligado: !Entrando.enviando;
+            acionado => {
+                Entrando.reenviar();
+            }
+        }
+
+        Botao {
+            texto: "Confirmar depois";
+            acionado => {
+                Entrando.ir("dentro");
+            }
+        }
+    }
+
+    Explicacao {
+        text: "O código vale por quinze minutos. Sem confirmar, você usa a conta, mas não cria constelação nem convite.";
     }
 
     if Entrando.demorando: Explicacao {
@@ -371,16 +593,18 @@ export component Entrada inherits Rectangle {
 
                         if Entrando.fase == "entrar": Formulario { }
 
+                        if Entrando.fase == "criar": Cadastro { }
+
+                        if Entrando.fase == "confirmar": CodigoDoEmail { }
+
                         if Entrando.fase == "restaurando": Explicacao {
                             text: Entrando.demorando ? "O servidor está acordando. Isso pode levar até um minuto." : "Entrando na sua conta…";
                         }
 
                         if Entrando.fase == "sem-conexao": VerticalLayout {
                             spacing: 14px;
-                            Text {
+                            Titulo {
                                 text: "Sem resposta do servidor";
-                                color: Tema.texto1;
-                                font-size: 22px;
                                 horizontal-alignment: center;
                             }
                             Explicacao {

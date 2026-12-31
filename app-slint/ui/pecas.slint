@@ -1,0 +1,94 @@
+import { Tema } from "tema.slint";
+
+export component Alvo inherits Rectangle {
+    in property <string> rotulo;
+    in property <bool> ligado: true;
+    in property <bool> selecionavel;
+    in property <bool> selecionado;
+    in property <color> fundo: Tema.raised;
+    in property <color> fundo-sobre: Tema.hover;
+    out property <bool> sobre: root.ligado && toque.has-hover;
+    out property <bool> apertado: root.ligado && toque.pressed;
+    callback acionado();
+
+    border-radius: Tema.canto;
+    background: root.sobre ? root.fundo-sobre : root.fundo;
+    animate background { duration: Tema.resposta; easing: cubic-bezier(0, 0, 0.2, 1); }
+
+    accessible-role: button;
+    accessible-label: root.rotulo;
+    accessible-enabled: root.ligado;
+    accessible-item-selectable: root.selecionavel;
+    accessible-item-selected: root.selecionado;
+    accessible-action-default => { root.acionado(); }
+
+    foco := FocusScope {
+        enabled: root.ligado;
+        key-pressed(evento) => {
+            if evento.text == Key.Return || evento.text == " " {
+                root.acionado();
+                return accept;
+            }
+            reject
+        }
+    }
+
+    toque := TouchArea {
+        enabled: root.ligado;
+        mouse-cursor: root.ligado ? pointer : default;
+        clicked => { root.acionado(); }
+    }
+
+    @children
+
+    Rectangle {
+        border-radius: root.border-radius;
+        border-width: foco.has-focus ? 2px : root.selecionado ? 1px : 0px;
+        border-color: foco.has-focus ? Tema.destaque : Tema.borda;
+    }
+}
+
+export component Avatar inherits Rectangle {
+    in property <string> inicial;
+    width: Tema.alvo;
+    height: Tema.alvo;
+    border-radius: self.width / 2;
+    background: Tema.overlay;
+
+    Text {
+        text: root.inicial;
+        color: Tema.texto1;
+        font-size: 13px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+export component Botao inherits Alvo {
+    in property <string> texto;
+    in property <bool> principal;
+
+    rotulo: root.texto;
+    height: 32px;
+    width: rotulo-visivel.preferred-width + 28px;
+    border-radius: Tema.canto-de-painel;
+    fundo: root.principal ? Tema.hover : transparent;
+    fundo-sobre: root.principal ? Tema.active : Tema.hover;
+    transform-scale: root.apertado ? 0.96 : 1;
+    animate transform-scale { duration: Tema.resposta; easing: cubic-bezier(0, 0, 0.2, 1); }
+
+    rotulo-visivel := Text {
+        text: root.texto;
+        color: !root.ligado ? Tema.texto3 : root.principal || root.sobre ? Tema.texto1 : Tema.texto2;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+export component Titulo inherits Text {
+    color: Tema.texto2;
+    font-size: 12px;
+    height: 24px;
+    vertical-alignment: center;
+    overflow: elide;
+}

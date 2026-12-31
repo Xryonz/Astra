@@ -1,0 +1,198 @@
+import { ListView } from "std-widgets.slint";
+import { Tema } from "tema.slint";
+import { Alvo, Avatar, Botao, Titulo } from "pecas.slint";
+
+export struct LinhaDeMensagem {
+    dia: string,
+    autor: string,
+    inicial: string,
+    hora: string,
+    texto: string,
+    editada: bool,
+    falado: string,
+}
+
+component CartaoDeMensagem inherits Rectangle {
+    in property <LinhaDeMensagem> mensagem;
+    background: Tema.raised;
+    border-radius: Tema.canto;
+    accessible-role: list-item;
+    accessible-label: root.mensagem.falado;
+
+    HorizontalLayout {
+        padding-left: Tema.cartao-x;
+        padding-right: Tema.cartao-x;
+        padding-top: Tema.cartao-y;
+        padding-bottom: Tema.cartao-y;
+        spacing: Tema.respiro;
+
+        VerticalLayout {
+            alignment: start;
+            Avatar { inicial: root.mensagem.inicial; }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: start;
+            spacing: 2px;
+
+            HorizontalLayout {
+                alignment: start;
+                spacing: Tema.respiro;
+                Text {
+                    text: root.mensagem.autor;
+                    color: Tema.texto1;
+                }
+                Text {
+                    text: root.mensagem.hora;
+                    color: Tema.texto3;
+                    font-size: 11px;
+                    vertical-alignment: bottom;
+                }
+                if root.mensagem.editada: Text {
+                    text: "(editado)";
+                    color: Tema.texto3;
+                    font-size: 11px;
+                    vertical-alignment: bottom;
+                }
+            }
+
+            Text {
+                text: root.mensagem.texto;
+                color: Tema.texto1;
+                wrap: word-wrap;
+            }
+        }
+    }
+}
+
+component Caixa inherits HorizontalLayout {
+    in property <string> destino;
+    callback enviar(string);
+
+    spacing: Tema.respiro;
+
+    function mandar() {
+        if campo.text != "" {
+            root.enviar(campo.text);
+            campo.text = "";
+        }
+    }
+
+    VerticalLayout {
+        alignment: end;
+        Botao { texto: "Anexar"; }
+    }
+
+    Rectangle {
+        horizontal-stretch: 1;
+        height: 37px;
+        background: Tema.raised;
+        border-radius: Tema.canto-de-painel;
+        border-width: campo.has-focus ? 1px : 0px;
+        border-color: Tema.borda;
+        animate border-width { duration: Tema.resposta; }
+
+        if campo.text == "": Text {
+            x: Tema.cartao-x;
+            text: "Mensagem para " + root.destino;
+            color: Tema.texto3;
+            vertical-alignment: center;
+            height: parent.height;
+        }
+
+        campo := TextInput {
+            x: Tema.cartao-x;
+            width: parent.width - 2 * Tema.cartao-x;
+            height: parent.height;
+            vertical-alignment: center;
+            single-line: true;
+            color: Tema.texto1;
+            selection-background-color: #d8d8d833;
+            selection-foreground-color: Tema.texto1;
+            text-cursor-width: 1px;
+            accessible-role: text-input;
+            accessible-label: "Mensagem para " + root.destino;
+            accessible-value: self.text;
+            accepted => { root.mandar(); }
+        }
+    }
+
+    VerticalLayout {
+        alignment: end;
+        Botao {
+            texto: "Enviar";
+            principal: true;
+            ligado: campo.text != "";
+            acionado => { root.mandar(); }
+        }
+    }
+}
+
+export component ConversaAberta inherits VerticalLayout {
+    in property <string> titulo;
+    in property <[LinhaDeMensagem]> mensagens;
+    callback enviar(string);
+
+    public function ir-para-o-fim() {
+        lista.ensure-row-visible(mensagens.length - 1, ScrollBehavior.instant);
+    }
+
+    spacing: Tema.respiro;
+
+    HorizontalLayout {
+        height: 24px;
+        Titulo {
+            text: root.titulo;
+            horizontal-stretch: 1;
+        }
+        lupa := Alvo {
+            width: 24px;
+            height: 24px;
+            border-radius: Tema.canto-de-painel;
+            fundo: transparent;
+            rotulo: "Buscar na conversa";
+            transform-scale: self.apertado ? 0.96 : 1;
+            animate transform-scale { duration: Tema.resposta; easing: cubic-bezier(0, 0, 0.2, 1); }
+            Image {
+                source: @image-url("icones/busca.svg");
+                width: 14px;
+                height: 14px;
+                colorize: lupa.sobre ? Tema.texto1 : Tema.texto2;
+            }
+        }
+    }
+
+    Rectangle {
+        vertical-stretch: 1;
+        background: Tema.base;
+        border-radius: Tema.canto-de-painel;
+
+        lista := ListView {
+            property <length> disponivel: parent.height - 2 * Tema.cartao-y;
+            property <length> ocupado: 1px;
+            changed content-height => { self.ocupado = max(self.content-height, 1px); }
+            x: Tema.cartao-x;
+            width: parent.width - 2 * Tema.cartao-x;
+            height: min(self.disponivel, self.ocupado);
+            y: parent.height - Tema.cartao-y - self.height;
+
+            for mensagem[i] in root.mensagens: VerticalLayout {
+                padding-top: i == 0 ? 0px : Tema.respiro;
+                spacing: Tema.respiro;
+                if mensagem.dia != "": Text {
+                    text: mensagem.dia;
+                    color: Tema.texto3;
+                    font-size: 11px;
+                    horizontal-alignment: center;
+                }
+                CartaoDeMensagem { mensagem: mensagem; }
+            }
+        }
+    }
+
+    Caixa {
+        destino: root.titulo;
+        enviar(texto) => { root.enviar(texto); }
+    }
+}

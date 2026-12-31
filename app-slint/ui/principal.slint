@@ -1,0 +1,61 @@
+import { Tema } from "tema.slint";
+import { BarraDeConstelacoes, Constelacao } from "barra.slint";
+import { Canal, ColunaDeCanais, ColunaDeMembros, GrupoDeCanais, Membro } from "colunas.slint";
+import { ConversaAberta, LinhaDeMensagem } from "conversa.slint";
+
+export { Tema, Constelacao, Canal, GrupoDeCanais, Membro, LinhaDeMensagem }
+
+export component Principal inherits Window {
+    in property <[Constelacao]> constelacoes;
+    in property <int> constelacao;
+    in property <[GrupoDeCanais]> grupos;
+    in property <string> canal;
+    in property <string> titulo;
+    in property <[LinhaDeMensagem]> mensagens;
+    in property <[Membro]> membros;
+
+    callback constelacao-escolhida(int);
+    callback canal-escolhido(string);
+    callback enviar(string);
+
+    public function ir-para-o-fim() {
+        conversa.ir-para-o-fim();
+    }
+
+    title: "Astra";
+    preferred-width: 1920px;
+    preferred-height: 1080px;
+    min-width: 1100px;
+    min-height: 600px;
+    background: Tema.vazio;
+    default-font-family: "DM Sans";
+    default-font-size: 13px;
+
+    HorizontalLayout {
+        padding: Tema.margem;
+        spacing: Tema.vao;
+
+        BarraDeConstelacoes {
+            constelacoes: root.constelacoes;
+            selecionada: root.constelacao;
+            escolhida(indice) => { root.constelacao-escolhida(indice); }
+        }
+
+        ColunaDeCanais {
+            grupos: root.grupos;
+            aberto: root.canal;
+            escolhido(id) => { root.canal-escolhido(id); }
+        }
+
+        conversa := ConversaAberta {
+            horizontal-stretch: 1;
+            titulo: root.titulo;
+            mensagens: root.mensagens;
+            enviar(texto) => { root.enviar(texto); }
+        }
+
+        ColunaDeMembros {
+            membros: root.membros;
+        }
+    }
+}

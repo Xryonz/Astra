@@ -1,0 +1,127 @@
+import { Tema } from "tema.slint";
+import { Alvo } from "pecas.slint";
+
+export struct Constelacao {
+    nome: string,
+    inicial: string,
+}
+
+component Grupo inherits Rectangle {
+    width: Tema.alvo + Tema.respiro;
+    border-radius: self.width / 2;
+    background: Tema.raised;
+    @children
+}
+
+component Botaozinho inherits Alvo {
+    in property <string> inicial;
+    in property <color> cor: Tema.texto1;
+    in property <bool> marcado;
+    width: Tema.alvo;
+    height: Tema.alvo;
+    x: 4px;
+    border-radius: root.marcado ? Tema.canto : self.width / 2;
+    animate border-radius { duration: Tema.estado; easing: cubic-bezier(0, 0, 0.2, 1); }
+    fundo: Tema.overlay;
+    accessible-item-selected: root.marcado;
+
+    Text {
+        text: root.inicial;
+        color: root.cor;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+export component BarraDeConstelacoes inherits VerticalLayout {
+    in property <[Constelacao]> constelacoes;
+    in property <int> selecionada;
+    callback escolhida(int);
+    callback buscar();
+    callback sussurros();
+
+    property <bool> subindo;
+    property <length> passo: Tema.alvo + 4px;
+
+    width: Tema.alvo + Tema.respiro;
+    spacing: Tema.respiro;
+
+    Grupo {
+        height: 80px;
+        Botaozinho {
+            y: 4px;
+            rotulo: "Sussurros";
+            inicial: "S";
+            acionado => { root.sussurros(); }
+        }
+        Botaozinho {
+            y: 4px + root.passo;
+            rotulo: "Buscar";
+            acionado => { root.buscar(); }
+            Image {
+                source: @image-url("icones/busca.svg");
+                width: 16px;
+                height: 16px;
+                colorize: Tema.texto1;
+            }
+        }
+    }
+
+    Grupo {
+        height: root.constelacoes.length * root.passo + 4px;
+
+        for constelacao[i] in root.constelacoes: Botaozinho {
+            y: 4px + i * root.passo;
+            rotulo: "Constelação " + constelacao.nome;
+            inicial: constelacao.inicial;
+            selecionavel: true;
+            marcado: i == root.selecionada;
+            acionado => {
+                root.subindo = i < root.selecionada;
+                root.escolhida(i);
+            }
+        }
+
+        marcador := Rectangle {
+            property <length> topo: 4px + root.selecionada * root.passo;
+            property <length> fim: 4px + root.selecionada * root.passo + Tema.alvo;
+            animate topo {
+                duration: root.subindo ? Tema.painel : Tema.painel-atras;
+                easing: cubic-bezier(0.38, 1.21, 0.22, 1.0);
+            }
+            animate fim {
+                duration: root.subindo ? Tema.painel-atras : Tema.painel;
+                easing: cubic-bezier(0.38, 1.21, 0.22, 1.0);
+            }
+            x: 4px;
+            y: self.topo;
+            width: Tema.alvo;
+            height: self.fim - self.topo;
+            border-radius: Tema.canto;
+            border-width: 1px;
+            border-color: Tema.destaque;
+        }
+    }
+
+    Rectangle { vertical-stretch: 1; }
+
+    Grupo {
+        height: 3 * root.passo + 4px;
+        Botaozinho {
+            y: 4px;
+            rotulo: "Configurações";
+            inicial: "C";
+        }
+        Botaozinho {
+            y: 4px + root.passo;
+            rotulo: "Perfil";
+            inicial: "P";
+        }
+        Botaozinho {
+            y: 4px + 2 * root.passo;
+            rotulo: "Sair";
+            inicial: "Sair";
+            cor: Tema.perigo;
+        }
+    }
+}

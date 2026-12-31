@@ -1,0 +1,11 @@
+[package]
+name = "astra-slint"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+slint = { version = "=1.19.1", features = ["unstable-fontique-012"] }
+
+[build-dependencies]
+slint-build = "=1.19.1"

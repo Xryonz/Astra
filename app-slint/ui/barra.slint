@@ -1,127 +1,216 @@
 import { Tema } from "tema.slint";
-import { Alvo } from "pecas.slint";
+import { Alvo, Balao } from "pecas.slint";
 
 export struct Constelacao {
     nome: string,
     inicial: string,
+    novidade: bool,
 }
 
-component Grupo inherits Rectangle {
-    width: Tema.alvo + Tema.respiro;
+component MarcaDeNovidade inherits Rectangle {
+    width: 13px;
+    height: 13px;
     border-radius: self.width / 2;
-    background: Tema.raised;
-    @children
-}
+    background: Tema.vazio;
 
-component Botaozinho inherits Alvo {
-    in property <string> inicial;
-    in property <color> cor: Tema.texto1;
-    in property <bool> marcado;
-    width: Tema.alvo;
-    height: Tema.alvo;
-    x: 4px;
-    border-radius: root.marcado ? Tema.canto : self.width / 2;
-    animate border-radius { duration: Tema.estado; easing: cubic-bezier(0, 0, 0.2, 1); }
-    fundo: Tema.overlay;
-    accessible-item-selected: root.marcado;
-
-    Text {
-        text: root.inicial;
-        color: root.cor;
-        horizontal-alignment: center;
-        vertical-alignment: center;
+    Path {
+        x: 2px;
+        y: 2px;
+        width: 9px;
+        height: 9px;
+        viewbox-width: 9;
+        viewbox-height: 9;
+        commands: "M 4.5 0 Q 5.1 3.9 9 4.5 Q 5.1 5.1 4.5 9 Q 3.9 5.1 0 4.5 Q 3.9 3.9 4.5 0 Z";
+        fill: Tema.destaque;
     }
 }
 
-export component BarraDeConstelacoes inherits VerticalLayout {
+component Estrela inherits Alvo {
+    in property <string> nome;
+    in property <bool> marcado;
+    in property <color> fundo-parado: Tema.overlay;
+
+    width: Tema.alvo;
+    height: Tema.alvo;
+    border-radius: root.apertado ? Tema.canto : root.marcado ? Tema.canto-de-botao : self.width / 2;
+    animate border-radius { duration: Tema.estado; easing: cubic-bezier(0, 0, 0.2, 1); }
+    fundo: root.marcado ? Tema.active : root.fundo-parado;
+    accessible-item-selected: root.marcado;
+
+    function anunciar(ativo: bool) {
+        if ativo {
+            Balao.texto = root.nome;
+            Balao.y = root.absolute-position.y + root.height / 2;
+        } else if Balao.texto == root.nome {
+            Balao.texto = "";
+        }
+    }
+
+    changed sobre => { root.anunciar(self.sobre); }
+    changed focado => { root.anunciar(self.focado); }
+}
+
+component EstrelaDeIcone inherits Estrela {
+    in property <image> icone;
+    in property <length> lado: 16px;
+    rotulo: root.nome;
+
+    Image {
+        source: root.icone;
+        width: root.lado;
+        height: root.lado;
+        colorize: root.sobre ? Tema.texto1 : Tema.texto2;
+    }
+}
+
+export component BarraDeConstelacoes inherits Rectangle {
     in property <[Constelacao]> constelacoes;
     in property <int> selecionada;
     callback escolhida(int);
     callback buscar();
-    callback sussurros();
+    callback mensagens-diretas();
 
     property <bool> subindo;
-    property <length> passo: Tema.alvo + 4px;
+    property <length> passo: 46px;
+    property <length> recuo: 4px;
+    property <int> total: root.constelacoes.length;
 
-    width: Tema.alvo + Tema.respiro;
-    spacing: Tema.respiro;
-
-    Grupo {
-        height: 80px;
-        Botaozinho {
-            y: 4px;
-            rotulo: "Sussurros";
-            inicial: "S";
-            acionado => { root.sussurros(); }
-        }
-        Botaozinho {
-            y: 4px + root.passo;
-            rotulo: "Buscar";
-            acionado => { root.buscar(); }
-            Image {
-                source: @image-url("icones/busca.svg");
-                width: 16px;
-                height: 16px;
-                colorize: Tema.texto1;
-            }
-        }
+    pure function meio(indice: int) -> length {
+        root.recuo + indice * root.passo + 21px
     }
 
-    Grupo {
-        height: root.constelacoes.length * root.passo + 4px;
+    width: 56px;
+    background: Tema.base;
+    border-radius: Tema.canto-de-painel;
 
-        for constelacao[i] in root.constelacoes: Botaozinho {
-            y: 4px + i * root.passo;
-            rotulo: "Constelação " + constelacao.nome;
-            inicial: constelacao.inicial;
-            selecionavel: true;
-            marcado: i == root.selecionada;
-            acionado => {
-                root.subindo = i < root.selecionada;
-                root.escolhida(i);
+    VerticalLayout {
+        padding: 7px;
+        spacing: Tema.respiro;
+
+        Rectangle {
+            height: 42px;
+            EstrelaDeIcone {
+                x: 4px;
+                y: 4px;
+                nome: "Mensagens diretas";
+                icone: @image-url("icones/astra-glifo.png");
+                lado: 20px;
+                acionado => { root.mensagens-diretas(); }
             }
         }
 
-        marcador := Rectangle {
-            property <length> topo: 4px + root.selecionada * root.passo;
-            property <length> fim: 4px + root.selecionada * root.passo + Tema.alvo;
-            animate topo {
-                duration: root.subindo ? Tema.painel : Tema.painel-atras;
-                easing: cubic-bezier(0.38, 1.21, 0.22, 1.0);
+        Rectangle {
+            height: 1px;
+            Rectangle {
+                width: 14px;
+                background: Tema.borda;
             }
-            animate fim {
-                duration: root.subindo ? Tema.painel-atras : Tema.painel;
-                easing: cubic-bezier(0.38, 1.21, 0.22, 1.0);
+        }
+
+        Flickable {
+            vertical-stretch: 1;
+            content-height: (root.total + 2) * root.passo + root.recuo;
+
+            fio := Rectangle {
+                property <length> fim: max(0px, root.meio(root.total - 1));
+                x: 20.5px;
+                y: 0px;
+                width: 1px;
+                height: self.fim;
+                background: Tema.borda;
             }
-            x: 4px;
-            y: self.topo;
-            width: Tema.alvo;
-            height: self.fim - self.topo;
-            border-radius: Tema.canto;
-            border-width: 1px;
-            border-color: Tema.destaque;
-        }
-    }
 
-    Rectangle { vertical-stretch: 1; }
+            for traco in floor((root.meio(root.total + 1) - fio.fim) / 7px): Rectangle {
+                x: fio.x;
+                y: fio.fim + traco * 7px + 4px;
+                width: 1px;
+                height: 3px;
+                background: Tema.borda.with-alpha(0.7);
+            }
 
-    Grupo {
-        height: 3 * root.passo + 4px;
-        Botaozinho {
-            y: 4px;
-            rotulo: "Configurações";
-            inicial: "C";
+            Rectangle {
+                property <length> topo: root.recuo + root.selecionada * root.passo;
+                property <length> fim: root.recuo + root.selecionada * root.passo + 42px;
+                animate topo {
+                    duration: root.subindo ? Tema.painel : Tema.painel-atras;
+                    easing: cubic-bezier(0.38, 1.21, 0.22, 1.0);
+                }
+                animate fim {
+                    duration: root.subindo ? Tema.painel-atras : Tema.painel;
+                    easing: cubic-bezier(0.38, 1.21, 0.22, 1.0);
+                }
+                visible: root.total > 0;
+                x: 0px;
+                y: self.topo;
+                width: 42px;
+                height: self.fim - self.topo;
+                border-radius: Tema.canto-de-botao;
+                background: Tema.overlay;
+                border-width: 1px;
+                border-color: Tema.destaque.with-alpha(0.55);
+            }
+
+            for constelacao[i] in root.constelacoes: Estrela {
+                x: 4px;
+                y: root.recuo + i * root.passo + 4px;
+                nome: constelacao.nome;
+                rotulo: "Constelação " + constelacao.nome + (constelacao.novidade ? ", mensagens novas" : "");
+                selecionavel: true;
+                marcado: i == root.selecionada;
+                acionado => {
+                    root.subindo = i < root.selecionada;
+                    root.escolhida(i);
+                }
+
+                Text {
+                    text: constelacao.inicial;
+                    color: Tema.destaque;
+                    font-size: 15px;
+                    font-weight: 500;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                if constelacao.novidade: MarcaDeNovidade {
+                    x: parent.width - 9px;
+                    y: -4px;
+                }
+            }
+
+            EstrelaDeIcone {
+                x: 4px;
+                y: root.recuo + root.total * root.passo + 4px;
+                nome: "Criar constelação ou entrar por convite";
+                icone: @image-url("icones/plus.svg");
+                fundo-parado: Tema.base;
+            }
+
+            EstrelaDeIcone {
+                x: 4px;
+                y: root.recuo + (root.total + 1) * root.passo + 4px;
+                nome: "Descobrir";
+                icone: @image-url("icones/compass.svg");
+                fundo-parado: Tema.base;
+            }
         }
-        Botaozinho {
-            y: 4px + root.passo;
-            rotulo: "Perfil";
-            inicial: "P";
-        }
-        Botaozinho {
-            y: 4px + 2 * root.passo;
-            rotulo: "Sair";
-            inicial: "Sair";
-            cor: Tema.perigo;
+
+        Rectangle {
+            height: 2 * root.passo - 4px;
+            EstrelaDeIcone {
+                x: 4px;
+                y: 4px;
+                nome: "Buscar";
+                icone: @image-url("icones/busca.svg");
+                fundo-parado: transparent;
+                acionado => { root.buscar(); }
+            }
+            EstrelaDeIcone {
+                x: 4px;
+                y: 4px + root.passo;
+                nome: "Notificações";
+                icone: @image-url("icones/bell.svg");
+                fundo-parado: transparent;
+            }
         }
     }
 }

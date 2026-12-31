@@ -15,17 +15,19 @@ export global Tema {
     out property <color> perigo: #e07a7a;
 
     out property <length> canto: 8px;
-    out property <length> canto-de-painel: 10px;
-    out property <length> margem: 24px;
-    out property <length> vao: 20px;
+    out property <length> canto-de-botao: 12px;
+    out property <length> canto-de-painel: 19px;
+    out property <length> margem: 8px;
+    out property <length> vao: 8px;
+    out property <length> entre-grupos: 20px;
     out property <length> respiro: 8px;
     out property <length> cartao-x: 12px;
     out property <length> cartao-y: 10px;
     out property <length> alvo: 34px;
 
     in-out property <bool> movimento-reduzido: false;
-    out property <duration> resposta: movimento-reduzido ? 0ms : 120ms;
-    out property <duration> estado: movimento-reduzido ? 0ms : 160ms;
-    out property <duration> painel: movimento-reduzido ? 0ms : 220ms;
-    out property <duration> painel-atras: movimento-reduzido ? 0ms : 300ms;
+    out property <duration> resposta: movimento-reduzido ? 0ms : 150ms;
+    out property <duration> estado: movimento-reduzido ? 0ms : 200ms;
+    out property <duration> painel: movimento-reduzido ? 0ms : 250ms;
+    out property <duration> painel-atras: movimento-reduzido ? 0ms : 350ms;
 }

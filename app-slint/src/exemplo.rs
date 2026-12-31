@@ -2,13 +2,19 @@ use crate::{fala, Canal, Constelacao, GrupoDeCanais, LinhaDeMensagem, Membro};
 use slint::{ModelRc, VecModel};
 
 pub fn constelacoes() -> Vec<Constelacao> {
-    ["Órbita de teste", "Segunda"]
-        .into_iter()
-        .map(|nome| Constelacao {
-            nome: nome.into(),
-            inicial: inicial(nome).into(),
-        })
-        .collect()
+    [
+        ("Turma de sexta", false),
+        ("Estudos", true),
+        ("Jogos", false),
+        ("Família", false),
+    ]
+    .into_iter()
+    .map(|(nome, novidade)| Constelacao {
+        nome: nome.into(),
+        inicial: inicial(nome).into(),
+        novidade,
+    })
+    .collect()
 }
 
 pub fn grupos() -> Vec<GrupoDeCanais> {

@@ -2,6 +2,7 @@ import { Tema } from "tema.slint";
 import { BarraDeConstelacoes, Constelacao } from "barra.slint";
 import { Canal, ColunaDeCanais, ColunaDeMembros, GrupoDeCanais, Membro } from "colunas.slint";
 import { ConversaAberta, LinhaDeMensagem } from "conversa.slint";
+import { Balao } from "pecas.slint";
 
 export { Tema, Constelacao, Canal, GrupoDeCanais, Membro, LinhaDeMensagem }
 
@@ -35,7 +36,7 @@ export component Principal inherits Window {
         padding: Tema.margem;
         spacing: Tema.vao;
 
-        BarraDeConstelacoes {
+        trilho := BarraDeConstelacoes {
             constelacoes: root.constelacoes;
             selecionada: root.constelacao;
             escolhida(indice) => { root.constelacao-escolhida(indice); }
@@ -56,6 +57,24 @@ export component Principal inherits Window {
 
         ColunaDeMembros {
             membros: root.membros;
+        }
+    }
+
+    if Balao.texto != "": Rectangle {
+        x: trilho.x + trilho.width + 6px;
+        y: Balao.y - self.height / 2;
+        width: dica.preferred-width + 20px;
+        height: 28px;
+        background: Tema.overlay;
+        border-radius: Tema.canto;
+        border-width: 1px;
+        border-color: Tema.borda;
+
+        dica := Text {
+            text: Balao.texto;
+            color: Tema.texto1;
+            horizontal-alignment: center;
+            vertical-alignment: center;
         }
     }
 }

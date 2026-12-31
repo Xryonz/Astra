@@ -88,7 +88,7 @@ component Caixa inherits HorizontalLayout {
         horizontal-stretch: 1;
         height: 37px;
         background: Tema.raised;
-        border-radius: Tema.canto-de-painel;
+        border-radius: Tema.canto-de-botao;
         border-width: campo.has-focus ? 1px : 0px;
         border-color: Tema.borda;
         animate border-width { duration: Tema.resposta; }
@@ -149,7 +149,7 @@ export component ConversaAberta inherits VerticalLayout {
         lupa := Alvo {
             width: 24px;
             height: 24px;
-            border-radius: Tema.canto-de-painel;
+            border-radius: Tema.canto-de-botao;
             fundo: transparent;
             rotulo: "Buscar na conversa";
             transform-scale: self.apertado ? 0.96 : 1;

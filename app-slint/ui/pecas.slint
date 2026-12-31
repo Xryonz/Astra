@@ -1,5 +1,10 @@
 import { Tema } from "tema.slint";
 
+export global Balao {
+    in-out property <string> texto;
+    in-out property <length> y;
+}
+
 export component Alvo inherits Rectangle {
     in property <string> rotulo;
     in property <bool> ligado: true;
@@ -9,6 +14,7 @@ export component Alvo inherits Rectangle {
     in property <color> fundo-sobre: Tema.hover;
     out property <bool> sobre: root.ligado && toque.has-hover;
     out property <bool> apertado: root.ligado && toque.pressed;
+    out property <bool> focado: foco.has-focus;
     callback acionado();
 
     border-radius: Tema.canto;
@@ -71,7 +77,7 @@ export component Botao inherits Alvo {
     rotulo: root.texto;
     height: 32px;
     width: rotulo-visivel.preferred-width + 28px;
-    border-radius: Tema.canto-de-painel;
+    border-radius: Tema.canto-de-botao;
     fundo: root.principal ? Tema.hover : transparent;
     fundo-sobre: root.principal ? Tema.active : Tema.hover;
     transform-scale: root.apertado ? 0.96 : 1;

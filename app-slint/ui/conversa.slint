@@ -62,7 +62,7 @@ component BarraDeAcoes inherits Rectangle {
             }
         }
 
-        if !Dados.ao-servidor && root.mensagem.minha && root.mensagem.texto != "": BotaoDeIcone {
+        if root.mensagem.minha && root.mensagem.texto != "": BotaoDeIcone {
             icone: @image-url("icones/pencil.svg");
             rotulo: "Editar";
             na-ordem-do-tab: false;
@@ -72,7 +72,7 @@ component BarraDeAcoes inherits Rectangle {
             }
         }
 
-        if !Dados.ao-servidor && root.mensagem.minha: BotaoDeIcone {
+        if root.mensagem.minha || Dados.modero: BotaoDeIcone {
             icone: @image-url("icones/trash-2.svg");
             rotulo: "Excluir";
             cor-sobre: Tema.perigo;
@@ -126,6 +126,8 @@ component Citacao inherits TouchArea {
 }
 
 component Editor inherits VerticalLayout {
+    property <bool> salvando: Dados.salvando != "" && Dados.salvando == Acoes.editando;
+
     spacing: 4px;
 
     init => {
@@ -134,16 +136,24 @@ component Editor inherits VerticalLayout {
     }
 
     Rectangle {
+        min-width: atalhos.preferred-width;
         background: Tema.raised;
         border-radius: Tema.canto;
         border-width: 1px;
         border-color: Tema.destaque.with-alpha(0.55);
+
+        atalhos := Text {
+            visible: false;
+            text: "Enter salva, Esc cancela";
+            font-size: 11px;
+        }
 
         VerticalLayout {
             padding: 8px;
 
             campo := TextInput {
                 text: Acoes.rascunho;
+                read-only: root.salvando;
                 single-line: false;
                 wrap: word-wrap;
                 color: Tema.texto1;
@@ -177,9 +187,11 @@ component Editor inherits VerticalLayout {
     }
 
     Text {
-        text: "Enter salva, Esc cancela";
-        color: Tema.texto3;
+        preferred-width: 0px;
+        text: root.salvando ? "Salvando…" : Dados.erro-da-edicao != "" ? Dados.erro-da-edicao : atalhos.text;
+        color: !root.salvando && Dados.erro-da-edicao != "" ? Tema.perigo : Tema.texto3;
         font-size: 11px;
+        wrap: word-wrap;
     }
 }
 
@@ -937,7 +949,7 @@ export component ConversaAberta inherits Rectangle {
                 overflow: elide;
             }
 
-            if !Dados.ao-servidor: VerticalLayout {
+            VerticalLayout {
                 alignment: center;
                 alfinete := BotaoDeIcone {
                     property <int> pedido: Acoes.pedir-alfinete;
@@ -1016,6 +1028,13 @@ export component ConversaAberta inherits Rectangle {
                     y: parent.height - self.height;
 
                     for mensagem[i] in root.mensagens: VerticalLayout {
+                        property <length> altura-em-edicao: Acoes.editando == mensagem.id ? self.preferred-height : 0px;
+                        changed altura-em-edicao => {
+                            if self.altura-em-edicao > 0px {
+                                lista.ensure-row-visible(i, ScrollBehavior.instant);
+                            }
+                        }
+
                         padding-top: mensagem.abre-grupo && i != 0 ? 6px : 0px;
 
                         if mensagem.dia != "": Divisor {
@@ -1054,7 +1073,22 @@ export component ConversaAberta inherits Rectangle {
             }
         }
 
-        Digitando { texto: root.digitando; }
+        if Dados.aviso-da-acao == "": Digitando { texto: root.digitando; }
+
+        if Dados.aviso-da-acao != "": HorizontalLayout {
+            height: 16px;
+            padding-left: 20px;
+            padding-right: 20px;
+
+            Text {
+                text: Dados.aviso-da-acao;
+                color: Dados.acao-falhou ? Tema.perigo : Tema.texto3;
+                font-size: 12px;
+                vertical-alignment: center;
+                overflow: elide;
+                accessible-role: text;
+            }
+        }
 
         if root.titulo != "": Caixa {
             property <int> pedido: Acoes.pedir-caixa;

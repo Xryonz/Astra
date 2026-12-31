@@ -25,17 +25,9 @@ pub struct Mensagem {
     pub anexos: Anexos,
 }
 
-const ACOES_DO_SERVIDOR: [&str; 6] = [
-    "responder",
-    "abrir-imagem",
-    "abrir-arquivo",
-    "original",
-    "copiar-texto",
-    "copiar-id",
-];
-
 pub struct Conversa {
     pub ao_servidor: bool,
+    pub modera: bool,
     historico: Vec<Mensagem>,
     nao_vistas: HashSet<String>,
     linhas: Rc<VecModel<LinhaDeMensagem>>,
@@ -45,6 +37,7 @@ impl Conversa {
     pub fn nova(historico: Vec<Mensagem>) -> Self {
         let conversa = Self {
             ao_servidor: false,
+            modera: false,
             historico,
             nao_vistas: HashSet::new(),
             linhas: Rc::new(VecModel::default()),
@@ -169,8 +162,14 @@ impl Conversa {
     }
 
     pub fn alternar_fixada(&mut self, id: &str) {
+        if let Some(atual) = self.mensagem(id) {
+            self.definir_fixada(id, !atual.fixada);
+        }
+    }
+
+    pub fn definir_fixada(&mut self, id: &str, fixada: bool) {
         if let Some(indice) = self.posicao(id) {
-            self.historico[indice].fixada = !self.historico[indice].fixada;
+            self.historico[indice].fixada = fixada;
             self.sincronizar();
         }
     }
@@ -225,9 +224,13 @@ impl Conversa {
             (tem_original, "original", "Ir para a original"),
             (tem_texto, "copiar-texto", "Copiar texto"),
             (true, "copiar-id", "Copiar ID"),
-            (true, "fixar", alfinete),
+            (
+                !self.ao_servidor || mensagem.minha || self.modera,
+                "fixar",
+                alfinete,
+            ),
             (mensagem.minha && tem_texto, "editar", "Editar"),
-            (mensagem.minha, "excluir", "Excluir"),
+            (mensagem.minha || self.modera, "excluir", "Excluir"),
         ]
         .into_iter()
         .filter(|(cabe, _, _)| *cabe)
@@ -237,10 +240,7 @@ impl Conversa {
             perigo: acao == "excluir",
             chave: Default::default(),
         });
-        abrir
-            .chain(da_mensagem)
-            .filter(|opcao| !self.ao_servidor || ACOES_DO_SERVIDOR.contains(&opcao.acao.as_str()))
-            .collect()
+        abrir.chain(da_mensagem).collect()
     }
 
     fn sincronizar(&self) {
@@ -496,21 +496,43 @@ mod testes {
     }
 
     #[test]
-    fn ao_servidor_o_menu_so_oferece_o_que_o_cliente_ja_envia() {
+    fn ao_servidor_o_menu_segue_o_cargo_nas_mensagens_dos_outros() {
         let minha = Mensagem {
             minha: true,
             ..escrita("a", "ana", "Hoje", 1)
         };
-        let mut conversa = Conversa::nova(vec![minha]);
+        let mut conversa = Conversa::nova(vec![minha, escrita("b", "bia", "Hoje", 2)]);
         conversa.ao_servidor = true;
+        let menu = |conversa: &Conversa, id: &str| -> Vec<String> {
+            conversa
+                .opcoes(id)
+                .iter()
+                .map(|opcao| opcao.acao.to_string())
+                .collect()
+        };
 
-        let acoes: Vec<String> = conversa
-            .opcoes("a")
-            .iter()
-            .map(|opcao| opcao.acao.to_string())
-            .collect();
+        assert_eq!(
+            menu(&conversa, "a"),
+            [
+                "responder",
+                "copiar-texto",
+                "copiar-id",
+                "fixar",
+                "editar",
+                "excluir"
+            ]
+        );
+        assert_eq!(
+            menu(&conversa, "b"),
+            ["responder", "copiar-texto", "copiar-id"]
+        );
 
-        assert_eq!(acoes, ["responder", "copiar-texto", "copiar-id"]);
+        conversa.modera = true;
+
+        assert_eq!(
+            menu(&conversa, "b"),
+            ["responder", "copiar-texto", "copiar-id", "fixar", "excluir"]
+        );
     }
 
     #[test]

@@ -95,6 +95,9 @@ impl Leitura {
         dados.set_erro_do_envio(proximo.erro.into());
         dados.set_enviando(self.caixas.borrow().enviando(canal));
         dados.set_novas(0);
+        dados.set_erro_da_edicao(Default::default());
+        dados.set_aviso_da_acao(Default::default());
+        dados.set_acao_falhou(false);
         self.na_fila.borrow_mut().clear();
         *self.canal_na_tela.borrow_mut() = canal.into();
         acompanhar_canal((!canal.is_empty()).then(|| canal.into()));

@@ -1,4 +1,4 @@
-use reqwest::Method;
+use reqwest::{Method, StatusCode};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -257,6 +257,9 @@ pub async fn editar_mensagem(
             .json(&json!({ "content": texto }))
     })
     .await?;
+    if resposta.status() == StatusCode::FORBIDDEN {
+        return Err(ErroDeAcesso::Recusado);
+    }
     let editada: EdicaoRemota = ler_dados(resposta).await?;
     Ok(editada.content)
 }
@@ -276,7 +279,8 @@ pub(crate) async fn apagar_em(base: &str, mensagem: String) -> Result<(), ErroDe
     let resposta =
         autenticada(|acesso| pedido(Method::DELETE, &caminho).bearer_auth(acesso)).await?;
     match resposta.status() {
-        status if status.is_success() => Ok(()),
+        status if status.is_success() || status == StatusCode::NOT_FOUND => Ok(()),
+        StatusCode::FORBIDDEN => Err(ErroDeAcesso::Recusado),
         status => Err(erro_do_status(status)),
     }
 }
@@ -938,12 +942,12 @@ mod testes {
     }
 
     #[tokio::test]
-    async fn edicao_de_mensagem_alheia_vira_erro_do_servidor_e_mantem_a_sessao() {
+    async fn edicao_de_mensagem_alheia_vira_recusado_e_mantem_a_sessao() {
         let (_serie, servidor) =
             preparar(|_| Resposta::com(403, r#"{"error":"Sem permissão"}"#)).await;
         assert_eq!(
             editar_mensagem("ch1".into(), "m9".into(), "olá".into()).await,
-            Err(ErroDeAcesso::Servidor)
+            Err(ErroDeAcesso::Recusado)
         );
         assert_eq!(servidor.quantos("POST", "/api/auth/refresh"), 0);
         assert!(usuario_atual().is_some());
@@ -1018,13 +1022,13 @@ mod testes {
     }
 
     #[tokio::test]
-    async fn remocao_negada_ou_de_mensagem_inexistente_vira_erro_do_servidor_e_mantem_a_sessao() {
-        for status in [403, 404] {
+    async fn remocao_negada_e_recusada_e_a_de_mensagem_que_ja_saiu_conta_como_feita() {
+        for (status, esperado) in [(403, Err(ErroDeAcesso::Recusado)), (404, Ok(()))] {
             let (_serie, servidor) =
                 preparar(move |_| Resposta::com(status, r#"{"error":"não"}"#)).await;
             assert_eq!(
                 apagar_mensagem("ch1".into(), "m9".into()).await,
-                Err(ErroDeAcesso::Servidor),
+                esperado,
                 "status {status}"
             );
             assert_eq!(servidor.quantos("POST", "/api/auth/refresh"), 0);

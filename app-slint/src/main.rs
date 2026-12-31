@@ -430,6 +430,9 @@ fn ligar_acoes(tela: &Principal, conversa: &Rc<RefCell<Conversa>>) {
     let das_fixadas = conversa.clone();
     acoes.on_fixadas_agora(move || ModelRc::new(VecModel::from(das_fixadas.borrow().fixadas())));
 
+    let das_carregadas = conversa.clone();
+    acoes.on_carregada(move |id| das_carregadas.borrow().posicao(&id).is_some());
+
     let da_edicao = conversa.clone();
     acoes.on_salvar(move |id, texto| da_edicao.borrow_mut().editar(&id, &texto));
 
@@ -496,6 +499,11 @@ fn apagar_com_saida(tela: &Principal, conversa: Rc<RefCell<Conversa>>, id: Strin
         conversa.borrow_mut().apagar(&id);
         if let Some(tela) = fraca.upgrade() {
             tela.global::<Acoes>().set_apagando(Default::default());
+            let dados = tela.global::<Dados>();
+            dados.set_novas(conversa.borrow().nao_vistas() as i32);
+            if conversa.borrow().ultima().is_none() {
+                dados.set_conversa("vazio".into());
+            }
         }
     });
 }

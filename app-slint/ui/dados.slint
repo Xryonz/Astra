@@ -7,6 +7,18 @@ export global Dados {
     in property <bool> enviando;
     in property <string> erro-do-envio;
     callback viu-tudo();
+    in property <bool> modero;
+    in property <string> salvando;
+    in-out property <string> erro-da-edicao;
+    in property <string> excluindo;
+    in-out property <string> erro-da-exclusao;
+    in property <string> aviso-da-acao;
+    in property <bool> acao-falhou;
+    in property <string> fixadas-estado;
+    callback gravar-edicao(string, string);
+    callback excluir(string);
+    callback alternar-fixacao(string);
+    callback abriu-fixadas();
     in-out property <int> novas;
     in property <string> constelacoes: "pronto";
     in property <string> conversa: "pronto";

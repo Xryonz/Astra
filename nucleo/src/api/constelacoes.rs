@@ -1,7 +1,7 @@
 use reqwest::Method;
 use serde::Deserialize;
 
-use crate::acesso::{autenticada, ler_dados, pedido};
+use crate::acesso::{autenticada, identificador_valido, ler_dados, pedido};
 use crate::api::sessao::ErroDeAcesso;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -60,6 +60,13 @@ struct ConstelacaoRemota {
     categories: Vec<CategoriaRemota>,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PoderesRemotos {
+    is_owner: bool,
+    permissions: Vec<String>,
+}
+
 impl From<ConstelacaoRemota> for Constelacao {
     fn from(remota: ConstelacaoRemota) -> Self {
         Self {
@@ -110,6 +117,20 @@ pub async fn listar_constelacoes() -> Result<Vec<Constelacao>, ErroDeAcesso> {
     Ok(remotas.into_iter().map(Constelacao::from).collect())
 }
 
+pub async fn pode_moderar(constelacao: String) -> Result<bool, ErroDeAcesso> {
+    if !identificador_valido(&constelacao) {
+        return Err(ErroDeAcesso::DadosInvalidos);
+    }
+    let caminho = format!("/api/servers/{constelacao}/me");
+    let resposta = autenticada(|acesso| pedido(Method::GET, &caminho).bearer_auth(acesso)).await?;
+    let poderes: PoderesRemotos = ler_dados(resposta).await?;
+    Ok(poderes.is_owner
+        || poderes
+            .permissions
+            .iter()
+            .any(|permissao| permissao == "MANAGE_MESSAGES"))
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;
@@ -118,6 +139,41 @@ mod testes {
     use crate::aparelho;
     use crate::api::sessao::usuario_atual;
     use crate::servidor_falso::{Recebido, Resposta};
+
+    fn api_de_poderes(recebido: &Recebido) -> Resposta {
+        let corpo = match recebido.caminho.as_str() {
+            "/api/servers/dona/me" => {
+                r#"{"data":{"isOwner":true,"isAdmin":false,"permissions":[],"nameColor":null}}"#
+            }
+            "/api/servers/modera/me" => {
+                r#"{"data":{"isOwner":false,"isAdmin":false,"permissions":["MANAGE_MESSAGES"]}}"#
+            }
+            "/api/servers/membro/me" => {
+                r#"{"data":{"isOwner":false,"isAdmin":false,"permissions":["SEND_MESSAGES"]}}"#
+            }
+            _ => return Resposta::com(403, r#"{"error":"Você não é membro"}"#),
+        };
+        Resposta::com(200, corpo)
+    }
+
+    #[tokio::test]
+    async fn modera_quem_e_dono_ou_tem_a_permissao_de_gerir_mensagens() {
+        let (_serie, servidor) = preparar(api_de_poderes).await;
+        for (constelacao, esperado) in [("dona", true), ("modera", true), ("membro", false)] {
+            assert_eq!(
+                pode_moderar(constelacao.into()).await,
+                Ok(esperado),
+                "{constelacao}"
+            );
+        }
+        assert!(pode_moderar("fora".into()).await.is_err());
+        let antes = servidor.recebidos().len();
+        assert_eq!(
+            pode_moderar("dona/../x".into()).await,
+            Err(ErroDeAcesso::DadosInvalidos)
+        );
+        assert_eq!(servidor.recebidos().len(), antes);
+    }
 
     const CONSTELACOES: &str = r#"{"data":[
         {"id":"c1","name":"Órbita","iconUrl":null,"ownerId":"u","isGroup":false,

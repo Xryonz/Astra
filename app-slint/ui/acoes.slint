@@ -1,5 +1,6 @@
 import { Tema } from "tema.slint";
 import { Botao } from "pecas.slint";
+import { Dados } from "dados.slint";
 
 export struct LinhaDeAnexo {
     chave: string,
@@ -85,6 +86,7 @@ export global Acoes {
     pure callback opcoes-de(string) -> [Opcao];
     pure callback fixadas-agora() -> [LinhaDeMensagem];
     pure callback limitar(string) -> string;
+    pure callback carregada(string) -> bool;
     callback agir(string, string);
     callback salvar(string, string);
     pure callback miniatura(string, int) -> Miniatura;
@@ -118,6 +120,9 @@ export global Acoes {
     }
 
     public function ir-para-fixada(id: string) {
+        if !self.carregada(id) {
+            return;
+        }
         self.camada = "";
         self.devolver-foco();
         self.agir("ir", id);
@@ -137,10 +142,14 @@ export global Acoes {
         self.fixadas = self.fixadas-agora();
         self.pelo-teclado = pelo-teclado;
         self.camada = "fixadas";
+        if Dados.ao-servidor {
+            Dados.abriu-fixadas();
+        }
     }
 
     public function escolher(opcao: Opcao) {
         if opcao.acao == "excluir" {
+            Dados.erro-da-exclusao = "";
             self.camada = "apagar";
             return;
         }
@@ -154,7 +163,14 @@ export global Acoes {
         } else if opcao.acao != "editar" {
             self.devolver-foco();
         }
-        self.agir(opcao.acao, self.alvo);
+        if opcao.acao == "editar" {
+            Dados.erro-da-edicao = "";
+        }
+        if opcao.acao == "fixar" && Dados.ao-servidor {
+            Dados.alternar-fixacao(self.alvo);
+        } else {
+            self.agir(opcao.acao, self.alvo);
+        }
     }
 
     public function pedir(acao: string, id: string) {
@@ -163,15 +179,24 @@ export global Acoes {
         self.escolher({ acao: acao });
     }
 
-    public function salvar-edicao() {
-        self.salvar(self.editando, self.rascunho);
+    public function concluir-edicao() {
         self.editando = "";
         self.pedir-caixa += 1;
     }
 
+    public function salvar-edicao() {
+        if Dados.ao-servidor {
+            Dados.gravar-edicao(self.editando, self.rascunho);
+        } else {
+            self.salvar(self.editando, self.rascunho);
+            self.concluir-edicao();
+        }
+    }
+
     public function cancelar-edicao() {
-        self.editando = "";
-        self.pedir-caixa += 1;
+        if Dados.salvando != self.editando {
+            self.concluir-edicao();
+        }
     }
 }
 
@@ -267,12 +292,20 @@ export component Cardapio inherits Rectangle {
 }
 
 export component Confirmacao inherits Rectangle {
+    property <bool> esperando: Dados.excluindo != "";
+
+    function desistir() {
+        if !self.esperando {
+            Acoes.fechar();
+        }
+    }
+
     background: #000000a0;
 
     init => { cancelar.focar(); }
 
     TouchArea {
-        clicked => { Acoes.fechar(); }
+        clicked => { root.desistir(); }
     }
 
     VerticalLayout {
@@ -295,7 +328,7 @@ export component Confirmacao inherits Rectangle {
                 FocusScope {
                     key-pressed(evento) => {
                         if evento.text == Key.Escape {
-                            Acoes.fechar();
+                            root.desistir();
                             return accept;
                         }
                         if evento.text == Key.Tab || evento.text == Key.Backtab {
@@ -326,22 +359,35 @@ export component Confirmacao inherits Rectangle {
                             wrap: word-wrap;
                         }
 
+                        if Dados.erro-da-exclusao != "": Text {
+                            text: Dados.erro-da-exclusao;
+                            color: Tema.perigo;
+                            font-size: 12px;
+                            wrap: word-wrap;
+                            accessible-role: text;
+                        }
+
                         HorizontalLayout {
                             alignment: end;
                             spacing: 8px;
 
                             cancelar := Botao {
                                 texto: "Cancelar";
-                                acionado => { Acoes.fechar(); }
+                                opacity: root.esperando ? 0.5 : 1;
+                                acionado => { root.desistir(); }
                             }
 
                             apagar := Botao {
-                                texto: "Apagar";
+                                texto: root.esperando ? "Apagando…" : "Apagar";
                                 principal: true;
                                 perigo: true;
                                 acionado => {
-                                    Acoes.fechar();
-                                    Acoes.agir("confirmar-apagar", Acoes.alvo);
+                                    if Dados.ao-servidor {
+                                        Dados.excluir(Acoes.alvo);
+                                    } else {
+                                        Acoes.fechar();
+                                        Acoes.agir("confirmar-apagar", Acoes.alvo);
+                                    }
                                 }
                             }
                         }
@@ -416,7 +462,7 @@ export component Fixadas inherits Rectangle {
                     font-size: 12px;
                 }
 
-                if Acoes.fixadas.length == 0: Text {
+                if Acoes.fixadas.length == 0 && Dados.fixadas-estado == "": Text {
                     text: "Nada fixado neste canal ainda.";
                     color: Tema.texto3;
                     wrap: word-wrap;
@@ -435,7 +481,7 @@ export component Fixadas inherits Rectangle {
                     accessible-action-default => { Acoes.ir-para-fixada(mensagem.id); }
 
                     TouchArea {
-                        mouse-cursor: pointer;
+                        mouse-cursor: Acoes.carregada(mensagem.id) ? MouseCursor.pointer : MouseCursor.default;
                         changed has-hover => {
                             if self.has-hover {
                                 root.indice = i;
@@ -464,6 +510,14 @@ export component Fixadas inherits Rectangle {
                             overflow: elide;
                         }
                     }
+                }
+
+                if Dados.fixadas-estado != "": Text {
+                    text: Dados.fixadas-estado == "carregando" ? "Carregando…" : "Não foi possível carregar as fixadas.";
+                    color: Dados.fixadas-estado == "erro" ? Tema.perigo : Tema.texto3;
+                    font-size: 12px;
+                    wrap: word-wrap;
+                    accessible-role: text;
                 }
             }
         }

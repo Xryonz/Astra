@@ -1,3 +1,4 @@
+mod alteracoes;
 mod ao_vivo;
 mod envio;
 
@@ -41,6 +42,7 @@ struct Leitura {
     sessao: Cell<u32>,
     pedido_da_constelacao: Cell<u32>,
     pedido_do_canal: Cell<u32>,
+    pedido_das_fixadas: Cell<u32>,
     caixas: RefCell<envio::Caixas>,
     membros_ids: RefCell<Vec<String>>,
     na_fila: RefCell<Vec<MensagemAoVivo>>,
@@ -65,6 +67,7 @@ pub fn ligar(
         sessao: Cell::default(),
         pedido_da_constelacao: Cell::default(),
         pedido_do_canal: Cell::default(),
+        pedido_das_fixadas: Cell::default(),
         caixas: RefCell::default(),
         membros_ids: RefCell::default(),
         na_fila: RefCell::default(),
@@ -113,6 +116,26 @@ pub fn ligar(
     let da_lista = leitura.conversa.clone();
     dados.on_viu_tudo(move || da_lista.borrow_mut().ver_tudo());
 
+    let da_edicao = leitura.clone();
+    dados.on_gravar_edicao(move |id, texto| {
+        da_edicao.com_a_tela(|leitura, tela| leitura.gravar_edicao(tela, &id, &texto));
+    });
+
+    let da_exclusao = leitura.clone();
+    dados.on_excluir(move |id| {
+        da_exclusao.com_a_tela(|leitura, tela| leitura.excluir(tela, &id));
+    });
+
+    let da_fixacao = leitura.clone();
+    dados.on_alternar_fixacao(move |id| {
+        da_fixacao.com_a_tela(|leitura, tela| leitura.alternar_fixacao(tela, &id));
+    });
+
+    let das_fixadas = leitura.clone();
+    dados.on_abriu_fixadas(move || {
+        das_fixadas.com_a_tela(|leitura, tela| leitura.abrir_fixadas(tela));
+    });
+
     tela.on_enviar(move |texto| {
         leitura.com_a_tela(|leitura, tela| leitura.enviar(tela, &texto));
     });
@@ -158,7 +181,16 @@ impl Leitura {
         tela.set_online(0);
         let acoes = tela.global::<Acoes>();
         acoes.set_respondendo(Default::default());
+        acoes.set_editando(Default::default());
+        self.definir_moderacao(tela, false);
         let dados = tela.global::<Dados>();
+        dados.set_salvando(Default::default());
+        dados.set_erro_da_edicao(Default::default());
+        dados.set_excluindo(Default::default());
+        dados.set_erro_da_exclusao(Default::default());
+        dados.set_aviso_da_acao(Default::default());
+        dados.set_acao_falhou(false);
+        dados.set_fixadas_estado(Default::default());
         dados.set_texto_da_caixa(Default::default());
         dados.set_erro_do_envio(Default::default());
         dados.set_enviando(false);
@@ -212,6 +244,8 @@ impl Leitura {
         tela.set_membros(ModelRc::default());
         tela.set_online(0);
         self.carregar_membros(tela);
+        self.definir_moderacao(tela, false);
+        self.carregar_poderes(tela);
         let primeiro = constelacao
             .grupos
             .iter()
@@ -230,6 +264,35 @@ impl Leitura {
                 tela.global::<Dados>().set_conversa("sem-canal".into());
             }
         }
+    }
+
+    fn definir_moderacao(&self, tela: &Principal, modera: bool) {
+        self.conversa.borrow_mut().modera = modera;
+        tela.global::<Dados>().set_modero(modera);
+    }
+
+    fn carregar_poderes(self: &Rc<Self>, tela: &Principal) {
+        let indice: usize = tela.get_constelacao().try_into().unwrap_or_default();
+        let Some(id) = self
+            .constelacoes
+            .borrow()
+            .get(indice)
+            .map(|constelacao| constelacao.id.clone())
+        else {
+            return;
+        };
+        let pedido = self.pedido_da_constelacao.get();
+        self.buscar(
+            constelacoes::pode_moderar(id),
+            move |leitura, tela, resposta| {
+                let Ok(modera) = resposta else {
+                    return;
+                };
+                if leitura.pedido_da_constelacao.get() == pedido {
+                    leitura.definir_moderacao(tela, modera);
+                }
+            },
+        );
     }
 
     fn carregar_membros(self: &Rc<Self>, tela: &Principal) {

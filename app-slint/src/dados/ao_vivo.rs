@@ -88,6 +88,9 @@ impl Leitura {
                 .borrow_mut()
                 .editar(&id, &aviso.mensagem.conteudo),
             TipoDeAviso::Apagada => {
+                if self.concluir_exclusao(tela, &id) {
+                    return;
+                }
                 self.conversa.borrow_mut().apagar(&id);
                 dados.set_novas(self.conversa.borrow().nao_vistas() as i32);
                 if self.conversa.borrow().ultima().is_none() {
@@ -97,17 +100,14 @@ impl Leitura {
                 if acoes.get_respondendo() == id.as_str() {
                     acoes.set_respondendo(Default::default());
                 }
-            }
-            TipoDeAviso::Fixacao => {
-                let mudou = self
-                    .conversa
-                    .borrow()
-                    .mensagem(&id)
-                    .is_some_and(|atual| atual.fixada != aviso.mensagem.fixada);
-                if mudou {
-                    self.conversa.borrow_mut().alternar_fixada(&id);
+                if acoes.get_camada() == "apagar" && acoes.get_alvo() == id.as_str() {
+                    acoes.invoke_fechar();
                 }
             }
+            TipoDeAviso::Fixacao => self
+                .conversa
+                .borrow_mut()
+                .definir_fixada(&id, aviso.mensagem.fixada),
         }
     }
 
@@ -115,6 +115,7 @@ impl Leitura {
         match aviso.tipo {
             TipoDePresenca::Reconectou => {
                 self.carregar_membros(tela);
+                self.carregar_poderes(tela);
                 let canal = self.canal_na_tela.borrow().clone();
                 self.carregar_canal(tela, &canal);
             }

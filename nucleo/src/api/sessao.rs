@@ -79,6 +79,12 @@ pub async fn entrar(email: String, senha: String) -> Result<Usuario, ErroDeAcess
     ))
 }
 
+pub async fn acordar_servidor() -> bool {
+    enviar(pedido(Method::GET, "/live"))
+        .await
+        .is_ok_and(|resposta| resposta.status().is_success())
+}
+
 pub async fn restaurar() -> Result<Option<Usuario>, ErroDeAcesso> {
     let Some(guardado) = Cofre::da_sessao().ler().await else {
         return Ok(None);
@@ -230,6 +236,15 @@ mod testes {
         let perfil = r#"{"data":{"user":{"id":"u","username":"p","displayName":null,"hasPassword":true,"effectiveStatus":"ONLINE"}}}"#;
         let lido: Envelope<Perfil> = serde_json::from_str(perfil).unwrap();
         assert_eq!(lido.data.user.username, "p");
+    }
+
+    #[tokio::test]
+    async fn acordar_servidor_diz_se_houve_resposta() {
+        let (_serie, servidor) = preparar(|_| Resposta::com(200, "{}")).await;
+        assert!(acordar_servidor().await);
+        assert_eq!(servidor.quantos("GET", "/live"), 1);
+        std::env::set_var("ASTRA_API", "http://127.0.0.1:9");
+        assert!(!acordar_servidor().await);
     }
 
     #[tokio::test]

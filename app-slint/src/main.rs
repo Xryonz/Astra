@@ -1,5 +1,6 @@
 mod anexos;
 mod canais;
+mod conta;
 mod conversa;
 mod exemplo;
 mod miniaturas;
@@ -30,20 +31,26 @@ fn main() -> Result<(), slint::PlatformError> {
     anexos::escutar_o_seletor();
     let tela = Principal::new()?;
     preferir_emoji_colorido();
-    let conversa = Rc::new(RefCell::new(Conversa::nova(exemplo::mensagens())));
-    let lista = Rc::new(RefCell::new(Lista::nova(exemplo::categorias())));
+    let exemplo = std::env::var_os("ASTRA_EXEMPLO").is_some();
+    let conversa = Rc::new(RefCell::new(Conversa::nova(
+        exemplo.then(exemplo::mensagens).unwrap_or_default(),
+    )));
+    let lista = Rc::new(RefCell::new(Lista::nova(
+        exemplo.then(exemplo::categorias).unwrap_or_default(),
+    )));
     let anexacao = Rc::new(RefCell::new(Anexacao {
         pendentes: Vec::new(),
         tocador: None,
         miniaturas: Miniaturas::new(tela.as_weak()),
         escolhendo: false,
     }));
-    let membros = exemplo::membros();
+    let membros = exemplo.then(exemplo::membros).unwrap_or_default();
+    let constelacoes = exemplo.then(exemplo::constelacoes).unwrap_or_default();
 
-    tela.set_constelacoes(ModelRc::new(VecModel::from(exemplo::constelacoes())));
+    tela.set_vazia(!exemplo);
+    tela.set_constelacoes(ModelRc::new(VecModel::from(constelacoes)));
     tela.set_online(membros.iter().filter(|membro| membro.online).count() as i32);
     tela.set_membros(ModelRc::new(VecModel::from(membros)));
-    tela.set_eu(exemplo::eu());
     tela.set_mensagens(conversa.borrow().modelo());
     tela.set_grupos(lista.borrow().modelo());
     abrir_canal(&tela, "geral", &mut lista.borrow_mut());
@@ -81,7 +88,14 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     });
 
-    tela.set_digitando(exemplo::digitando().into());
+    let _motor = if exemplo {
+        tela.set_eu(exemplo::eu());
+        tela.set_digitando(exemplo::digitando().into());
+        conta::mostrar_exemplo(&tela);
+        None
+    } else {
+        Some(conta::ligar(&tela).map_err(|erro| erro.to_string())?)
+    };
     ligar_acoes(&tela, &conversa);
     ligar_anexos(&tela, &conversa, &anexacao);
 

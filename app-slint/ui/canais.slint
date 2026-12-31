@@ -243,6 +243,7 @@ component LinhaDeCanal inherits Alvo {
 
 component CartaoDoUsuario inherits Rectangle {
     in property <Usuario> eu;
+    callback sair();
     in-out property <bool> mudo;
     in-out property <bool> ensurdecido;
 
@@ -330,6 +331,7 @@ component CartaoDoUsuario inherits Rectangle {
                     icone: @image-url("icones/log-out.svg");
                     rotulo: "Sair da conta";
                     cor-sobre: Tema.perigo;
+                    acionado => { root.sair(); }
                 }
             }
         }
@@ -347,6 +349,7 @@ export component ColunaDeCanais inherits Rectangle {
     callback escolhido(string);
     callback alternar-categoria(int);
     callback alternar-estrelas();
+    callback sair();
 
     width: 280px;
     background: Tema.base;
@@ -401,6 +404,7 @@ export component ColunaDeCanais inherits Rectangle {
 
         CartaoDoUsuario {
             eu: root.eu;
+                sair => { root.sair(); }
         }
     }
 }

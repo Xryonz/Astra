@@ -1,0 +1,408 @@
+import { Tema } from "tema.slint";
+import { Botao } from "pecas.slint";
+
+export global Entrando {
+    in property <string> fase: "restaurando";
+    in property <bool> demorando;
+    in property <bool> enviando;
+    in property <string> erro;
+    in property <string> aviso;
+    in property <bool> exibida;
+    callback entrar(string, string);
+    callback tentar();
+    pure callback valido(string, string) -> bool;
+}
+
+component Estrela inherits Rectangle {
+    in property <length> recorte;
+
+    for camada in [0, 1]: Path {
+        x: -self.stroke-width / 2;
+        y: -self.stroke-width / 2;
+        width: parent.width + self.stroke-width;
+        height: parent.height + self.stroke-width;
+        viewbox-x: -10;
+        viewbox-y: -10;
+        viewbox-width: 20;
+        viewbox-height: 20;
+        commands: "M 0 -10 Q 1.1 -1.1 10 0 Q 1.1 1.1 0 10 Q -1.1 1.1 -10 0 Q -1.1 -1.1 0 -10 Z";
+        fill: camada == 0 ? transparent : Tema.texto1;
+        stroke: camada == 0 ? Tema.base : transparent;
+        stroke-width: camada == 0 ? root.recorte : 0px;
+    }
+}
+
+component Trecho inherits Rectangle {
+    in property <float> inclinacao;
+    in property <float> de;
+    in property <float> ate;
+    in property <brush> cor;
+    in property <length> espessura;
+
+    property <float> meio: (root.de + root.ate) / 2;
+    property <float> alavanca: 4 / 3 * Math.tan((root.ate - root.de) / 8 * 1deg);
+
+    public pure function em-x(angulo: float) -> float {
+        return 150 + 123 * Math.cos(angulo * 1deg) * Math.cos(root.inclinacao * 1deg) - 44 * Math.sin(angulo * 1deg) * Math.sin(root.inclinacao * 1deg);
+    }
+    public pure function em-y(angulo: float) -> float {
+        return 150 + 123 * Math.cos(angulo * 1deg) * Math.sin(root.inclinacao * 1deg) + 44 * Math.sin(angulo * 1deg) * Math.cos(root.inclinacao * 1deg);
+    }
+    pure function rumo-x(angulo: float) -> float {
+        return -123 * Math.sin(angulo * 1deg) * Math.cos(root.inclinacao * 1deg) - 44 * Math.cos(angulo * 1deg) * Math.sin(root.inclinacao * 1deg);
+    }
+    pure function rumo-y(angulo: float) -> float {
+        return -123 * Math.sin(angulo * 1deg) * Math.sin(root.inclinacao * 1deg) + 44 * Math.cos(angulo * 1deg) * Math.cos(root.inclinacao * 1deg);
+    }
+
+    Path {
+        x: -root.espessura / 2;
+        y: -root.espessura / 2;
+        width: parent.width + root.espessura;
+        height: parent.height + root.espessura;
+        visible: root.ate - root.de > 0.5;
+        viewbox-width: 300;
+        viewbox-height: 300;
+        stroke: root.cor;
+        stroke-width: root.espessura;
+        stroke-line-cap: round;
+
+        MoveTo {
+            x: root.em-x(root.de);
+            y: root.em-y(root.de);
+        }
+        CubicTo {
+            control-1-x: root.em-x(root.de) + root.alavanca * root.rumo-x(root.de);
+            control-1-y: root.em-y(root.de) + root.alavanca * root.rumo-y(root.de);
+            control-2-x: root.em-x(root.meio) - root.alavanca * root.rumo-x(root.meio);
+            control-2-y: root.em-y(root.meio) - root.alavanca * root.rumo-y(root.meio);
+            x: root.em-x(root.meio);
+            y: root.em-y(root.meio);
+        }
+        CubicTo {
+            control-1-x: root.em-x(root.meio) + root.alavanca * root.rumo-x(root.meio);
+            control-1-y: root.em-y(root.meio) + root.alavanca * root.rumo-y(root.meio);
+            control-2-x: root.em-x(root.ate) - root.alavanca * root.rumo-x(root.ate);
+            control-2-y: root.em-y(root.ate) - root.alavanca * root.rumo-y(root.ate);
+            x: root.em-x(root.ate);
+            y: root.em-y(root.ate);
+        }
+    }
+}
+
+component Marca inherits Rectangle {
+    in property <bool> esperando;
+
+    property <bool> montada: Entrando.exibida && (Entrando.fase != "restaurando" || Entrando.demorando);
+    property <float> surge: root.montada ? 1 : 0;
+    property <float> traco: root.montada ? 1 : 0;
+    property <float> assenta: root.montada ? 1 : 0;
+    animate surge { duration: Tema.movimento-reduzido ? 0ms : 480ms; easing: cubic-bezier(0.34, 1.2, 0.64, 1); }
+    animate traco { duration: Tema.movimento-reduzido ? 0ms : 1050ms; delay: Tema.movimento-reduzido ? 0ms : 100ms; easing: cubic-bezier(0.5, 0, 0.15, 1); }
+    animate assenta { duration: Tema.movimento-reduzido ? 0ms : 600ms; delay: Tema.movimento-reduzido ? 0ms : 800ms; easing: cubic-bezier(0.3, 0, 0.15, 1); }
+
+    property <length> unidade: self.width / 300;
+    property <float> inclinacao: -24 - 46 * (1 - root.traco);
+    property <float> ponta: 57 + 303 * root.traco;
+
+    property <bool> em-orbita: root.esperando && !Tema.movimento-reduzido && root.assenta >= 1;
+    property <float> solta: root.em-orbita ? 1 : 0;
+    animate solta { duration: 600ms; easing: ease-in-out; }
+    property <bool> girando: root.em-orbita || root.solta > 0;
+    property <duration> partida;
+    property <float> volta: root.girando ? Math.mod(38 + (animation-tick() - root.partida) / 1ms * 360 / 2800, 360) : 38;
+    changed em-orbita => {
+        if root.em-orbita {
+            root.partida = animation-tick();
+        }
+    }
+
+    property <float> casa-x: 150 + 105 * Math.cos(root.inclinacao * 1deg) - 30 * Math.sin(root.inclinacao * 1deg);
+    property <float> casa-y: 150 + 105 * Math.sin(root.inclinacao * 1deg) + 30 * Math.cos(root.inclinacao * 1deg);
+    property <float> estrela-x: ponteiro.em-x(root.ponta) * (1 - root.assenta) + root.casa-x * root.assenta;
+    property <float> estrela-y: ponteiro.em-y(root.ponta) * (1 - root.assenta) + root.casa-y * root.assenta;
+    property <length> estrela-lado: (54 * (0.6 + 0.4 * root.assenta) * (1 - root.solta) + 40 * root.solta) * root.unidade;
+    property <float> astro-x: root.estrela-x * (1 - root.solta) + ponteiro.em-x(root.volta) * root.solta;
+    property <float> astro-y: root.estrela-y * (1 - root.solta) + ponteiro.em-y(root.volta) * root.solta;
+    property <bool> atras: root.girando ? root.volta > 180 && root.solta > 0.05 : root.ponta > 180 && root.ponta < 359;
+
+    height: self.width;
+    accessible-role: image;
+    accessible-label: "Astra";
+
+    ponteiro := Trecho {
+        inclinacao: root.inclinacao;
+        visible: false;
+    }
+
+    Trecho {
+        inclinacao: root.inclinacao;
+        de: 180;
+        ate: max(180, root.ponta);
+        cor: Tema.texto1;
+        espessura: 11 * root.unidade;
+    }
+
+    if root.atras: Estrela {
+        x: root.astro-x * root.unidade - self.width / 2;
+        y: root.astro-y * root.unidade - self.height / 2;
+        width: root.estrela-lado;
+        height: self.width;
+        recorte: 10 * root.unidade;
+        opacity: Math.clamp(root.surge, 0, 1);
+    }
+
+    Rectangle {
+        width: 144 * root.unidade * (0.5 + 0.5 * root.surge);
+        height: self.width;
+        border-radius: self.width / 2;
+        background: Tema.texto1;
+        opacity: Math.clamp(root.surge, 0, 1);
+    }
+
+    for camada in [0, 1]: Trecho {
+        inclinacao: root.inclinacao;
+        de: 57;
+        ate: min(camada == 0 ? 140 : 180, root.ponta);
+        cor: camada == 0 ? Tema.base : Tema.texto1;
+        espessura: (camada == 0 ? 27 : 11) * root.unidade;
+    }
+
+    if !root.atras: Estrela {
+        x: root.astro-x * root.unidade - self.width / 2;
+        y: root.astro-y * root.unidade - self.height / 2;
+        width: root.estrela-lado;
+        height: self.width;
+        recorte: 10 * root.unidade;
+        opacity: Math.clamp(root.surge, 0, 1);
+    }
+}
+
+component Campo inherits VerticalLayout {
+    in property <string> rotulo;
+    in property <bool> segredo;
+    out property <string> texto <=> entrada.text;
+    property <bool> revelado;
+    callback enviado();
+
+    public function focar() {
+        entrada.focus();
+    }
+
+    spacing: 6px;
+
+    Text {
+        text: root.rotulo;
+        color: Tema.texto2;
+        font-size: 12px;
+    }
+
+    Rectangle {
+        height: 40px;
+        border-radius: Tema.canto-de-botao;
+        background: Tema.raised;
+        border-width: entrada.has-focus ? 2px : 1px;
+        border-color: entrada.has-focus ? Tema.destaque : Tema.borda;
+
+        HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 4px;
+            spacing: 4px;
+
+            entrada := TextInput {
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+                single-line: true;
+                input-type: root.segredo && !root.revelado ? InputType.password : InputType.text;
+                color: Tema.texto1;
+                font-size: 14px;
+                selection-background-color: #d8d8d833;
+                selection-foreground-color: Tema.texto1;
+                text-cursor-width: 1px;
+                accessible-role: text-input;
+                accessible-label: root.rotulo;
+                accessible-value: self.text;
+                accepted => {
+                    root.enviado();
+                }
+            }
+
+            if root.segredo: VerticalLayout {
+                alignment: center;
+                Botao {
+                    texto: root.revelado ? "Ocultar" : "Mostrar";
+                    acionado => {
+                        root.revelado = !root.revelado;
+                    }
+                }
+            }
+        }
+    }
+}
+
+component Explicacao inherits Text {
+    color: Tema.texto2;
+    font-size: 13px;
+    wrap: word-wrap;
+    horizontal-alignment: center;
+}
+
+component Formulario inherits VerticalLayout {
+    property <bool> pronto: Entrando.valido(email.texto, senha.texto) && !Entrando.enviando;
+
+    function enviar() {
+        if root.pronto {
+            Entrando.entrar(email.texto, senha.texto);
+        }
+    }
+
+    spacing: 14px;
+    init => {
+        email.focar();
+    }
+
+    Text {
+        text: "Entrar";
+        color: Tema.texto1;
+        font-size: 22px;
+    }
+
+    if Entrando.aviso != "": Explicacao {
+        text: Entrando.aviso;
+        horizontal-alignment: left;
+    }
+
+    email := Campo {
+        rotulo: "E-mail";
+        enviado => {
+            senha.focar();
+        }
+    }
+
+    senha := Campo {
+        rotulo: "Senha";
+        segredo: true;
+        enviado => {
+            root.enviar();
+        }
+    }
+
+    if Entrando.erro != "": Text {
+        text: Entrando.erro;
+        color: Tema.perigo;
+        font-size: 13px;
+        wrap: word-wrap;
+        accessible-role: text;
+    }
+
+    Botao {
+        width: 340px;
+        height: 40px;
+        texto: Entrando.enviando ? "Entrando…" : "Entrar";
+        principal: true;
+        ligado: root.pronto;
+        acionado => {
+            root.enviar();
+        }
+    }
+
+    if Entrando.demorando: Explicacao {
+        text: "O servidor está acordando. Isso pode levar até um minuto.";
+    }
+}
+
+export component Entrada inherits Rectangle {
+    background: Tema.vazio;
+
+    TouchArea { }
+
+    HorizontalLayout {
+        padding: Tema.margem;
+        spacing: Tema.vao;
+
+        Rectangle {
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            background: Tema.base;
+            border-radius: Tema.canto-de-painel;
+
+            VerticalLayout {
+                alignment: center;
+                spacing: 8px;
+
+                HorizontalLayout {
+                    alignment: center;
+                    Marca {
+                        width: 240px;
+                        esperando: Entrando.demorando;
+                    }
+                }
+                Text {
+                    text: "Astra";
+                    color: Tema.texto1;
+                    font-size: 40px;
+                    letter-spacing: 2px;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: "sua constelação te espera";
+                    color: Tema.texto2;
+                    font-size: 15px;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+
+        Rectangle {
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            background: Tema.base;
+            border-radius: Tema.canto-de-painel;
+
+            VerticalLayout {
+                alignment: center;
+
+                HorizontalLayout {
+                    alignment: center;
+
+                    VerticalLayout {
+                        width: 340px;
+                        spacing: 14px;
+
+                        if Entrando.fase == "entrar": Formulario { }
+
+                        if Entrando.fase == "restaurando": Explicacao {
+                            text: Entrando.demorando ? "O servidor está acordando. Isso pode levar até um minuto." : "Entrando na sua conta…";
+                        }
+
+                        if Entrando.fase == "sem-conexao": VerticalLayout {
+                            spacing: 14px;
+                            Text {
+                                text: "Sem resposta do servidor";
+                                color: Tema.texto1;
+                                font-size: 22px;
+                                horizontal-alignment: center;
+                            }
+                            Explicacao {
+                                text: Entrando.aviso;
+                            }
+                            Explicacao {
+                                text: "Sua sessão continua guardada. Uma nova tentativa é feita a cada 5 segundos.";
+                            }
+                            HorizontalLayout {
+                                alignment: center;
+                                Botao {
+                                    texto: "Tentar agora";
+                                    principal: true;
+                                    acionado => {
+                                        Entrando.tentar();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

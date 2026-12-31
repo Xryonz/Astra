@@ -15,7 +15,7 @@ impl Cofre {
     pub fn da_sessao() -> Self {
         let conta = match vaga_de_teste() {
             Some(vaga) => format!("teste{vaga}"),
-            None => "flutter".to_string(),
+            None => "sessao".to_string(),
         };
         Self::da_conta(&conta)
     }

@@ -79,26 +79,32 @@ pub async fn entrar(email: String, senha: String) -> Result<Usuario, ErroDeAcess
     ))
 }
 
-pub async fn restaurar() -> Option<Usuario> {
-    let guardado = Cofre::da_sessao().ler().await?;
-    let resposta = enviar(pedido(Method::POST, "/api/auth/refresh").bearer_auth(guardado))
-        .await
-        .ok()?;
-    if resposta.status() == StatusCode::UNAUTHORIZED {
+pub async fn restaurar() -> Result<Option<Usuario>, ErroDeAcesso> {
+    let Some(guardado) = Cofre::da_sessao().ler().await else {
+        return Ok(None);
+    };
+    restaurar_com(&guardado).await
+}
+
+async fn restaurar_com(guardado: &str) -> Result<Option<Usuario>, ErroDeAcesso> {
+    let resposta = enviar(pedido(Method::POST, "/api/auth/refresh").bearer_auth(guardado)).await?;
+    if matches!(
+        resposta.status(),
+        StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN
+    ) {
         apagar_do_cofre().await;
-        return None;
+        return Ok(None);
     }
-    let novos: Renovacao = ler_dados(resposta).await.ok()?;
+    let novos: Renovacao = ler_dados(resposta).await?;
     guardar_no_cofre(&novos.refresh_token).await;
-    let resposta = enviar(pedido(Method::GET, "/api/auth/me").bearer_auth(&novos.access_token))
-        .await
-        .ok()?;
-    let perfil: Perfil = ler_dados(resposta).await.ok()?;
-    Some(abrir_sessao(
+    let resposta =
+        enviar(pedido(Method::GET, "/api/auth/me").bearer_auth(&novos.access_token)).await?;
+    let perfil: Perfil = ler_dados(resposta).await?;
+    Ok(Some(abrir_sessao(
         perfil.user.into(),
         novos.access_token,
         novos.refresh_token,
-    ))
+    )))
 }
 
 pub async fn sair() {
@@ -224,6 +230,41 @@ mod testes {
         let perfil = r#"{"data":{"user":{"id":"u","username":"p","displayName":null,"hasPassword":true,"effectiveStatus":"ONLINE"}}}"#;
         let lido: Envelope<Perfil> = serde_json::from_str(perfil).unwrap();
         assert_eq!(lido.data.user.username, "p");
+    }
+
+    #[tokio::test]
+    async fn restaurar_com_token_aceito_abre_a_sessao_com_o_token_novo() {
+        let (_serie, _servidor) = preparar(api_que_aceita_so_o_acesso_novo).await;
+        sessao().take();
+        let usuario = restaurar_com("renovacao-velha").await.unwrap().unwrap();
+        assert_eq!(usuario.nome_de_exibicao, "Pessoa Nova");
+        assert_eq!(
+            tokens_da_sessao(),
+            Some(("novo".into(), "renovacao-nova".into()))
+        );
+    }
+
+    #[tokio::test]
+    async fn restaurar_com_token_recusado_nao_tem_sessao() {
+        for codigo in [401, 403] {
+            let (_serie, _servidor) = preparar(api_que_recusa_a_renovacao(codigo)).await;
+            sessao().take();
+            assert_eq!(restaurar_com("qualquer").await, Ok(None), "status {codigo}");
+            assert_eq!(tokens_da_sessao(), None);
+        }
+    }
+
+    #[tokio::test]
+    async fn restaurar_com_servidor_fora_do_ar_nao_perde_a_sessao_guardada() {
+        let (_serie, _servidor) = preparar(api_que_recusa_a_renovacao(503)).await;
+        sessao().take();
+        assert_eq!(restaurar_com("qualquer").await, Err(ErroDeAcesso::Servidor));
+        std::env::set_var("ASTRA_API", "http://127.0.0.1:9");
+        assert_eq!(
+            restaurar_com("qualquer").await,
+            Err(ErroDeAcesso::SemConexao)
+        );
+        assert_eq!(tokens_da_sessao(), None);
     }
 
     #[tokio::test]

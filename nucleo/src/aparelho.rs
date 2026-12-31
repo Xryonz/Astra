@@ -6,7 +6,7 @@ use std::sync::OnceLock;
 
 use uuid::Uuid;
 
-const PASTA: &str = "astra-flutter";
+const PASTA: &str = "astra";
 const ARQUIVO: &str = "aparelho";
 
 pub fn vaga_de_teste() -> Option<String> {

@@ -234,10 +234,7 @@ async fn subir_e_enviar(
     escolhidos: &[Anexo],
     recibo: Option<String>,
 ) -> Result<mensagens::Mensagem, String> {
-    let caminhos = escolhidos
-        .iter()
-        .map(|anexo| anexo.caminho.to_string_lossy().into_owned())
-        .collect();
+    let arquivos = escolhidos.iter().map(Anexo::arquivo).collect();
     let desfecho = Arc::new(OnceLock::new());
     let guardar = desfecho.clone();
     let avisar = move |evento: EventoDoEnvio| {
@@ -248,9 +245,9 @@ async fn subir_e_enviar(
         }
     };
     if direta {
-        enviar_no_sussurro_com_anexos(alvo, texto, responde_a, caminhos, recibo, avisar).await;
+        enviar_no_sussurro_com_anexos(alvo, texto, responde_a, arquivos, recibo, avisar).await;
     } else {
-        enviar_mensagem_com_anexos(alvo, texto, responde_a, caminhos, recibo, avisar).await;
+        enviar_mensagem_com_anexos(alvo, texto, responde_a, arquivos, recibo, avisar).await;
     }
     let resposta = desfecho.get().cloned();
     resposta

@@ -754,6 +754,9 @@ component Caixa inherits Rectangle {
                             root.mandar();
                             return accept;
                         }
+                        if (evento.text == "v" || evento.text == "V") && evento.modifiers.control && !Dados.enviando && Acoes.colar() {
+                            return accept;
+                        }
                         reject
                     }
                     edited => {

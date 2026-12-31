@@ -10,7 +10,7 @@ use reqwest::{Body, Method};
 use serde::Deserialize;
 use serde_json::Value;
 use tokio::fs::File;
-use tokio::io::AsyncReadExt;
+use tokio::io::{AsyncRead, AsyncReadExt};
 
 use crate::acesso::{autenticada, identificador_valido, ler_dados, pedido};
 use crate::api::mensagens::{enviar_com_anexos_em, texto_com_anexos, Mensagem};
@@ -101,9 +101,31 @@ impl EventoDoEnvio {
 }
 
 type Aviso = Arc<dyn Fn(u32, u64, u64) + Send + Sync>;
+type Leitor = Box<dyn AsyncRead + Send + Sync + Unpin>;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Arquivo {
+    Caminho(String),
+    Memoria { nome: String, bytes: Arc<[u8]> },
+}
+
+#[derive(Clone)]
+enum Conteudo {
+    Disco(PathBuf),
+    Memoria(Arc<[u8]>),
+}
+
+impl Conteudo {
+    async fn abrir(&self) -> io::Result<Leitor> {
+        Ok(match self {
+            Self::Disco(caminho) => Box::new(File::open(caminho).await?),
+            Self::Memoria(bytes) => Box::new(io::Cursor::new(Arc::clone(bytes))),
+        })
+    }
+}
 
 struct Escolhido {
-    caminho: PathBuf,
+    conteudo: Conteudo,
     nome: String,
     mime: &'static str,
     tamanho: u64,
@@ -143,41 +165,54 @@ fn mime_da_extensao(caminho: &Path) -> Option<&'static str> {
     })
 }
 
-async fn conferir(caminhos: &[String]) -> Result<Vec<Escolhido>, FalhaDoEnvio> {
-    if caminhos.len() > MAXIMO_DE_ARQUIVOS {
+async fn conferir(arquivos: &[Arquivo]) -> Result<Vec<Escolhido>, FalhaDoEnvio> {
+    if arquivos.len() > MAXIMO_DE_ARQUIVOS {
         return Err(FalhaDoEnvio::ArquivosDemais);
     }
-    let mut escolhidos = Vec::with_capacity(caminhos.len());
-    for (posicao, texto) in caminhos.iter().enumerate() {
-        let indice = indice_de(posicao);
-        let caminho = PathBuf::from(texto);
-        let metadados = tokio::fs::metadata(&caminho)
-            .await
-            .ok()
-            .filter(std::fs::Metadata::is_file)
-            .ok_or(FalhaDoEnvio::ArquivoIndisponivel(indice))?;
-        if metadados.len() > MAXIMO_DE_BYTES {
-            return Err(FalhaDoEnvio::ArquivoGrande(indice));
-        }
-        let mime = mime_da_extensao(&caminho).ok_or(FalhaDoEnvio::TipoNaoPermitido(indice))?;
-        let nome = caminho
-            .file_name()
-            .and_then(|nome| nome.to_str())
-            .unwrap_or("arquivo")
-            .replace(['"', '\r', '\n'], "_");
-        escolhidos.push(Escolhido {
-            caminho,
-            nome,
-            mime,
-            tamanho: metadados.len(),
-        });
+    let mut escolhidos = Vec::with_capacity(arquivos.len());
+    for (posicao, arquivo) in arquivos.iter().enumerate() {
+        escolhidos.push(escolher(arquivo, indice_de(posicao)).await?);
     }
     Ok(escolhidos)
 }
 
+async fn escolher(arquivo: &Arquivo, indice: u32) -> Result<Escolhido, FalhaDoEnvio> {
+    let (conteudo, nome, tamanho) = match arquivo {
+        Arquivo::Caminho(texto) => {
+            let caminho = PathBuf::from(texto);
+            let metadados = tokio::fs::metadata(&caminho)
+                .await
+                .ok()
+                .filter(std::fs::Metadata::is_file)
+                .ok_or(FalhaDoEnvio::ArquivoIndisponivel(indice))?;
+            let nome = caminho
+                .file_name()
+                .and_then(|nome| nome.to_str())
+                .unwrap_or("arquivo")
+                .to_owned();
+            (Conteudo::Disco(caminho), nome, metadados.len())
+        }
+        Arquivo::Memoria { nome, bytes } => (
+            Conteudo::Memoria(Arc::clone(bytes)),
+            nome.clone(),
+            bytes.len() as u64,
+        ),
+    };
+    if tamanho > MAXIMO_DE_BYTES {
+        return Err(FalhaDoEnvio::ArquivoGrande(indice));
+    }
+    let mime = mime_da_extensao(Path::new(&nome)).ok_or(FalhaDoEnvio::TipoNaoPermitido(indice))?;
+    Ok(Escolhido {
+        conteudo,
+        nome: nome.replace(['"', '\r', '\n'], "_"),
+        mime,
+        tamanho,
+    })
+}
+
 struct Leitura {
-    caminho: PathBuf,
-    arquivo: Option<File>,
+    conteudo: Conteudo,
+    arquivo: Option<Leitor>,
     indice: u32,
     total: u64,
     enviados: u64,
@@ -201,7 +236,7 @@ impl Leitura {
 fn fluxo_do_arquivo(leitura: Leitura) -> impl Stream<Item = io::Result<Vec<u8>>> {
     stream::unfold(leitura, |mut leitura| async move {
         if leitura.arquivo.is_none() {
-            match File::open(&leitura.caminho).await {
+            match leitura.conteudo.abrir().await {
                 Ok(aberto) => leitura.arquivo = Some(aberto),
                 Err(erro) => return Some((Err(erro), leitura)),
             }
@@ -221,7 +256,7 @@ fn fluxo_do_arquivo(leitura: Leitura) -> impl Stream<Item = io::Result<Vec<u8>>>
 
 fn parte_do_arquivo(escolhido: &Escolhido, indice: u32, aviso: &Aviso) -> Part {
     let corpo = Body::wrap_stream(fluxo_do_arquivo(Leitura {
-        caminho: escolhido.caminho.clone(),
+        conteudo: escolhido.conteudo.clone(),
         arquivo: None,
         indice,
         total: escolhido.tamanho,
@@ -267,17 +302,17 @@ async fn enviar_com_arquivos(
     base: Result<String, ErroDeAcesso>,
     conteudo: String,
     responde_a: Option<String>,
-    caminhos: Vec<String>,
+    arquivos: Vec<Arquivo>,
     aviso: &Aviso,
     recibo: Option<String>,
 ) -> Result<Mensagem, FalhaDoEnvio> {
     let base = base.map_err(FalhaDoEnvio::Acesso)?;
-    let valido = texto_com_anexos(&conteudo, !caminhos.is_empty()).is_some()
+    let valido = texto_com_anexos(&conteudo, !arquivos.is_empty()).is_some()
         && responde_a.as_deref().is_none_or(identificador_valido);
     if !valido {
         return Err(FalhaDoEnvio::Acesso(ErroDeAcesso::DadosInvalidos));
     }
-    let escolhidos = conferir(&caminhos).await?;
+    let escolhidos = conferir(&arquivos).await?;
     let dono = dono_da_sessao();
     let anexos = if escolhidos.is_empty() {
         Vec::new()
@@ -296,7 +331,7 @@ async fn executar(
     base: Result<String, ErroDeAcesso>,
     conteudo: String,
     responde_a: Option<String>,
-    caminhos: Vec<String>,
+    arquivos: Vec<Arquivo>,
     recibo: Option<String>,
     avisar: impl Fn(EventoDoEnvio) + Send + Sync + 'static,
 ) {
@@ -307,7 +342,7 @@ async fn executar(
             avisar(EventoDoEnvio::progresso(indice, enviados, total));
         })
     };
-    let desfecho = enviar_com_arquivos(base, conteudo, responde_a, caminhos, &aviso, recibo).await;
+    let desfecho = enviar_com_arquivos(base, conteudo, responde_a, arquivos, &aviso, recibo).await;
     avisar(match desfecho {
         Ok(mensagem) => EventoDoEnvio::concluido(mensagem),
         Err(falha) => EventoDoEnvio::falhou(&falha),
@@ -318,21 +353,21 @@ pub async fn enviar_mensagem_com_anexos(
     canal: String,
     conteudo: String,
     responde_a: Option<String>,
-    caminhos: Vec<String>,
+    arquivos: Vec<Arquivo>,
     recibo: Option<String>,
     avisar: impl Fn(EventoDoEnvio) + Send + Sync + 'static,
 ) {
     let base = identificador_valido(&canal)
         .then(|| format!("/api/channels/{canal}"))
         .ok_or(ErroDeAcesso::DadosInvalidos);
-    executar(base, conteudo, responde_a, caminhos, recibo, avisar).await;
+    executar(base, conteudo, responde_a, arquivos, recibo, avisar).await;
 }
 
 pub async fn enviar_no_sussurro_com_anexos(
     conversa: String,
     conteudo: String,
     responde_a: Option<String>,
-    caminhos: Vec<String>,
+    arquivos: Vec<Arquivo>,
     recibo: Option<String>,
     avisar: impl Fn(EventoDoEnvio) + Send + Sync + 'static,
 ) {
@@ -340,7 +375,7 @@ pub async fn enviar_no_sussurro_com_anexos(
         base_da_conversa(&conversa),
         conteudo,
         responde_a,
-        caminhos,
+        arquivos,
         recibo,
         avisar,
     )
@@ -384,8 +419,8 @@ mod testes {
             Self(caminho)
         }
 
-        fn texto(&self) -> String {
-            self.0.to_string_lossy().into_owned()
+        fn arquivo(&self) -> Arquivo {
+            Arquivo::Caminho(self.0.to_string_lossy().into_owned())
         }
     }
 
@@ -439,7 +474,7 @@ mod testes {
             Ok("/api/channels/ch1".into()),
             "olá".into(),
             None,
-            vec![foto.texto()],
+            vec![foto.arquivo()],
             &sem_aviso(),
             None,
         )
@@ -449,6 +484,31 @@ mod testes {
             Err(FalhaDoEnvio::Acesso(ErroDeAcesso::Credenciais))
         );
         assert_eq!(servidor.recebidos().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn imagem_colada_sobe_da_memoria_sem_arquivo_no_disco() {
+        let (_serie, servidor) = preparar(api_de_envio).await;
+        let colada = Arquivo::Memoria {
+            nome: "imagem-colada.png".into(),
+            bytes: b"bytes-colados".to_vec().into(),
+        };
+        let _ = enviar_com_arquivos(
+            Ok("/api/channels/ch1".into()),
+            String::new(),
+            None,
+            vec![colada],
+            &sem_aviso(),
+            None,
+        )
+        .await
+        .unwrap();
+        let subida = &servidor.recebidos()[0];
+        assert!(subida
+            .corpo
+            .contains("name=\"files\"; filename=\"imagem-colada.png\""));
+        assert!(subida.corpo.contains("content-type: image/png"));
+        assert!(subida.corpo.contains("bytes-colados"));
     }
 
     fn sem_aviso() -> Aviso {
@@ -468,7 +528,7 @@ mod testes {
             Ok("/api/channels/ch1".into()),
             "olá".into(),
             None,
-            vec![foto.texto()],
+            vec![foto.arquivo()],
             &sem_aviso(),
             Some("recibo-1".into()),
         )
@@ -503,7 +563,7 @@ mod testes {
             Ok("/api/channels/ch1".into()),
             "   ".into(),
             None,
-            vec![foto.texto()],
+            vec![foto.arquivo()],
             &sem_aviso(),
             None,
         )
@@ -520,7 +580,7 @@ mod testes {
             Ok("/api/channels/ch1".into()),
             String::new(),
             None,
-            vec![relatorio.texto()],
+            vec![relatorio.arquivo()],
             &sem_aviso(),
             None,
         )
@@ -601,7 +661,7 @@ mod testes {
             Ok("/api/channels/ch1".into()),
             String::new(),
             None,
-            vec![estranho.texto()],
+            vec![estranho.arquivo()],
             &sem_aviso(),
             None,
         )
@@ -625,7 +685,7 @@ mod testes {
             Ok("/api/channels/ch1".into()),
             String::new(),
             None,
-            vec![pequeno.texto(), grande.texto()],
+            vec![pequeno.arquivo(), grande.arquivo()],
             &aviso,
             None,
         )
@@ -645,7 +705,7 @@ mod testes {
     #[tokio::test]
     async fn mais_de_dez_arquivos_nem_chegam_ao_servidor() {
         let (_serie, servidor) = preparar(api_de_envio).await;
-        let caminhos = vec!["/nao/importa.png".to_string(); 11];
+        let caminhos = vec![Arquivo::Caminho("/nao/importa.png".into()); 11];
         let enviada = enviar_com_arquivos(
             Ok("/api/channels/ch1".into()),
             String::new(),
@@ -672,7 +732,7 @@ mod testes {
             Ok("/api/channels/ch1".into()),
             String::new(),
             None,
-            vec![enorme.texto()],
+            vec![enorme.arquivo()],
             &sem_aviso(),
             None,
         )
@@ -689,7 +749,7 @@ mod testes {
             .open(&limite.0)
             .unwrap();
         aberto.set_len(MAXIMO_DE_BYTES).unwrap();
-        let escolhidos = conferir(&[limite.texto()]).await.unwrap();
+        let escolhidos = conferir(&[limite.arquivo()]).await.unwrap();
         assert_eq!(escolhidos[0].tamanho, MAXIMO_DE_BYTES);
     }
 
@@ -702,7 +762,7 @@ mod testes {
             Ok("/api/channels/ch1".into()),
             String::new(),
             None,
-            vec![foto.texto(), programa.texto()],
+            vec![foto.arquivo(), programa.arquivo()],
             &sem_aviso(),
             None,
         )
@@ -712,7 +772,7 @@ mod testes {
             Ok("/api/channels/ch1".into()),
             String::new(),
             None,
-            vec!["/nao/existe/foto.png".into()],
+            vec![Arquivo::Caminho("/nao/existe/foto.png".into())],
             &sem_aviso(),
             None,
         )
@@ -729,7 +789,7 @@ mod testes {
             Ok("/api/channels/ch1".into()),
             "a".repeat(4001),
             None,
-            vec![foto.texto()],
+            vec![foto.arquivo()],
             &sem_aviso(),
             None,
         )
@@ -771,7 +831,7 @@ mod testes {
             Ok("/api/channels/ch1".into()),
             String::new(),
             None,
-            vec![foto.texto()],
+            vec![foto.arquivo()],
             &sem_aviso(),
             None,
         )
@@ -801,7 +861,7 @@ mod testes {
             Ok("/api/channels/ch1".into()),
             String::new(),
             None,
-            vec![foto.texto()],
+            vec![foto.arquivo()],
             &sem_aviso(),
             None,
         )

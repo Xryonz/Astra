@@ -1,5 +1,6 @@
 mod anexos;
 mod canais;
+mod colar;
 mod conta;
 mod conversa;
 mod dados;
@@ -314,6 +315,14 @@ fn ligar_anexos(
 
     let fraca = tela.as_weak();
     let dos_anexos = anexacao.clone();
+    acoes.on_colar(move || {
+        fraca
+            .upgrade()
+            .is_some_and(|tela| colar_anexos(&tela, &mut dos_anexos.borrow_mut()))
+    });
+
+    let fraca = tela.as_weak();
+    let dos_anexos = anexacao.clone();
     acoes.on_remover_anexo(move |indice| {
         let pendentes = dos_anexos.borrow().pendentes.clone();
         let indice = indice as usize;
@@ -426,6 +435,19 @@ fn escolher_arquivos(tela: &Principal, anexacao: Rc<RefCell<Anexacao>>) {
         acoes.set_pedir_caixa(acoes.get_pedir_caixa() + 1);
     };
     let _ = slint::spawn_local(escolha);
+}
+
+fn colar_anexos(tela: &Principal, anexacao: &mut Anexacao) -> bool {
+    match colar::ler() {
+        colar::Colado::Arquivos(caminhos) => juntar_arquivos(tela, anexacao, caminhos),
+        colar::Colado::Imagem(png) => {
+            let momento = chrono::Utc::now().timestamp_millis();
+            let aviso = anexos::juntar_imagem(&mut anexacao.pendentes.borrow_mut(), png, momento);
+            anexos::mostrar(tela, &anexacao.pendentes.borrow(), aviso);
+        }
+        colar::Colado::Nada => return false,
+    }
+    true
 }
 
 fn juntar_arquivos(tela: &Principal, anexacao: &mut Anexacao, caminhos: Vec<PathBuf>) {

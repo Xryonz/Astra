@@ -1,12 +1,14 @@
 use crate::fonte::Fonte;
 use crate::{Acoes, LinhaDeAnexo, LinhaDePendente, Principal};
 use astra_nucleo::api::anexos::Anexo as Recebido;
+use astra_nucleo::api::envio_de_anexos::Arquivo;
 use slint::{ComponentHandle, ModelRc, VecModel};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::Arc;
 
 const MAXIMO_DE_ARQUIVOS: usize = 10;
 const MAXIMO_DE_BYTES: u64 = 25 * 1024 * 1024;
@@ -24,6 +26,7 @@ pub struct Anexo {
     imagem: bool,
     de_rede: bool,
     miniatura: Option<String>,
+    conteudo: Option<Arc<[u8]>>,
 }
 
 #[derive(Clone, Default)]
@@ -54,8 +57,20 @@ impl Anexo {
         self.imagem
     }
 
+    pub fn arquivo(&self) -> Arquivo {
+        match &self.conteudo {
+            Some(bytes) => Arquivo::Memoria {
+                nome: self.nome.clone(),
+                bytes: bytes.clone(),
+            },
+            None => Arquivo::Caminho(self.caminho.to_string_lossy().into_owned()),
+        }
+    }
+
     pub fn inteira(&self) -> Fonte {
-        if self.de_rede {
+        if let Some(bytes) = &self.conteudo {
+            Fonte::Memoria(bytes.clone())
+        } else if self.de_rede {
             Fonte::Rede(self.caminho.to_string_lossy().into_owned())
         } else {
             Fonte::Disco(self.caminho.clone())
@@ -103,6 +118,7 @@ pub fn remoto(chave: String, nome: String, recebido: Recebido) -> Anexo {
         imagem: mostravel(&recebido.tipo),
         de_rede: true,
         miniatura: recebido.miniatura,
+        conteudo: None,
     }
 }
 
@@ -148,11 +164,45 @@ fn mime_da_extensao(caminho: &Path) -> Option<&'static str> {
     })
 }
 
-fn anexo(caminho: PathBuf, mime: &str, tamanho: u64) -> Anexo {
+fn chave_nova() -> String {
     static CHAVES: AtomicU32 = AtomicU32::new(0);
+    format!("anexo-{}", CHAVES.fetch_add(1, Ordering::Relaxed))
+}
+
+fn cheio(pendentes: &[Anexo]) -> Option<String> {
+    (pendentes.len() >= MAXIMO_DE_ARQUIVOS)
+        .then(|| format!("Máximo de {MAXIMO_DE_ARQUIVOS} arquivos por mensagem"))
+}
+
+pub fn juntar_imagem(pendentes: &mut Vec<Anexo>, png: Vec<u8>, momento: i64) -> Option<String> {
+    if let Some(aviso) = cheio(pendentes) {
+        return Some(aviso);
+    }
+    let tamanho = png.len() as u64;
+    if tamanho > MAXIMO_DE_BYTES {
+        return Some("A imagem colada passa de 25 MB".into());
+    }
+    pendentes.push(Anexo {
+        chave: chave_nova(),
+        nome: format!("imagem-colada-{momento}.png"),
+        tamanho,
+        caminho: PathBuf::new(),
+        dimensoes: image::ImageReader::new(std::io::Cursor::new(&png))
+            .with_guessed_format()
+            .ok()
+            .and_then(|leitor| leitor.into_dimensions().ok()),
+        imagem: true,
+        de_rede: false,
+        miniatura: None,
+        conteudo: Some(png.into()),
+    });
+    None
+}
+
+fn anexo(caminho: PathBuf, mime: &str, tamanho: u64) -> Anexo {
     let imagem = mostravel(mime);
     Anexo {
-        chave: format!("anexo-{}", CHAVES.fetch_add(1, Ordering::Relaxed)),
+        chave: chave_nova(),
         nome: caminho.file_name().map_or_else(
             || "arquivo".into(),
             |nome| nome.to_string_lossy().into_owned(),
@@ -165,16 +215,15 @@ fn anexo(caminho: PathBuf, mime: &str, tamanho: u64) -> Anexo {
         imagem,
         de_rede: false,
         miniatura: None,
+        conteudo: None,
     }
 }
 
 pub fn juntar(pendentes: &mut Vec<Anexo>, caminhos: Vec<PathBuf>) -> Option<String> {
     let mut aviso = None;
     for caminho in caminhos {
-        if pendentes.len() >= MAXIMO_DE_ARQUIVOS {
-            return Some(format!(
-                "Máximo de {MAXIMO_DE_ARQUIVOS} arquivos por mensagem"
-            ));
+        if let Some(aviso) = cheio(pendentes) {
+            return Some(aviso);
         }
         let Some(metadados) = std::fs::metadata(&caminho)
             .ok()

@@ -13,6 +13,7 @@ static GUARDADOS: Mutex<Guardados> = Mutex::new(Guardados::vazio());
 pub enum Fonte {
     Disco(PathBuf),
     Rede(String),
+    Memoria(Arc<[u8]>),
 }
 
 pub fn ligar_rede(motor: Handle) {
@@ -30,6 +31,7 @@ fn guardados() -> MutexGuard<'static, Guardados> {
 impl Fonte {
     pub fn ler(&self) -> Option<Arc<[u8]>> {
         match self {
+            Self::Memoria(bytes) => Some(bytes.clone()),
             Self::Disco(caminho) => std::fs::read(caminho).ok().map(Into::into),
             Self::Rede(endereco) => {
                 if let Some(bytes) = guardados().buscar(endereco) {

@@ -11,6 +11,7 @@ slint = { version = "=1.19.1", features = ["raw-window-handle-06", "unstable-fon
 image = { version = "0.25", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
 log = "0.4"
 rfd = "0.18"
+arboard = { version = "3.7", features = ["wayland-data-control"] }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 
 [build-dependencies]

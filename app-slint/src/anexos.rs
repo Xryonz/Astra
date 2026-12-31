@@ -1,14 +1,18 @@
-use crate::{LinhaDeAnexo, LinhaDePendente};
-use slint::{ModelRc, VecModel};
+use crate::{Acoes, LinhaDeAnexo, LinhaDePendente, Principal};
+use slint::{ComponentHandle, ModelRc, VecModel};
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 const MAXIMO_DE_ARQUIVOS: usize = 10;
 const MAXIMO_DE_BYTES: u64 = 25 * 1024 * 1024;
 pub const CAIXA: (u32, u32) = (320, 240);
 
-#[derive(Clone)]
+pub type Pendentes = Rc<RefCell<Vec<Anexo>>>;
+
+#[derive(Clone, Debug, PartialEq)]
 pub struct Anexo {
     pub chave: String,
     pub nome: String,
@@ -83,6 +87,12 @@ pub fn pendentes(itens: &[Anexo]) -> Vec<LinhaDePendente> {
             imagem: anexo.imagem,
         })
         .collect()
+}
+
+pub fn mostrar(tela: &Principal, itens: &[Anexo], aviso: Option<String>) {
+    let acoes = tela.global::<Acoes>();
+    acoes.set_pendentes(ModelRc::new(VecModel::from(pendentes(itens))));
+    acoes.set_aviso_do_anexo(aviso.unwrap_or_default().into());
 }
 
 fn mime_da_extensao(caminho: &Path) -> Option<&'static str> {

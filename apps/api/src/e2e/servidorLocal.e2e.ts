@@ -6,6 +6,11 @@ import path from 'node:path'
 import jwt from 'jsonwebtoken'
 import { Server } from 'socket.io'
 
+vi.hoisted(() => {
+  process.env.S3_ENDPOINT = ''
+  process.env.R2_ACCOUNT_ID = ''
+})
+
 vi.mock('../db', async () => {
   const { abrirBancoEmMemoria } = await import('../__tests__/bancoEmMemoria')
   return { db: await abrirBancoEmMemoria(), schema: await import('../db/schema') }

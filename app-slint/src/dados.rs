@@ -6,7 +6,7 @@ mod envio;
 mod leituras;
 mod salas;
 
-use crate::anexos::{self, Anexos};
+use crate::anexos::{self, Anexos, Pendentes};
 use crate::canais::{Categoria, Lista};
 use crate::conversa::{inicial, Conversa, Mensagem};
 use crate::{Acoes, Canal, Constelacao, Dados, Membro, Principal, Voz};
@@ -57,6 +57,7 @@ struct Leitura {
     diretas: RefCell<diretas::Diretas>,
     nao_lidas: RefCell<HashMap<String, u32>>,
     antigas: RefCell<antigas::Antigas>,
+    pendentes: Pendentes,
 }
 
 pub fn ligar(
@@ -64,6 +65,7 @@ pub fn ligar(
     motor: Handle,
     conversa: Rc<RefCell<Conversa>>,
     lista: Rc<RefCell<Lista>>,
+    pendentes: Pendentes,
 ) {
     conversa.borrow_mut().ao_servidor = true;
     let leitura = Rc::new(Leitura {
@@ -86,6 +88,7 @@ pub fn ligar(
         diretas: RefCell::default(),
         nao_lidas: RefCell::default(),
         antigas: RefCell::default(),
+        pendentes,
     });
     leitura.ligar_as_salas(tela);
     leitura.ligar_as_diretas(tela);
@@ -212,6 +215,8 @@ impl Leitura {
         self.constelacoes.borrow_mut().clear();
         self.canal_na_tela.borrow_mut().clear();
         *self.caixas.borrow_mut() = Default::default();
+        self.pendentes.borrow_mut().clear();
+        anexos::mostrar(tela, &[], None);
         self.membros_ids.borrow_mut().clear();
         self.na_fila.borrow_mut().clear();
         self.conversa.borrow_mut().substituir(Vec::new());

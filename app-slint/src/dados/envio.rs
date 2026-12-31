@@ -1,13 +1,18 @@
 use super::Leitura;
+use crate::anexos::{self, Anexo};
 use crate::{Acoes, Dados, Principal};
 use astra_nucleo::api::ao_vivo::{
     acompanhar_canal, acompanhar_sussurro, MensagemAoVivo, TipoDeAviso,
+};
+use astra_nucleo::api::envio_de_anexos::{
+    enviar_mensagem_com_anexos, enviar_no_sussurro_com_anexos, EventoDoEnvio, MotivoDaFalha,
 };
 use astra_nucleo::api::sessao::ErroDeAcesso;
 use astra_nucleo::api::{mensagens, sussurros};
 use slint::ComponentHandle;
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::{Arc, OnceLock};
 
 #[derive(Debug, Default, PartialEq)]
 pub struct Rascunho {
@@ -15,11 +20,18 @@ pub struct Rascunho {
     pub responde_a: String,
     pub autor_citado: String,
     pub erro: String,
+    pub anexos: Vec<Anexo>,
 }
 
 struct Envio {
     recibo: String,
     responde_a: String,
+    anexos: Vec<String>,
+}
+
+pub struct Confirmado {
+    pub responde_a: String,
+    pub anexos: Vec<String>,
 }
 
 #[derive(Default)]
@@ -40,22 +52,32 @@ impl Caixas {
         self.em_envio.contains_key(canal)
     }
 
-    pub fn comecar(&mut self, canal: &str, recibo: &str, responde_a: &str) -> bool {
+    pub fn comecar(
+        &mut self,
+        canal: &str,
+        recibo: &str,
+        responde_a: &str,
+        anexos: Vec<String>,
+    ) -> bool {
         if self.enviando(canal) {
             return false;
         }
         let envio = Envio {
             recibo: recibo.into(),
             responde_a: responde_a.into(),
+            anexos,
         };
         self.em_envio.insert(canal.into(), envio);
         true
     }
 
-    pub fn confirmar(&mut self, canal: &str, recibo: &str) -> Option<String> {
+    pub fn confirmar(&mut self, canal: &str, recibo: &str) -> Option<Confirmado> {
         let envio = self.terminar(canal, recibo)?;
         self.rascunhos.remove(canal);
-        Some(envio.responde_a)
+        Some(Confirmado {
+            responde_a: envio.responde_a,
+            anexos: envio.anexos,
+        })
     }
 
     pub fn falhar(&mut self, canal: &str, recibo: &str, erro: &str) -> bool {
@@ -89,8 +111,11 @@ impl Leitura {
             responde_a: acoes.get_respondendo().into(),
             autor_citado: acoes.get_respondendo_a().into(),
             erro: dados.get_erro_do_envio().into(),
+            anexos: self.pendentes.take(),
         };
         let proximo = self.caixas.borrow_mut().trocar(&anterior, atual, canal);
+        *self.pendentes.borrow_mut() = proximo.anexos;
+        anexos::mostrar(tela, &self.pendentes.borrow(), None);
         dados.set_texto_da_caixa(proximo.texto.into());
         acoes.set_respondendo(proximo.responde_a.into());
         acoes.set_respondendo_a(proximo.autor_citado.into());
@@ -114,7 +139,8 @@ impl Leitura {
     pub(super) fn enviar(self: &Rc<Self>, tela: &Principal, texto: &str) {
         let canal = self.canal_na_tela.borrow().clone();
         let texto = texto.trim().to_string();
-        if canal.is_empty() || texto.is_empty() {
+        let escolhidos = self.pendentes.borrow().clone();
+        if canal.is_empty() || (texto.is_empty() && escolhidos.is_empty()) {
             return;
         }
         let responde_a = tela.global::<Acoes>().get_respondendo().to_string();
@@ -122,7 +148,7 @@ impl Leitura {
         if !self
             .caixas
             .borrow_mut()
-            .comecar(&canal, &recibo, &responde_a)
+            .comecar(&canal, &recibo, &responde_a, chaves(&escolhidos))
         {
             return;
         }
@@ -133,45 +159,57 @@ impl Leitura {
         let (alvo, marca) = (canal.clone(), Some(recibo.clone()));
         let responde_a = (!responde_a.is_empty()).then_some(responde_a);
         let pedido = async move {
-            if direta {
-                sussurros::enviar_no_sussurro(alvo, texto, responde_a, marca).await
+            let resposta = if !escolhidos.is_empty() {
+                subir_e_enviar(direta, alvo, texto, responde_a, &escolhidos, marca).await
+            } else if direta {
+                sussurros::enviar_no_sussurro(alvo, texto, responde_a, marca)
+                    .await
+                    .map_err(|erro| explicar_envio(&erro).into())
             } else {
-                mensagens::enviar_mensagem(alvo, texto, responde_a, marca).await
-            }
+                mensagens::enviar_mensagem(alvo, texto, responde_a, marca)
+                    .await
+                    .map_err(|erro| explicar_envio(&erro).into())
+            };
+            Ok(resposta)
         };
-        self.buscar(pedido, move |leitura, tela, resposta| match resposta {
-            Ok(mensagem) => {
-                leitura.confirmar_envio(tela, &canal, &recibo);
-                let aviso = MensagemAoVivo {
-                    canal,
-                    tipo: TipoDeAviso::Nova,
-                    mensagem,
-                };
-                leitura.receber(tela, aviso);
+        self.buscar(pedido, move |leitura, tela, resposta| {
+            match resposta.unwrap_or_else(|erro| Err(explicar_envio(&erro).into())) {
+                Ok(mensagem) => {
+                    leitura.confirmar_envio(tela, &canal, &recibo);
+                    let aviso = MensagemAoVivo {
+                        canal,
+                        tipo: TipoDeAviso::Nova,
+                        mensagem,
+                    };
+                    leitura.receber(tela, aviso);
+                }
+                Err(recado) => leitura.falhar_envio(tela, &canal, &recibo, &recado),
             }
-            Err(erro) => leitura.falhar_envio(tela, &canal, &recibo, &erro),
         });
     }
 
     pub(super) fn confirmar_envio(&self, tela: &Principal, canal: &str, recibo: &str) {
-        let Some(responde_a) = self.caixas.borrow_mut().confirmar(canal, recibo) else {
+        let Some(confirmado) = self.caixas.borrow_mut().confirmar(canal, recibo) else {
             return;
         };
         if *self.canal_na_tela.borrow() != canal {
             return;
         }
         let acoes = tela.global::<Acoes>();
-        if acoes.get_respondendo() == responde_a.as_str() {
+        if acoes.get_respondendo() == confirmado.responde_a.as_str() {
             acoes.set_respondendo(Default::default());
         }
+        self.pendentes
+            .borrow_mut()
+            .retain(|anexo| !confirmado.anexos.contains(&anexo.chave));
+        anexos::mostrar(tela, &self.pendentes.borrow(), None);
         let dados = tela.global::<Dados>();
         dados.set_texto_da_caixa(Default::default());
         dados.set_erro_do_envio(Default::default());
         dados.set_enviando(false);
     }
 
-    fn falhar_envio(&self, tela: &Principal, canal: &str, recibo: &str, erro: &ErroDeAcesso) {
-        let recado = explicar_envio(erro);
+    fn falhar_envio(&self, tela: &Principal, canal: &str, recibo: &str, recado: &str) {
         if !self.caixas.borrow_mut().falhar(canal, recibo, recado) {
             return;
         }
@@ -182,6 +220,61 @@ impl Leitura {
         dados.set_erro_do_envio(recado.into());
         dados.set_enviando(false);
     }
+}
+
+fn chaves(anexos: &[Anexo]) -> Vec<String> {
+    anexos.iter().map(|anexo| anexo.chave.clone()).collect()
+}
+
+async fn subir_e_enviar(
+    direta: bool,
+    alvo: String,
+    texto: String,
+    responde_a: Option<String>,
+    escolhidos: &[Anexo],
+    recibo: Option<String>,
+) -> Result<mensagens::Mensagem, String> {
+    let caminhos = escolhidos
+        .iter()
+        .map(|anexo| anexo.caminho.to_string_lossy().into_owned())
+        .collect();
+    let desfecho = Arc::new(OnceLock::new());
+    let guardar = desfecho.clone();
+    let avisar = move |evento: EventoDoEnvio| {
+        if let Some(mensagem) = evento.enviada {
+            let _ = guardar.set(Ok(mensagem));
+        } else if let Some(motivo) = evento.falha {
+            let _ = guardar.set(Err((motivo, evento.indice as usize)));
+        }
+    };
+    if direta {
+        enviar_no_sussurro_com_anexos(alvo, texto, responde_a, caminhos, recibo, avisar).await;
+    } else {
+        enviar_mensagem_com_anexos(alvo, texto, responde_a, caminhos, recibo, avisar).await;
+    }
+    let resposta = desfecho.get().cloned();
+    resposta
+        .unwrap_or(Err((MotivoDaFalha::Servidor, 0)))
+        .map_err(|(motivo, indice)| {
+            let nome = escolhidos
+                .get(indice)
+                .map_or("O arquivo", |anexo| &anexo.nome);
+            explicar_anexo(&motivo, nome)
+        })
+}
+
+fn explicar_anexo(motivo: &MotivoDaFalha, nome: &str) -> String {
+    let erro = match motivo {
+        MotivoDaFalha::ArquivoIndisponivel => {
+            return format!("{nome} não está mais disponível. Remova o arquivo e envie de novo.")
+        }
+        MotivoDaFalha::ArquivoGrande => return format!("{nome} passa de 25 MB."),
+        MotivoDaFalha::TipoNaoPermitido => return format!("Tipo não suportado: {nome}"),
+        MotivoDaFalha::SemConexao => ErroDeAcesso::SemConexao,
+        MotivoDaFalha::MuitasTentativas => ErroDeAcesso::MuitasTentativas,
+        _ => ErroDeAcesso::Servidor,
+    };
+    explicar_envio(&erro).into()
 }
 
 fn explicar_envio(erro: &ErroDeAcesso) -> &'static str {
@@ -223,14 +316,16 @@ mod testes {
     #[test]
     fn um_envio_por_canal_e_so_o_recibo_pendente_confirma() {
         let mut caixas = Caixas::default();
-        assert!(caixas.comecar("a", "r1", "original"));
-        assert!(!caixas.comecar("a", "r2", ""));
-        assert!(caixas.comecar("b", "r3", ""));
+        assert!(caixas.comecar("a", "r1", "original", vec!["anexo-1".into()]));
+        assert!(!caixas.comecar("a", "r2", "", Vec::new()));
+        assert!(caixas.comecar("b", "r3", "", Vec::new()));
 
-        assert_eq!(caixas.confirmar("a", "outro"), None);
+        assert!(caixas.confirmar("a", "outro").is_none());
         assert!(caixas.enviando("a"));
-        assert_eq!(caixas.confirmar("a", "r1"), Some("original".into()));
-        assert_eq!(caixas.confirmar("a", "r1"), None);
+        let confirmado = caixas.confirmar("a", "r1").unwrap();
+        assert_eq!(confirmado.responde_a, "original");
+        assert_eq!(confirmado.anexos, ["anexo-1"]);
+        assert!(caixas.confirmar("a", "r1").is_none());
         assert!(!caixas.falhar("a", "r1", "tarde demais"));
         assert!(!caixas.enviando("a"));
         assert!(caixas.enviando("b"));
@@ -239,10 +334,15 @@ mod testes {
     #[test]
     fn confirmar_fora_da_tela_esvazia_o_rascunho_e_falhar_o_mantem_com_o_erro() {
         let mut caixas = Caixas::default();
-        caixas.comecar("a", "r1", "");
-        caixas.comecar("b", "r2", "");
+        caixas.comecar("a", "r1", "", Vec::new());
+        caixas.comecar("b", "r2", "", Vec::new());
         caixas.trocar("a", escrito("vai"), "b");
-        caixas.trocar("b", escrito("volta"), "c");
+        let arquivo = std::env::temp_dir().join(format!("astra-envio-{}.txt", std::process::id()));
+        std::fs::write(&arquivo, "nota").unwrap();
+        let mut com_arquivo = escrito("volta");
+        anexos::juntar(&mut com_arquivo.anexos, vec![arquivo.clone()]);
+        let guardados = chaves(&com_arquivo.anexos);
+        caixas.trocar("b", com_arquivo, "c");
 
         assert!(caixas.confirmar("a", "r1").is_some());
         assert!(caixas.falhar("b", "r2", "sem rede"));
@@ -251,5 +351,8 @@ mod testes {
         let devolvido = caixas.trocar("a", escrito(""), "b");
         assert_eq!(devolvido.texto, "volta");
         assert_eq!(devolvido.erro, "sem rede");
+        assert_eq!(chaves(&devolvido.anexos), guardados);
+        assert_eq!(guardados.len(), 1);
+        std::fs::remove_file(arquivo).unwrap();
     }
 }

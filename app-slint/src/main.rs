@@ -7,7 +7,7 @@ mod exemplo;
 mod miniaturas;
 mod tocador;
 
-use anexos::{Anexo, Anexos};
+use anexos::{Anexo, Anexos, Pendentes};
 use canais::Lista;
 use conversa::Conversa;
 use miniaturas::Miniaturas;
@@ -22,7 +22,8 @@ use tocador::Tocador;
 slint::include_modules!();
 
 struct Anexacao {
-    pendentes: Vec<Anexo>,
+    pendentes: Pendentes,
+    de_exemplo: bool,
     tocador: Option<Tocador>,
     miniaturas: Miniaturas,
     escolhendo: bool,
@@ -40,7 +41,8 @@ fn main() -> Result<(), slint::PlatformError> {
         exemplo.then(exemplo::categorias).unwrap_or_default(),
     )));
     let anexacao = Rc::new(RefCell::new(Anexacao {
-        pendentes: Vec::new(),
+        pendentes: Pendentes::default(),
+        de_exemplo: exemplo,
         tocador: None,
         miniaturas: Miniaturas::new(tela.as_weak()),
         escolhendo: false,
@@ -120,6 +122,7 @@ fn main() -> Result<(), slint::PlatformError> {
             motor.handle().clone(),
             conversa.clone(),
             lista.clone(),
+            anexacao.borrow().pendentes.clone(),
         );
         Some(motor)
     };
@@ -195,15 +198,11 @@ fn abrir_palco(tela: &Principal, id: &str, lista: &RefCell<Lista>) -> bool {
 }
 
 fn largar_pendentes(tela: &Principal, anexacao: &mut Anexacao) {
-    anexacao.pendentes.clear();
     parar_animacao(tela, anexacao);
-    mostrar_pendentes(tela, &[], None);
-}
-
-fn mostrar_pendentes(tela: &Principal, pendentes: &[Anexo], aviso: Option<String>) {
-    let acoes = tela.global::<Acoes>();
-    acoes.set_pendentes(ModelRc::new(VecModel::from(anexos::pendentes(pendentes))));
-    acoes.set_aviso_do_anexo(aviso.unwrap_or_default().into());
+    if anexacao.de_exemplo {
+        anexacao.pendentes.borrow_mut().clear();
+        anexos::mostrar(tela, &[], None);
+    }
 }
 
 fn ligar_anexos(
@@ -314,13 +313,13 @@ fn ligar_anexos(
     let fraca = tela.as_weak();
     let dos_anexos = anexacao.clone();
     acoes.on_remover_anexo(move |indice| {
-        let mut anexacao = dos_anexos.borrow_mut();
+        let pendentes = dos_anexos.borrow().pendentes.clone();
         let indice = indice as usize;
-        if indice < anexacao.pendentes.len() {
-            anexacao.pendentes.remove(indice);
+        if indice < pendentes.borrow().len() {
+            pendentes.borrow_mut().remove(indice);
         }
         if let Some(tela) = fraca.upgrade() {
-            mostrar_pendentes(&tela, &anexacao.pendentes, None);
+            anexos::mostrar(&tela, &pendentes.borrow(), None);
         }
     });
 }
@@ -416,7 +415,8 @@ fn escolher_arquivos(tela: &Principal, anexacao: Rc<RefCell<Anexacao>>) {
             }
             None if falhou => {
                 let aviso = "Não foi possível abrir o seletor de arquivos".to_string();
-                mostrar_pendentes(&tela, &anexacao.borrow().pendentes, Some(aviso));
+                let pendentes = anexacao.borrow().pendentes.clone();
+                anexos::mostrar(&tela, &pendentes.borrow(), Some(aviso));
             }
             None => {}
         }
@@ -427,8 +427,8 @@ fn escolher_arquivos(tela: &Principal, anexacao: Rc<RefCell<Anexacao>>) {
 }
 
 fn juntar_arquivos(tela: &Principal, anexacao: &mut Anexacao, caminhos: Vec<PathBuf>) {
-    let aviso = anexos::juntar(&mut anexacao.pendentes, caminhos);
-    mostrar_pendentes(tela, &anexacao.pendentes, aviso);
+    let aviso = anexos::juntar(&mut anexacao.pendentes.borrow_mut(), caminhos);
+    anexos::mostrar(tela, &anexacao.pendentes.borrow(), aviso);
 }
 
 fn ligar_envio_de_exemplo(
@@ -444,15 +444,15 @@ fn ligar_envio_de_exemplo(
         let Some(tela) = fraca.upgrade() else {
             return;
         };
-        if texto.is_empty() && anexacao.borrow().pendentes.is_empty() {
+        if texto.is_empty() && anexacao.borrow().pendentes.borrow().is_empty() {
             return;
         }
         let acoes = tela.global::<Acoes>();
         let respondendo = acoes.get_respondendo();
         acoes.set_respondendo(Default::default());
         let resposta = (!respondendo.is_empty()).then(|| respondendo.to_string());
-        let anexos = Anexos::new(std::mem::take(&mut anexacao.borrow_mut().pendentes));
-        mostrar_pendentes(&tela, &[], None);
+        let anexos = Anexos::new(anexacao.borrow().pendentes.take());
+        anexos::mostrar(&tela, &[], None);
         let nova = exemplo::enviada(&conversa.borrow(), texto, resposta, anexos);
         conversa.borrow_mut().enviar(nova);
         tela.invoke_ir_para_o_fim();

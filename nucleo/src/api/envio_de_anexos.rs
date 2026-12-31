@@ -14,7 +14,7 @@ use tokio::io::AsyncReadExt;
 
 use crate::acesso::{autenticada, identificador_valido, ler_dados, pedido};
 use crate::api::mensagens::{enviar_com_anexos_em, texto_com_anexos, Mensagem};
-use crate::api::sessao::ErroDeAcesso;
+use crate::api::sessao::{usuario_atual, ErroDeAcesso};
 use crate::api::sussurros::base_da_conversa;
 
 const MAXIMO_DE_ARQUIVOS: usize = 10;
@@ -259,12 +259,17 @@ async fn subir(escolhidos: &[Escolhido], aviso: &Aviso) -> Result<Vec<Value>, Fa
     Ok(subidos.attachments)
 }
 
+fn dono_da_sessao() -> Option<String> {
+    usuario_atual().map(|usuario| usuario.id)
+}
+
 async fn enviar_com_arquivos(
     base: Result<String, ErroDeAcesso>,
     conteudo: String,
     responde_a: Option<String>,
     caminhos: Vec<String>,
     aviso: &Aviso,
+    recibo: Option<String>,
 ) -> Result<Mensagem, FalhaDoEnvio> {
     let base = base.map_err(FalhaDoEnvio::Acesso)?;
     let valido = texto_com_anexos(&conteudo, !caminhos.is_empty()).is_some()
@@ -273,12 +278,16 @@ async fn enviar_com_arquivos(
         return Err(FalhaDoEnvio::Acesso(ErroDeAcesso::DadosInvalidos));
     }
     let escolhidos = conferir(&caminhos).await?;
+    let dono = dono_da_sessao();
     let anexos = if escolhidos.is_empty() {
         Vec::new()
     } else {
         subir(&escolhidos, aviso).await?
     };
-    enviar_com_anexos_em(&base, conteudo, responde_a, anexos, None)
+    if dono_da_sessao() != dono {
+        return Err(FalhaDoEnvio::Acesso(ErroDeAcesso::Credenciais));
+    }
+    enviar_com_anexos_em(&base, conteudo, responde_a, anexos, recibo)
         .await
         .map_err(FalhaDoEnvio::Acesso)
 }
@@ -288,6 +297,7 @@ async fn executar(
     conteudo: String,
     responde_a: Option<String>,
     caminhos: Vec<String>,
+    recibo: Option<String>,
     avisar: impl Fn(EventoDoEnvio) + Send + Sync + 'static,
 ) {
     let avisar = Arc::new(avisar);
@@ -297,7 +307,7 @@ async fn executar(
             avisar(EventoDoEnvio::progresso(indice, enviados, total));
         })
     };
-    let desfecho = enviar_com_arquivos(base, conteudo, responde_a, caminhos, &aviso).await;
+    let desfecho = enviar_com_arquivos(base, conteudo, responde_a, caminhos, &aviso, recibo).await;
     avisar(match desfecho {
         Ok(mensagem) => EventoDoEnvio::concluido(mensagem),
         Err(falha) => EventoDoEnvio::falhou(&falha),
@@ -309,12 +319,13 @@ pub async fn enviar_mensagem_com_anexos(
     conteudo: String,
     responde_a: Option<String>,
     caminhos: Vec<String>,
+    recibo: Option<String>,
     avisar: impl Fn(EventoDoEnvio) + Send + Sync + 'static,
 ) {
     let base = identificador_valido(&canal)
         .then(|| format!("/api/channels/{canal}"))
         .ok_or(ErroDeAcesso::DadosInvalidos);
-    executar(base, conteudo, responde_a, caminhos, avisar).await;
+    executar(base, conteudo, responde_a, caminhos, recibo, avisar).await;
 }
 
 pub async fn enviar_no_sussurro_com_anexos(
@@ -322,6 +333,7 @@ pub async fn enviar_no_sussurro_com_anexos(
     conteudo: String,
     responde_a: Option<String>,
     caminhos: Vec<String>,
+    recibo: Option<String>,
     avisar: impl Fn(EventoDoEnvio) + Send + Sync + 'static,
 ) {
     executar(
@@ -329,6 +341,7 @@ pub async fn enviar_no_sussurro_com_anexos(
         conteudo,
         responde_a,
         caminhos,
+        recibo,
         avisar,
     )
     .await;
@@ -343,7 +356,9 @@ mod testes {
     use serde_json::json;
 
     use super::*;
+    use crate::acesso::abrir_sessao;
     use crate::acesso::apoio::*;
+    use crate::api::sessao::Usuario;
     use crate::servidor_falso::{Recebido, Resposta};
 
     const SUBIDOS: &str = r#"{"data":{"attachments":[
@@ -402,6 +417,40 @@ mod testes {
         }
     }
 
+    fn api_que_troca_de_conta_durante_a_subida(recebido: &Recebido) -> Resposta {
+        if recebido.caminho == "/api/upload" {
+            let outra = Usuario {
+                id: "outra".into(),
+                username: "outra".into(),
+                nome_de_exibicao: "Outra".into(),
+                email: "outra@exemplo.com".into(),
+                email_confirmado: false,
+            };
+            abrir_sessao(outra, "velho".into(), "renovacao-velha".into());
+        }
+        api_de_envio(recebido)
+    }
+
+    #[tokio::test]
+    async fn troca_de_conta_durante_a_subida_nao_manda_a_mensagem_pela_conta_nova() {
+        let (_serie, servidor) = preparar(api_que_troca_de_conta_durante_a_subida).await;
+        let foto = Temporario::com("foto.png", b"conteudo-da-foto");
+        let enviada = enviar_com_arquivos(
+            Ok("/api/channels/ch1".into()),
+            "olá".into(),
+            None,
+            vec![foto.texto()],
+            &sem_aviso(),
+            None,
+        )
+        .await;
+        assert_eq!(
+            enviada,
+            Err(FalhaDoEnvio::Acesso(ErroDeAcesso::Credenciais))
+        );
+        assert_eq!(servidor.recebidos().len(), 1);
+    }
+
     fn sem_aviso() -> Aviso {
         Arc::new(|_, _, _| {})
     }
@@ -421,6 +470,7 @@ mod testes {
             None,
             vec![foto.texto()],
             &sem_aviso(),
+            Some("recibo-1".into()),
         )
         .await
         .unwrap();
@@ -437,6 +487,7 @@ mod testes {
             corpo_do_pedido(&recebidos[1]),
             json!({
                 "content": "olá",
+                "clientNonce": "recibo-1",
                 "attachments": [
                     {"url": "/uploads/h1.png", "type": "image/png", "name": "foto.png", "size": 16}
                 ]
@@ -454,6 +505,7 @@ mod testes {
             None,
             vec![foto.texto()],
             &sem_aviso(),
+            None,
         )
         .await;
         assert!(enviada.is_ok());
@@ -470,6 +522,7 @@ mod testes {
             None,
             vec![relatorio.texto()],
             &sem_aviso(),
+            None,
         )
         .await;
         assert!(servidor.recebidos()[0]
@@ -550,6 +603,7 @@ mod testes {
             None,
             vec![estranho.texto()],
             &sem_aviso(),
+            None,
         )
         .await;
         assert!(servidor.recebidos()[0]
@@ -573,6 +627,7 @@ mod testes {
             None,
             vec![pequeno.texto(), grande.texto()],
             &aviso,
+            None,
         )
         .await;
         let avisos = avisos.lock().unwrap();
@@ -597,6 +652,7 @@ mod testes {
             None,
             caminhos,
             &sem_aviso(),
+            None,
         )
         .await;
         assert_eq!(enviada, Err(FalhaDoEnvio::ArquivosDemais));
@@ -618,6 +674,7 @@ mod testes {
             None,
             vec![enorme.texto()],
             &sem_aviso(),
+            None,
         )
         .await;
         assert_eq!(enviada, Err(FalhaDoEnvio::ArquivoGrande(0)));
@@ -647,6 +704,7 @@ mod testes {
             None,
             vec![foto.texto(), programa.texto()],
             &sem_aviso(),
+            None,
         )
         .await;
         assert_eq!(fora_da_lista, Err(FalhaDoEnvio::TipoNaoPermitido(1)));
@@ -656,6 +714,7 @@ mod testes {
             None,
             vec!["/nao/existe/foto.png".into()],
             &sem_aviso(),
+            None,
         )
         .await;
         assert_eq!(sumido, Err(FalhaDoEnvio::ArquivoIndisponivel(0)));
@@ -672,6 +731,7 @@ mod testes {
             None,
             vec![foto.texto()],
             &sem_aviso(),
+            None,
         )
         .await;
         let vazio = enviar_com_arquivos(
@@ -680,6 +740,7 @@ mod testes {
             None,
             vec![],
             &sem_aviso(),
+            None,
         )
         .await;
         let dados_invalidos = Err(FalhaDoEnvio::Acesso(ErroDeAcesso::DadosInvalidos));
@@ -712,6 +773,7 @@ mod testes {
             None,
             vec![foto.texto()],
             &sem_aviso(),
+            None,
         )
         .await;
         assert!(enviada.is_ok());
@@ -741,6 +803,7 @@ mod testes {
             None,
             vec![foto.texto()],
             &sem_aviso(),
+            None,
         )
         .await;
         assert_eq!(enviada, Err(FalhaDoEnvio::Acesso(ErroDeAcesso::Servidor)));

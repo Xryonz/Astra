@@ -591,6 +591,7 @@ component Etiquetas inherits Rectangle {
             BotaoDeIcone {
                 icone: @image-url("icones/x.svg");
                 rotulo: "Remover " + pendente.nome;
+                ligado: !Dados.enviando;
                 acionado => {
                     Balao.texto = "";
                     Acoes.pedir-caixa += 1;
@@ -697,12 +698,13 @@ component Caixa inherits Rectangle {
         padding-right: 6px;
         spacing: 4px;
 
-        if !Dados.ao-servidor: VerticalLayout {
+        VerticalLayout {
             alignment: end;
             padding-bottom: 4px;
             BotaoDeIcone {
                 icone: @image-url("icones/plus.svg");
                 rotulo: "Anexar arquivo";
+                ligado: !Dados.enviando;
                 acionado => {
                     Balao.texto = "";
                     Acoes.anexar();

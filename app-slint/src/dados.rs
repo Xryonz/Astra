@@ -1,0 +1,452 @@
+use crate::anexos::{self, Anexos};
+use crate::canais::{Categoria, Lista};
+use crate::conversa::{inicial, Conversa, Mensagem};
+use crate::{Acoes, Canal, Constelacao, Dados, Membro, Principal};
+use astra_nucleo::api::sessao::{self, ErroDeAcesso};
+use astra_nucleo::api::{constelacoes, membros, mensagens};
+use chrono::{DateTime, Datelike, Local, NaiveDate, TimeZone, Timelike};
+use slint::{ComponentHandle, ModelRc, Timer, VecModel, Weak};
+use std::cell::{Cell, RefCell};
+use std::future::Future;
+use std::rc::Rc;
+use std::time::Duration;
+use tokio::runtime::Handle;
+
+const MESES: [&str; 12] = [
+    "janeiro",
+    "fevereiro",
+    "março",
+    "abril",
+    "maio",
+    "junho",
+    "julho",
+    "agosto",
+    "setembro",
+    "outubro",
+    "novembro",
+    "dezembro",
+];
+
+struct Leitura {
+    tela: Weak<Principal>,
+    motor: Handle,
+    conversa: Rc<RefCell<Conversa>>,
+    lista: Rc<RefCell<Lista>>,
+    constelacoes: RefCell<Vec<constelacoes::Constelacao>>,
+    canal_na_tela: RefCell<String>,
+    sessao: Cell<u32>,
+    pedido_da_constelacao: Cell<u32>,
+    pedido_do_canal: Cell<u32>,
+}
+
+pub fn ligar(
+    tela: &Principal,
+    motor: Handle,
+    conversa: Rc<RefCell<Conversa>>,
+    lista: Rc<RefCell<Lista>>,
+) {
+    conversa.borrow_mut().so_leitura = true;
+    let leitura = Rc::new(Leitura {
+        tela: tela.as_weak(),
+        motor,
+        conversa,
+        lista,
+        constelacoes: RefCell::default(),
+        canal_na_tela: RefCell::default(),
+        sessao: Cell::default(),
+        pedido_da_constelacao: Cell::default(),
+        pedido_do_canal: Cell::default(),
+    });
+    let dados = tela.global::<Dados>();
+    dados.set_so_leitura(true);
+    dados.set_constelacoes("carregando".into());
+
+    let da_entrada = leitura.clone();
+    dados.on_abriu(move || {
+        da_entrada.com_a_tela(|leitura, tela| {
+            leitura.encerrar(tela);
+            leitura.carregar_constelacoes(tela);
+        });
+    });
+
+    let da_saida = leitura.clone();
+    dados.on_fechou(move || da_saida.com_a_tela(|leitura, tela| leitura.encerrar(tela)));
+
+    let da_tentativa = leitura.clone();
+    dados.on_tentar(move || {
+        da_tentativa.com_a_tela(|leitura, tela| {
+            if tela.global::<Dados>().get_constelacoes() == "erro" {
+                leitura.carregar_constelacoes(tela);
+            } else {
+                leitura.carregar_canal(tela, &tela.get_canal());
+            }
+        });
+    });
+
+    let da_constelacao = leitura.clone();
+    dados.on_carregar_constelacao(move |indice| {
+        da_constelacao.com_a_tela(|leitura, tela| {
+            leitura.mostrar_constelacao(tela, indice.try_into().unwrap_or_default());
+        });
+    });
+
+    dados.on_carregar_canal(move |id| {
+        leitura.com_a_tela(|leitura, tela| leitura.carregar_canal(tela, &id));
+    });
+}
+
+impl Leitura {
+    fn com_a_tela(self: &Rc<Self>, fazer: impl FnOnce(&Rc<Self>, &Principal)) {
+        if let Some(tela) = self.tela.upgrade() {
+            fazer(self, &tela);
+        }
+    }
+
+    fn buscar<T: Send + 'static>(
+        self: &Rc<Self>,
+        pedido: impl Future<Output = Result<T, ErroDeAcesso>> + Send + 'static,
+        entregar: impl FnOnce(&Rc<Self>, &Principal, Result<T, ErroDeAcesso>) + 'static,
+    ) {
+        let tarefa = self.motor.spawn(pedido);
+        let sessao = self.sessao.get();
+        let leitura = self.clone();
+        let _ = slint::spawn_local(async move {
+            let resposta = tarefa.await.unwrap_or(Err(ErroDeAcesso::Servidor));
+            if leitura.sessao.get() == sessao {
+                leitura.com_a_tela(|leitura, tela| entregar(leitura, tela, resposta));
+            }
+        });
+    }
+
+    fn encerrar(&self, tela: &Principal) {
+        self.sessao.set(self.sessao.get().wrapping_add(1));
+        self.constelacoes.borrow_mut().clear();
+        self.canal_na_tela.borrow_mut().clear();
+        self.conversa.borrow_mut().substituir(Vec::new());
+        tela.global::<Acoes>().set_camada(Default::default());
+        tela.set_constelacoes(ModelRc::default());
+        tela.set_constelacao(0);
+        self.trocar_canais(tela, Vec::new());
+        tela.set_membros(ModelRc::default());
+        tela.set_online(0);
+        let dados = tela.global::<Dados>();
+        dados.set_constelacoes("carregando".into());
+        dados.set_conversa("pronto".into());
+    }
+
+    fn trocar_canais(&self, tela: &Principal, categorias: Vec<Categoria>) {
+        *self.lista.borrow_mut() = Lista::nova(categorias);
+        self.lista.borrow().atualizar("");
+        tela.set_grupos(self.lista.borrow().modelo());
+        tela.set_titulo(Default::default());
+        tela.set_canal(Default::default());
+    }
+
+    fn carregar_constelacoes(self: &Rc<Self>, tela: &Principal) {
+        tela.global::<Dados>().set_constelacoes("carregando".into());
+        self.buscar(
+            constelacoes::listar_constelacoes(),
+            |leitura, tela, resposta| {
+                let dados = tela.global::<Dados>();
+                match resposta {
+                    Ok(lista) if lista.is_empty() => dados.set_constelacoes("vazio".into()),
+                    Ok(lista) => {
+                        tela.set_constelacoes(ModelRc::new(VecModel::from(
+                            lista.iter().map(no_trilho).collect::<Vec<_>>(),
+                        )));
+                        *leitura.constelacoes.borrow_mut() = lista;
+                        dados.set_constelacoes("pronto".into());
+                        leitura.mostrar_constelacao(tela, 0);
+                    }
+                    Err(erro) => {
+                        dados.set_erro(explicar(&erro).into());
+                        dados.set_constelacoes("erro".into());
+                    }
+                }
+            },
+        );
+    }
+
+    fn mostrar_constelacao(self: &Rc<Self>, tela: &Principal, indice: usize) {
+        let Some(constelacao) = self.constelacoes.borrow().get(indice).cloned() else {
+            return;
+        };
+        let pedido = self.pedido_da_constelacao.get().wrapping_add(1);
+        self.pedido_da_constelacao.set(pedido);
+        tela.set_constelacao(indice as i32);
+        self.trocar_canais(tela, categorias(&constelacao));
+        tela.set_membros(ModelRc::default());
+        tela.set_online(0);
+        self.buscar(
+            membros::listar_membros(constelacao.id.clone()),
+            move |leitura, tela, resposta| {
+                if leitura.pedido_da_constelacao.get() != pedido {
+                    return;
+                }
+                let estrelas = estrelas(resposta.unwrap_or_default());
+                tela.set_online(estrelas.iter().filter(|estrela| estrela.online).count() as i32);
+                tela.set_membros(ModelRc::new(VecModel::from(estrelas)));
+            },
+        );
+        let primeiro = constelacao
+            .grupos
+            .iter()
+            .flat_map(|grupo| &grupo.canais)
+            .find(|canal| !canal.voz);
+        match primeiro {
+            Some(canal) => {
+                crate::abrir_canal(tela, &canal.id, &mut self.lista.borrow_mut());
+                self.carregar_canal(tela, &canal.id);
+            }
+            None => {
+                self.pedido_do_canal
+                    .set(self.pedido_do_canal.get().wrapping_add(1));
+                self.canal_na_tela.borrow_mut().clear();
+                self.conversa.borrow_mut().substituir(Vec::new());
+                tela.global::<Dados>().set_conversa("sem-canal".into());
+            }
+        }
+    }
+
+    fn carregar_canal(self: &Rc<Self>, tela: &Principal, canal: &str) {
+        if canal.is_empty() {
+            return;
+        }
+        let pedido = self.pedido_do_canal.get().wrapping_add(1);
+        self.pedido_do_canal.set(pedido);
+        let dados = tela.global::<Dados>();
+        if *self.canal_na_tela.borrow() != canal || dados.get_conversa() != "pronto" {
+            self.conversa.borrow_mut().substituir(Vec::new());
+            dados.set_conversa("carregando".into());
+            *self.canal_na_tela.borrow_mut() = canal.to_string();
+        }
+        self.buscar(
+            mensagens::listar_mensagens(canal.to_string(), None),
+            move |leitura, tela, resposta| {
+                if leitura.pedido_do_canal.get() != pedido {
+                    return;
+                }
+                let dados = tela.global::<Dados>();
+                match resposta {
+                    Ok(pagina) => {
+                        let eu = sessao::usuario_atual().map(|usuario| usuario.id);
+                        let historico = converter(
+                            pagina.mensagens,
+                            &eu.unwrap_or_default(),
+                            &Local,
+                            Local::now().date_naive(),
+                        );
+                        let situacao = if historico.is_empty() {
+                            "vazio"
+                        } else {
+                            "pronto"
+                        };
+                        leitura.conversa.borrow_mut().substituir(historico);
+                        dados.set_conversa(situacao.into());
+                        ir_para_o_fim(tela);
+                    }
+                    Err(erro) => {
+                        leitura.conversa.borrow_mut().substituir(Vec::new());
+                        dados.set_erro(explicar(&erro).into());
+                        dados.set_conversa("erro".into());
+                    }
+                }
+            },
+        );
+    }
+}
+
+fn ir_para_o_fim(tela: &Principal) {
+    let fraca = tela.as_weak();
+    Timer::single_shot(Duration::from_millis(50), move || {
+        if let Some(tela) = fraca.upgrade() {
+            tela.invoke_ir_para_o_fim();
+        }
+    });
+}
+
+fn explicar(erro: &ErroDeAcesso) -> &'static str {
+    match erro {
+        ErroDeAcesso::SemConexao => "Sem conexão. Confira a internet e tente de novo.",
+        ErroDeAcesso::MuitasTentativas => {
+            "Muitos pedidos seguidos. Espere um pouco e tente de novo."
+        }
+        _ => "O servidor não entregou os dados. Tente de novo em instantes.",
+    }
+}
+
+fn no_trilho(constelacao: &constelacoes::Constelacao) -> Constelacao {
+    Constelacao {
+        nome: constelacao.nome.as_str().into(),
+        inicial: inicial(&constelacao.nome).into(),
+        novidade: false,
+    }
+}
+
+fn categorias(constelacao: &constelacoes::Constelacao) -> Vec<Categoria> {
+    constelacao
+        .grupos
+        .iter()
+        .map(|grupo| Categoria {
+            nome: grupo.categoria.clone().unwrap_or_default(),
+            recolhida: false,
+            canais: grupo
+                .canais
+                .iter()
+                .map(|canal| Canal {
+                    id: canal.id.as_str().into(),
+                    nome: canal.nome.as_str().into(),
+                    voz: canal.voz,
+                    ..Default::default()
+                })
+                .collect(),
+        })
+        .collect()
+}
+
+fn estrelas(grupos: Vec<membros::GrupoDeMembros>) -> Vec<Membro> {
+    grupos
+        .into_iter()
+        .flat_map(|grupo| grupo.membros)
+        .map(|membro| Membro {
+            inicial: inicial(&membro.nome).into(),
+            nome: membro.nome.into(),
+            online: membro.online,
+        })
+        .collect()
+}
+
+fn rotulo_do_dia(dia: NaiveDate, hoje: NaiveDate) -> String {
+    if dia == hoje {
+        return "Hoje".into();
+    }
+    if hoje.pred_opt() == Some(dia) {
+        return "Ontem".into();
+    }
+    let mes = MESES[dia.month0() as usize];
+    if dia.year() == hoje.year() {
+        format!("{} de {mes}", dia.day())
+    } else {
+        format!("{} de {mes} de {}", dia.day(), dia.year())
+    }
+}
+
+fn converter<Z: TimeZone>(
+    origem: Vec<mensagens::Mensagem>,
+    eu: &str,
+    zona: &Z,
+    hoje: NaiveDate,
+) -> Vec<Mensagem> {
+    origem
+        .into_iter()
+        .map(|mensagem| {
+            let (dia, minuto) = DateTime::parse_from_rfc3339(&mensagem.criada_em)
+                .map(|momento| {
+                    let local = momento.with_timezone(zona);
+                    (
+                        rotulo_do_dia(local.date_naive(), hoje),
+                        local.hour() * 60 + local.minute(),
+                    )
+                })
+                .unwrap_or_default();
+            let anexos = mensagem
+                .anexos
+                .into_iter()
+                .enumerate()
+                .map(|(posicao, anexo)| {
+                    let nome = match anexo.nome.as_str() {
+                        "" if anexo.figurinha => "Figurinha".into(),
+                        "" => "Anexo".into(),
+                        _ => anexo.nome,
+                    };
+                    anexos::remoto(
+                        format!("{}-{posicao}", mensagem.id),
+                        nome,
+                        anexo.tamanho.map_or(0, u64::from),
+                        anexo.url,
+                    )
+                })
+                .collect();
+            let citacao = mensagem.responde_a.as_ref().map(|original| {
+                match (original.resumo.as_str(), original.anexo_do_original) {
+                    ("", None) => (String::new(), "Mensagem apagada".into()),
+                    ("", Some(_)) => (original.autor.clone(), "anexo".into()),
+                    (resumo, _) => (original.autor.clone(), resumo.into()),
+                }
+            });
+            Mensagem {
+                minha: mensagem.autor_id == eu,
+                mencao: mensagem.mencoes.iter().any(|mencionado| mencionado == eu),
+                id: mensagem.id,
+                autor: mensagem.autor,
+                autor_id: mensagem.autor_id,
+                dia,
+                minuto,
+                texto: mensagem.conteudo,
+                editada: mensagem.editada,
+                nova: false,
+                fixada: mensagem.fixada,
+                resposta: mensagem.responde_a.map(|original| original.id),
+                citacao,
+                anexos: Anexos::new(anexos),
+            }
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+    use astra_nucleo::api::mensagens::Referencia;
+    use chrono::FixedOffset;
+
+    fn dia(ano: i32, mes: u32, dia: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(ano, mes, dia).unwrap()
+    }
+
+    #[test]
+    fn o_dia_vira_hoje_ontem_ou_a_data_por_extenso() {
+        let hoje = dia(2027, 1, 1);
+        for (quando, esperado) in [
+            (dia(2027, 1, 1), "Hoje"),
+            (dia(2026, 12, 31), "Ontem"),
+            (dia(2026, 3, 5), "5 de março de 2026"),
+        ] {
+            assert_eq!(rotulo_do_dia(quando, hoje), esperado);
+        }
+        assert_eq!(
+            rotulo_do_dia(dia(2027, 1, 1), dia(2027, 2, 1)),
+            "1 de janeiro"
+        );
+    }
+
+    #[test]
+    fn a_mensagem_do_servidor_vira_a_da_tela_no_fuso_local() {
+        let origem = mensagens::Mensagem {
+            id: "m".into(),
+            autor: "Outra".into(),
+            autor_id: "o".into(),
+            conteudo: "oi".into(),
+            criada_em: "2026-12-31T02:30:00.000Z".into(),
+            responde_a: Some(Referencia {
+                id: "antiga".into(),
+                autor: "Eu".into(),
+                resumo: "primeira".into(),
+                anexo_do_original: None,
+            }),
+            mencoes: vec!["eu".into()],
+            ..Default::default()
+        };
+        let brasilia = FixedOffset::west_opt(3 * 3600).unwrap();
+        let convertida = converter(vec![origem], "eu", &brasilia, dia(2026, 12, 31)).remove(0);
+        assert_eq!(convertida.dia, "Ontem");
+        assert_eq!(convertida.minuto, 23 * 60 + 30);
+        assert!(convertida.mencao);
+        assert!(!convertida.minha);
+        assert_eq!(convertida.resposta.as_deref(), Some("antiga"));
+        assert_eq!(
+            convertida.citacao,
+            Some(("Eu".into(), "primeira".to_string()))
+        );
+    }
+}

@@ -1,0 +1,57 @@
+import { Tema } from "tema.slint";
+import { Botao } from "pecas.slint";
+
+export global Dados {
+    in property <bool> so-leitura;
+    in property <string> constelacoes: "pronto";
+    in property <string> conversa: "pronto";
+    in property <string> erro;
+    callback abriu();
+    callback fechou();
+    callback tentar();
+    callback carregar-constelacao(int);
+    callback carregar-canal(string);
+
+    pure public function aviso-das-constelacoes(situacao: string, erro: string) -> string {
+        situacao == "carregando" ? "Carregando suas constelações…"
+            : situacao == "vazio" ? "Você ainda não participa de nenhuma constelação."
+            : erro
+    }
+
+    pure public function aviso-da-conversa(situacao: string, erro: string) -> string {
+        situacao == "carregando" ? "Carregando mensagens…"
+            : situacao == "vazio" ? "Nenhuma mensagem neste canal."
+            : situacao == "sem-canal" ? "Esta constelação não tem canais de texto."
+            : erro
+    }
+}
+
+export component Aviso inherits VerticalLayout {
+    in property <string> texto;
+    in property <bool> com-tentativa;
+
+    alignment: center;
+    spacing: 14px;
+    padding-left: 24px;
+    padding-right: 24px;
+
+    Text {
+        text: root.texto;
+        color: Tema.texto2;
+        font-size: 15px;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+        accessible-role: text;
+    }
+
+    if root.com-tentativa: HorizontalLayout {
+        alignment: center;
+        Botao {
+            texto: "Tentar de novo";
+            principal: true;
+            acionado => {
+                Dados.tentar();
+            }
+        }
+    }
+}

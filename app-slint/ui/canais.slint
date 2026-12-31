@@ -1,5 +1,5 @@
 import { Tema } from "tema.slint";
-import { Alvo, BotaoDeIcone, Estrelinha } from "pecas.slint";
+import { Alvo, Botao, BotaoDeIcone, Estrelinha } from "pecas.slint";
 
 export struct Presente {
     nome: string,
@@ -346,9 +346,11 @@ export component ColunaDeCanais inherits Rectangle {
     in property <[GrupoDeCanais]> grupos;
     in property <string> aberto;
     in property <Usuario> eu;
+    in property <bool> confirmar-email;
     callback escolhido(string);
     callback alternar-categoria(int);
     callback alternar-estrelas();
+    callback confirmar();
     callback sair();
 
     width: 280px;
@@ -361,7 +363,7 @@ export component ColunaDeCanais inherits Rectangle {
 
         Capa { }
 
-        Faixa {
+        if root.constelacao != "": Faixa {
             nome: root.constelacao;
             online: root.online;
             membros: root.membros;
@@ -397,6 +399,35 @@ export component ColunaDeCanais inherits Rectangle {
                             canto-de-baixo: i == grupo.canais.length - 1 ? Tema.canto-de-cartao : Tema.canto-de-juncao;
                             acionado => { root.escolhido(canal.id); }
                         }
+                    }
+                }
+            }
+        }
+
+        if root.confirmar-email: Rectangle {
+            background: Tema.raised;
+            border-radius: Tema.canto-de-botao;
+
+            VerticalLayout {
+                padding-left: Tema.cartao-x;
+                padding-right: Tema.cartao-x;
+                padding-top: Tema.cartao-y;
+                padding-bottom: Tema.cartao-y;
+                spacing: Tema.respiro;
+
+                Text {
+                    text: "Confirme seu e-mail para criar constelações e convidar.";
+                    color: Tema.texto1;
+                    font-size: 12px;
+                    wrap: word-wrap;
+                }
+
+                HorizontalLayout {
+                    alignment: start;
+                    Botao {
+                        texto: "Confirmar";
+                        principal: true;
+                        acionado => { root.confirmar(); }
                     }
                 }
             }

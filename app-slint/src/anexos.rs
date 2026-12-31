@@ -52,10 +52,25 @@ fn linha(anexo: &Anexo) -> LinhaDeAnexo {
     LinhaDeAnexo {
         chave: anexo.chave.as_str().into(),
         nome: anexo.nome.as_str().into(),
-        tamanho: rotulo_do_tamanho(anexo.tamanho).into(),
+        tamanho: if anexo.tamanho > 0 {
+            rotulo_do_tamanho(anexo.tamanho).into()
+        } else {
+            Default::default()
+        },
         imagem: anexo.imagem,
         largura,
         altura,
+    }
+}
+
+pub fn remoto(chave: String, nome: String, tamanho: u64, endereco: String) -> Anexo {
+    Anexo {
+        chave,
+        nome,
+        tamanho,
+        caminho: PathBuf::from(endereco),
+        dimensoes: None,
+        imagem: false,
     }
 }
 

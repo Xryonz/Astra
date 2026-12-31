@@ -3,12 +3,13 @@ import { BarraDeConstelacoes, Constelacao } from "barra.slint";
 import { Canal, ColunaDeCanais, GrupoDeCanais, Presente, Usuario } from "canais.slint";
 import { ColunaDeMembros, Membro } from "colunas.slint";
 import { ConversaAberta } from "conversa.slint";
-import { Balao, Botao, Lado } from "pecas.slint";
+import { Balao, Lado } from "pecas.slint";
 import { Acoes, Cardapio, Confirmacao, Fixadas, LinhaDeAnexo, LinhaDeMensagem, LinhaDePendente, Miniatura, Opcao } from "acoes.slint";
 import { Visor } from "visor.slint";
 import { Entrada, Entrando } from "entrada.slint";
+import { Aviso, Dados } from "dados.slint";
 
-export { Tema, Constelacao, Canal, GrupoDeCanais, Presente, Usuario, Membro, LinhaDeAnexo, LinhaDeMensagem, LinhaDePendente, Miniatura, Acoes, Opcao, Entrando }
+export { Tema, Constelacao, Canal, GrupoDeCanais, Presente, Usuario, Membro, LinhaDeAnexo, LinhaDeMensagem, LinhaDePendente, Miniatura, Acoes, Opcao, Entrando, Dados }
 
 export component Principal inherits Window {
     in property <[Constelacao]> constelacoes;
@@ -22,7 +23,6 @@ export component Principal inherits Window {
     in property <int> online;
     in property <Usuario> eu;
     in-out property <bool> estrelas-abertas: true;
-    in property <bool> vazia;
 
     callback constelacao-escolhida(int);
     callback canal-escolhido(string);
@@ -80,6 +80,8 @@ export component Principal inherits Window {
                 grupos: root.grupos;
                 aberto: root.canal;
                 eu: root.eu;
+                confirmar-email: !Entrando.confirmado;
+                confirmar => { Entrando.ir("confirmar"); }
                 escolhido(id) => { root.canal-escolhido(id); }
                 alternar-categoria(indice) => { root.alternar-categoria(indice); }
                 alternar-estrelas => { root.estrelas-abertas = !root.estrelas-abertas; }
@@ -88,7 +90,7 @@ export component Principal inherits Window {
 
             conversa := ConversaAberta {
                 horizontal-stretch: 1;
-                visible: !root.vazia;
+                visible: Dados.constelacoes == "pronto";
                 titulo: root.titulo;
                 mensagens: root.mensagens;
                 digitando: root.digitando;
@@ -129,7 +131,7 @@ export component Principal inherits Window {
         height: root.height;
     }
 
-    if root.vazia && Entrando.fase == "dentro": Rectangle {
+    if Dados.constelacoes != "pronto" && Entrando.fase == "dentro": Rectangle {
         x: conversa.x;
         y: conversa.y;
         width: conversa.width;
@@ -137,47 +139,9 @@ export component Principal inherits Window {
         background: Tema.base;
         border-radius: Tema.canto-de-painel;
 
-        VerticalLayout {
-            alignment: center;
-            spacing: 14px;
-
-            Text {
-                text: "Suas constelações e canais chegam na próxima etapa.";
-                color: Tema.texto2;
-                font-size: 15px;
-                horizontal-alignment: center;
-            }
-
-            if !Entrando.confirmado: HorizontalLayout {
-                alignment: center;
-
-                Rectangle {
-                    background: Tema.raised;
-                    border-radius: Tema.canto-de-cartao;
-
-                    HorizontalLayout {
-                        padding-left: Tema.cartao-x;
-                        padding-right: Tema.cartao-x;
-                        padding-top: Tema.cartao-y;
-                        padding-bottom: Tema.cartao-y;
-                        spacing: Tema.cartao-x;
-
-                        Text {
-                            text: "Confirme seu e-mail para criar constelações e convidar.";
-                            color: Tema.texto1;
-                            vertical-alignment: center;
-                        }
-
-                        Botao {
-                            texto: "Confirmar";
-                            principal: true;
-                            acionado => {
-                                Entrando.ir("confirmar");
-                            }
-                        }
-                    }
-                }
-            }
+        Aviso {
+            texto: Dados.aviso-das-constelacoes(Dados.constelacoes, Dados.erro);
+            com-tentativa: Dados.constelacoes == "erro";
         }
     }
 

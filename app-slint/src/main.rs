@@ -2,6 +2,7 @@ mod anexos;
 mod canais;
 mod conta;
 mod conversa;
+mod dados;
 mod exemplo;
 mod miniaturas;
 mod tocador;
@@ -47,7 +48,6 @@ fn main() -> Result<(), slint::PlatformError> {
     let membros = exemplo.then(exemplo::membros).unwrap_or_default();
     let constelacoes = exemplo.then(exemplo::constelacoes).unwrap_or_default();
 
-    tela.set_vazia(!exemplo);
     tela.set_constelacoes(ModelRc::new(VecModel::from(constelacoes)));
     tela.set_online(membros.iter().filter(|membro| membro.online).count() as i32);
     tela.set_membros(ModelRc::new(VecModel::from(membros)));
@@ -59,6 +59,7 @@ fn main() -> Result<(), slint::PlatformError> {
     tela.on_constelacao_escolhida(move |indice| {
         if let Some(tela) = fraca.upgrade() {
             tela.set_constelacao(indice);
+            tela.global::<Dados>().invoke_carregar_constelacao(indice);
         }
     });
 
@@ -75,13 +76,17 @@ fn main() -> Result<(), slint::PlatformError> {
                 parar_animacao(&tela, &mut anexacao);
                 mostrar_pendentes(&tela, &[], None);
             }
+            if tela.get_canal() == id {
+                tela.global::<Dados>().invoke_carregar_canal(id);
+            }
         }
     });
 
     let fraca = tela.as_weak();
+    let para_recolher = lista.clone();
     tela.on_alternar_categoria(move |indice| {
         if let Some(tela) = fraca.upgrade() {
-            let mut lista = lista.borrow_mut();
+            let mut lista = para_recolher.borrow_mut();
             let categoria = &mut lista.categorias[indice as usize];
             categoria.recolhida = !categoria.recolhida;
             lista.atualizar(&tela.get_canal());
@@ -94,7 +99,14 @@ fn main() -> Result<(), slint::PlatformError> {
         conta::mostrar_exemplo(&tela);
         None
     } else {
-        Some(conta::ligar(&tela).map_err(|erro| erro.to_string())?)
+        let motor = conta::ligar(&tela).map_err(|erro| erro.to_string())?;
+        dados::ligar(
+            &tela,
+            motor.handle().clone(),
+            conversa.clone(),
+            lista.clone(),
+        );
+        Some(motor)
     };
     ligar_acoes(&tela, &conversa);
     ligar_anexos(&tela, &conversa, &anexacao);

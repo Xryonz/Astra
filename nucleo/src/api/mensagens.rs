@@ -28,6 +28,7 @@ pub struct Mensagem {
     pub fixada: bool,
     pub responde_a: Option<Referencia>,
     pub anexos: Vec<Anexo>,
+    pub mencoes: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -71,6 +72,8 @@ pub(crate) struct MensagemRemota {
     reply_to: Option<ReferenciaRemota>,
     #[serde(default)]
     attachments: Value,
+    #[serde(default)]
+    mentions: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -114,6 +117,7 @@ impl From<MensagemRemota> for Mensagem {
             fixada: remota.pinned,
             responde_a: remota.reply_to.map(Referencia::from),
             anexos: anexos_de(&remota.attachments, &endereco("")),
+            mencoes: remota.mentions,
         }
     }
 }
@@ -274,7 +278,7 @@ mod testes {
     use crate::servidor_falso::{Recebido, Resposta};
 
     const MENSAGENS: &str = r#"{"data":{"items":[
-        {"id":"m1","content":"bom dia","createdAt":"2026-12-06T09:00:00.000Z","kind":null,
+        {"id":"m1","content":"bom dia","createdAt":"2026-12-06T09:00:00.000Z","kind":null,"mentions":["u2"],
          "author":{"id":"u1","username":"pessoa","displayName":"Pessoa de Teste","avatarUrl":"/uploads/pessoa.webp"}},
         {"id":"m2","content":"oi","createdAt":"2026-12-06T09:01:30.000Z","attachments":[],"edited":true,
          "author":{"id":"u2","username":"outra","displayName":null,"avatarUrl":"https://cdn.exemplo/outra.webp"}}
@@ -331,6 +335,7 @@ mod testes {
         let (_serie, servidor) = preparar(api_de_mensagens).await;
         let esperadas = vec![
             Mensagem {
+                mencoes: vec!["u2".into()],
                 id: "m1".into(),
                 autor: "Pessoa de Teste".into(),
                 autor_id: "u1".into(),
@@ -343,6 +348,7 @@ mod testes {
                 anexos: vec![],
             },
             Mensagem {
+                mencoes: Vec::new(),
                 id: "m2".into(),
                 autor: "outra".into(),
                 autor_id: "u2".into(),
@@ -521,6 +527,7 @@ mod testes {
     async fn mensagem_enviada_vai_em_post_sem_espacos_nas_pontas_e_volta_como_mensagem() {
         let (_serie, servidor) = preparar(api_de_envio).await;
         let esperada = Mensagem {
+            mencoes: Vec::new(),
             id: "m9".into(),
             autor: "Pessoa Nova".into(),
             autor_id: "u".into(),

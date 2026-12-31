@@ -93,6 +93,7 @@ pub fn mensagens() -> Vec<Mensagem> {
     let escrita = |id: &str, autor: &str, dia: &str, minuto: u32, texto: &str| Mensagem {
         id: id.into(),
         autor: autor.into(),
+        autor_id: autor.into(),
         minha: eu().nome == autor,
         dia: dia.into(),
         minuto,
@@ -102,6 +103,7 @@ pub fn mensagens() -> Vec<Mensagem> {
         nova: false,
         fixada: false,
         resposta: None,
+        citacao: None,
         anexos: Anexos::default(),
     };
     let pasta = pasta_dos_arquivos();
@@ -217,6 +219,7 @@ pub fn enviada(
     Mensagem {
         id: format!("enviada-{}", ENVIADAS.fetch_add(1, Ordering::Relaxed)),
         autor: eu().nome.into(),
+        autor_id: eu().nome.into(),
         minha: true,
         dia: "Hoje".into(),
         minuto: conversa.ultima().map_or(0, |antes| antes.minuto + 1),
@@ -226,6 +229,7 @@ pub fn enviada(
         nova: false,
         fixada: false,
         resposta,
+        citacao: None,
         anexos,
     }
 }

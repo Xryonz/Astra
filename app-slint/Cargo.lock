@@ -270,6 +270,7 @@ name = "astra-slint"
 version = "0.1.0"
 dependencies = [
  "astra_nucleo",
+ "chrono",
  "image",
  "log",
  "rfd",

@@ -10,6 +10,7 @@ const LIMITE_DE_CARACTERES: usize = 4000;
 pub struct Mensagem {
     pub id: String,
     pub autor: String,
+    pub autor_id: String,
     pub minha: bool,
     pub dia: String,
     pub minuto: u32,
@@ -19,10 +20,20 @@ pub struct Mensagem {
     pub nova: bool,
     pub fixada: bool,
     pub resposta: Option<String>,
+    pub citacao: Option<(String, String)>,
     pub anexos: Anexos,
 }
 
+const ACOES_DE_LEITURA: [&str; 5] = [
+    "abrir-imagem",
+    "abrir-arquivo",
+    "original",
+    "copiar-texto",
+    "copiar-id",
+];
+
 pub struct Conversa {
+    pub so_leitura: bool,
     historico: Vec<Mensagem>,
     linhas: Rc<VecModel<LinhaDeMensagem>>,
 }
@@ -30,6 +41,7 @@ pub struct Conversa {
 impl Conversa {
     pub fn nova(historico: Vec<Mensagem>) -> Self {
         let conversa = Self {
+            so_leitura: false,
             historico,
             linhas: Rc::new(VecModel::default()),
         };
@@ -58,6 +70,12 @@ impl Conversa {
             .iter()
             .flat_map(|mensagem| &mensagem.anexos.itens)
             .find(|anexo| anexo.chave == chave)
+    }
+
+    pub fn substituir(&mut self, historico: Vec<Mensagem>) {
+        self.linhas.set_vec(Vec::new());
+        self.historico = historico;
+        self.sincronizar();
     }
 
     pub fn enviar(&mut self, mensagem: Mensagem) {
@@ -148,7 +166,10 @@ impl Conversa {
             perigo: acao == "excluir",
             chave: Default::default(),
         });
-        abrir.chain(da_mensagem).collect()
+        abrir
+            .chain(da_mensagem)
+            .filter(|opcao| !self.so_leitura || ACOES_DE_LEITURA.contains(&opcao.acao.as_str()))
+            .collect()
     }
 
     fn sincronizar(&self) {
@@ -185,7 +206,12 @@ fn linha(
     let (resposta_autor, resposta_texto) = match respondida {
         Some(original) if original.texto.is_empty() => (original.autor.as_str(), "anexo"),
         Some(original) => (original.autor.as_str(), original.texto.as_str()),
-        None => ("", "Mensagem apagada"),
+        None => atual
+            .citacao
+            .as_ref()
+            .map_or(("", "Mensagem apagada"), |(autor, texto)| {
+                (autor.as_str(), texto.as_str())
+            }),
     };
     LinhaDeMensagem {
         id: atual.id.as_str().into(),
@@ -203,7 +229,7 @@ fn linha(
         resposta_autor: resposta_autor.into(),
         resposta_texto: resposta_texto.replace('\n', " ").into(),
         autor: atual.autor.as_str().into(),
-        inicial: atual.autor.chars().take(1).collect::<String>().into(),
+        inicial: inicial(&atual.autor).into(),
         falado: format!(
             "{}, {hora}{editado}: {}{}",
             atual.autor,
@@ -226,9 +252,16 @@ fn continua(anterior: Option<&Mensagem>, atual: &Mensagem) -> bool {
         && anterior.is_some_and(|antes| {
             !antes.mencao
                 && antes.dia == atual.dia
-                && antes.autor == atual.autor
+                && antes.autor_id == atual.autor_id
                 && atual.minuto.saturating_sub(antes.minuto) < JANELA_DO_GRUPO_MIN
         })
+}
+
+pub fn inicial(nome: &str) -> String {
+    nome.chars()
+        .next()
+        .map(|letra| letra.to_uppercase().to_string())
+        .unwrap_or_default()
 }
 
 pub fn limitar(texto: &str) -> String {
@@ -243,6 +276,7 @@ mod testes {
         Mensagem {
             id: id.into(),
             autor: autor.into(),
+            autor_id: autor.into(),
             minha: false,
             dia: dia.into(),
             minuto,
@@ -252,6 +286,7 @@ mod testes {
             nova: false,
             fixada: false,
             resposta: None,
+            citacao: None,
             anexos: Anexos::default(),
         }
     }
@@ -344,5 +379,34 @@ mod testes {
         assert!(primeira.nova);
         let citando = conversa.linhas.row_data(1).unwrap();
         assert_eq!(citando.resposta_texto, "Mensagem apagada");
+    }
+
+    #[test]
+    fn nomes_iguais_de_pessoas_diferentes_nao_juntam() {
+        let homonima = Mensagem {
+            autor_id: "outra".into(),
+            ..escrita("b", "ana", "Hoje", 2)
+        };
+        let conversa = Conversa::nova(vec![escrita("a", "ana", "Hoje", 1), homonima]);
+
+        assert_eq!(abrem_grupo(&conversa), [true, true]);
+    }
+
+    #[test]
+    fn so_leitura_nao_oferece_nada_que_escreva() {
+        let minha = Mensagem {
+            minha: true,
+            ..escrita("a", "ana", "Hoje", 1)
+        };
+        let mut conversa = Conversa::nova(vec![minha]);
+        conversa.so_leitura = true;
+
+        let acoes: Vec<String> = conversa
+            .opcoes("a")
+            .iter()
+            .map(|opcao| opcao.acao.to_string())
+            .collect();
+
+        assert_eq!(acoes, ["copiar-texto", "copiar-id"]);
     }
 }

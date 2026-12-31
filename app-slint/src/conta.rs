@@ -1,4 +1,5 @@
-use crate::{Entrando, Principal, Usuario as UsuarioDaTela};
+use crate::conversa::inicial;
+use crate::{Dados, Entrando, Principal, Usuario as UsuarioDaTela};
 use astra_nucleo::api::sessao::{self, ErroDaConta, ErroDeAcesso, Usuario};
 use slint::{ComponentHandle, RenderingState, Weak};
 use std::future::Future;
@@ -248,6 +249,7 @@ fn abrir(tela: &Principal, usuario: &Usuario) {
     limpar_formularios(&entrando);
     entrando.set_aviso(Default::default());
     entrando.set_fase("dentro".into());
+    tela.global::<Dados>().invoke_abriu();
 }
 
 fn mostrar_entrada(tela: &Principal, aviso: &str) {
@@ -255,6 +257,7 @@ fn mostrar_entrada(tela: &Principal, aviso: &str) {
     limpar_formularios(&entrando);
     entrando.set_aviso(aviso.into());
     entrando.set_fase("entrar".into());
+    tela.global::<Dados>().invoke_fechou();
 }
 
 fn limpar_formularios(entrando: &Entrando) {
@@ -265,14 +268,8 @@ fn limpar_formularios(entrando: &Entrando) {
 }
 
 fn na_tela(usuario: &Usuario) -> UsuarioDaTela {
-    let inicial = usuario
-        .nome_de_exibicao
-        .chars()
-        .next()
-        .map(|letra| letra.to_uppercase().to_string())
-        .unwrap_or_default();
     UsuarioDaTela {
-        inicial: inicial.into(),
+        inicial: inicial(&usuario.nome_de_exibicao).into(),
         nome: usuario.nome_de_exibicao.as_str().into(),
         status: format!("@{}", usuario.username).into(),
     }

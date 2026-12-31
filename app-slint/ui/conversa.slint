@@ -2,6 +2,7 @@ import { ListView } from "std-widgets.slint";
 import { Tema } from "tema.slint";
 import { Avatar, Balao, BotaoDeIcone, Estrelinha } from "pecas.slint";
 import { Acoes, LinhaDeAnexo, LinhaDeMensagem, LinhaDePendente, Miniatura } from "acoes.slint";
+import { Aviso, Dados } from "dados.slint";
 
 component Divisor inherits HorizontalLayout {
     in property <string> rotulo;
@@ -329,7 +330,7 @@ component Fala inherits Rectangle {
     property <bool> no-menu: (Acoes.camada == "menu" || Acoes.camada == "apagar") && Acoes.alvo == root.mensagem.id;
     property <bool> destacada: toque.has-hover || root.mensagem.mencao || root.selecionada || root.em-edicao || root.no-menu || Acoes.realcada == root.mensagem.id;
     property <bool> no-bloco: Acoes.grupo-apontado == root.mensagem.grupo || root.no-grupo-escolhido;
-    property <bool> com-barra: !root.em-edicao && (toque.has-hover || root.selecionada);
+    property <bool> com-barra: !Dados.so-leitura && !root.em-edicao && (toque.has-hover || root.selecionada);
 
     accessible-role: list-item;
     accessible-label: root.mensagem.falado;
@@ -814,13 +815,9 @@ export component ConversaAberta inherits Rectangle {
     in property <string> digitando;
     callback enviar(string);
     property <int> quantidade: root.mensagens.length;
-    property <int> pedido-da-caixa: Acoes.pedir-caixa;
     property <int> pedido-da-lista: Acoes.pedir-lista;
-    property <int> pedido-do-alfinete: Acoes.pedir-alfinete;
 
-    changed pedido-da-caixa => { caixa.focar(); }
     changed pedido-da-lista => { teclas.focus(); }
-    changed pedido-do-alfinete => { alfinete.focar(); }
     changed quantidade => { teclas.escolhida = min(teclas.escolhida, self.quantidade - 1); }
 
     public function ir-para-o-fim() {
@@ -855,6 +852,7 @@ export component ConversaAberta inherits Rectangle {
 
             VerticalLayout {
                 alignment: center;
+                visible: root.titulo != "";
                 Image {
                     source: @image-url("icones/hash.svg");
                     width: 15px;
@@ -873,9 +871,11 @@ export component ConversaAberta inherits Rectangle {
                 overflow: elide;
             }
 
-            VerticalLayout {
+            if !Dados.so-leitura: VerticalLayout {
                 alignment: center;
                 alfinete := BotaoDeIcone {
+                    property <int> pedido: Acoes.pedir-alfinete;
+                    changed pedido => { self.focar(); }
                     icone: @image-url("icones/pin.svg");
                     rotulo: "Mensagens fixadas";
                     aceso: Acoes.camada == "fixadas";
@@ -903,6 +903,7 @@ export component ConversaAberta inherits Rectangle {
                 property <int> escolhida: -1;
                 property <int> pedido;
 
+                enabled: root.mensagens.length > 0;
                 focus-on-click: false;
 
                 function escolher(indice: int) {
@@ -970,13 +971,29 @@ export component ConversaAberta inherits Rectangle {
                     }
                 }
             }
+
+            if Dados.conversa != "pronto": Aviso {
+                texto: Dados.aviso-da-conversa(Dados.conversa, Dados.erro);
+                com-tentativa: Dados.conversa == "erro";
+            }
         }
 
         Digitando { texto: root.digitando; }
 
-        caixa := Caixa {
+        if !Dados.so-leitura: Caixa {
+            property <int> pedido: Acoes.pedir-caixa;
+            changed pedido => { self.focar(); }
             destino: root.titulo;
             enviar(texto) => { root.enviar(texto); }
+        }
+
+        if Dados.so-leitura: Text {
+            height: 40px;
+            text: "O envio chega na próxima etapa.";
+            color: Tema.texto3;
+            font-size: 13px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
         }
     }
 }

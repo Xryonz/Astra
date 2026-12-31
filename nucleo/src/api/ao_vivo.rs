@@ -559,6 +559,7 @@ mod testes {
             canal: "c0".into(),
             tipo: TipoDeAviso::Nova,
             mensagem: Mensagem {
+                mencoes: Vec::new(),
                 id: "m9".into(),
                 autor: "Outra Pessoa".into(),
                 autor_id: "u2".into(),

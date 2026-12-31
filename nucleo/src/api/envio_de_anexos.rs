@@ -278,7 +278,7 @@ async fn enviar_com_arquivos(
     } else {
         subir(&escolhidos, aviso).await?
     };
-    enviar_com_anexos_em(&base, conteudo, responde_a, anexos)
+    enviar_com_anexos_em(&base, conteudo, responde_a, anexos, None)
         .await
         .map_err(FalhaDoEnvio::Acesso)
 }

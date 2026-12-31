@@ -97,6 +97,7 @@ fn main() -> Result<(), slint::PlatformError> {
         tela.set_eu(exemplo::eu());
         tela.set_digitando(exemplo::digitando().into());
         conta::mostrar_exemplo(&tela);
+        ligar_envio_de_exemplo(&tela, &conversa, &anexacao);
         None
     } else {
         let motor = conta::ligar(&tela).map_err(|erro| erro.to_string())?;
@@ -110,26 +111,6 @@ fn main() -> Result<(), slint::PlatformError> {
     };
     ligar_acoes(&tela, &conversa);
     ligar_anexos(&tela, &conversa, &anexacao);
-
-    let fraca = tela.as_weak();
-    tela.on_enviar(move |texto| {
-        let texto = texto.trim();
-        let Some(tela) = fraca.upgrade() else {
-            return;
-        };
-        if texto.is_empty() && anexacao.borrow().pendentes.is_empty() {
-            return;
-        }
-        let acoes = tela.global::<Acoes>();
-        let respondendo = acoes.get_respondendo();
-        acoes.set_respondendo(Default::default());
-        let resposta = (!respondendo.is_empty()).then(|| respondendo.to_string());
-        let anexos = Anexos::new(std::mem::take(&mut anexacao.borrow_mut().pendentes));
-        mostrar_pendentes(&tela, &[], None);
-        let nova = exemplo::enviada(&conversa.borrow(), texto, resposta, anexos);
-        conversa.borrow_mut().enviar(nova);
-        tela.invoke_ir_para_o_fim();
-    });
 
     let fraca = tela.as_weak();
     Timer::single_shot(Duration::from_millis(50), move || {
@@ -169,7 +150,9 @@ fn abrir_canal(tela: &Principal, id: &str, lista: &mut Lista) {
     if let Some(canal) = canal {
         let acoes = tela.global::<Acoes>();
         acoes.set_camada(Default::default());
-        acoes.set_respondendo(Default::default());
+        if !tela.global::<Dados>().get_ao_servidor() {
+            acoes.set_respondendo(Default::default());
+        }
         acoes.set_editando(Default::default());
         canal.nao_lidas = 0;
         tela.set_titulo(canal.nome.clone());
@@ -407,6 +390,34 @@ fn escolher_arquivos(tela: &Principal, anexacao: Rc<RefCell<Anexacao>>) {
 fn juntar_arquivos(tela: &Principal, anexacao: &mut Anexacao, caminhos: Vec<PathBuf>) {
     let aviso = anexos::juntar(&mut anexacao.pendentes, caminhos);
     mostrar_pendentes(tela, &anexacao.pendentes, aviso);
+}
+
+fn ligar_envio_de_exemplo(
+    tela: &Principal,
+    conversa: &Rc<RefCell<Conversa>>,
+    anexacao: &Rc<RefCell<Anexacao>>,
+) {
+    let fraca = tela.as_weak();
+    let conversa = conversa.clone();
+    let anexacao = anexacao.clone();
+    tela.on_enviar(move |texto| {
+        let texto = texto.trim();
+        let Some(tela) = fraca.upgrade() else {
+            return;
+        };
+        if texto.is_empty() && anexacao.borrow().pendentes.is_empty() {
+            return;
+        }
+        let acoes = tela.global::<Acoes>();
+        let respondendo = acoes.get_respondendo();
+        acoes.set_respondendo(Default::default());
+        let resposta = (!respondendo.is_empty()).then(|| respondendo.to_string());
+        let anexos = Anexos::new(std::mem::take(&mut anexacao.borrow_mut().pendentes));
+        mostrar_pendentes(&tela, &[], None);
+        let nova = exemplo::enviada(&conversa.borrow(), texto, resposta, anexos);
+        conversa.borrow_mut().enviar(nova);
+        tela.invoke_ir_para_o_fim();
+    });
 }
 
 fn ligar_acoes(tela: &Principal, conversa: &Rc<RefCell<Conversa>>) {

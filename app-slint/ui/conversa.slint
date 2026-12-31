@@ -1,6 +1,6 @@
 import { ListView } from "std-widgets.slint";
 import { Tema } from "tema.slint";
-import { Avatar, Balao, BotaoDeIcone, Estrelinha } from "pecas.slint";
+import { Alvo, Avatar, Balao, BotaoDeIcone, Estrelinha } from "pecas.slint";
 import { Acoes, LinhaDeAnexo, LinhaDeMensagem, LinhaDePendente, Miniatura } from "acoes.slint";
 import { Aviso, Dados } from "dados.slint";
 
@@ -62,7 +62,7 @@ component BarraDeAcoes inherits Rectangle {
             }
         }
 
-        if root.mensagem.minha && root.mensagem.texto != "": BotaoDeIcone {
+        if !Dados.ao-servidor && root.mensagem.minha && root.mensagem.texto != "": BotaoDeIcone {
             icone: @image-url("icones/pencil.svg");
             rotulo: "Editar";
             na-ordem-do-tab: false;
@@ -72,7 +72,7 @@ component BarraDeAcoes inherits Rectangle {
             }
         }
 
-        if root.mensagem.minha: BotaoDeIcone {
+        if !Dados.ao-servidor && root.mensagem.minha: BotaoDeIcone {
             icone: @image-url("icones/trash-2.svg");
             rotulo: "Excluir";
             cor-sobre: Tema.perigo;
@@ -330,7 +330,7 @@ component Fala inherits Rectangle {
     property <bool> no-menu: (Acoes.camada == "menu" || Acoes.camada == "apagar") && Acoes.alvo == root.mensagem.id;
     property <bool> destacada: toque.has-hover || root.mensagem.mencao || root.selecionada || root.em-edicao || root.no-menu || Acoes.realcada == root.mensagem.id;
     property <bool> no-bloco: Acoes.grupo-apontado == root.mensagem.grupo || root.no-grupo-escolhido;
-    property <bool> com-barra: !Dados.so-leitura && !root.em-edicao && (toque.has-hover || root.selecionada);
+    property <bool> com-barra: !root.em-edicao && (toque.has-hover || root.selecionada);
 
     accessible-role: list-item;
     accessible-label: root.mensagem.falado;
@@ -600,10 +600,11 @@ component Caixa inherits Rectangle {
     }
 
     function mandar() {
-        if root.pronta {
+        if root.pronta && !Dados.enviando {
             root.enviar(campo.text);
-            campo.text = "";
-            rolagem.content-y = 0;
+            if !Dados.ao-servidor {
+                campo.text = "";
+            }
         }
     }
 
@@ -684,7 +685,7 @@ component Caixa inherits Rectangle {
         padding-right: 6px;
         spacing: 4px;
 
-        VerticalLayout {
+        if !Dados.ao-servidor: VerticalLayout {
             alignment: end;
             padding-bottom: 4px;
             BotaoDeIcone {
@@ -710,6 +711,13 @@ component Caixa inherits Rectangle {
                 content-height: campo.preferred-height;
 
                 campo := TextInput {
+                    text <=> Dados.texto-da-caixa;
+                    read-only: Dados.enviando;
+                    changed text => {
+                        if self.text == "" {
+                            rolagem.content-y = 0;
+                        }
+                    }
                     width: rolagem.width;
                     height: max(rolagem.height, self.preferred-height);
                     single-line: false;
@@ -773,29 +781,40 @@ component Caixa inherits Rectangle {
                     vertical-alignment: center;
                 }
 
-                gif := BotaoDeIcone {
-                    rotulo: "GIF";
-                    Text {
-                        text: "GIF";
-                        color: gif.sobre ? Tema.texto1 : Tema.texto2;
-                        font-size: 10px;
-                        font-weight: 700;
+                if !Dados.ao-servidor: HorizontalLayout {
+                    spacing: 4px;
+
+                    gif := BotaoDeIcone {
+                        rotulo: "GIF";
+                        Text {
+                            text: "GIF";
+                            color: gif.sobre ? Tema.texto1 : Tema.texto2;
+                            font-size: 10px;
+                            font-weight: 700;
+                        }
+                    }
+
+                    BotaoDeIcone {
+                        icone: @image-url("icones/sticker.svg");
+                        rotulo: "Figurinhas";
+                    }
+
+                    BotaoDeIcone {
+                        icone: @image-url("icones/smile.svg");
+                        rotulo: "Emojis";
                     }
                 }
 
-                BotaoDeIcone {
-                    icone: @image-url("icones/sticker.svg");
-                    rotulo: "Figurinhas";
-                }
-
-                BotaoDeIcone {
-                    icone: @image-url("icones/smile.svg");
-                    rotulo: "Emojis";
+                if Dados.enviando: Text {
+                    text: "Enviando…";
+                    color: Tema.texto3;
+                    font-size: 11px;
+                    vertical-alignment: center;
                 }
 
                 BotaoDeIcone {
                     rotulo: "Enviar";
-                    ligado: root.pronta;
+                    ligado: root.pronta && !Dados.enviando;
                     acionado => { root.mandar(); }
                     Estrelinha {
                         width: 16px;
@@ -809,8 +828,49 @@ component Caixa inherits Rectangle {
     }
 }
 
+component VoltarAoPresente inherits Alvo {
+    in property <bool> aparece;
+    out property <length> desvio: root.aparece ? 0px : 8px;
+
+    rotulo: Dados.rotulo-das-novas(Dados.novas);
+    ligado: root.aparece;
+    width: conteudo.preferred-width + 20px;
+    height: 30px;
+    fundo: Tema.overlay;
+    fundo-sobre: Tema.hover;
+    border-width: 1px;
+    border-color: Tema.borda.with-alpha(0.6);
+    opacity: root.aparece ? 1 : 0;
+    visible: self.opacity > 0;
+    animate opacity { duration: Tema.resposta; }
+    animate desvio { duration: Tema.resposta; easing: ease-out; }
+
+    conteudo := HorizontalLayout {
+        alignment: center;
+        spacing: 6px;
+
+        VerticalLayout {
+            alignment: center;
+            Image {
+                source: @image-url("icones/chevron-down.svg");
+                width: 14px;
+                height: 14px;
+                colorize: Dados.novas > 0 ? Tema.destaque : Tema.texto2;
+            }
+        }
+
+        Text {
+            text: root.rotulo;
+            color: Tema.texto1;
+            font-size: 13px;
+            vertical-alignment: center;
+        }
+    }
+}
+
 export component ConversaAberta inherits Rectangle {
     in property <string> titulo;
+    out property <bool> no-fim: -lista.content-y >= lista.content-height - lista.visible-height - 8px;
     in property <[LinhaDeMensagem]> mensagens;
     in property <string> digitando;
     callback enviar(string);
@@ -818,6 +878,12 @@ export component ConversaAberta inherits Rectangle {
     property <int> pedido-da-lista: Acoes.pedir-lista;
 
     changed pedido-da-lista => { teclas.focus(); }
+    changed no-fim => {
+        if self.no-fim {
+            Dados.novas = 0;
+            Dados.viu-tudo();
+        }
+    }
     changed quantidade => { teclas.escolhida = min(teclas.escolhida, self.quantidade - 1); }
 
     public function ir-para-o-fim() {
@@ -871,7 +937,7 @@ export component ConversaAberta inherits Rectangle {
                 overflow: elide;
             }
 
-            if !Dados.so-leitura: VerticalLayout {
+            if !Dados.ao-servidor: VerticalLayout {
                 alignment: center;
                 alfinete := BotaoDeIcone {
                     property <int> pedido: Acoes.pedir-alfinete;
@@ -976,24 +1042,39 @@ export component ConversaAberta inherits Rectangle {
                 texto: Dados.aviso-da-conversa(Dados.conversa, Dados.erro);
                 com-tentativa: Dados.conversa == "erro";
             }
+
+            VoltarAoPresente {
+                x: parent.width - self.width - 18px;
+                y: parent.height - self.height - 12px + self.desvio;
+                aparece: !root.no-fim && root.mensagens.length > 0;
+                acionado => {
+                    root.ir-para-o-fim();
+                    Acoes.pedir-caixa += 1;
+                }
+            }
         }
 
         Digitando { texto: root.digitando; }
 
-        if !Dados.so-leitura: Caixa {
+        if root.titulo != "": Caixa {
             property <int> pedido: Acoes.pedir-caixa;
             changed pedido => { self.focar(); }
             destino: root.titulo;
             enviar(texto) => { root.enviar(texto); }
         }
 
-        if Dados.so-leitura: Text {
-            height: 40px;
-            text: "O envio chega na próxima etapa.";
-            color: Tema.texto3;
-            font-size: 13px;
-            horizontal-alignment: center;
-            vertical-alignment: center;
+        if Dados.erro-do-envio != "": HorizontalLayout {
+            padding-left: 20px;
+            padding-right: 20px;
+            padding-bottom: 8px;
+
+            Text {
+                text: Dados.erro-do-envio;
+                color: Tema.perigo;
+                font-size: 12px;
+                wrap: word-wrap;
+                accessible-role: text;
+            }
         }
     }
 }

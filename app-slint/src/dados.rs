@@ -1,7 +1,11 @@
+mod ao_vivo;
+mod envio;
+
 use crate::anexos::{self, Anexos};
 use crate::canais::{Categoria, Lista};
 use crate::conversa::{inicial, Conversa, Mensagem};
 use crate::{Acoes, Canal, Constelacao, Dados, Membro, Principal};
+use astra_nucleo::api::ao_vivo::{parar_ao_vivo, MensagemAoVivo};
 use astra_nucleo::api::sessao::{self, ErroDeAcesso};
 use astra_nucleo::api::{constelacoes, membros, mensagens};
 use chrono::{DateTime, Datelike, Local, NaiveDate, TimeZone, Timelike};
@@ -37,6 +41,11 @@ struct Leitura {
     sessao: Cell<u32>,
     pedido_da_constelacao: Cell<u32>,
     pedido_do_canal: Cell<u32>,
+    caixas: RefCell<envio::Caixas>,
+    membros_ids: RefCell<Vec<String>>,
+    na_fila: RefCell<Vec<MensagemAoVivo>>,
+    buscando_canal: Cell<bool>,
+    dia_da_carga: Cell<Option<NaiveDate>>,
 }
 
 pub fn ligar(
@@ -45,7 +54,7 @@ pub fn ligar(
     conversa: Rc<RefCell<Conversa>>,
     lista: Rc<RefCell<Lista>>,
 ) {
-    conversa.borrow_mut().so_leitura = true;
+    conversa.borrow_mut().ao_servidor = true;
     let leitura = Rc::new(Leitura {
         tela: tela.as_weak(),
         motor,
@@ -56,15 +65,21 @@ pub fn ligar(
         sessao: Cell::default(),
         pedido_da_constelacao: Cell::default(),
         pedido_do_canal: Cell::default(),
+        caixas: RefCell::default(),
+        membros_ids: RefCell::default(),
+        na_fila: RefCell::default(),
+        buscando_canal: Cell::default(),
+        dia_da_carga: Cell::default(),
     });
     let dados = tela.global::<Dados>();
-    dados.set_so_leitura(true);
+    dados.set_ao_servidor(true);
     dados.set_constelacoes("carregando".into());
 
     let da_entrada = leitura.clone();
     dados.on_abriu(move || {
         da_entrada.com_a_tela(|leitura, tela| {
             leitura.encerrar(tela);
+            leitura.escutar();
             leitura.carregar_constelacoes(tela);
         });
     });
@@ -90,8 +105,16 @@ pub fn ligar(
         });
     });
 
+    let do_canal = leitura.clone();
     dados.on_carregar_canal(move |id| {
-        leitura.com_a_tela(|leitura, tela| leitura.carregar_canal(tela, &id));
+        do_canal.com_a_tela(|leitura, tela| leitura.carregar_canal(tela, &id));
+    });
+
+    let da_lista = leitura.conversa.clone();
+    dados.on_viu_tudo(move || da_lista.borrow_mut().ver_tudo());
+
+    tela.on_enviar(move |texto| {
+        leitura.com_a_tela(|leitura, tela| leitura.enviar(tela, &texto));
     });
 }
 
@@ -120,8 +143,12 @@ impl Leitura {
 
     fn encerrar(&self, tela: &Principal) {
         self.sessao.set(self.sessao.get().wrapping_add(1));
+        parar_ao_vivo();
         self.constelacoes.borrow_mut().clear();
         self.canal_na_tela.borrow_mut().clear();
+        *self.caixas.borrow_mut() = Default::default();
+        self.membros_ids.borrow_mut().clear();
+        self.na_fila.borrow_mut().clear();
         self.conversa.borrow_mut().substituir(Vec::new());
         tela.global::<Acoes>().set_camada(Default::default());
         tela.set_constelacoes(ModelRc::default());
@@ -129,7 +156,13 @@ impl Leitura {
         self.trocar_canais(tela, Vec::new());
         tela.set_membros(ModelRc::default());
         tela.set_online(0);
+        let acoes = tela.global::<Acoes>();
+        acoes.set_respondendo(Default::default());
         let dados = tela.global::<Dados>();
+        dados.set_texto_da_caixa(Default::default());
+        dados.set_erro_do_envio(Default::default());
+        dados.set_enviando(false);
+        dados.set_novas(0);
         dados.set_constelacoes("carregando".into());
         dados.set_conversa("pronto".into());
     }
@@ -175,19 +208,10 @@ impl Leitura {
         self.pedido_da_constelacao.set(pedido);
         tela.set_constelacao(indice as i32);
         self.trocar_canais(tela, categorias(&constelacao));
+        self.membros_ids.borrow_mut().clear();
         tela.set_membros(ModelRc::default());
         tela.set_online(0);
-        self.buscar(
-            membros::listar_membros(constelacao.id.clone()),
-            move |leitura, tela, resposta| {
-                if leitura.pedido_da_constelacao.get() != pedido {
-                    return;
-                }
-                let estrelas = estrelas(resposta.unwrap_or_default());
-                tela.set_online(estrelas.iter().filter(|estrela| estrela.online).count() as i32);
-                tela.set_membros(ModelRc::new(VecModel::from(estrelas)));
-            },
-        );
+        self.carregar_membros(tela);
         let primeiro = constelacao
             .grupos
             .iter()
@@ -201,11 +225,39 @@ impl Leitura {
             None => {
                 self.pedido_do_canal
                     .set(self.pedido_do_canal.get().wrapping_add(1));
-                self.canal_na_tela.borrow_mut().clear();
+                self.mudar_de_canal(tela, "");
                 self.conversa.borrow_mut().substituir(Vec::new());
                 tela.global::<Dados>().set_conversa("sem-canal".into());
             }
         }
+    }
+
+    fn carregar_membros(self: &Rc<Self>, tela: &Principal) {
+        let indice: usize = tela.get_constelacao().try_into().unwrap_or_default();
+        let Some(id) = self
+            .constelacoes
+            .borrow()
+            .get(indice)
+            .map(|constelacao| constelacao.id.clone())
+        else {
+            return;
+        };
+        let pedido = self.pedido_da_constelacao.get();
+        self.buscar(
+            membros::listar_membros(id),
+            move |leitura, tela, resposta| {
+                if leitura.pedido_da_constelacao.get() != pedido {
+                    return;
+                }
+                let Ok(grupos) = resposta else {
+                    return;
+                };
+                let (ids, estrelas) = estrelas(grupos);
+                tela.set_online(estrelas.iter().filter(|estrela| estrela.online).count() as i32);
+                *leitura.membros_ids.borrow_mut() = ids;
+                tela.set_membros(ModelRc::new(VecModel::from(estrelas)));
+            },
+        );
     }
 
     fn carregar_canal(self: &Rc<Self>, tela: &Principal, canal: &str) {
@@ -215,40 +267,61 @@ impl Leitura {
         let pedido = self.pedido_do_canal.get().wrapping_add(1);
         self.pedido_do_canal.set(pedido);
         let dados = tela.global::<Dados>();
-        if *self.canal_na_tela.borrow() != canal || dados.get_conversa() != "pronto" {
+        let situacao = dados.get_conversa();
+        if *self.canal_na_tela.borrow() != canal || (situacao != "pronto" && situacao != "vazio") {
+            self.mudar_de_canal(tela, canal);
             self.conversa.borrow_mut().substituir(Vec::new());
             dados.set_conversa("carregando".into());
-            *self.canal_na_tela.borrow_mut() = canal.to_string();
         }
+        self.buscando_canal.set(true);
         self.buscar(
             mensagens::listar_mensagens(canal.to_string(), None),
             move |leitura, tela, resposta| {
                 if leitura.pedido_do_canal.get() != pedido {
                     return;
                 }
+                leitura.buscando_canal.set(false);
                 let dados = tela.global::<Dados>();
                 match resposta {
                     Ok(pagina) => {
-                        let eu = sessao::usuario_atual().map(|usuario| usuario.id);
-                        let historico = converter(
-                            pagina.mensagens,
-                            &eu.unwrap_or_default(),
-                            &Local,
-                            Local::now().date_naive(),
-                        );
-                        let situacao = if historico.is_empty() {
+                        let seguir =
+                            leitura.conversa.borrow().ultima().is_none() || tela.get_no_fim();
+                        let historico = na_tela(pagina.mensagens);
+                        let hoje = Some(Local::now().date_naive());
+                        let mut conversa = leitura.conversa.borrow_mut();
+                        if leitura.dia_da_carga.replace(hoje) == hoje {
+                            conversa.reconciliar(historico);
+                        } else {
+                            conversa.substituir(historico);
+                        }
+                        if seguir {
+                            conversa.ver_tudo();
+                        }
+                        dados.set_novas(conversa.nao_vistas() as i32);
+                        let situacao = if conversa.ultima().is_none() {
                             "vazio"
                         } else {
                             "pronto"
                         };
-                        leitura.conversa.borrow_mut().substituir(historico);
+                        drop(conversa);
                         dados.set_conversa(situacao.into());
-                        ir_para_o_fim(tela);
+                        for aviso in leitura.na_fila.take() {
+                            leitura.aplicar(tela, aviso);
+                        }
+                        if seguir {
+                            ir_para_o_fim(tela);
+                        }
                     }
-                    Err(erro) => {
+                    Err(erro) if dados.get_conversa() == "carregando" => {
+                        leitura.na_fila.borrow_mut().clear();
                         leitura.conversa.borrow_mut().substituir(Vec::new());
                         dados.set_erro(explicar(&erro).into());
                         dados.set_conversa("erro".into());
+                    }
+                    Err(_) => {
+                        for aviso in leitura.na_fila.take() {
+                            leitura.aplicar(tela, aviso);
+                        }
                     }
                 }
             },
@@ -304,16 +377,29 @@ fn categorias(constelacao: &constelacoes::Constelacao) -> Vec<Categoria> {
         .collect()
 }
 
-fn estrelas(grupos: Vec<membros::GrupoDeMembros>) -> Vec<Membro> {
+fn estrelas(grupos: Vec<membros::GrupoDeMembros>) -> (Vec<String>, Vec<Membro>) {
     grupos
         .into_iter()
         .flat_map(|grupo| grupo.membros)
-        .map(|membro| Membro {
-            inicial: inicial(&membro.nome).into(),
-            nome: membro.nome.into(),
-            online: membro.online,
+        .map(|membro| {
+            let estrela = Membro {
+                inicial: inicial(&membro.nome).into(),
+                nome: membro.nome.into(),
+                online: membro.online,
+            };
+            (membro.id, estrela)
         })
-        .collect()
+        .unzip()
+}
+
+fn na_tela(origem: Vec<mensagens::Mensagem>) -> Vec<Mensagem> {
+    let eu = sessao::usuario_atual().map(|usuario| usuario.id);
+    converter(
+        origem,
+        &eu.unwrap_or_default(),
+        &Local,
+        Local::now().date_naive(),
+    )
 }
 
 fn rotulo_do_dia(dia: NaiveDate, hoje: NaiveDate) -> String {

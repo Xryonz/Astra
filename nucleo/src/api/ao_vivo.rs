@@ -513,7 +513,7 @@ mod testes {
         r#"42["message_edited",{"messageId":"m7","channelId":"c0","edited":true}]"#;
     const REMOCAO_SEM_CANAL: &str = r#"42["message_deleted",{"messageId":"m7"}]"#;
     const MENSAGEM_NOVA: &str = r#"42["new_message",{"id":"m9","channelId":"c0","content":"ao vivo",
-        "createdAt":"2026-12-06T10:00:00.000Z","edited":false,"reactions":[],"mentions":[],"clientNonce":null,
+        "createdAt":"2026-12-06T10:00:00.000Z","edited":false,"reactions":[],"mentions":[],"clientNonce":"r1",
         "author":{"id":"u2","username":"outra","displayName":"Outra Pessoa","avatarUrl":"https://cdn.exemplo/outra.webp"}}]"#;
     const MENSAGEM_EM_RESPOSTA: &str = r#"42["new_message",{"id":"m10","channelId":"c0","content":"concordo",
         "createdAt":"2026-12-06T10:01:00.000Z","edited":false,"reactions":[],"mentions":[],"clientNonce":null,
@@ -560,6 +560,7 @@ mod testes {
             tipo: TipoDeAviso::Nova,
             mensagem: Mensagem {
                 mencoes: Vec::new(),
+                recibo: Some("r1".into()),
                 id: "m9".into(),
                 autor: "Outra Pessoa".into(),
                 autor_id: "u2".into(),

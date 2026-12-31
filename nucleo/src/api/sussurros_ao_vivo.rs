@@ -72,6 +72,7 @@ mod testes {
             tipo: TipoDeAviso::Nova,
             mensagem: Mensagem {
                 mencoes: Vec::new(),
+                recibo: None,
                 id: "m1".into(),
                 autor: "Outra Pessoa".into(),
                 autor_id: "u2".into(),

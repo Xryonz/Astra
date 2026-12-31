@@ -2,7 +2,12 @@ import { Tema } from "tema.slint";
 import { Botao } from "pecas.slint";
 
 export global Dados {
-    in property <bool> so-leitura;
+    in property <bool> ao-servidor;
+    in-out property <string> texto-da-caixa;
+    in property <bool> enviando;
+    in property <string> erro-do-envio;
+    callback viu-tudo();
+    in-out property <int> novas;
     in property <string> constelacoes: "pronto";
     in property <string> conversa: "pronto";
     in property <string> erro;
@@ -16,6 +21,12 @@ export global Dados {
         situacao == "carregando" ? "Carregando suas constelações…"
             : situacao == "vazio" ? "Você ainda não participa de nenhuma constelação."
             : erro
+    }
+
+    pure public function rotulo-das-novas(novas: int) -> string {
+        novas == 0 ? "Voltar ao presente"
+            : novas == 1 ? "1 nova mensagem"
+            : novas + " novas mensagens"
     }
 
     pure public function aviso-da-conversa(situacao: string, erro: string) -> string {

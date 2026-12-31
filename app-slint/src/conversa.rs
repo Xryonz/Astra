@@ -1,6 +1,7 @@
 use crate::anexos::{Anexo, Anexos};
 use crate::{LinhaDeMensagem, Opcao};
 use slint::{Model, ModelRc, VecModel};
+use std::collections::HashSet;
 use std::rc::Rc;
 
 const JANELA_DO_GRUPO_MIN: u32 = 5;
@@ -24,7 +25,8 @@ pub struct Mensagem {
     pub anexos: Anexos,
 }
 
-const ACOES_DE_LEITURA: [&str; 5] = [
+const ACOES_DO_SERVIDOR: [&str; 6] = [
+    "responder",
     "abrir-imagem",
     "abrir-arquivo",
     "original",
@@ -33,16 +35,18 @@ const ACOES_DE_LEITURA: [&str; 5] = [
 ];
 
 pub struct Conversa {
-    pub so_leitura: bool,
+    pub ao_servidor: bool,
     historico: Vec<Mensagem>,
+    nao_vistas: HashSet<String>,
     linhas: Rc<VecModel<LinhaDeMensagem>>,
 }
 
 impl Conversa {
     pub fn nova(historico: Vec<Mensagem>) -> Self {
         let conversa = Self {
-            so_leitura: false,
+            ao_servidor: false,
             historico,
+            nao_vistas: HashSet::new(),
             linhas: Rc::new(VecModel::default()),
         };
         conversa.sincronizar();
@@ -74,7 +78,74 @@ impl Conversa {
 
     pub fn substituir(&mut self, historico: Vec<Mensagem>) {
         self.linhas.set_vec(Vec::new());
+        self.nao_vistas.clear();
         self.historico = historico;
+        self.sincronizar();
+    }
+
+    pub fn marcar_nao_vista(&mut self, id: &str) {
+        self.nao_vistas.insert(id.into());
+    }
+
+    pub fn ver_tudo(&mut self) {
+        self.nao_vistas.clear();
+    }
+
+    pub fn nao_vistas(&self) -> usize {
+        self.historico
+            .iter()
+            .filter(|mensagem| self.nao_vistas.contains(&mensagem.id))
+            .count()
+    }
+
+    pub fn reconciliar(&mut self, pagina: Vec<Mensagem>) {
+        let comum = pagina
+            .iter()
+            .enumerate()
+            .find_map(|(indice, mensagem)| Some((indice, self.posicao(&mensagem.id)?)));
+        let Some((na_pagina, no_historico)) = comum else {
+            let ineditas: Vec<String> = pagina
+                .iter()
+                .filter(|mensagem| !mensagem.minha && !self.historico.is_empty())
+                .map(|mensagem| mensagem.id.clone())
+                .collect();
+            self.substituir(pagina);
+            self.nao_vistas.extend(ineditas);
+            return;
+        };
+        let atualizadas: Vec<Mensagem> = pagina
+            .into_iter()
+            .enumerate()
+            .map(|(indice, mensagem)| match self.mensagem(&mensagem.id) {
+                Some(atual) => Mensagem {
+                    nova: atual.nova,
+                    ..mensagem
+                },
+                None => {
+                    if indice > na_pagina && !mensagem.minha {
+                        self.nao_vistas.insert(mensagem.id.clone());
+                    }
+                    mensagem
+                }
+            })
+            .collect();
+        self.historico
+            .truncate(if na_pagina == 0 { no_historico } else { 0 });
+        self.historico.extend(atualizadas);
+        while self.linhas.row_count() > self.historico.len() {
+            self.linhas.remove(self.historico.len());
+        }
+        self.sincronizar();
+    }
+
+    pub fn receber(&mut self, mensagem: Mensagem) {
+        match self.posicao(&mensagem.id) {
+            Some(indice) => {
+                let nova = self.historico[indice].nova;
+                self.historico[indice] = Mensagem { nova, ..mensagem };
+            }
+            None => self.historico.push(mensagem),
+        }
         self.sincronizar();
     }
 
@@ -168,7 +239,7 @@ impl Conversa {
         });
         abrir
             .chain(da_mensagem)
-            .filter(|opcao| !self.so_leitura || ACOES_DE_LEITURA.contains(&opcao.acao.as_str()))
+            .filter(|opcao| !self.ao_servidor || ACOES_DO_SERVIDOR.contains(&opcao.acao.as_str()))
             .collect()
     }
 
@@ -300,6 +371,38 @@ mod testes {
     }
 
     #[test]
+    fn a_recarga_mantem_o_mais_antigo_tira_o_apagado_e_conta_so_o_que_chegou() {
+        let pagina = |ids: &[&str]| -> Vec<Mensagem> {
+            ids.iter().map(|id| escrita(id, "ana", "Hoje", 1)).collect()
+        };
+        let ids = |conversa: &Conversa| -> Vec<String> {
+            conversa
+                .linhas
+                .iter()
+                .map(|linha| linha.id.to_string())
+                .collect()
+        };
+        let mut conversa = Conversa::nova(pagina(&["a", "b", "c", "d"]));
+
+        conversa.reconciliar(pagina(&["b", "d", "e", "f"]));
+        assert_eq!(ids(&conversa), ["a", "b", "d", "e", "f"]);
+        assert_eq!(conversa.nao_vistas(), 2);
+
+        conversa.apagar("e");
+        assert_eq!(conversa.nao_vistas(), 1);
+
+        conversa.reconciliar(pagina(&["z", "a", "b", "d"]));
+        assert_eq!(ids(&conversa), ["z", "a", "b", "d"]);
+        assert_eq!(conversa.nao_vistas(), 0);
+
+        let mut minha = pagina(&["m", "n"]);
+        minha[0].minha = true;
+        conversa.reconciliar(minha);
+        assert_eq!(ids(&conversa), ["m", "n"]);
+        assert_eq!(conversa.nao_vistas(), 1);
+    }
+
+    #[test]
     fn junta_o_mesmo_autor_em_ate_cinco_minutos_e_abre_de_novo_em_dia_resposta_ou_nao_lida() {
         let resposta = Mensagem {
             resposta: Some("a".into()),
@@ -393,13 +496,13 @@ mod testes {
     }
 
     #[test]
-    fn so_leitura_nao_oferece_nada_que_escreva() {
+    fn ao_servidor_o_menu_so_oferece_o_que_o_cliente_ja_envia() {
         let minha = Mensagem {
             minha: true,
             ..escrita("a", "ana", "Hoje", 1)
         };
         let mut conversa = Conversa::nova(vec![minha]);
-        conversa.so_leitura = true;
+        conversa.ao_servidor = true;
 
         let acoes: Vec<String> = conversa
             .opcoes("a")
@@ -407,6 +510,24 @@ mod testes {
             .map(|opcao| opcao.acao.to_string())
             .collect();
 
-        assert_eq!(acoes, ["copiar-texto", "copiar-id"]);
+        assert_eq!(acoes, ["responder", "copiar-texto", "copiar-id"]);
+    }
+
+    #[test]
+    fn mensagem_que_chega_entra_no_fim_e_a_repetida_troca_no_lugar() {
+        let mut conversa = Conversa::nova(vec![escrita("a", "ana", "Hoje", 1)]);
+
+        conversa.receber(escrita("b", "bia", "Hoje", 2));
+        conversa.receber(Mensagem {
+            texto: "corrigido".into(),
+            ..escrita("a", "ana", "Hoje", 1)
+        });
+
+        let textos: Vec<String> = conversa
+            .linhas
+            .iter()
+            .map(|linha| linha.texto.to_string())
+            .collect();
+        assert_eq!(textos, ["corrigido", "oi"]);
     }
 }

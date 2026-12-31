@@ -28,6 +28,7 @@ export component Principal inherits Window {
     callback canal-escolhido(string);
     callback alternar-categoria(int);
     callback enviar(string);
+    out property <bool> no-fim: conversa.no-fim;
     callback sair();
 
     public function ir-para-o-fim() {

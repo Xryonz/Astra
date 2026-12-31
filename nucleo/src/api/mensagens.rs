@@ -1,6 +1,7 @@
 use reqwest::Method;
 use serde::Deserialize;
 use serde_json::{json, Value};
+use uuid::Uuid;
 
 use crate::acesso::{
     autenticada, endereco, erro_do_status, identificador_valido, ler_dados, pedido,
@@ -29,6 +30,7 @@ pub struct Mensagem {
     pub responde_a: Option<Referencia>,
     pub anexos: Vec<Anexo>,
     pub mencoes: Vec<String>,
+    pub recibo: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -74,6 +76,8 @@ pub(crate) struct MensagemRemota {
     attachments: Value,
     #[serde(default)]
     mentions: Vec<String>,
+    #[serde(default)]
+    client_nonce: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -118,6 +122,7 @@ impl From<MensagemRemota> for Mensagem {
             responde_a: remota.reply_to.map(Referencia::from),
             anexos: anexos_de(&remota.attachments, &endereco("")),
             mencoes: remota.mentions,
+            recibo: remota.client_nonce,
         }
     }
 }
@@ -158,15 +163,18 @@ fn texto_da_mensagem(conteudo: &str) -> Option<&str> {
     (!texto.is_empty() && texto.encode_utf16().count() <= LIMITE_DA_MENSAGEM).then_some(texto)
 }
 
+pub fn novo_recibo() -> String {
+    Uuid::new_v4().simple().to_string()
+}
+
 pub async fn enviar_mensagem(
     canal: String,
     conteudo: String,
     responde_a: Option<String>,
+    recibo: Option<String>,
 ) -> Result<Mensagem, ErroDeAcesso> {
-    if !identificador_valido(&canal) {
-        return Err(ErroDeAcesso::DadosInvalidos);
-    }
-    enviar_em(&format!("/api/channels/{canal}"), conteudo, responde_a).await
+    let base = base_do_canal(&canal)?;
+    enviar_com_anexos_em(&base, conteudo, responde_a, Vec::new(), recibo).await
 }
 
 pub(crate) fn texto_com_anexos(conteudo: &str, ha_anexos: bool) -> Option<&str> {
@@ -182,7 +190,7 @@ pub(crate) async fn enviar_em(
     conteudo: String,
     responde_a: Option<String>,
 ) -> Result<Mensagem, ErroDeAcesso> {
-    enviar_com_anexos_em(base, conteudo, responde_a, Vec::new()).await
+    enviar_com_anexos_em(base, conteudo, responde_a, Vec::new(), None).await
 }
 
 pub(crate) async fn enviar_com_anexos_em(
@@ -190,6 +198,7 @@ pub(crate) async fn enviar_com_anexos_em(
     conteudo: String,
     responde_a: Option<String>,
     anexos: Vec<Value>,
+    recibo: Option<String>,
 ) -> Result<Mensagem, ErroDeAcesso> {
     let Some(texto) = texto_com_anexos(&conteudo, !anexos.is_empty())
         .filter(|_| responde_a.as_deref().is_none_or(identificador_valido))
@@ -202,6 +211,9 @@ pub(crate) async fn enviar_com_anexos_em(
     }
     if !anexos.is_empty() {
         corpo["attachments"] = Value::Array(anexos);
+    }
+    if let Some(recibo) = recibo {
+        corpo["clientNonce"] = json!(recibo);
     }
     let caminho = format!("{base}/messages");
     let resposta = autenticada(|acesso| {
@@ -225,7 +237,7 @@ pub(crate) async fn enviar_so_o_anexo(
     responde_a: Option<String>,
     anexo: Value,
 ) -> Result<Mensagem, ErroDeAcesso> {
-    enviar_com_anexos_em(&base?, String::new(), responde_a, vec![anexo]).await
+    enviar_com_anexos_em(&base?, String::new(), responde_a, vec![anexo], None).await
 }
 
 pub async fn editar_mensagem(
@@ -336,6 +348,7 @@ mod testes {
         let esperadas = vec![
             Mensagem {
                 mencoes: vec!["u2".into()],
+                recibo: None,
                 id: "m1".into(),
                 autor: "Pessoa de Teste".into(),
                 autor_id: "u1".into(),
@@ -349,6 +362,7 @@ mod testes {
             },
             Mensagem {
                 mencoes: Vec::new(),
+                recibo: None,
                 id: "m2".into(),
                 autor: "outra".into(),
                 autor_id: "u2".into(),
@@ -528,6 +542,7 @@ mod testes {
         let (_serie, servidor) = preparar(api_de_envio).await;
         let esperada = Mensagem {
             mencoes: Vec::new(),
+            recibo: None,
             id: "m9".into(),
             autor: "Pessoa Nova".into(),
             autor_id: "u".into(),
@@ -540,7 +555,7 @@ mod testes {
             anexos: vec![],
         };
         assert_eq!(
-            enviar_mensagem("ch1".into(), "  olá \n".into(), None).await,
+            enviar_mensagem("ch1".into(), "  olá \n".into(), None, Some("r1".into())).await,
             Ok(esperada)
         );
         let recebidos = servidor.recebidos();
@@ -549,7 +564,10 @@ mod testes {
             (recebidos[0].metodo.as_str(), recebidos[0].caminho.as_str()),
             ("POST", "/api/channels/ch1/messages")
         );
-        assert_eq!(corpo_enviado(&recebidos[0]), json!({ "content": "olá" }));
+        assert_eq!(
+            corpo_enviado(&recebidos[0]),
+            json!({ "content": "olá", "clientNonce": "r1" })
+        );
         assert_eq!(
             recebidos[0]
                 .cabecalhos
@@ -586,7 +604,7 @@ mod testes {
                 },
             )
             .await;
-        let enviada = enviar_mensagem("ch1".into(), "concordo".into(), Some("m1".into()))
+        let enviada = enviar_mensagem("ch1".into(), "concordo".into(), Some("m1".into()), None)
             .await
             .unwrap();
         assert_eq!(
@@ -604,7 +622,7 @@ mod testes {
         let (_serie, servidor) = preparar(api_de_envio).await;
         for original in ["", "a/b", "m 1", "../x", "m1?x=1"] {
             assert_eq!(
-                enviar_mensagem("ch1".into(), "olá".into(), Some(original.into())).await,
+                enviar_mensagem("ch1".into(), "olá".into(), Some(original.into()), None).await,
                 Err(ErroDeAcesso::DadosInvalidos),
                 "{original:?}"
             );
@@ -703,7 +721,7 @@ mod testes {
             }
         })
         .await;
-        assert!(enviar_mensagem("ch1".into(), "olá".into(), None)
+        assert!(enviar_mensagem("ch1".into(), "olá".into(), None, None)
             .await
             .is_ok());
         assert_eq!(servidor.quantos("POST", "/api/channels/ch1/messages"), 2);
@@ -733,7 +751,7 @@ mod testes {
             ("ch1?x=1", "olá"),
         ] {
             assert_eq!(
-                enviar_mensagem(canal.into(), texto.into(), None).await,
+                enviar_mensagem(canal.into(), texto.into(), None, None).await,
                 Err(ErroDeAcesso::DadosInvalidos),
                 "{canal:?} com {} bytes",
                 texto.len()
@@ -746,7 +764,9 @@ mod testes {
     async fn envio_no_limite_de_4000_unidades_vai_ao_servidor_com_letras_e_com_emojis() {
         let (_serie, servidor) = preparar(api_de_envio).await;
         for texto in ["a".repeat(4000), "😀".repeat(2000)] {
-            assert!(enviar_mensagem("ch1".into(), texto, None).await.is_ok());
+            assert!(enviar_mensagem("ch1".into(), texto, None, None)
+                .await
+                .is_ok());
         }
         assert_eq!(servidor.quantos("POST", "/api/channels/ch1/messages"), 2);
     }
@@ -761,7 +781,7 @@ mod testes {
             }
         })
         .await;
-        assert!(enviar_mensagem("ch-1_a".into(), "olá".into(), None)
+        assert!(enviar_mensagem("ch-1_a".into(), "olá".into(), None, None)
             .await
             .is_ok());
         assert_eq!(servidor.quantos("POST", "/api/channels/ch-1_a/messages"), 1);
@@ -772,7 +792,7 @@ mod testes {
         let (_serie, servidor) =
             preparar(|_| Resposta::com(429, r#"{"error":"rápido demais"}"#)).await;
         assert_eq!(
-            enviar_mensagem("ch1".into(), "olá".into(), None).await,
+            enviar_mensagem("ch1".into(), "olá".into(), None, None).await,
             Err(ErroDeAcesso::MuitasTentativas)
         );
         assert_eq!(servidor.quantos("POST", "/api/auth/refresh"), 0);
@@ -784,7 +804,7 @@ mod testes {
         let (_serie, servidor) =
             preparar(|_| Resposta::com(403, r#"{"error":"Acesso negado"}"#)).await;
         assert_eq!(
-            enviar_mensagem("ch1".into(), "olá".into(), None).await,
+            enviar_mensagem("ch1".into(), "olá".into(), None, None).await,
             Err(ErroDeAcesso::Servidor)
         );
         assert_eq!(servidor.quantos("POST", "/api/auth/refresh"), 0);
@@ -795,7 +815,7 @@ mod testes {
     async fn envio_sem_mensagem_na_resposta_vira_erro_do_servidor() {
         let (_serie, _servidor) = preparar(|_| Resposta::com(201, r#"{"data":{}}"#)).await;
         assert_eq!(
-            enviar_mensagem("ch1".into(), "olá".into(), None).await,
+            enviar_mensagem("ch1".into(), "olá".into(), None, None).await,
             Err(ErroDeAcesso::Servidor)
         );
     }

@@ -1,3 +1,4 @@
+use crate::anexos::{Anexo, Anexos};
 use crate::{LinhaDeMensagem, Opcao};
 use slint::{Model, ModelRc, VecModel};
 use std::rc::Rc;
@@ -18,6 +19,7 @@ pub struct Mensagem {
     pub nova: bool,
     pub fixada: bool,
     pub resposta: Option<String>,
+    pub anexos: Anexos,
 }
 
 pub struct Conversa {
@@ -49,6 +51,13 @@ impl Conversa {
 
     pub fn mensagem(&self, id: &str) -> Option<&Mensagem> {
         self.historico.iter().find(|mensagem| mensagem.id == id)
+    }
+
+    pub fn anexo(&self, chave: &str) -> Option<&Anexo> {
+        self.historico
+            .iter()
+            .flat_map(|mensagem| &mensagem.anexos.itens)
+            .find(|anexo| anexo.chave == chave)
     }
 
     pub fn enviar(&mut self, mensagem: Mensagem) {
@@ -107,7 +116,22 @@ impl Conversa {
         } else {
             "Fixar mensagem"
         };
-        [
+        let sozinho = mensagem.anexos.itens.len() == 1;
+        let abrir = mensagem.anexos.itens.iter().map(|anexo| Opcao {
+            acao: if anexo.imagem() {
+                "abrir-imagem".into()
+            } else {
+                "abrir-arquivo".into()
+            },
+            rotulo: match (sozinho, anexo.imagem()) {
+                (true, true) => "Abrir imagem".into(),
+                (true, false) => "Abrir arquivo".into(),
+                (false, _) => format!("Abrir {}", anexo.nome).into(),
+            },
+            perigo: false,
+            chave: anexo.chave.as_str().into(),
+        });
+        let da_mensagem = [
             (true, "responder", "Responder"),
             (tem_original, "original", "Ir para a original"),
             (tem_texto, "copiar-texto", "Copiar texto"),
@@ -122,15 +146,25 @@ impl Conversa {
             acao: acao.into(),
             rotulo: rotulo.into(),
             perigo: acao == "excluir",
-        })
-        .collect()
+            chave: Default::default(),
+        });
+        abrir.chain(da_mensagem).collect()
     }
 
     fn sincronizar(&self) {
         let anteriores = std::iter::once(None).chain(self.historico.iter().map(Some));
+        let mut grupo = "";
         for (indice, (anterior, atual)) in anteriores.zip(&self.historico).enumerate() {
             let respondida = atual.resposta.as_deref().and_then(|id| self.mensagem(id));
-            let linha = linha(anterior, atual, respondida);
+            if !continua(anterior, atual) {
+                grupo = &atual.id;
+            }
+            let seguinte = self.historico.get(indice + 1);
+            let linha = LinhaDeMensagem {
+                grupo: grupo.into(),
+                fecha_grupo: !seguinte.is_some_and(|seguinte| continua(Some(atual), seguinte)),
+                ..linha(anterior, atual, respondida)
+            };
             match self.linhas.row_data(indice) {
                 None => self.linhas.push(linha),
                 Some(antiga) if antiga != linha => self.linhas.set_row_data(indice, linha),
@@ -146,16 +180,10 @@ fn linha(
     respondida: Option<&Mensagem>,
 ) -> LinhaDeMensagem {
     let mesmo_dia = anterior.is_some_and(|antes| antes.dia == atual.dia);
-    let continua = !atual.nova
-        && atual.resposta.is_none()
-        && anterior.is_some_and(|antes| {
-            mesmo_dia
-                && antes.autor == atual.autor
-                && atual.minuto.saturating_sub(antes.minuto) < JANELA_DO_GRUPO_MIN
-        });
     let hora = format!("{:02}:{:02}", atual.minuto / 60, atual.minuto % 60);
     let editado = if atual.editada { ", editado" } else { "" };
     let (resposta_autor, resposta_texto) = match respondida {
+        Some(original) if original.texto.is_empty() => (original.autor.as_str(), "anexo"),
         Some(original) => (original.autor.as_str(), original.texto.as_str()),
         None => ("", "Mensagem apagada"),
     };
@@ -167,7 +195,7 @@ fn linha(
             atual.dia.as_str().into()
         },
         nova: atual.nova,
-        abre_grupo: !continua,
+        abre_grupo: !continua(anterior, atual),
         mencao: atual.mencao,
         minha: atual.minha,
         fixada: atual.fixada,
@@ -176,11 +204,31 @@ fn linha(
         resposta_texto: resposta_texto.replace('\n', " ").into(),
         autor: atual.autor.as_str().into(),
         inicial: atual.autor.chars().take(1).collect::<String>().into(),
-        falado: format!("{}, {hora}{editado}: {}", atual.autor, atual.texto).into(),
+        falado: format!(
+            "{}, {hora}{editado}: {}{}",
+            atual.autor,
+            atual.texto,
+            atual.anexos.falados()
+        )
+        .into(),
         hora: hora.into(),
         texto: atual.texto.as_str().into(),
         editada: atual.editada,
+        anexos: atual.anexos.linhas.clone(),
+        ..Default::default()
     }
+}
+
+fn continua(anterior: Option<&Mensagem>, atual: &Mensagem) -> bool {
+    !atual.nova
+        && !atual.mencao
+        && atual.resposta.is_none()
+        && anterior.is_some_and(|antes| {
+            !antes.mencao
+                && antes.dia == atual.dia
+                && antes.autor == atual.autor
+                && atual.minuto.saturating_sub(antes.minuto) < JANELA_DO_GRUPO_MIN
+        })
 }
 
 pub fn limitar(texto: &str) -> String {
@@ -204,6 +252,7 @@ mod testes {
             nova: false,
             fixada: false,
             resposta: None,
+            anexos: Anexos::default(),
         }
     }
 
@@ -239,6 +288,38 @@ mod testes {
         assert_eq!(
             abrem_grupo(&conversa),
             [true, true, false, true, true, true, true, true]
+        );
+    }
+
+    #[test]
+    fn mencao_fica_num_bloco_proprio_e_cada_bloco_leva_o_id_da_primeira() {
+        let mencionado = Mensagem {
+            mencao: true,
+            ..escrita("c", "ana", "Hoje", 3)
+        };
+        let conversa = Conversa::nova(vec![
+            escrita("a", "ana", "Hoje", 1),
+            escrita("b", "ana", "Hoje", 2),
+            mencionado,
+            escrita("d", "ana", "Hoje", 4),
+            escrita("e", "ana", "Hoje", 5),
+        ]);
+
+        let blocos: Vec<(String, bool)> = conversa
+            .linhas
+            .iter()
+            .map(|linha| (linha.grupo.to_string(), linha.fecha_grupo))
+            .collect();
+        let esperado = [
+            ("a", false),
+            ("a", true),
+            ("c", true),
+            ("d", false),
+            ("d", true),
+        ];
+        assert_eq!(
+            blocos,
+            esperado.map(|(grupo, fecha)| (grupo.to_string(), fecha))
         );
     }
 

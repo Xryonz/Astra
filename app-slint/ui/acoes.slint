@@ -1,11 +1,35 @@
 import { Tema } from "tema.slint";
 import { Botao } from "pecas.slint";
 
+export struct LinhaDeAnexo {
+    chave: string,
+    nome: string,
+    tamanho: string,
+    imagem: bool,
+    largura: length,
+    altura: length,
+}
+
+export struct LinhaDePendente {
+    nome: string,
+    tamanho: string,
+    imagem: bool,
+}
+
+export struct Miniatura {
+    figura: image,
+    anima: bool,
+    pronta: bool,
+    falhou: bool,
+}
+
 export struct LinhaDeMensagem {
     id: string,
     dia: string,
     nova: bool,
     abre-grupo: bool,
+    fecha-grupo: bool,
+    grupo: string,
     mencao: bool,
     minha: bool,
     fixada: bool,
@@ -18,12 +42,14 @@ export struct LinhaDeMensagem {
     texto: string,
     editada: bool,
     falado: string,
+    anexos: [LinhaDeAnexo],
 }
 
 export struct Opcao {
     acao: string,
     rotulo: string,
     perigo: bool,
+    chave: string,
 }
 
 export global Acoes {
@@ -39,16 +65,36 @@ export global Acoes {
     in-out property <string> editando;
     in-out property <string> rascunho;
     in-out property <string> realcada;
+    in-out property <string> apontada;
+    in-out property <string> grupo-apontado;
     in-out property <string> apagando;
     in-out property <int> pedir-caixa;
     in-out property <int> pedir-lista;
     in-out property <int> pedir-alfinete;
+    in-out property <[LinhaDePendente]> pendentes;
+    in-out property <string> aviso-do-anexo;
+    in-out property <int> versao-das-imagens;
+    in-out property <string> tocando;
+    in-out property <image> quadro;
+    in-out property <string> aberta;
+    in-out property <string> nome-aberto;
+    in-out property <image> figura-aberta;
+    in-out property <int> largura-aberta;
+    in-out property <int> altura-aberta;
 
     pure callback opcoes-de(string) -> [Opcao];
     pure callback fixadas-agora() -> [LinhaDeMensagem];
     pure callback limitar(string) -> string;
     callback agir(string, string);
     callback salvar(string, string);
+    pure callback miniatura(string, int) -> Miniatura;
+    callback miniatura-chegou(string, Miniatura);
+    callback acionar-anexo(string);
+    callback abrir-fora(string);
+    callback liberar-figura();
+    callback quadro-chegou(string, image);
+    callback anexar();
+    callback remover-anexo(int);
 
     public function devolver-foco() {
         if self.pelo-teclado {
@@ -59,6 +105,10 @@ export global Acoes {
     }
 
     public function fechar() {
+        if self.camada == "imagem" {
+            self.aberta = "";
+            self.liberar-figura();
+        }
         if self.camada == "fixadas" && self.pelo-teclado {
             self.pedir-alfinete += 1;
         } else {
@@ -89,24 +139,28 @@ export global Acoes {
         self.camada = "fixadas";
     }
 
-    public function escolher(acao: string) {
-        if acao == "excluir" {
+    public function escolher(opcao: Opcao) {
+        if opcao.acao == "excluir" {
             self.camada = "apagar";
             return;
         }
         self.camada = "";
-        if acao == "responder" {
+        if opcao.chave != "" {
+            self.acionar-anexo(opcao.chave);
+            return;
+        }
+        if opcao.acao == "responder" {
             self.pedir-caixa += 1;
-        } else if acao != "editar" {
+        } else if opcao.acao != "editar" {
             self.devolver-foco();
         }
-        self.agir(acao, self.alvo);
+        self.agir(opcao.acao, self.alvo);
     }
 
     public function pedir(acao: string, id: string) {
         self.alvo = id;
         self.pelo-teclado = false;
-        self.escolher(acao);
+        self.escolher({ acao: acao });
     }
 
     public function salvar-edicao() {
@@ -126,6 +180,8 @@ export component Cardapio inherits Rectangle {
 
     pure function icone-de(acao: string) -> image {
         acao == "responder" || acao == "original" ? @image-url("icones/reply.svg")
+            : acao == "abrir-imagem" ? @image-url("icones/image.svg")
+            : acao == "abrir-arquivo" ? @image-url("icones/file-text.svg")
             : acao == "fixar" ? @image-url("icones/pin.svg")
             : acao == "editar" ? @image-url("icones/pencil.svg")
             : acao == "excluir" ? @image-url("icones/trash-2.svg")
@@ -157,7 +213,7 @@ export component Cardapio inherits Rectangle {
                 return accept;
             }
             if evento.text == Key.Return || evento.text == " " {
-                Acoes.escolher(Acoes.opcoes[root.indice].acao);
+                Acoes.escolher(Acoes.opcoes[root.indice]);
                 return accept;
             }
             reject
@@ -177,7 +233,7 @@ export component Cardapio inherits Rectangle {
             accessible-label: opcao.rotulo;
             accessible-item-selectable: true;
             accessible-item-selected: i == root.indice;
-            accessible-action-default => { Acoes.escolher(opcao.acao); }
+            accessible-action-default => { Acoes.escolher(opcao); }
 
             TouchArea {
                 mouse-cursor: pointer;
@@ -186,7 +242,7 @@ export component Cardapio inherits Rectangle {
                         root.indice = i;
                     }
                 }
-                clicked => { Acoes.escolher(opcao.acao); }
+                clicked => { Acoes.escolher(opcao); }
             }
 
             Image {
@@ -199,10 +255,12 @@ export component Cardapio inherits Rectangle {
 
             Text {
                 x: 32px;
+                width: parent.width - 40px;
                 height: parent.height;
                 text: opcao.rotulo;
                 color: opcao.perigo ? Tema.perigo : Tema.texto1;
                 vertical-alignment: center;
+                overflow: elide;
             }
         }
     }
@@ -400,7 +458,7 @@ export component Fixadas inherits Rectangle {
                             overflow: elide;
                         }
                         Text {
-                            text: mensagem.texto;
+                            text: mensagem.texto != "" ? mensagem.texto : "anexo";
                             color: Tema.texto2;
                             font-size: 12px;
                             overflow: elide;

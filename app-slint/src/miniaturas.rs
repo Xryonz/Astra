@@ -1,0 +1,140 @@
+use crate::{tocador, Acoes, Miniatura, Principal};
+use image::{DynamicImage, ImageFormat, ImageReader, Limits};
+use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer};
+use std::collections::VecDeque;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{channel, Sender};
+
+const GUARDADAS: usize = 40;
+const LADO_MAXIMO: u32 = 8192;
+const MEMORIA_MAXIMA: u64 = 256 * 1024 * 1024;
+
+struct Pedido {
+    chave: String,
+    caminho: PathBuf,
+    caixa: Option<(u32, u32)>,
+}
+
+struct Decodificada {
+    pixels: SharedPixelBuffer<Rgba8Pixel>,
+    anima: bool,
+}
+
+pub struct Miniaturas {
+    guardadas: VecDeque<(String, Miniatura)>,
+    pedidos: Sender<Pedido>,
+}
+
+impl Miniaturas {
+    pub fn new(tela: slint::Weak<Principal>) -> Self {
+        let (pedidos, fila) = channel::<Pedido>();
+        std::thread::spawn(move || {
+            for pedido in fila {
+                let feita = decodificar(&pedido.caminho, pedido.caixa);
+                let entregue =
+                    tela.upgrade_in_event_loop(move |tela| entregar(&tela, pedido, feita));
+                if entregue.is_err() {
+                    break;
+                }
+            }
+        });
+        Self {
+            guardadas: VecDeque::new(),
+            pedidos,
+        }
+    }
+
+    pub fn guardada(&mut self, chave: &str) -> Option<Miniatura> {
+        let posicao = self.guardadas.iter().position(|(de, _)| de == chave)?;
+        let item = self.guardadas.remove(posicao)?;
+        let miniatura = item.1.clone();
+        self.guardadas.push_back(item);
+        Some(miniatura)
+    }
+
+    pub fn pedir(&mut self, chave: &str, caminho: &Path, caixa: (u32, u32)) {
+        self.guardar(chave, Miniatura::default());
+        self.enviar(chave, caminho, Some(caixa));
+    }
+
+    pub fn pedir_inteira(&self, chave: &str, caminho: &Path) {
+        self.enviar(chave, caminho, None);
+    }
+
+    pub fn guardar(&mut self, chave: &str, miniatura: Miniatura) {
+        self.guardadas.retain(|(de, _)| de != chave);
+        self.guardadas.push_back((chave.into(), miniatura));
+        if self.guardadas.len() > GUARDADAS {
+            self.guardadas.pop_front();
+        }
+    }
+
+    fn enviar(&self, chave: &str, caminho: &Path, caixa: Option<(u32, u32)>) {
+        let _ = self.pedidos.send(Pedido {
+            chave: chave.into(),
+            caminho: caminho.into(),
+            caixa,
+        });
+    }
+}
+
+fn entregar(tela: &Principal, pedido: Pedido, feita: Option<Decodificada>) {
+    let miniatura = match feita {
+        Some(feita) => Miniatura {
+            figura: Image::from_rgba8(feita.pixels),
+            anima: feita.anima,
+            pronta: true,
+            falhou: false,
+        },
+        None => Miniatura {
+            pronta: true,
+            falhou: true,
+            ..Default::default()
+        },
+    };
+    let acoes = tela.global::<Acoes>();
+    if pedido.caixa.is_some() {
+        acoes.invoke_miniatura_chegou(pedido.chave.into(), miniatura);
+    } else if acoes.get_aberta() == pedido.chave.as_str() && !miniatura.falhou {
+        acoes.set_figura_aberta(miniatura.figura);
+    }
+}
+
+pub fn limites() -> Limits {
+    let mut limites = Limits::default();
+    limites.max_image_width = Some(LADO_MAXIMO);
+    limites.max_image_height = Some(LADO_MAXIMO);
+    limites.max_alloc = Some(MEMORIA_MAXIMA);
+    limites
+}
+
+pub fn reduzir(
+    mut imagem: DynamicImage,
+    caixa: Option<(u32, u32)>,
+) -> SharedPixelBuffer<Rgba8Pixel> {
+    if let Some((largura, altura)) = caixa {
+        if imagem.width() > largura || imagem.height() > altura {
+            imagem = imagem.thumbnail(largura, altura);
+        }
+    }
+    let rgba = imagem.into_rgba8();
+    SharedPixelBuffer::clone_from_slice(rgba.as_raw(), rgba.width(), rgba.height())
+}
+
+fn decodificar(caminho: &Path, caixa: Option<(u32, u32)>) -> Option<Decodificada> {
+    let mut leitor = ImageReader::open(caminho)
+        .ok()?
+        .with_guessed_format()
+        .ok()?;
+    if !matches!(
+        leitor.format()?,
+        ImageFormat::Png | ImageFormat::Jpeg | ImageFormat::Gif | ImageFormat::WebP
+    ) {
+        return None;
+    }
+    leitor.limits(limites());
+    Some(Decodificada {
+        pixels: reduzir(leitor.decode().ok()?, caixa),
+        anima: tocador::anima(caminho),
+    })
+}

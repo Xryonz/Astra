@@ -1,0 +1,157 @@
+import { Tema } from "tema.slint";
+import { Balao, BotaoDeIcone } from "pecas.slint";
+import { Acoes } from "acoes.slint";
+
+export component Visor inherits Rectangle {
+    property <float> zoom: 1;
+    property <length> desvio-x;
+    property <length> desvio-y;
+    property <image> mostrada: Acoes.aberta == Acoes.tocando ? Acoes.quadro : Acoes.figura-aberta;
+    property <length> natural-largura: (Acoes.largura-aberta > 0 ? Acoes.largura-aberta : root.mostrada.width) * 1phx;
+    property <length> natural-altura: (Acoes.altura-aberta > 0 ? Acoes.altura-aberta : root.mostrada.height) * 1phx;
+    property <float> encaixe: root.natural-largura > 0px && root.natural-altura > 0px
+        ? min(1, (root.width - 96px) / root.natural-largura, (root.height - 128px) / root.natural-altura)
+        : 1;
+    property <length> largura: root.natural-largura * root.encaixe * root.zoom;
+    property <length> altura: root.natural-altura * root.encaixe * root.zoom;
+
+    function ampliar(fator: float) {
+        root.zoom = clamp(root.zoom * fator, 0.4, 6);
+    }
+
+    function repor() {
+        root.zoom = 1;
+        root.desvio-x = 0px;
+        root.desvio-y = 0px;
+    }
+
+    function fechar() {
+        Balao.texto = "";
+        Acoes.fechar();
+    }
+
+    background: #000000e6;
+    accessible-role: groupbox;
+    accessible-label: "Imagem " + Acoes.nome-aberto;
+
+    teclas := FocusScope {
+        init => { self.focus(); }
+        key-pressed(evento) => {
+            if evento.text == Key.Escape {
+                root.fechar();
+                return accept;
+            }
+            if evento.text == "+" || evento.text == "=" {
+                root.ampliar(1.25);
+                return accept;
+            }
+            if evento.text == "-" {
+                root.ampliar(0.8);
+                return accept;
+            }
+            if evento.text == "0" {
+                root.repor();
+                return accept;
+            }
+            if evento.text == Key.LeftArrow || evento.text == Key.RightArrow {
+                root.desvio-x += evento.text == Key.LeftArrow ? 60px : -60px;
+                return accept;
+            }
+            if evento.text == Key.UpArrow || evento.text == Key.DownArrow {
+                root.desvio-y += evento.text == Key.UpArrow ? 60px : -60px;
+                return accept;
+            }
+            if evento.text == Key.Tab || evento.text == Key.Backtab {
+                if fora.focado {
+                    sair.focar();
+                } else {
+                    fora.focar();
+                }
+                return accept;
+            }
+            reject
+        }
+
+        toque := TouchArea {
+            property <length> partida-x;
+            property <length> partida-y;
+            property <bool> arrastou;
+
+            mouse-cursor: self.pressed ? grabbing : default;
+            pointer-event(evento) => {
+                if evento.kind == PointerEventKind.down {
+                    self.partida-x = root.desvio-x;
+                    self.partida-y = root.desvio-y;
+                    self.arrastou = false;
+                }
+            }
+            moved => {
+                if self.pressed {
+                    self.arrastou = self.arrastou || abs((self.mouse-x - self.pressed-x) / 1px) > 3 || abs((self.mouse-y - self.pressed-y) / 1px) > 3;
+                    root.desvio-x = self.partida-x + self.mouse-x - self.pressed-x;
+                    root.desvio-y = self.partida-y + self.mouse-y - self.pressed-y;
+                }
+            }
+            clicked => {
+                if !self.arrastou && (self.mouse-x < figura.x || self.mouse-x > figura.x + figura.width || self.mouse-y < figura.y || self.mouse-y > figura.y + figura.height) {
+                    root.fechar();
+                }
+            }
+            double-clicked => { root.repor(); }
+            scroll-event(evento) => {
+                if evento.delta-y > 0px {
+                    root.ampliar(1.12);
+                } else if evento.delta-y < 0px {
+                    root.ampliar(0.89);
+                }
+                accept
+            }
+        }
+
+        figura := Image {
+            x: (root.width - root.largura) / 2 + root.desvio-x;
+            y: (root.height - root.altura) / 2 + root.desvio-y;
+            width: root.largura;
+            height: root.altura;
+            source: root.mostrada;
+        }
+
+        Rectangle {
+            x: root.width - self.width - 16px;
+            y: 16px;
+            width: min(barra.preferred-width, root.width - 32px);
+            height: 34px;
+            background: Tema.raised;
+            border-radius: Tema.canto-de-botao;
+
+            TouchArea { }
+
+            barra := HorizontalLayout {
+                padding: 4px;
+                padding-left: 12px;
+                spacing: 4px;
+
+                Text {
+                    text: Acoes.nome-aberto;
+                    color: Tema.texto2;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+
+                fora := BotaoDeIcone {
+                    icone: @image-url("icones/external-link.svg");
+                    rotulo: "Abrir fora do Astra";
+                    acionado => { Acoes.abrir-fora(Acoes.aberta); }
+                }
+
+                sair := BotaoDeIcone {
+                    icone: @image-url("icones/x.svg");
+                    rotulo: "Fechar";
+                    acionado => { root.fechar(); }
+                }
+            }
+        }
+    }
+}

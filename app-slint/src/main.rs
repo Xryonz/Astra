@@ -1,22 +1,43 @@
+mod anexos;
 mod canais;
 mod conversa;
 mod exemplo;
+mod miniaturas;
+mod tocador;
 
+use anexos::{Anexo, Anexos};
 use canais::Lista;
 use conversa::Conversa;
+use miniaturas::Miniaturas;
 use slint::fontique_012::fontique::GenericFamily;
-use slint::{ComponentHandle, ModelRc, Timer, VecModel};
+use slint::{ComponentHandle, Image, ModelRc, Timer, VecModel};
 use std::cell::RefCell;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
+use tocador::Tocador;
 
 slint::include_modules!();
 
+struct Anexacao {
+    pendentes: Vec<Anexo>,
+    tocador: Option<Tocador>,
+    miniaturas: Miniaturas,
+    escolhendo: bool,
+}
+
 fn main() -> Result<(), slint::PlatformError> {
+    anexos::escutar_o_seletor();
     let tela = Principal::new()?;
     preferir_emoji_colorido();
     let conversa = Rc::new(RefCell::new(Conversa::nova(exemplo::mensagens())));
     let lista = Rc::new(RefCell::new(Lista::nova(exemplo::categorias())));
+    let anexacao = Rc::new(RefCell::new(Anexacao {
+        pendentes: Vec::new(),
+        tocador: None,
+        miniaturas: Miniaturas::new(tela.as_weak()),
+        escolhendo: false,
+    }));
     let membros = exemplo::membros();
 
     tela.set_constelacoes(ModelRc::new(VecModel::from(exemplo::constelacoes())));
@@ -36,9 +57,17 @@ fn main() -> Result<(), slint::PlatformError> {
 
     let fraca = tela.as_weak();
     let dos_canais = lista.clone();
+    let do_canal = anexacao.clone();
     tela.on_canal_escolhido(move |id| {
         if let Some(tela) = fraca.upgrade() {
+            let anterior = tela.get_canal();
             abrir_canal(&tela, &id, &mut dos_canais.borrow_mut());
+            if tela.get_canal() != anterior {
+                let mut anexacao = do_canal.borrow_mut();
+                anexacao.pendentes.clear();
+                parar_animacao(&tela, &mut anexacao);
+                mostrar_pendentes(&tela, &[], None);
+            }
         }
     });
 
@@ -54,6 +83,7 @@ fn main() -> Result<(), slint::PlatformError> {
 
     tela.set_digitando(exemplo::digitando().into());
     ligar_acoes(&tela, &conversa);
+    ligar_anexos(&tela, &conversa, &anexacao);
 
     let fraca = tela.as_weak();
     tela.on_enviar(move |texto| {
@@ -61,14 +91,16 @@ fn main() -> Result<(), slint::PlatformError> {
         let Some(tela) = fraca.upgrade() else {
             return;
         };
-        if texto.is_empty() {
+        if texto.is_empty() && anexacao.borrow().pendentes.is_empty() {
             return;
         }
         let acoes = tela.global::<Acoes>();
         let respondendo = acoes.get_respondendo();
         acoes.set_respondendo(Default::default());
         let resposta = (!respondendo.is_empty()).then(|| respondendo.to_string());
-        let nova = exemplo::enviada(&conversa.borrow(), texto, resposta);
+        let anexos = Anexos::new(std::mem::take(&mut anexacao.borrow_mut().pendentes));
+        mostrar_pendentes(&tela, &[], None);
+        let nova = exemplo::enviada(&conversa.borrow(), texto, resposta, anexos);
         conversa.borrow_mut().enviar(nova);
         tela.invoke_ir_para_o_fim();
     });
@@ -118,6 +150,237 @@ fn abrir_canal(tela: &Principal, id: &str, lista: &mut Lista) {
         tela.set_canal(canal.id.clone());
         lista.atualizar(id);
     }
+}
+
+fn mostrar_pendentes(tela: &Principal, pendentes: &[Anexo], aviso: Option<String>) {
+    let acoes = tela.global::<Acoes>();
+    acoes.set_pendentes(ModelRc::new(VecModel::from(anexos::pendentes(pendentes))));
+    acoes.set_aviso_do_anexo(aviso.unwrap_or_default().into());
+}
+
+fn ligar_anexos(
+    tela: &Principal,
+    conversa: &Rc<RefCell<Conversa>>,
+    anexacao: &Rc<RefCell<Anexacao>>,
+) {
+    let acoes = tela.global::<Acoes>();
+
+    let fraca = tela.as_weak();
+    let dos_anexos = anexacao.clone();
+    let da_conversa = conversa.clone();
+    acoes.on_miniatura(move |chave, _versao| {
+        let mut anexacao = dos_anexos.borrow_mut();
+        if let Some(miniatura) = anexacao.miniaturas.guardada(&chave) {
+            return miniatura;
+        }
+        let (Some(tela), Ok(conversa)) = (fraca.upgrade(), da_conversa.try_borrow()) else {
+            return Miniatura::default();
+        };
+        if let Some(anexo) = conversa.anexo(&chave) {
+            let caixa = caixa_na_tela(&tela);
+            anexacao.miniaturas.pedir(&chave, &anexo.caminho, caixa);
+        }
+        Miniatura::default()
+    });
+
+    let fraca = tela.as_weak();
+    let dos_anexos = anexacao.clone();
+    acoes.on_miniatura_chegou(move |chave, miniatura| {
+        dos_anexos
+            .borrow_mut()
+            .miniaturas
+            .guardar(&chave, miniatura);
+        if let Some(tela) = fraca.upgrade() {
+            redesenhar_figuras(&tela);
+        }
+    });
+
+    let fraca = tela.as_weak();
+    let dos_anexos = anexacao.clone();
+    let da_conversa = conversa.clone();
+    acoes.on_acionar_anexo(move |chave| {
+        let anexo = da_conversa.borrow().anexo(&chave).cloned();
+        if let (Some(tela), Some(anexo)) = (fraca.upgrade(), anexo) {
+            acionar(&tela, &mut dos_anexos.borrow_mut(), &anexo);
+        }
+    });
+
+    let fraca = tela.as_weak();
+    let dos_anexos = anexacao.clone();
+    let da_conversa = conversa.clone();
+    acoes.on_quadro_chegou(move |chave, quadro| {
+        let Some(tela) = fraca.upgrade() else {
+            return;
+        };
+        let mut anexacao = dos_anexos.borrow_mut();
+        if anexacao
+            .tocador
+            .as_ref()
+            .is_none_or(|tocador| tocador.chave != chave.as_str())
+        {
+            return;
+        }
+        if da_conversa.borrow().anexo(&chave).is_none() {
+            parar_animacao(&tela, &mut anexacao);
+            return;
+        }
+        let acoes = tela.global::<Acoes>();
+        acoes.set_quadro(quadro);
+        acoes.set_tocando(chave);
+    });
+
+    let fraca = tela.as_weak();
+    let dos_anexos = anexacao.clone();
+    let da_conversa = conversa.clone();
+    acoes.on_liberar_figura(move || {
+        let Some(tela) = fraca.upgrade() else {
+            return;
+        };
+        tela.global::<Acoes>().set_figura_aberta(Image::default());
+        let mut anexacao = dos_anexos.borrow_mut();
+        let ampliado = anexacao.tocador.as_ref().filter(|tocador| tocador.inteiro);
+        let anexo =
+            ampliado.and_then(|tocador| da_conversa.borrow().anexo(&tocador.chave).cloned());
+        if let Some(anexo) = anexo {
+            let caixa = Some(caixa_na_tela(&tela));
+            let tocador = Tocador::ligar(tela.as_weak(), &anexo.chave, &anexo.caminho, caixa);
+            anexacao.tocador = Some(tocador);
+        }
+    });
+
+    let da_conversa = conversa.clone();
+    acoes.on_abrir_fora(move |chave| {
+        if let Some(anexo) = da_conversa.borrow().anexo(&chave) {
+            anexos::abrir_fora(&anexo.caminho);
+        }
+    });
+
+    let fraca = tela.as_weak();
+    let dos_anexos = anexacao.clone();
+    acoes.on_anexar(move || {
+        if let Some(tela) = fraca.upgrade() {
+            escolher_arquivos(&tela, dos_anexos.clone());
+        }
+    });
+
+    let fraca = tela.as_weak();
+    let dos_anexos = anexacao.clone();
+    acoes.on_remover_anexo(move |indice| {
+        let mut anexacao = dos_anexos.borrow_mut();
+        let indice = indice as usize;
+        if indice < anexacao.pendentes.len() {
+            anexacao.pendentes.remove(indice);
+        }
+        if let Some(tela) = fraca.upgrade() {
+            mostrar_pendentes(&tela, &anexacao.pendentes, None);
+        }
+    });
+}
+
+fn redesenhar_figuras(tela: &Principal) {
+    let acoes = tela.global::<Acoes>();
+    acoes.set_versao_das_imagens(acoes.get_versao_das_imagens().wrapping_add(1));
+}
+
+fn caixa_na_tela(tela: &Principal) -> (u32, u32) {
+    let escala = tela.window().scale_factor();
+    (
+        (anexos::CAIXA.0 as f32 * escala).round() as u32,
+        (anexos::CAIXA.1 as f32 * escala).round() as u32,
+    )
+}
+
+fn parar_animacao(tela: &Principal, anexacao: &mut Anexacao) {
+    anexacao.tocador = None;
+    let acoes = tela.global::<Acoes>();
+    acoes.set_tocando(Default::default());
+    acoes.set_quadro(Default::default());
+}
+
+fn acionar(tela: &Principal, anexacao: &mut Anexacao, anexo: &Anexo) {
+    let acoes = tela.global::<Acoes>();
+    let miniatura = anexacao
+        .miniaturas
+        .guardada(&anexo.chave)
+        .unwrap_or_default();
+    if !anexo.imagem() || miniatura.falhou {
+        anexos::abrir_fora(&anexo.caminho);
+        acoes.invoke_devolver_foco();
+        return;
+    }
+    let animada = miniatura.anima && !tela.global::<Tema>().get_movimento_reduzido();
+    let ja_toca = anexacao
+        .tocador
+        .as_ref()
+        .is_some_and(|tocador| tocador.chave == anexo.chave);
+    if animada && !ja_toca {
+        let caixa = Some(caixa_na_tela(tela));
+        let tocador = Tocador::ligar(tela.as_weak(), &anexo.chave, &anexo.caminho, caixa);
+        anexacao.tocador = Some(tocador);
+        acoes.invoke_devolver_foco();
+        return;
+    }
+    acoes.set_figura_aberta(miniatura.figura);
+    if animada {
+        let tocador = Tocador::ligar(tela.as_weak(), &anexo.chave, &anexo.caminho, None);
+        anexacao.tocador = Some(tocador);
+    } else {
+        anexacao
+            .miniaturas
+            .pedir_inteira(&anexo.chave, &anexo.caminho);
+    }
+    let (largura, altura) = anexo.dimensoes.unwrap_or_default();
+    acoes.set_largura_aberta(largura as i32);
+    acoes.set_altura_aberta(altura as i32);
+    acoes.set_aberta(anexo.chave.as_str().into());
+    acoes.set_nome_aberto(anexo.nome.as_str().into());
+    acoes.set_camada("imagem".into());
+}
+
+fn escolher_arquivos(tela: &Principal, anexacao: Rc<RefCell<Anexacao>>) {
+    if std::mem::replace(&mut anexacao.borrow_mut().escolhendo, true) {
+        return;
+    }
+    let janela = tela.window().window_handle();
+    let canal = tela.get_canal();
+    let fraca = tela.as_weak();
+    let escolha = async move {
+        let escolhidos = rfd::AsyncFileDialog::new()
+            .set_title("Anexar arquivos")
+            .set_parent(&janela)
+            .pick_files()
+            .await;
+        anexacao.borrow_mut().escolhendo = false;
+        let Some(tela) = fraca.upgrade() else {
+            return;
+        };
+        let falhou = anexos::seletor_falhou();
+        if tela.get_canal() != canal {
+            return;
+        }
+        match escolhidos {
+            Some(arquivos) => {
+                let caminhos: Vec<PathBuf> = arquivos
+                    .iter()
+                    .map(|arquivo| arquivo.path().to_path_buf())
+                    .collect();
+                juntar_arquivos(&tela, &mut anexacao.borrow_mut(), caminhos);
+            }
+            None if falhou => {
+                let aviso = "Não foi possível abrir o seletor de arquivos".to_string();
+                mostrar_pendentes(&tela, &anexacao.borrow().pendentes, Some(aviso));
+            }
+            None => {}
+        }
+        let acoes = tela.global::<Acoes>();
+        acoes.set_pedir_caixa(acoes.get_pedir_caixa() + 1);
+    };
+    let _ = slint::spawn_local(escolha);
+}
+
+fn juntar_arquivos(tela: &Principal, anexacao: &mut Anexacao, caminhos: Vec<PathBuf>) {
+    let aviso = anexos::juntar(&mut anexacao.pendentes, caminhos);
+    mostrar_pendentes(tela, &anexacao.pendentes, aviso);
 }
 
 fn ligar_acoes(tela: &Principal, conversa: &Rc<RefCell<Conversa>>) {

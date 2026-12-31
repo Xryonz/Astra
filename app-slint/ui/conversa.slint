@@ -1,7 +1,7 @@
 import { ListView } from "std-widgets.slint";
 import { Tema } from "tema.slint";
 import { Avatar, Balao, BotaoDeIcone, Estrelinha } from "pecas.slint";
-import { Acoes, LinhaDeMensagem } from "acoes.slint";
+import { Acoes, LinhaDeAnexo, LinhaDeMensagem, LinhaDePendente, Miniatura } from "acoes.slint";
 
 component Divisor inherits HorizontalLayout {
     in property <string> rotulo;
@@ -182,16 +182,153 @@ component Editor inherits VerticalLayout {
     }
 }
 
+component Figura inherits Rectangle {
+    in property <LinhaDeAnexo> anexo;
+    in property <string> mensagem-id;
+    property <Miniatura> miniatura: Acoes.miniatura(root.anexo.chave, Acoes.versao-das-imagens);
+    property <bool> tocando: Acoes.tocando == root.anexo.chave;
+
+    function acionar() {
+        Acoes.pelo-teclado = false;
+        Acoes.acionar-anexo(root.anexo.chave);
+    }
+
+    width: root.anexo.largura;
+    height: root.anexo.altura;
+    border-radius: Tema.canto;
+    background: Tema.hover;
+    clip: true;
+    accessible-role: button;
+    accessible-label: root.anexo.nome + (!root.miniatura.anima ? "" : root.tocando ? ", animação tocando" : ", animação parada");
+    accessible-action-default => { root.acionar(); }
+
+    Image {
+        width: 100%;
+        height: 100%;
+        source: root.tocando ? Acoes.quadro : root.miniatura.figura;
+        image-fit: contain;
+    }
+
+    if root.miniatura.falhou: Text {
+        x: 10px;
+        width: parent.width - 20px;
+        text: "Não foi possível mostrar " + root.anexo.nome;
+        color: Tema.texto2;
+        font-size: 12px;
+        wrap: word-wrap;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    toque := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.acionar(); }
+        pointer-event(evento) => {
+            if evento.kind == PointerEventKind.down && evento.button == PointerEventButton.right {
+                Acoes.pelo-teclado = false;
+                Acoes.abrir-menu(root.mensagem-id, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+    }
+
+    Rectangle {
+        background: toque.has-hover ? #ffffff0d : transparent;
+    }
+
+    if root.miniatura.anima && !root.tocando: Rectangle {
+        x: 6px;
+        y: root.height - self.height - 6px;
+        width: 30px;
+        height: 18px;
+        border-radius: 4px;
+        background: #000000b0;
+
+        Text {
+            text: "GIF";
+            color: Tema.texto1;
+            font-size: 10px;
+            font-weight: 700;
+        }
+    }
+}
+
+component CartaoDeArquivo inherits Rectangle {
+    in property <LinhaDeAnexo> anexo;
+    in property <string> mensagem-id;
+
+    function acionar() {
+        Acoes.pelo-teclado = false;
+        Acoes.acionar-anexo(root.anexo.chave);
+    }
+
+    width: linha.preferred-width;
+    height: 44px;
+    border-radius: Tema.canto;
+    background: toque.has-hover ? Tema.active : Tema.hover;
+    accessible-role: button;
+    accessible-label: "Arquivo " + root.anexo.nome + ", " + root.anexo.tamanho;
+    accessible-action-default => { root.acionar(); }
+
+    toque := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.acionar(); }
+        pointer-event(evento) => {
+            if evento.kind == PointerEventKind.down && evento.button == PointerEventButton.right {
+                Acoes.pelo-teclado = false;
+                Acoes.abrir-menu(root.mensagem-id, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+    }
+
+    linha := HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 12px;
+        spacing: 8px;
+
+        VerticalLayout {
+            alignment: center;
+            Image {
+                source: @image-url("icones/file-text.svg");
+                width: 16px;
+                height: 16px;
+                colorize: Tema.texto2;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            spacing: 1px;
+
+            Text {
+                max-width: 220px;
+                text: root.anexo.nome;
+                color: Tema.texto1;
+                font-size: 12px;
+                overflow: elide;
+            }
+            Text {
+                text: root.anexo.tamanho;
+                color: Tema.texto3;
+                font-size: 11px;
+            }
+        }
+    }
+}
+
 component Fala inherits Rectangle {
     in property <LinhaDeMensagem> mensagem;
     in property <bool> selecionada;
     in property <int> pedido;
+    in property <bool> no-grupo-escolhido;
     property <length> recuo: 12px;
     property <length> ate-o-texto: 10px;
     property <length> da-barra: 84px;
+    property <length> coluna: 720px;
+    property <length> coluna-do-texto: root.coluna - 2 * root.recuo - Tema.alvo - root.ate-o-texto;
     property <bool> em-edicao: Acoes.editando == root.mensagem.id;
     property <bool> no-menu: (Acoes.camada == "menu" || Acoes.camada == "apagar") && Acoes.alvo == root.mensagem.id;
     property <bool> destacada: toque.has-hover || root.mensagem.mencao || root.selecionada || root.em-edicao || root.no-menu || Acoes.realcada == root.mensagem.id;
+    property <bool> no-bloco: Acoes.grupo-apontado == root.mensagem.grupo || root.no-grupo-escolhido;
     property <bool> com-barra: !root.em-edicao && (toque.has-hover || root.selecionada);
 
     accessible-role: list-item;
@@ -216,6 +353,16 @@ component Fala inherits Rectangle {
     }
 
     toque := TouchArea {
+        changed has-hover => {
+            if self.has-hover {
+                Acoes.apontada = root.mensagem.id;
+                Acoes.grupo-apontado = root.mensagem.grupo;
+            } else if Acoes.apontada == root.mensagem.id {
+                Acoes.apontada = "";
+                Acoes.grupo-apontado = "";
+            }
+        }
+
         pointer-event(evento) => {
             if evento.kind == PointerEventKind.down && evento.button == PointerEventButton.right && !root.em-edicao {
                 Acoes.pelo-teclado = false;
@@ -223,9 +370,19 @@ component Fala inherits Rectangle {
             }
         }
 
+        Rectangle {
+            x: 0;
+            width: realce.width;
+            border-top-left-radius: root.mensagem.abre-grupo ? Tema.canto : 0px;
+            border-top-right-radius: root.mensagem.abre-grupo ? Tema.canto : 0px;
+            border-bottom-left-radius: root.mensagem.fecha-grupo ? Tema.canto : 0px;
+            border-bottom-right-radius: root.mensagem.fecha-grupo ? Tema.canto : 0px;
+            background: root.no-bloco ? Tema.raised : transparent;
+        }
+
         realce := Rectangle {
             x: 0;
-            width: root.em-edicao ? parent.width - root.da-barra : min(parent.width - root.da-barra, 2 * root.recuo + Tema.alvo + root.ate-o-texto + conteudo.preferred-width);
+            width: min(parent.width - root.da-barra, root.coluna);
             border-radius: Tema.canto;
             background: root.destacada ? Tema.overlay : transparent;
             border-width: root.selecionada ? 2px : 0px;
@@ -283,19 +440,43 @@ component Fala inherits Rectangle {
                     }
                 }
 
-                if !root.em-edicao: Text {
-                    text: root.mensagem.texto;
-                    color: Tema.texto2;
-                    font-size: 15px;
-                    wrap: word-wrap;
+                if !root.em-edicao && root.mensagem.texto != "": HorizontalLayout {
+                    Text {
+                        horizontal-stretch: 1;
+                        max-width: root.coluna-do-texto;
+                        text: root.mensagem.texto;
+                        color: Tema.texto2;
+                        font-size: 15px;
+                        wrap: word-wrap;
+                    }
+                    Rectangle { }
                 }
 
-                if root.em-edicao: Editor { }
+                if root.em-edicao: HorizontalLayout {
+                    Editor {
+                        horizontal-stretch: 1;
+                        max-width: root.coluna-do-texto;
+                    }
+                    Rectangle { }
+                }
 
                 if root.mensagem.editada && !root.em-edicao: Text {
                     text: "(editado)";
                     color: Tema.texto3;
                     font-size: 11px;
+                }
+
+                for anexo in root.mensagem.anexos: HorizontalLayout {
+                    alignment: start;
+                    padding-top: 2px;
+                    if anexo.imagem: Figura {
+                        anexo: anexo;
+                        mensagem-id: root.mensagem.id;
+                    }
+                    if !anexo.imagem: CartaoDeArquivo {
+                        anexo: anexo;
+                        mensagem-id: root.mensagem.id;
+                    }
                 }
             }
         }
@@ -345,23 +526,87 @@ component Digitando inherits HorizontalLayout {
     }
 }
 
+component Etiquetas inherits Rectangle {
+    property <int> colunas: max(1, floor((self.width + 6px) / 226px));
+    property <int> linhas: ceil(Acoes.pendentes.length / self.colunas);
+
+    height: self.linhas * 36px - 6px;
+
+    for pendente[i] in Acoes.pendentes: Rectangle {
+        x: mod(i, root.colunas) * 226px;
+        y: floor(i / root.colunas) * 36px;
+        width: min(220px, root.width);
+        height: 30px;
+        border-radius: Tema.canto;
+        background: Tema.overlay;
+        accessible-role: list-item;
+        accessible-label: pendente.nome + ", " + pendente.tamanho;
+
+        HorizontalLayout {
+            padding-left: 8px;
+            padding-right: 2px;
+            padding-top: 2px;
+            padding-bottom: 2px;
+            spacing: 6px;
+
+            VerticalLayout {
+                alignment: center;
+                Image {
+                    source: pendente.imagem ? @image-url("icones/image.svg") : @image-url("icones/file-text.svg");
+                    width: 14px;
+                    height: 14px;
+                    colorize: Tema.texto3;
+                }
+            }
+
+            Text {
+                text: pendente.nome;
+                color: Tema.texto2;
+                font-size: 11px;
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+
+            Text {
+                text: pendente.tamanho;
+                color: Tema.texto3;
+                font-size: 11px;
+                vertical-alignment: center;
+            }
+
+            BotaoDeIcone {
+                icone: @image-url("icones/x.svg");
+                rotulo: "Remover " + pendente.nome;
+                acionado => {
+                    Balao.texto = "";
+                    Acoes.pedir-caixa += 1;
+                    Acoes.remover-anexo(i);
+                }
+            }
+        }
+    }
+}
+
 component Caixa inherits Rectangle {
     in property <string> destino;
     callback enviar(string);
     property <int> caracteres: campo.text.character-count;
+    property <bool> pronta: campo.text != "" || Acoes.pendentes.length > 0;
 
     public function focar() {
         campo.focus();
     }
 
     function mandar() {
-        if campo.text != "" {
+        if root.pronta {
             root.enviar(campo.text);
             campo.text = "";
             rolagem.content-y = 0;
         }
     }
 
+    vertical-stretch: 0;
     background: Tema.raised;
     border-radius: Tema.canto-de-botao;
     border-width: 1px;
@@ -412,6 +657,26 @@ component Caixa inherits Rectangle {
         }
     }
 
+    if Acoes.aviso-do-anexo != "": VerticalLayout {
+        padding: 10px;
+        padding-top: 8px;
+        padding-bottom: 0px;
+
+        Text {
+            text: Acoes.aviso-do-anexo;
+            color: Tema.perigo;
+            font-size: 11px;
+            wrap: word-wrap;
+            accessible-role: text;
+        }
+    }
+
+    if Acoes.pendentes.length > 0: VerticalLayout {
+        padding: 4px;
+        padding-bottom: 0px;
+        Etiquetas { }
+    }
+
     HorizontalLayout {
         padding: 4px;
         padding-left: 6px;
@@ -424,6 +689,10 @@ component Caixa inherits Rectangle {
             BotaoDeIcone {
                 icone: @image-url("icones/plus.svg");
                 rotulo: "Anexar arquivo";
+                acionado => {
+                    Balao.texto = "";
+                    Acoes.anexar();
+                }
             }
         }
 
@@ -525,12 +794,12 @@ component Caixa inherits Rectangle {
 
                 BotaoDeIcone {
                     rotulo: "Enviar";
-                    ligado: campo.text != "";
+                    ligado: root.pronta;
                     acionado => { root.mandar(); }
                     Estrelinha {
                         width: 16px;
                         height: 16px;
-                        cor: campo.text != "" ? Tema.destaque : Tema.texto3;
+                        cor: root.pronta ? Tema.destaque : Tema.texto3;
                     }
                 }
             }
@@ -695,6 +964,7 @@ export component ConversaAberta inherits Rectangle {
                         Fala {
                             mensagem: mensagem;
                             selecionada: teclas.has-focus && teclas.escolhida == i;
+                            no-grupo-escolhido: teclas.has-focus && teclas.escolhida >= 0 && root.mensagens[teclas.escolhida].grupo == mensagem.grupo;
                             pedido: teclas.pedido;
                         }
                     }

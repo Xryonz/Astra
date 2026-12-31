@@ -4,9 +4,10 @@ import { Canal, ColunaDeCanais, GrupoDeCanais, Presente, Usuario } from "canais.
 import { ColunaDeMembros, Membro } from "colunas.slint";
 import { ConversaAberta } from "conversa.slint";
 import { Balao, Lado } from "pecas.slint";
-import { Acoes, Cardapio, Confirmacao, Fixadas, LinhaDeMensagem, Opcao } from "acoes.slint";
+import { Acoes, Cardapio, Confirmacao, Fixadas, LinhaDeAnexo, LinhaDeMensagem, LinhaDePendente, Miniatura, Opcao } from "acoes.slint";
+import { Visor } from "visor.slint";
 
-export { Tema, Constelacao, Canal, GrupoDeCanais, Presente, Usuario, Membro, LinhaDeMensagem, Acoes, Opcao }
+export { Tema, Constelacao, Canal, GrupoDeCanais, Presente, Usuario, Membro, LinhaDeAnexo, LinhaDeMensagem, LinhaDePendente, Miniatura, Acoes, Opcao }
 
 export component Principal inherits Window {
     in property <[Constelacao]> constelacoes;
@@ -110,6 +111,11 @@ export component Principal inherits Window {
     }
 
     if Acoes.camada == "apagar": Confirmacao {
+        width: root.width;
+        height: root.height;
+    }
+
+    if Acoes.camada == "imagem": Visor {
         width: root.width;
         height: root.height;
     }

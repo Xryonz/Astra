@@ -1,8 +1,13 @@
+use crate::anexos::{self, Anexos};
 use crate::canais::Categoria;
 use crate::conversa::{Conversa, Mensagem};
 use crate::{Canal, Constelacao, Membro, Presente, Usuario};
+use image::codecs::gif::{GifEncoder, Repeat};
+use image::{Delay, Frame, Rgba, RgbaImage};
 use slint::{ModelRc, VecModel};
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::Duration;
 
 pub fn constelacoes() -> Vec<Constelacao> {
     [
@@ -97,6 +102,14 @@ pub fn mensagens() -> Vec<Mensagem> {
         nova: false,
         fixada: false,
         resposta: None,
+        anexos: Anexos::default(),
+    };
+    let pasta = pasta_dos_arquivos();
+    let com = |nomes: &[&str]| {
+        let mut itens = Vec::new();
+        let caminhos = nomes.iter().map(|nome| pasta.join(nome)).collect();
+        anexos::juntar(&mut itens, caminhos);
+        Anexos::new(itens)
     };
     let as_horas = |horas: u32, minutos: u32| horas * 60 + minutos;
     vec![
@@ -134,6 +147,16 @@ pub fn mensagens() -> Vec<Mensagem> {
             as_horas(8, 59),
             "O primeiro é a ordem dos slides.",
         ),
+        Mensagem {
+            anexos: com(&["tela-de-entrada.png", "canais.png"]),
+            ..escrita(
+                "4a",
+                "Outra Pessoa",
+                "Hoje",
+                as_horas(8, 59),
+                "Deixei o esboço das duas telas.",
+            )
+        },
         escrita("5", "Pessoa de Teste", "Hoje", as_horas(9, 1), "Entrando 👍"),
         Mensagem {
             nova: true,
@@ -156,6 +179,16 @@ pub fn mensagens() -> Vec<Mensagem> {
             )
         },
         Mensagem {
+            anexos: com(&["roteiro.txt", "carregando.gif"]),
+            ..escrita(
+                "7a",
+                "Terceira Pessoa",
+                "Hoje",
+                as_horas(9, 5),
+                "",
+            )
+        },
+        Mensagem {
             fixada: true,
             ..escrita(
                 "8",
@@ -174,7 +207,12 @@ pub fn digitando() -> &'static str {
     "Outra Pessoa está digitando…"
 }
 
-pub fn enviada(conversa: &Conversa, texto: &str, resposta: Option<String>) -> Mensagem {
+pub fn enviada(
+    conversa: &Conversa,
+    texto: &str,
+    resposta: Option<String>,
+    anexos: Anexos,
+) -> Mensagem {
     static ENVIADAS: AtomicU32 = AtomicU32::new(0);
     Mensagem {
         id: format!("enviada-{}", ENVIADAS.fetch_add(1, Ordering::Relaxed)),
@@ -188,7 +226,54 @@ pub fn enviada(conversa: &Conversa, texto: &str, resposta: Option<String>) -> Me
         nova: false,
         fixada: false,
         resposta,
+        anexos,
     }
+}
+
+fn pasta_dos_arquivos() -> PathBuf {
+    let pasta = std::env::var_os("XDG_RUNTIME_DIR")
+        .map_or_else(std::env::temp_dir, PathBuf::from)
+        .join("astra-exemplo");
+    if std::fs::create_dir_all(&pasta).is_ok() {
+        let _ = desenhar_tela(1280, 720).save(pasta.join("tela-de-entrada.png"));
+        let _ = desenhar_tela(600, 800).save(pasta.join("canais.png"));
+        let _ = gravar_animacao(&pasta.join("carregando.gif"));
+        let _ = std::fs::write(
+            pasta.join("roteiro.txt"),
+            "1. Tela de entrada\n2. Lista de canais\n3. Chamada com a tela compartilhada\n",
+        );
+    }
+    pasta
+}
+
+fn desenhar_tela(largura: u32, altura: u32) -> RgbaImage {
+    RgbaImage::from_fn(largura, altura, |x, y| {
+        let coluna = x < largura / 4;
+        let linha = y % (altura / 8) < altura / 24 && x > largura / 3 && x < largura * 4 / 5;
+        let tom = if linha {
+            120
+        } else if coluna {
+            44
+        } else {
+            24 + (y * 24 / altura) as u8
+        };
+        Rgba([tom, tom, tom, 255])
+    })
+}
+
+fn gravar_animacao(caminho: &Path) -> image::ImageResult<()> {
+    let mut gravador = GifEncoder::new(std::fs::File::create(caminho)?);
+    gravador.set_repeat(Repeat::Infinite)?;
+    for passo in 0..6u32 {
+        let quadro = RgbaImage::from_fn(240, 135, |x, y| {
+            let aceso = (60..75).contains(&y) && (passo * 30 + 30..passo * 30 + 60).contains(&x);
+            let tom = if aceso { 216 } else { 32 };
+            Rgba([tom, tom, tom, 255])
+        });
+        let espera = Delay::from_saturating_duration(Duration::from_millis(150));
+        gravador.encode_frame(Frame::from_parts(quadro, 0, 0, espera))?;
+    }
+    Ok(())
 }
 
 fn inicial(nome: &str) -> String {

@@ -63,4 +63,5 @@ jobs:
         run: |
           cargo +"$RUST_VERSAO" fmt --check
           cargo +"$RUST_VERSAO" clippy --all-targets --locked -- -D warnings
+          cargo +"$RUST_VERSAO" test --release --locked
           cargo +"$RUST_VERSAO" build --release --locked

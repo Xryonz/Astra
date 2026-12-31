@@ -1,8 +1,11 @@
+mod canais;
 mod exemplo;
 mod fala;
 
+use canais::Lista;
 use slint::fontique_012::fontique::GenericFamily;
-use slint::{ComponentHandle, Model, ModelRc, Timer, VecModel};
+use slint::{ComponentHandle, ModelRc, Timer, VecModel};
+use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -12,13 +15,16 @@ fn main() -> Result<(), slint::PlatformError> {
     let tela = Principal::new()?;
     preferir_emoji_colorido();
     let mensagens = Rc::new(VecModel::from(exemplo::mensagens()));
-    let grupos = exemplo::grupos();
+    let lista = Rc::new(RefCell::new(Lista::nova(exemplo::categorias())));
+    let membros = exemplo::membros();
 
     tela.set_constelacoes(ModelRc::new(VecModel::from(exemplo::constelacoes())));
-    tela.set_membros(ModelRc::new(VecModel::from(exemplo::membros())));
+    tela.set_online(membros.iter().filter(|membro| membro.online).count() as i32);
+    tela.set_membros(ModelRc::new(VecModel::from(membros)));
+    tela.set_eu(exemplo::eu());
     tela.set_mensagens(ModelRc::from(mensagens.clone()));
-    abrir_canal(&tela, "geral", &grupos);
-    tela.set_grupos(ModelRc::new(VecModel::from(grupos.clone())));
+    tela.set_grupos(lista.borrow().modelo());
+    abrir_canal(&tela, "geral", &mut lista.borrow_mut());
 
     let fraca = tela.as_weak();
     tela.on_constelacao_escolhida(move |indice| {
@@ -28,9 +34,20 @@ fn main() -> Result<(), slint::PlatformError> {
     });
 
     let fraca = tela.as_weak();
+    let dos_canais = lista.clone();
     tela.on_canal_escolhido(move |id| {
         if let Some(tela) = fraca.upgrade() {
-            abrir_canal(&tela, &id, &grupos);
+            abrir_canal(&tela, &id, &mut dos_canais.borrow_mut());
+        }
+    });
+
+    let fraca = tela.as_weak();
+    tela.on_alternar_categoria(move |indice| {
+        if let Some(tela) = fraca.upgrade() {
+            let mut lista = lista.borrow_mut();
+            let categoria = &mut lista.categorias[indice as usize];
+            categoria.recolhida = !categoria.recolhida;
+            lista.atualizar(&tela.get_canal());
         }
     });
 
@@ -77,13 +94,16 @@ fn preferir_emoji_colorido() {
     }
 }
 
-fn abrir_canal(tela: &Principal, id: &str, grupos: &[GrupoDeCanais]) {
-    let canal = grupos
-        .iter()
-        .flat_map(|grupo| grupo.canais.iter())
+fn abrir_canal(tela: &Principal, id: &str, lista: &mut Lista) {
+    let canal = lista
+        .categorias
+        .iter_mut()
+        .flat_map(|categoria| categoria.canais.iter_mut())
         .find(|canal| canal.id == id && !canal.voz);
     if let Some(canal) = canal {
+        canal.nao_lidas = 0;
         tela.set_titulo(format!("# {}", canal.nome).into());
-        tela.set_canal(canal.id);
+        tela.set_canal(canal.id.clone());
+        lista.atualizar(id);
     }
 }

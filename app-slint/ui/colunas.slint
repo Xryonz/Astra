@@ -1,80 +1,10 @@
 import { Tema } from "tema.slint";
 import { Alvo, Avatar, Titulo } from "pecas.slint";
 
-export struct Canal {
-    id: string,
-    nome: string,
-    voz: bool,
-}
-
-export struct GrupoDeCanais {
-    categoria: string,
-    canais: [Canal],
-}
-
 export struct Membro {
     nome: string,
     inicial: string,
     online: bool,
-}
-
-export component ColunaDeCanais inherits VerticalLayout {
-    in property <[GrupoDeCanais]> grupos;
-    in property <string> aberto;
-    callback escolhido(string);
-
-    width: 320px;
-    spacing: Tema.respiro;
-    alignment: start;
-
-    Titulo { text: "Canais"; }
-
-    Rectangle {
-        background: Tema.base;
-        border-radius: Tema.canto-de-painel;
-        height: conteudo.preferred-height;
-
-        conteudo := VerticalLayout {
-            padding-left: Tema.cartao-x;
-            padding-right: Tema.cartao-x;
-            padding-top: Tema.cartao-y;
-            padding-bottom: Tema.cartao-y;
-            spacing: Tema.entre-grupos;
-
-            for grupo in root.grupos: VerticalLayout {
-                spacing: 4px;
-
-                if grupo.categoria != "": Text {
-                    text: grupo.categoria;
-                    color: Tema.texto3;
-                    font-size: 11px;
-                }
-
-                VerticalLayout {
-                    spacing: Tema.respiro;
-
-                    for canal in grupo.canais: Alvo {
-                        height: 37px;
-                        rotulo: (canal.voz ? "Sala de voz " : "Canal ") + canal.nome;
-                        selecionavel: !canal.voz;
-                        selecionado: canal.id == root.aberto;
-                        acionado => { root.escolhido(canal.id); }
-
-                        HorizontalLayout {
-                            padding-left: Tema.cartao-x;
-                            padding-right: Tema.cartao-x;
-                            Text {
-                                text: (canal.voz ? "voz · " : "# ") + canal.nome;
-                                color: Tema.texto1;
-                                vertical-alignment: center;
-                                overflow: elide;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
 }
 
 export component ColunaDeMembros inherits VerticalLayout {

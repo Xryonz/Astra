@@ -1,0 +1,406 @@
+import { Tema } from "tema.slint";
+import { Alvo, BotaoDeIcone, Estrelinha } from "pecas.slint";
+
+export struct Presente {
+    nome: string,
+    inicial: string,
+    eu: bool,
+}
+
+export struct Canal {
+    id: string,
+    nome: string,
+    voz: bool,
+    privado: bool,
+    nao-lidas: int,
+    presentes: [Presente],
+}
+
+export struct GrupoDeCanais {
+    categoria: string,
+    recolhida: bool,
+    canais: [Canal],
+}
+
+export struct Usuario {
+    nome: string,
+    inicial: string,
+    status: string,
+}
+
+component Capa inherits Rectangle {
+    height: self.width / 3;
+    border-radius: Tema.canto-de-botao;
+    background: @linear-gradient(180deg, Tema.overlay 0%, Tema.raised 100%);
+}
+
+component Faixa inherits HorizontalLayout {
+    in property <string> nome;
+    in property <int> online;
+    in property <int> membros;
+    in property <bool> estrelas-abertas;
+    callback alternar-estrelas();
+
+    padding-left: 6px;
+    spacing: 2px;
+
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: center;
+        spacing: 3px;
+
+        Text {
+            text: root.nome;
+            color: Tema.texto1;
+            font-size: 15px;
+            font-weight: 500;
+            overflow: elide;
+        }
+        HorizontalLayout {
+            spacing: 5px;
+            alignment: start;
+            VerticalLayout {
+                alignment: center;
+                Estrelinha {
+                    width: 8px;
+                    height: 8px;
+                    cor: Tema.texto1;
+                }
+            }
+            Text {
+                text: root.online + " de " + root.membros + (root.membros == 1 ? " estrela acesa" : " estrelas acesas");
+                color: Tema.texto3;
+                font-size: 11px;
+            }
+        }
+    }
+
+    VerticalLayout {
+        alignment: center;
+        BotaoDeIcone {
+            icone: @image-url("icones/user-plus.svg");
+            rotulo: "Convidar pessoas";
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        BotaoDeIcone {
+            icone: @image-url("icones/users.svg");
+            rotulo: root.estrelas-abertas ? "Ocultar estrelas" : "Mostrar estrelas";
+            aceso: root.estrelas-abertas;
+            acionado => { root.alternar-estrelas(); }
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        BotaoDeIcone {
+            icone: @image-url("icones/settings.svg");
+            rotulo: "Configurações da constelação";
+        }
+    }
+}
+
+component CabecalhoDeCategoria inherits Alvo {
+    in property <string> nome;
+    in property <bool> recolhida;
+
+    height: 24px;
+    fundo: transparent;
+    fundo-sobre: transparent;
+    rotulo: "Categoria " + root.nome + (root.recolhida ? ", recolhida" : ", aberta");
+
+    HorizontalLayout {
+        padding-left: 6px;
+        spacing: 5px;
+        alignment: start;
+        VerticalLayout {
+            alignment: center;
+            Image {
+                source: @image-url("icones/chevron-down.svg");
+                width: 13px;
+                height: 13px;
+                colorize: root.sobre ? Tema.texto1 : Tema.texto2;
+                transform-rotation: root.recolhida ? -90deg : 0deg;
+                animate transform-rotation { duration: Tema.estado; easing: cubic-bezier(0, 0, 0.2, 1); }
+            }
+        }
+        Text {
+            text: root.nome.to-uppercase();
+            color: root.sobre ? Tema.texto1 : Tema.texto2;
+            font-size: 11px;
+            font-weight: 500;
+            letter-spacing: 0.5px;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component LinhaDeCanal inherits Alvo {
+    in property <Canal> canal;
+    in property <bool> aberto;
+    property <bool> nao-lido: canal.nao-lidas > 0 && !aberto;
+    property <length> altura-da-linha: 34px;
+
+    height: root.altura-da-linha + canal.presentes.length * 24px + (canal.presentes.length > 0 ? 4px : 0px);
+    fundo: root.aberto ? Tema.active : Tema.raised;
+    fundo-sobre: root.aberto ? Tema.active : Tema.hover;
+    rotulo: (canal.voz ? "Sala de voz " : "Canal ") + canal.nome
+        + (canal.privado ? ", privado" : "")
+        + (root.nao-lido ? ", " + canal.nao-lidas + " não lidas" : "")
+        + (canal.presentes.length > 0 ? ", " + canal.presentes.length + " na sala" : "");
+    selecionavel: !canal.voz;
+    selecionado: root.aberto;
+
+    HorizontalLayout {
+        y: 0;
+        height: root.altura-da-linha;
+        padding-left: 6px;
+        padding-right: 8px;
+        spacing: 6px;
+
+        Rectangle {
+            width: 9px;
+            if root.nao-lido: Estrelinha { y: (parent.height - self.height) / 2; }
+        }
+        VerticalLayout {
+            alignment: center;
+            Image {
+                source: canal.voz ? @image-url("icones/volume-2.svg") : @image-url("icones/hash.svg");
+                width: 15px;
+                height: 15px;
+                colorize: canal.voz ? Tema.destaque : Tema.texto3;
+            }
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: canal.nome;
+            color: root.aberto || root.sobre || root.nao-lido ? Tema.texto1 : Tema.texto2;
+            font-weight: root.nao-lido ? 500 : 400;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if canal.privado: VerticalLayout {
+            alignment: center;
+            Image {
+                source: @image-url("icones/lock.svg");
+                width: 11px;
+                height: 11px;
+                colorize: Tema.texto3;
+            }
+        }
+        if root.nao-lido: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: max(16px, contador.preferred-width + 8px);
+                height: 16px;
+                border-radius: 8px;
+                background: Tema.destaque;
+                contador := Text {
+                    text: canal.nao-lidas > 99 ? "99+" : canal.nao-lidas;
+                    color: Tema.vazio;
+                    font-size: 10px;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+
+    for presente[i] in canal.presentes: HorizontalLayout {
+        x: 30px;
+        y: root.altura-da-linha + i * 24px;
+        width: parent.width - 38px;
+        height: 24px;
+        spacing: 8px;
+
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 18px;
+                height: 18px;
+                border-radius: 9px;
+                background: Tema.active;
+                Text {
+                    text: presente.inicial;
+                    color: Tema.texto1;
+                    font-size: 9px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: presente.nome;
+            color: presente.eu ? Tema.texto2 : Tema.texto3;
+            font-size: 12px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+component CartaoDoUsuario inherits Rectangle {
+    in property <Usuario> eu;
+    in-out property <bool> mudo;
+    in-out property <bool> ensurdecido;
+
+    height: 48px;
+    background: Tema.raised;
+    border-radius: Tema.canto-de-botao;
+
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 4px;
+        spacing: 8px;
+
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 32px;
+                height: 32px;
+                border-radius: 16px;
+                background: Tema.active;
+                Text {
+                    text: root.eu.inicial;
+                    color: Tema.texto1;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                Rectangle {
+                    x: parent.width - 10px;
+                    y: parent.height - 10px;
+                    width: 13px;
+                    height: 13px;
+                    border-radius: 6.5px;
+                    background: Tema.raised;
+                    Estrelinha {
+                        x: 2px;
+                        y: 2px;
+                        cor: Tema.texto1;
+                    }
+                }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Text {
+                text: root.eu.nome;
+                color: Tema.texto1;
+                overflow: elide;
+            }
+            Text {
+                text: root.eu.status;
+                color: Tema.texto3;
+                font-size: 11px;
+                overflow: elide;
+            }
+        }
+        HorizontalLayout {
+            VerticalLayout {
+                alignment: center;
+                BotaoDeIcone {
+                    icone: root.mudo ? @image-url("icones/mic-off.svg") : @image-url("icones/mic.svg");
+                    rotulo: root.mudo ? "Voltar a falar" : "Ficar mudo";
+                    aceso: root.mudo;
+                    acionado => { root.mudo = !root.mudo; }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                BotaoDeIcone {
+                    icone: root.ensurdecido ? @image-url("icones/headphone-off.svg") : @image-url("icones/headphones.svg");
+                    rotulo: root.ensurdecido ? "Voltar a ouvir" : "Ensurdecer";
+                    aceso: root.ensurdecido;
+                    acionado => { root.ensurdecido = !root.ensurdecido; }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                BotaoDeIcone {
+                    icone: @image-url("icones/settings.svg");
+                    rotulo: "Configurações";
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                BotaoDeIcone {
+                    icone: @image-url("icones/log-out.svg");
+                    rotulo: "Sair da conta";
+                    cor-sobre: Tema.perigo;
+                }
+            }
+        }
+    }
+}
+
+export component ColunaDeCanais inherits Rectangle {
+    in property <string> constelacao;
+    in property <int> online;
+    in property <int> membros;
+    in property <bool> estrelas-abertas;
+    in property <[GrupoDeCanais]> grupos;
+    in property <string> aberto;
+    in property <Usuario> eu;
+    callback escolhido(string);
+    callback alternar-categoria(int);
+    callback alternar-estrelas();
+
+    width: 280px;
+    background: Tema.base;
+    border-radius: Tema.canto-de-painel;
+
+    VerticalLayout {
+        padding: 7px;
+        spacing: Tema.respiro;
+
+        Capa { }
+
+        Faixa {
+            nome: root.constelacao;
+            online: root.online;
+            membros: root.membros;
+            estrelas-abertas: root.estrelas-abertas;
+            alternar-estrelas => { root.alternar-estrelas(); }
+        }
+
+        lista := Flickable {
+            vertical-stretch: 1;
+            content-height: conteudo.preferred-height;
+
+            conteudo := VerticalLayout {
+                width: lista.width;
+                alignment: start;
+                spacing: Tema.respiro;
+
+                for grupo[g] in root.grupos: VerticalLayout {
+                    spacing: 4px;
+
+                    if grupo.categoria != "": CabecalhoDeCategoria {
+                        nome: grupo.categoria;
+                        recolhida: grupo.recolhida;
+                        acionado => { root.alternar-categoria(g); }
+                    }
+
+                    VerticalLayout {
+                        spacing: 2px;
+
+                        for canal[i] in grupo.canais: LinhaDeCanal {
+                            canal: canal;
+                            aberto: canal.id == root.aberto;
+                            canto-de-cima: i == 0 ? Tema.canto-de-cartao : Tema.canto-de-juncao;
+                            canto-de-baixo: i == grupo.canais.length - 1 ? Tema.canto-de-cartao : Tema.canto-de-juncao;
+                            acionado => { root.escolhido(canal.id); }
+                        }
+                    }
+                }
+            }
+        }
+
+        CartaoDoUsuario {
+            eu: root.eu;
+        }
+    }
+}

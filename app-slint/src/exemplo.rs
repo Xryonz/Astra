@@ -1,4 +1,5 @@
-use crate::{fala, Canal, Constelacao, GrupoDeCanais, LinhaDeMensagem, Membro};
+use crate::canais::Categoria;
+use crate::{fala, Canal, Constelacao, LinhaDeMensagem, Membro, Presente, Usuario};
 use slint::{ModelRc, VecModel};
 
 pub fn constelacoes() -> Vec<Constelacao> {
@@ -17,26 +18,53 @@ pub fn constelacoes() -> Vec<Constelacao> {
     .collect()
 }
 
-pub fn grupos() -> Vec<GrupoDeCanais> {
-    let canal = |nome: &str| Canal {
+pub fn categorias() -> Vec<Categoria> {
+    let canal = |nome: &str, nao_lidas: i32| Canal {
         id: nome.into(),
         nome: nome.into(),
-        voz: false,
+        nao_lidas,
+        ..Default::default()
     };
-    let sala = |nome: &str| Canal {
-        id: nome.into(),
+    let presente = |nome: &str, eu: bool| Presente {
         nome: nome.into(),
+        inicial: inicial(nome).into(),
+        eu,
+    };
+    let sala = Canal {
+        id: "Sala de estar".into(),
+        nome: "Sala de estar".into(),
         voz: true,
+        presentes: ModelRc::new(VecModel::from(vec![
+            presente("Outra Pessoa", false),
+            presente("Pessoa de Teste", true),
+        ])),
+        ..Default::default()
     };
-    let grupo = |categoria: &str, canais: Vec<Canal>| GrupoDeCanais {
-        categoria: categoria.into(),
-        canais: ModelRc::new(VecModel::from(canais)),
+    let bastidores = Canal {
+        privado: true,
+        ..canal("bastidores", 0)
+    };
+    let categoria = |nome: &str, canais: Vec<Canal>| Categoria {
+        nome: nome.into(),
+        recolhida: false,
+        canais,
     };
     vec![
-        grupo("", vec![canal("geral")]),
-        grupo("Encontros", vec![sala("Sala de estar")]),
-        grupo("Conversas", vec![canal("papo"), canal("avisos")]),
+        categoria("", vec![canal("geral", 0)]),
+        categoria("Encontros", vec![sala]),
+        categoria(
+            "Conversas",
+            vec![canal("papo", 0), canal("avisos", 3), bastidores],
+        ),
     ]
+}
+
+pub fn eu() -> Usuario {
+    Usuario {
+        nome: "Pessoa de Teste".into(),
+        inicial: "P".into(),
+        status: "brilhando".into(),
+    }
 }
 
 pub fn membros() -> Vec<Membro> {

@@ -2,7 +2,9 @@ import { Tema } from "tema.slint";
 
 export global Balao {
     in-out property <string> texto;
+    in-out property <length> x;
     in-out property <length> y;
+    in-out property <bool> acima;
 }
 
 export component Alvo inherits Rectangle {
@@ -12,12 +14,18 @@ export component Alvo inherits Rectangle {
     in property <bool> selecionado;
     in property <color> fundo: Tema.raised;
     in property <color> fundo-sobre: Tema.hover;
+    in property <length> canto-de-cima: root.border-radius;
+    in property <length> canto-de-baixo: root.border-radius;
     out property <bool> sobre: root.ligado && toque.has-hover;
     out property <bool> apertado: root.ligado && toque.pressed;
     out property <bool> focado: foco.has-focus;
     callback acionado();
 
     border-radius: Tema.canto;
+    border-top-left-radius: root.canto-de-cima;
+    border-top-right-radius: root.canto-de-cima;
+    border-bottom-left-radius: root.canto-de-baixo;
+    border-bottom-right-radius: root.canto-de-baixo;
     background: root.sobre ? root.fundo-sobre : root.fundo;
     animate background { duration: Tema.resposta; easing: cubic-bezier(0, 0, 0.2, 1); }
 
@@ -48,7 +56,10 @@ export component Alvo inherits Rectangle {
     @children
 
     Rectangle {
-        border-radius: root.border-radius;
+        border-top-left-radius: root.canto-de-cima;
+        border-top-right-radius: root.canto-de-cima;
+        border-bottom-left-radius: root.canto-de-baixo;
+        border-bottom-right-radius: root.canto-de-baixo;
         border-width: foco.has-focus ? 2px : root.selecionado ? 1px : 0px;
         border-color: foco.has-focus ? Tema.destaque : Tema.borda;
     }
@@ -88,6 +99,51 @@ export component Botao inherits Alvo {
         color: !root.ligado ? Tema.texto3 : root.principal || root.sobre ? Tema.texto1 : Tema.texto2;
         horizontal-alignment: center;
         vertical-alignment: center;
+    }
+}
+
+export component Estrelinha inherits Path {
+    in property <color> cor: Tema.destaque;
+    width: 9px;
+    height: 9px;
+    viewbox-width: 9;
+    viewbox-height: 9;
+    commands: "M 4.5 0 Q 5.1 3.9 9 4.5 Q 5.1 5.1 4.5 9 Q 3.9 5.1 0 4.5 Q 3.9 3.9 4.5 0 Z";
+    fill: root.cor;
+}
+
+export component BotaoDeIcone inherits Alvo {
+    in property <image> icone;
+    in property <bool> aceso;
+    in property <color> cor-sobre: Tema.texto1;
+    width: 26px;
+    height: 26px;
+    fundo: root.aceso ? Tema.overlay : transparent;
+
+    function anunciar(ativo: bool) {
+        if ativo {
+            Balao.texto = root.rotulo;
+            Balao.x = root.absolute-position.x + root.width / 2;
+            Balao.y = root.absolute-position.y - 6px;
+            Balao.acima = true;
+        } else if Balao.texto == root.rotulo {
+            Balao.texto = "";
+        }
+    }
+
+    changed sobre => { root.anunciar(self.sobre); }
+    changed focado => { root.anunciar(self.focado); }
+    changed rotulo => {
+        if root.sobre || root.focado {
+            root.anunciar(true);
+        }
+    }
+
+    Image {
+        source: root.icone;
+        width: 15px;
+        height: 15px;
+        colorize: root.sobre ? root.cor-sobre : root.aceso ? Tema.texto1 : Tema.texto2;
     }
 }
 

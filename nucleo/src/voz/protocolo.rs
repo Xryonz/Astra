@@ -76,6 +76,8 @@ pub enum Sinal {
 pub enum Evento {
     Pronto,
     NaSala,
+    Reconectando,
+    Reconectou,
     CaiuDaSala {
         queda: bool,
         motivo: String,
@@ -155,6 +157,8 @@ fn estado(
 ) -> Option<Evento> {
     match (par, valor) {
         (None, "connected") => Some(Evento::NaSala),
+        (None, "reconnecting") => Some(Evento::Reconectando),
+        (None, "reconnected") => Some(Evento::Reconectou),
         (None, "disconnected") => Some(Evento::CaiuDaSala {
             queda: tipo == Some("queda"),
             motivo: msg.unwrap_or_default(),
@@ -296,7 +300,19 @@ mod testes {
     #[test]
     fn estado_sem_valor_ou_de_valor_desconhecido_sem_par_e_ignorado() {
         assert_eq!(interpretar(r#"{"ev":"estado"}"#), None);
-        assert_eq!(interpretar(r#"{"ev":"estado","v":"reconnecting"}"#), None);
+        assert_eq!(interpretar(r#"{"ev":"estado","v":"migrating"}"#), None);
+    }
+
+    #[test]
+    fn reconexao_do_motor_vira_reconectando_e_reconectou() {
+        assert_eq!(
+            interpretar(r#"{"ev":"estado","v":"reconnecting"}"#),
+            Some(Evento::Reconectando)
+        );
+        assert_eq!(
+            interpretar(r#"{"ev":"estado","v":"reconnected"}"#),
+            Some(Evento::Reconectou)
+        );
     }
 
     #[test]

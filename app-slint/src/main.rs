@@ -68,6 +68,9 @@ fn main() -> Result<(), slint::PlatformError> {
     let do_canal = anexacao.clone();
     tela.on_canal_escolhido(move |id| {
         if let Some(tela) = fraca.upgrade() {
+            if abrir_palco(&tela, &id, &dos_canais) {
+                return;
+            }
             let anterior = tela.get_canal();
             abrir_canal(&tela, &id, &mut dos_canais.borrow_mut());
             if tela.get_canal() != anterior {
@@ -89,7 +92,13 @@ fn main() -> Result<(), slint::PlatformError> {
             let mut lista = para_recolher.borrow_mut();
             let categoria = &mut lista.categorias[indice as usize];
             categoria.recolhida = !categoria.recolhida;
-            lista.atualizar(&tela.get_canal());
+            let palco = tela.global::<Voz>().get_palco();
+            let aberto = if palco.is_empty() {
+                tela.get_canal()
+            } else {
+                palco
+            };
+            lista.atualizar(&aberto);
         }
     });
 
@@ -159,6 +168,25 @@ fn abrir_canal(tela: &Principal, id: &str, lista: &mut Lista) {
         tela.set_canal(canal.id.clone());
         lista.atualizar(id);
     }
+}
+
+fn abrir_palco(tela: &Principal, id: &str, lista: &RefCell<Lista>) -> bool {
+    let sala = lista.borrow().canal(id).filter(|canal| canal.voz).cloned();
+    let voz = tela.global::<Voz>();
+    let Some(sala) = sala else {
+        voz.set_palco(Default::default());
+        return false;
+    };
+    tela.global::<Acoes>().set_camada(Default::default());
+    voz.set_palco(sala.id.clone());
+    lista.borrow().atualizar(&sala.id);
+    if tela.global::<Dados>().get_ao_servidor() {
+        voz.invoke_mudou_o_palco();
+    } else {
+        voz.set_nome_do_palco(sala.nome);
+        voz.set_cartoes(sala.presentes);
+    }
+    true
 }
 
 fn mostrar_pendentes(tela: &Principal, pendentes: &[Anexo], aviso: Option<String>) {

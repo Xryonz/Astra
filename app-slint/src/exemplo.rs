@@ -33,6 +33,9 @@ pub fn categorias() -> Vec<Categoria> {
         ..Default::default()
     };
     let presente = |nome: &str, eu: bool| Presente {
+        falando: false,
+        mudo: false,
+        surdo: false,
         nome: nome.into(),
         inicial: inicial(nome).into(),
         eu,

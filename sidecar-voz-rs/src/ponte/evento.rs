@@ -62,6 +62,14 @@ impl Evento {
         Self::de_estado(Some(par), "closed")
     }
 
+    pub fn reconectando() -> Self {
+        Self::de_estado(None, "reconnecting")
+    }
+
+    pub fn reconectou() -> Self {
+        Self::de_estado(None, "reconnected")
+    }
+
     pub fn caiu_da_sala(tipo: &str, msg: &str) -> Self {
         Self { tipo: Some(tipo.into()), msg: Some(msg.into()), ..Self::de_estado(None, "disconnected") }
     }
@@ -181,6 +189,11 @@ mod testes {
     #[test]
     fn estado_da_sala_sai_sem_par_e_o_de_alguem_leva_o_par() {
         assert_eq!(serde_json::to_string(&Evento::na_sala()).unwrap(), "{\"ev\":\"estado\",\"v\":\"connected\"}");
+        assert_eq!(
+            serde_json::to_string(&Evento::reconectando()).unwrap(),
+            "{\"ev\":\"estado\",\"v\":\"reconnecting\"}"
+        );
+        assert_eq!(serde_json::to_string(&Evento::reconectou()).unwrap(), "{\"ev\":\"estado\",\"v\":\"reconnected\"}");
         assert_eq!(
             serde_json::to_string(&Evento::chegou("ana".into())).unwrap(),
             "{\"ev\":\"estado\",\"par\":\"ana\",\"v\":\"connected\"}"

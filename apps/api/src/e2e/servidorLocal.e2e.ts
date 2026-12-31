@@ -17,6 +17,11 @@ vi.mock('../lib/redis', async () => {
   return {
     redis,
     presenceKeys: { user: chaveDaPresenca },
+    vozKeys: {
+      membro: (channelId: string, userId: string) => `voz:${channelId}:${userId}`,
+      daSala: (channelId: string) => `voz:${channelId}:*`,
+    },
+    VOZ_TTL_SEGUNDOS: 60,
     getUserStatus: async (id: string) => (await redis.get(chaveDaPresenca(id))) ?? null,
     isTokenBlacklisted: async () => false,
     blacklistToken: async () => {},
@@ -52,6 +57,7 @@ vi.mock('../lib/jwt', async (importOriginal) => {
 import authRouter from '../routes/auth'
 import { serversRouter } from '../routes/servers'
 import profileRouter from '../routes/profile'
+import voiceRouter from '../routes/voice'
 import friendsRouter from '../routes/friends'
 import { createMessagesRouter } from '../routes/messages'
 import { createDMRouter } from '../routes/dm'
@@ -114,6 +120,7 @@ describe('servidor local para o app Flutter', () => {
     app.use('/api/auth', authRouter)
     app.use('/api/servers', serversRouter)
     app.use('/api/profile', profileRouter)
+    app.use('/api/voice', voiceRouter)
     app.use('/api/friends', friendsRouter)
     app.use('/api/upload', uploadRouter)
     app.use('/api/search', searchRouter)

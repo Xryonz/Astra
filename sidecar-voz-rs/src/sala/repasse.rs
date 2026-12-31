@@ -20,6 +20,7 @@ pub struct Repasse {
     quem_fala: QuemFala,
     com_tela: HashSet<String>,
     recebendo: HashMap<String, Recepcao>,
+    ja_contei_a: HashSet<String>,
 }
 
 pub async fn repassar(mut eventos: UnboundedReceiver<RoomEvent>, mut repasse: Repasse) {
@@ -48,6 +49,7 @@ impl Repasse {
             quem_fala: QuemFala::default(),
             com_tela: HashSet::new(),
             recebendo: HashMap::new(),
+            ja_contei_a: HashSet::new(),
         }
     }
 
@@ -68,7 +70,11 @@ impl Repasse {
                 aplicar_a_faixa(track, ouvir);
             }
             RoomEvent::DataReceived { payload, participant: Some(quem), .. } => {
-                estado_da_voz::repassar_o_que_chegou(&self.escritor, quem.identity().as_str(), payload);
+                let era_estado =
+                    estado_da_voz::repassar_o_que_chegou(&self.escritor, quem.identity().as_str(), payload);
+                if era_estado && !self.ja_contei_a.contains(quem.identity().as_str()) {
+                    self.contar_a(quem).await;
+                }
             }
             RoomEvent::TrackPublished { publication, participant } if e_tela(publication) => {
                 self.chegou_uma_tela(publication, participant.identity().as_str());
@@ -76,7 +82,10 @@ impl Repasse {
             RoomEvent::TrackUnpublished { publication, participant } if e_tela(publication) => {
                 self.saiu_a_tela(participant.identity().as_str());
             }
-            RoomEvent::ParticipantDisconnected(quem) => self.saiu_a_tela(quem.identity().as_str()),
+            RoomEvent::ParticipantDisconnected(quem) => {
+                self.ja_contei_a.remove(quem.identity().as_str());
+                self.saiu_a_tela(quem.identity().as_str());
+            }
             _ => {}
         }
     }
@@ -108,7 +117,8 @@ impl Repasse {
         self.recebendo.insert(quem.to_owned(), recepcao);
     }
 
-    async fn contar_a(&self, quem: &RemoteParticipant) {
+    async fn contar_a(&mut self, quem: &RemoteParticipant) {
+        self.ja_contei_a.insert(quem.identity().into());
         let (mudo, surdo) = {
             let controles = self.controles();
             (controles.mudo(), controles.surdo())
@@ -140,6 +150,8 @@ fn traduzir(evento: RoomEvent) -> Option<Evento> {
     match evento {
         RoomEvent::ParticipantConnected(quem) => Some(Evento::chegou(quem.identity().into())),
         RoomEvent::ParticipantDisconnected(quem) => Some(Evento::saiu(quem.identity().into())),
+        RoomEvent::Reconnecting => Some(Evento::reconectando()),
+        RoomEvent::Reconnected => Some(Evento::reconectou()),
         RoomEvent::Disconnected { reason } => {
             Some(Evento::caiu_da_sala(tipo_da_queda(reason), reason.as_str_name()))
         }

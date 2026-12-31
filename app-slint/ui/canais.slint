@@ -1,11 +1,6 @@
 import { Tema } from "tema.slint";
 import { Alvo, Botao, BotaoDeIcone, Estrelinha } from "pecas.slint";
-
-export struct Presente {
-    nome: string,
-    inicial: string,
-    eu: bool,
-}
+import { BotaoDoFone, BotaoDoMicrofone, FaixaDaSala, Presente, Voz } from "voz.slint";
 
 export struct Canal {
     id: string,
@@ -148,7 +143,7 @@ component LinhaDeCanal inherits Alvo {
         + (canal.privado ? ", privado" : "")
         + (root.nao-lido ? ", " + canal.nao-lidas + " não lidas" : "")
         + (canal.presentes.length > 0 ? ", " + canal.presentes.length + " na sala" : "");
-    selecionavel: !canal.voz;
+    selecionavel: true;
     selecionado: root.aberto;
 
     HorizontalLayout {
@@ -220,7 +215,14 @@ component LinhaDeCanal inherits Alvo {
                 width: 18px;
                 height: 18px;
                 border-radius: 9px;
-                background: Tema.active;
+                background: Tema.overlay;
+                if presente.falando: Rectangle {
+                    width: 22px;
+                    height: 22px;
+                    border-radius: 11px;
+                    border-width: 2px;
+                    border-color: Tema.destaque;
+                }
                 Text {
                     text: presente.inicial;
                     color: Tema.texto1;
@@ -237,6 +239,28 @@ component LinhaDeCanal inherits Alvo {
             font-size: 12px;
             vertical-alignment: center;
             overflow: elide;
+            accessible-label: presente.nome
+                + (presente.falando ? ", falando" : "")
+                + (presente.mudo ? ", sem microfone" : "")
+                + (presente.surdo ? ", sem ouvir" : "");
+        }
+        if presente.mudo: VerticalLayout {
+            alignment: center;
+            Image {
+                source: @image-url("icones/mic-off.svg");
+                width: 14px;
+                height: 14px;
+                colorize: Tema.texto3;
+            }
+        }
+        if presente.surdo: VerticalLayout {
+            alignment: center;
+            Image {
+                source: @image-url("icones/headphone-off.svg");
+                width: 14px;
+                height: 14px;
+                colorize: Tema.texto3;
+            }
         }
     }
 }
@@ -244,8 +268,10 @@ component LinhaDeCanal inherits Alvo {
 component CartaoDoUsuario inherits Rectangle {
     in property <Usuario> eu;
     callback sair();
-    in-out property <bool> mudo;
-    in-out property <bool> ensurdecido;
+
+    public function focar() {
+        microfone.focar();
+    }
 
     height: 48px;
     background: Tema.raised;
@@ -302,21 +328,11 @@ component CartaoDoUsuario inherits Rectangle {
         HorizontalLayout {
             VerticalLayout {
                 alignment: center;
-                BotaoDeIcone {
-                    icone: root.mudo ? @image-url("icones/mic-off.svg") : @image-url("icones/mic.svg");
-                    rotulo: root.mudo ? "Voltar a falar" : "Ficar mudo";
-                    aceso: root.mudo;
-                    acionado => { root.mudo = !root.mudo; }
-                }
+                microfone := BotaoDoMicrofone { }
             }
             VerticalLayout {
                 alignment: center;
-                BotaoDeIcone {
-                    icone: root.ensurdecido ? @image-url("icones/headphone-off.svg") : @image-url("icones/headphones.svg");
-                    rotulo: root.ensurdecido ? "Voltar a ouvir" : "Ensurdecer";
-                    aceso: root.ensurdecido;
-                    acionado => { root.ensurdecido = !root.ensurdecido; }
-                }
+                BotaoDoFone { }
             }
             VerticalLayout {
                 alignment: center;
@@ -433,7 +449,11 @@ export component ColunaDeCanais inherits Rectangle {
             }
         }
 
-        CartaoDoUsuario {
+        if Voz.situacao != "fora" && Voz.palco != Voz.sala: FaixaDaSala {
+            saiu => { cartao.focar(); }
+        }
+
+        cartao := CartaoDoUsuario {
             eu: root.eu;
                 sair => { root.sair(); }
         }

@@ -1,4 +1,3 @@
-use std::collections::BTreeSet;
 use std::future::{pending, Future};
 use std::pin::Pin;
 use std::time::Duration;
@@ -9,9 +8,10 @@ use tokio::time::{sleep_until, Instant};
 use super::aparelhos::Escolhidos;
 use super::credencial::Credencial;
 use super::motor::Motor;
-use super::protocolo::{Comando, Evento, Sinal};
+use super::presentes::Presentes;
+use super::protocolo::{Comando, Evento};
 use crate::api::sessao::ErroDeAcesso;
-use crate::api::voz::{EstadoDaVoz, FaseDaVoz, MotivoDaFalhaDaVoz, ParticipanteDaVoz};
+use crate::api::voz::{EstadoDaVoz, FaseDaVoz, MotivoDaFalhaDaVoz};
 
 pub(crate) enum Pedido {
     Entrar(String),
@@ -59,47 +59,6 @@ pub(crate) struct Pecas<F, C> {
     pub mudar_sala: Box<dyn Fn(Option<String>) + Send>,
 }
 
-#[derive(Default)]
-struct Presentes {
-    na_sala: BTreeSet<String>,
-    falando: BTreeSet<String>,
-    mudos: BTreeSet<String>,
-    surdos: BTreeSet<String>,
-}
-
-impl Presentes {
-    fn lista(&self) -> Vec<ParticipanteDaVoz> {
-        self.na_sala
-            .iter()
-            .map(|id| ParticipanteDaVoz {
-                id: id.clone(),
-                falando: self.falando.contains(id),
-                mudo: self.mudos.contains(id),
-                surdo: self.surdos.contains(id),
-            })
-            .collect()
-    }
-
-    fn esquecer(&mut self, par: &str) {
-        for conjunto in [
-            &mut self.na_sala,
-            &mut self.falando,
-            &mut self.mudos,
-            &mut self.surdos,
-        ] {
-            conjunto.remove(par);
-        }
-    }
-}
-
-fn marcar(conjunto: &mut BTreeSet<String>, par: String, ligado: bool) {
-    if ligado {
-        conjunto.insert(par);
-    } else {
-        conjunto.remove(&par);
-    }
-}
-
 async fn proximo_evento(eventos: &mut Option<Eventos>) -> Option<Evento> {
     match eventos {
         Some(eventos) => eventos.recv().await,
@@ -131,11 +90,13 @@ pub(crate) struct Chamada<F, C> {
     publicado: Option<EstadoDaVoz>,
     presentes: Presentes,
     escolhidos: Escolhidos,
+    mudo_antes_de_ensurdecer: bool,
     motor: Option<Motor>,
     eventos: Option<Eventos>,
     busca: Option<Busca>,
     pronto: bool,
     aguardando: bool,
+    instavel: bool,
     tentativa: u32,
     volta: Option<Instant>,
     prazo: Option<Instant>,
@@ -161,11 +122,13 @@ impl<F: Fabrica, C: Credenciais> Chamada<F, C> {
             publicado: None,
             presentes: Presentes::default(),
             escolhidos: Escolhidos::default(),
+            mudo_antes_de_ensurdecer: false,
             motor: None,
             eventos: None,
             busca: None,
             pronto: false,
             aguardando: false,
+            instavel: false,
             tentativa: 0,
             volta: None,
             prazo: None,
@@ -196,14 +159,26 @@ impl<F: Fabrica, C: Credenciais> Chamada<F, C> {
             Pedido::Entrar(canal) => self.entrar(canal),
             Pedido::Sair => self.sair(),
             Pedido::Mudo(mudo) => {
-                self.estado.mudo = mudo;
-                self.estado.eu_falando &= !mudo;
-                self.comandar(Comando::Mudo(mudo));
+                if !mudo && self.estado.surdo {
+                    self.estado.surdo = false;
+                    self.comandar(Comando::Surdo(false));
+                }
+                self.definir_mudo(mudo);
                 self.publicar();
             }
             Pedido::Surdo(surdo) => {
+                if surdo == self.estado.surdo {
+                    return;
+                }
+                if surdo {
+                    self.mudo_antes_de_ensurdecer = self.estado.mudo;
+                }
                 self.estado.surdo = surdo;
                 self.comandar(Comando::Surdo(surdo));
+                let mudo = surdo || self.mudo_antes_de_ensurdecer;
+                if mudo != self.estado.mudo {
+                    self.definir_mudo(mudo);
+                }
                 self.publicar();
             }
             Pedido::Aparelhos(novos) => {
@@ -215,13 +190,18 @@ impl<F: Fabrica, C: Credenciais> Chamada<F, C> {
         }
     }
 
+    fn definir_mudo(&mut self, mudo: bool) {
+        self.estado.mudo = mudo;
+        self.estado.eu_falando &= !mudo;
+        self.comandar(Comando::Mudo(mudo));
+    }
+
     fn entrar(&mut self, canal: String) {
         let mesma = self.estado.canal.as_deref() == Some(canal.as_str());
         if mesma && self.estado.fase != FaseDaVoz::Falhou {
             return;
         }
         self.encerrar_chamada();
-        self.estado.mudo = true;
         self.estado.motivo = None;
         self.estado.canal = Some(canal.clone());
         self.estado.fase = FaseDaVoz::Entrando;
@@ -264,6 +244,7 @@ impl<F: Fabrica, C: Credenciais> Chamada<F, C> {
         self.busca = None;
         self.prazo = None;
         self.aguardando = false;
+        self.instavel = false;
     }
 
     fn ligar_motor(&mut self) -> bool {
@@ -328,9 +309,14 @@ impl<F: Fabrica, C: Credenciais> Chamada<F, C> {
         match evento {
             Evento::Pronto => self.ao_ficar_pronto(),
             Evento::NaSala => self.ao_entrar(),
+            Evento::Reconectando => self.ao_oscilar(),
+            Evento::Reconectou => {
+                self.instavel = false;
+                self.publicar();
+            }
             Evento::CaiuDaSala { queda, .. } => self.ao_cair(queda),
             Evento::Chegou(par) => {
-                self.presentes.na_sala.insert(par);
+                self.presentes.chegou(par);
                 self.publicar();
             }
             Evento::Saiu(par) => {
@@ -345,15 +331,11 @@ impl<F: Fabrica, C: Credenciais> Chamada<F, C> {
                 par: Some(par),
                 falando,
             } => {
-                marcar(&mut self.presentes.falando, par, falando);
+                self.presentes.marcar_fala(par, falando);
                 self.publicar();
             }
             Evento::SinalDoPar { par, sinal, ligado } => {
-                let conjunto = match sinal {
-                    Sinal::Mudo => &mut self.presentes.mudos,
-                    Sinal::Surdo => &mut self.presentes.surdos,
-                };
-                marcar(conjunto, par, ligado);
+                self.presentes.marcar_sinal(par, sinal, ligado);
                 self.publicar();
             }
             Evento::Aparelhos { .. } => {}
@@ -388,6 +370,13 @@ impl<F: Fabrica, C: Credenciais> Chamada<F, C> {
         self.tentativa = 0;
         self.estado.fase = FaseDaVoz::NaSala;
         self.estado.motivo = None;
+        self.publicar();
+    }
+
+    fn ao_oscilar(&mut self) {
+        self.instavel = true;
+        self.presentes.calar_todos();
+        self.estado.eu_falando = false;
         self.publicar();
     }
 
@@ -486,6 +475,9 @@ impl<F: Fabrica, C: Credenciais> Chamada<F, C> {
 
     fn publicar(&mut self) {
         let mut atual = self.estado.clone();
+        if self.instavel && atual.fase == FaseDaVoz::NaSala {
+            atual.fase = FaseDaVoz::Voltando;
+        }
         atual.participantes = self.presentes.lista();
         if self.publicado.as_ref() != Some(&atual) {
             (self.saida)(atual.clone());
@@ -505,10 +497,13 @@ mod testes {
     use tokio::time::sleep;
 
     use super::*;
+    use crate::api::voz::ParticipanteDaVoz;
     use crate::voz::motor::{Filho, Lancador, Politica};
 
     const PRONTO: &str = r#"{"ev":"pronto"}"#;
     const NA_SALA: &str = r#"{"ev":"estado","v":"connected"}"#;
+    const RECONECTANDO: &str = r#"{"ev":"estado","v":"reconnecting"}"#;
+    const RECONECTOU: &str = r#"{"ev":"estado","v":"reconnected"}"#;
     const QUEDA: &str = r#"{"ev":"estado","tipo":"queda","v":"disconnected","msg":"SIGNAL_CLOSE"}"#;
     const FIM: &str = r#"{"ev":"estado","tipo":"fim","v":"disconnected"}"#;
     const ANA_CHEGOU: &str = r#"{"ev":"estado","par":"ana","v":"connected"}"#;
@@ -816,7 +811,7 @@ mod testes {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn entrar_manda_o_microfone_fechado_e_o_surdo_escolhido_antes_da_sala() {
+    async fn entrar_manda_o_microfone_e_o_fone_escolhidos_antes_da_sala() {
         let teste = Teste::novo();
         teste.pedir(Pedido::Mudo(false));
         teste.pedir(Pedido::Surdo(true));
@@ -870,15 +865,48 @@ mod testes {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn trocar_de_canal_fecha_de_novo_o_microfone_que_a_pessoa_tinha_aberto() {
+    async fn a_primeira_entrada_abre_o_microfone_e_a_troca_de_sala_mantem_o_que_a_pessoa_deixou() {
         let teste = Teste::novo();
-        teste.entrar_na_sala("v1").await;
-        teste.pedir(Pedido::Mudo(false));
-        assentar().await;
+        let primeiro = teste.entrar_na_sala("v1").await;
+        assert_eq!(primeiro.comandos()[0]["ligado"], false);
         assert!(!teste.ultimo().mudo);
+        teste.pedir(Pedido::Mudo(true));
+        assentar().await;
         let segundo = teste.entrar_na_sala("v2").await;
         assert_eq!(segundo.comandos()[0]["ligado"], true);
         assert!(teste.ultimo().mudo);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn ensurdecer_fecha_o_microfone_e_voltar_a_ouvir_devolve_o_estado_anterior() {
+        let teste = Teste::novo();
+        teste.entrar_na_sala("v1").await;
+        for mudo_antes in [false, true] {
+            teste.pedir(Pedido::Mudo(mudo_antes));
+            teste.pedir(Pedido::Surdo(true));
+            assentar().await;
+            assert!(teste.ultimo().mudo && teste.ultimo().surdo);
+            teste.pedir(Pedido::Surdo(false));
+            assentar().await;
+            assert_eq!(teste.ultimo().mudo, mudo_antes);
+            assert!(!teste.ultimo().surdo);
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn abrir_o_microfone_ensurdecido_volta_a_ouvir() {
+        let teste = Teste::novo();
+        let sidecar = teste.entrar_na_sala("v1").await;
+        teste.pedir(Pedido::Surdo(true));
+        teste.pedir(Pedido::Mudo(false));
+        assentar().await;
+        assert!(!teste.ultimo().mudo && !teste.ultimo().surdo);
+        let comandos = sidecar.comandos();
+        let ultimos = &comandos[comandos.len() - 2..];
+        assert_eq!(ultimos[0]["cmd"], "surdo");
+        assert_eq!(ultimos[0]["ligado"], false);
+        assert_eq!(ultimos[1]["cmd"], "mudo");
+        assert_eq!(ultimos[1]["ligado"], false);
     }
 
     #[tokio::test(start_paused = true)]
@@ -1016,6 +1044,41 @@ mod testes {
         sleep(Duration::from_secs(120)).await;
         assert_eq!(teste.credenciais_pedidas().len(), 2);
         assert_eq!(teste.motores_abertos(), 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn reconexao_do_proprio_motor_aparece_como_voltando_sem_pedir_credencial() {
+        let teste = Teste::novo();
+        let sidecar = teste.entrar_na_sala("v1").await;
+        for linha in [ANA_CHEGOU, ANA_FALA, EU_FALO, RECONECTANDO] {
+            sidecar.dizer(linha);
+        }
+        assentar().await;
+        assert_eq!(teste.ultimo().fase, FaseDaVoz::Voltando);
+        assert!(!teste.ultimo().eu_falando);
+        assert_eq!(
+            teste.ultimo().participantes,
+            vec![participante("ana", false, false, false)]
+        );
+        sleep(Duration::from_secs(120)).await;
+        assert_eq!(teste.credenciais_pedidas().len(), 1);
+        sidecar.dizer(RECONECTOU);
+        assentar().await;
+        assert_eq!(teste.ultimo().fase, FaseDaVoz::NaSala);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn queda_no_meio_da_reconexao_do_motor_volta_com_credencial_nova() {
+        let teste = Teste::novo();
+        let sidecar = teste.entrar_na_sala("v1").await;
+        sidecar.dizer(RECONECTANDO);
+        sidecar.dizer(QUEDA);
+        assentar().await;
+        sleep(Duration::from_millis(1100)).await;
+        assert_eq!(sidecar.tokens_da_sala(), ["jwt-1", "jwt-2"]);
+        sidecar.dizer(NA_SALA);
+        assentar().await;
+        assert_eq!(teste.ultimo().fase, FaseDaVoz::NaSala);
     }
 
     #[tokio::test(start_paused = true)]

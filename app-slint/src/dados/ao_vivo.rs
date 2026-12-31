@@ -3,6 +3,8 @@ use crate::{Acoes, Dados, Principal};
 use astra_nucleo::api::ao_vivo::{
     iniciar_ao_vivo, iniciar_presenca, MensagemAoVivo, PresencaAoVivo, TipoDeAviso, TipoDePresenca,
 };
+use astra_nucleo::api::voz::{iniciar_voz, EstadoDaVoz};
+use astra_nucleo::api::voz_ao_vivo::{iniciar_presenca_de_voz, PresencaDeVoz};
 use chrono::Local;
 use slint::{ComponentHandle, Model};
 use std::rc::Rc;
@@ -10,6 +12,8 @@ use std::rc::Rc;
 enum Chegada {
     Mensagem(Box<MensagemAoVivo>),
     Presenca(PresencaAoVivo),
+    Voz(EstadoDaVoz),
+    PresencaDeVoz(PresencaDeVoz),
 }
 
 impl Leitura {
@@ -19,9 +23,17 @@ impl Leitura {
         self.motor.block_on(iniciar_ao_vivo(move |aviso| {
             let _ = das_mensagens.send(Chegada::Mensagem(Box::new(aviso)));
         }));
+        let da_presenca = avisos.clone();
         iniciar_presenca(move |aviso| {
-            let _ = avisos.send(Chegada::Presenca(aviso));
+            let _ = da_presenca.send(Chegada::Presenca(aviso));
         });
+        let das_salas = avisos.clone();
+        iniciar_presenca_de_voz(move |aviso| {
+            let _ = das_salas.send(Chegada::PresencaDeVoz(aviso));
+        });
+        self.motor.block_on(iniciar_voz(move |estado| {
+            let _ = avisos.send(Chegada::Voz(estado));
+        }));
         let sessao = self.sessao.get();
         let leitura = self.clone();
         let _ = slint::spawn_local(async move {
@@ -32,6 +44,8 @@ impl Leitura {
                 leitura.com_a_tela(|leitura, tela| match chegada {
                     Chegada::Mensagem(aviso) => leitura.receber(tela, *aviso),
                     Chegada::Presenca(aviso) => leitura.mudar_presenca(tela, aviso),
+                    Chegada::Voz(estado) => leitura.receber_voz(tela, estado),
+                    Chegada::PresencaDeVoz(aviso) => leitura.receber_presenca_de_voz(tela, aviso),
                 });
             }
         });
@@ -116,6 +130,7 @@ impl Leitura {
             TipoDePresenca::Reconectou => {
                 self.carregar_membros(tela);
                 self.carregar_poderes(tela);
+                self.carregar_presenca_de_voz(tela);
                 let canal = self.canal_na_tela.borrow().clone();
                 self.carregar_canal(tela, &canal);
             }

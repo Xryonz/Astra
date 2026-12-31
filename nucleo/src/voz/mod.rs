@@ -3,6 +3,7 @@ pub mod chamada;
 pub mod credencial;
 pub mod localizador;
 pub mod motor;
+mod presentes;
 pub mod processo;
 pub mod protocolo;
 #[cfg(test)]

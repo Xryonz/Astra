@@ -1,6 +1,6 @@
 import { Tema } from "tema.slint";
 import { BarraDeConstelacoes, Constelacao } from "barra.slint";
-import { Canal, ColunaDeCanais, GrupoDeCanais, Presente, Usuario } from "canais.slint";
+import { Canal, ColunaDeCanais, GrupoDeCanais, Usuario } from "canais.slint";
 import { ColunaDeMembros, Membro } from "colunas.slint";
 import { ConversaAberta } from "conversa.slint";
 import { Balao, Lado } from "pecas.slint";
@@ -8,8 +8,9 @@ import { Acoes, Cardapio, Confirmacao, Fixadas, LinhaDeAnexo, LinhaDeMensagem, L
 import { Visor } from "visor.slint";
 import { Entrada, Entrando } from "entrada.slint";
 import { Aviso, Dados } from "dados.slint";
+import { Palco, Presente, Voz } from "voz.slint";
 
-export { Tema, Constelacao, Canal, GrupoDeCanais, Presente, Usuario, Membro, LinhaDeAnexo, LinhaDeMensagem, LinhaDePendente, Miniatura, Acoes, Opcao, Entrando, Dados }
+export { Tema, Constelacao, Canal, GrupoDeCanais, Presente, Usuario, Membro, LinhaDeAnexo, LinhaDeMensagem, LinhaDePendente, Miniatura, Acoes, Opcao, Entrando, Dados, Voz }
 
 export component Principal inherits Window {
     in property <[Constelacao]> constelacoes;
@@ -79,7 +80,7 @@ export component Principal inherits Window {
                 membros: root.membros.length;
                 estrelas-abertas: root.estrelas-abertas;
                 grupos: root.grupos;
-                aberto: root.canal;
+                aberto: Voz.palco != "" ? Voz.palco : root.canal;
                 eu: root.eu;
                 confirmar-email: !Entrando.confirmado;
                 confirmar => { Entrando.ir("confirmar"); }
@@ -89,13 +90,23 @@ export component Principal inherits Window {
                 sair => { root.sair(); }
             }
 
-            conversa := ConversaAberta {
+            centro := Rectangle {
                 horizontal-stretch: 1;
-                visible: Dados.constelacoes == "pronto";
-                titulo: root.titulo;
-                mensagens: root.mensagens;
-                digitando: root.digitando;
-                enviar(texto) => { root.enviar(texto); }
+
+                conversa := ConversaAberta {
+                    width: 100%;
+                    height: 100%;
+                    visible: Dados.constelacoes == "pronto" && Voz.palco == "";
+                    titulo: root.titulo;
+                    mensagens: root.mensagens;
+                    digitando: root.digitando;
+                    enviar(texto) => { root.enviar(texto); }
+                }
+
+                if Dados.constelacoes == "pronto" && Voz.palco != "": Palco {
+                    width: 100%;
+                    height: 100%;
+                }
             }
 
             if root.estrelas-abertas: ColunaDeMembros {
@@ -133,10 +144,10 @@ export component Principal inherits Window {
     }
 
     if Dados.constelacoes != "pronto" && Entrando.fase == "dentro": Rectangle {
-        x: conversa.x;
-        y: conversa.y;
-        width: conversa.width;
-        height: conversa.height;
+        x: centro.x;
+        y: centro.y;
+        width: centro.width;
+        height: centro.height;
         background: Tema.base;
         border-radius: Tema.canto-de-painel;
 

@@ -1,0 +1,289 @@
+import { Tema } from "tema.slint";
+import { Alvo, Botao, BotaoDeIcone } from "pecas.slint";
+import { Dados } from "dados.slint";
+
+export struct Presente {
+    nome: string,
+    inicial: string,
+    eu: bool,
+    falando: bool,
+    mudo: bool,
+    surdo: bool,
+}
+
+export global Voz {
+    in-out property <string> palco;
+    in property <string> nome-do-palco;
+    in property <string> sala;
+    in property <string> nome-da-sala;
+    in property <string> situacao: "fora";
+    in property <string> falha;
+    in-out property <bool> mudo;
+    in-out property <bool> surdo;
+    in property <[Presente]> cartoes;
+    callback mudou-o-palco();
+    callback entrar();
+    callback sair();
+    callback alternar-mudo();
+    callback alternar-surdo();
+    callback voltar();
+
+    pure public function andamento(situacao: string, falha: string) -> string {
+        situacao == "entrando" ? "Conectando…"
+            : situacao == "voltando" ? "Reconectando…"
+            : situacao == "falhou" ? falha
+            : "Conectado"
+    }
+}
+
+export component BotaoDoMicrofone inherits BotaoDeIcone {
+    icone: Voz.mudo ? @image-url("icones/mic-off.svg") : @image-url("icones/mic.svg");
+    rotulo: Voz.mudo ? "Voltar a falar" : "Ficar mudo";
+    aceso: Voz.mudo;
+    acionado => {
+        if Dados.ao-servidor {
+            Voz.alternar-mudo();
+        } else {
+            Voz.mudo = !Voz.mudo;
+        }
+    }
+}
+
+export component BotaoDoFone inherits BotaoDeIcone {
+    icone: Voz.surdo ? @image-url("icones/headphone-off.svg") : @image-url("icones/headphones.svg");
+    rotulo: Voz.surdo ? "Voltar a ouvir" : "Ensurdecer";
+    aceso: Voz.surdo;
+    acionado => {
+        if Dados.ao-servidor {
+            Voz.alternar-surdo();
+        } else {
+            Voz.surdo = !Voz.surdo;
+        }
+    }
+}
+
+component CartaoNoPalco inherits Rectangle {
+    in property <Presente> pessoa;
+
+    background: Tema.raised;
+    border-radius: Tema.canto-de-cartao;
+    border-width: 2px;
+    border-color: root.pessoa.falando ? Tema.destaque : Tema.destaque.with-alpha(0);
+    animate border-color { duration: Tema.resposta; easing: cubic-bezier(0, 0, 0.2, 1); }
+
+    accessible-role: text;
+    accessible-label: root.pessoa.nome
+        + (root.pessoa.falando ? ", falando" : "")
+        + (root.pessoa.mudo ? ", sem microfone" : "")
+        + (root.pessoa.surdo ? ", sem ouvir" : "");
+
+    Rectangle {
+        width: 56px;
+        height: 56px;
+        border-radius: 28px;
+        background: Tema.overlay;
+        Text {
+            text: root.pessoa.inicial;
+            color: Tema.texto1;
+            font-size: 22px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
+    HorizontalLayout {
+        y: parent.height - self.height;
+        height: 32px;
+        padding-left: Tema.cartao-x;
+        padding-right: Tema.cartao-x;
+        spacing: 6px;
+
+        Text {
+            text: root.pessoa.nome;
+            horizontal-stretch: 1;
+            color: Tema.texto1;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if root.pessoa.mudo: VerticalLayout {
+            alignment: center;
+            Image {
+                source: @image-url("icones/mic-off.svg");
+                width: 14px;
+                height: 14px;
+                colorize: Tema.texto3;
+            }
+        }
+        if root.pessoa.surdo: VerticalLayout {
+            alignment: center;
+            Image {
+                source: @image-url("icones/headphone-off.svg");
+                width: 14px;
+                height: 14px;
+                colorize: Tema.texto3;
+            }
+        }
+    }
+}
+
+export component Palco inherits Rectangle {
+    property <bool> na-minha-sala: Voz.palco == Voz.sala && Voz.situacao != "fora";
+    property <bool> em-chamada: self.na-minha-sala && Voz.situacao != "falhou";
+
+    background: Tema.base;
+    border-radius: Tema.canto-de-painel;
+
+    VerticalLayout {
+        padding: 7px;
+        spacing: Tema.respiro;
+
+        HorizontalLayout {
+            height: 32px;
+            padding-left: 12px;
+            spacing: 6px;
+
+            VerticalLayout {
+                alignment: center;
+                Image {
+                    source: @image-url("icones/volume-2.svg");
+                    width: 15px;
+                    height: 15px;
+                    colorize: Tema.texto3;
+                }
+            }
+            Text {
+                text: Voz.nome-do-palco;
+                horizontal-stretch: 1;
+                color: Tema.texto1;
+                font-size: 15px;
+                font-weight: 500;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+
+        area := Flickable {
+            property <int> quantos: Voz.cartoes.length;
+            property <int> colunas: max(1, min(self.quantos, floor((self.width + Tema.vao) / (240px + Tema.vao))));
+            property <length> largura: min(360px, (self.width - (self.colunas - 1) * Tema.vao) / self.colunas);
+            property <length> altura: self.largura * 9 / 16;
+            property <int> linhas: ceil(self.quantos / self.colunas);
+            property <length> ocupado: self.linhas * self.altura + max(0, self.linhas - 1) * Tema.vao;
+            property <length> sobra: (self.width - self.colunas * self.largura - (self.colunas - 1) * Tema.vao) / 2;
+
+            vertical-stretch: 1;
+            content-height: max(self.height, self.ocupado);
+
+            for pessoa[i] in Voz.cartoes: CartaoNoPalco {
+                pessoa: pessoa;
+                width: area.largura;
+                height: area.altura;
+                x: area.sobra + mod(i, area.colunas) * (area.largura + Tema.vao);
+                y: (area.content-height - area.ocupado) / 2 + floor(i / area.colunas) * (area.altura + Tema.vao);
+            }
+
+            if area.quantos == 0: Text {
+                width: area.width;
+                height: area.height;
+                text: "Ninguém na sala.";
+                color: Tema.texto2;
+                font-size: 15px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+
+        if root.na-minha-sala && Voz.situacao != "na-sala": Text {
+            text: Voz.andamento(Voz.situacao, Voz.falha);
+            color: Voz.situacao == "falhou" ? Tema.perigo : Tema.texto3;
+            font-size: 12px;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+            accessible-role: text;
+        }
+
+        HorizontalLayout {
+            alignment: center;
+            spacing: Tema.respiro;
+            padding-bottom: 8px;
+
+            if root.em-chamada: BotaoDoMicrofone {
+                width: Tema.alvo;
+                height: Tema.alvo;
+                fundo: Voz.mudo ? Tema.overlay : Tema.raised;
+            }
+            if root.em-chamada: BotaoDoFone {
+                width: Tema.alvo;
+                height: Tema.alvo;
+                fundo: Voz.surdo ? Tema.overlay : Tema.raised;
+            }
+            Botao {
+                height: Tema.alvo;
+                texto: root.em-chamada ? "Sair" : "Entrar";
+                rotulo: root.em-chamada ? "Sair da sala" : "Entrar na sala";
+                perigo: root.em-chamada;
+                principal: !root.em-chamada;
+                acionado => {
+                    if root.em-chamada {
+                        Voz.sair();
+                    } else {
+                        Voz.entrar();
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component FaixaDaSala inherits Rectangle {
+    property <string> andamento: Voz.andamento(Voz.situacao, Voz.falha);
+    callback saiu();
+
+    height: 48px;
+    background: Tema.raised;
+    border-radius: Tema.canto-de-botao;
+
+    HorizontalLayout {
+        padding-right: 4px;
+        spacing: 4px;
+
+        Alvo {
+            horizontal-stretch: 1;
+            border-radius: Tema.canto-de-botao;
+            rotulo: "Voltar à sala " + Voz.nome-da-sala + ", " + root.andamento;
+            acionado => { Voz.voltar(); }
+
+            VerticalLayout {
+                padding-left: Tema.cartao-x;
+                padding-right: Tema.respiro;
+                alignment: center;
+                Text {
+                    text: Voz.nome-da-sala;
+                    color: Tema.texto1;
+                    overflow: elide;
+                }
+                Text {
+                    text: root.andamento;
+                    color: Voz.situacao == "falhou" ? Tema.perigo : Tema.texto3;
+                    font-size: 11px;
+                    overflow: elide;
+                    accessible-role: text;
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            Botao {
+                texto: "Sair";
+                rotulo: "Sair da sala";
+                perigo: true;
+                acionado => {
+                    if self.focado {
+                        root.saiu();
+                    }
+                    Voz.sair();
+                }
+            }
+        }
+    }
+}

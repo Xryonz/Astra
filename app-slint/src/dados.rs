@@ -1,11 +1,12 @@
 mod alteracoes;
 mod ao_vivo;
 mod envio;
+mod salas;
 
 use crate::anexos::{self, Anexos};
 use crate::canais::{Categoria, Lista};
 use crate::conversa::{inicial, Conversa, Mensagem};
-use crate::{Acoes, Canal, Constelacao, Dados, Membro, Principal};
+use crate::{Acoes, Canal, Constelacao, Dados, Membro, Principal, Voz};
 use astra_nucleo::api::ao_vivo::{parar_ao_vivo, MensagemAoVivo};
 use astra_nucleo::api::sessao::{self, ErroDeAcesso};
 use astra_nucleo::api::{constelacoes, membros, mensagens};
@@ -48,6 +49,7 @@ struct Leitura {
     na_fila: RefCell<Vec<MensagemAoVivo>>,
     buscando_canal: Cell<bool>,
     dia_da_carga: Cell<Option<NaiveDate>>,
+    salas: RefCell<salas::Salas>,
 }
 
 pub fn ligar(
@@ -73,7 +75,9 @@ pub fn ligar(
         na_fila: RefCell::default(),
         buscando_canal: Cell::default(),
         dia_da_carga: Cell::default(),
+        salas: RefCell::default(),
     });
+    leitura.ligar_as_salas(tela);
     let dados = tela.global::<Dados>();
     dados.set_ao_servidor(true);
     dados.set_constelacoes("carregando".into());
@@ -197,6 +201,8 @@ impl Leitura {
         dados.set_novas(0);
         dados.set_constelacoes("carregando".into());
         dados.set_conversa("pronto".into());
+        tela.global::<Voz>().set_palco(Default::default());
+        self.esquecer_as_salas(tela);
     }
 
     fn trocar_canais(&self, tela: &Principal, categorias: Vec<Categoria>) {
@@ -239,7 +245,10 @@ impl Leitura {
         let pedido = self.pedido_da_constelacao.get().wrapping_add(1);
         self.pedido_da_constelacao.set(pedido);
         tela.set_constelacao(indice as i32);
+        tela.global::<Voz>().set_palco(Default::default());
         self.trocar_canais(tela, categorias(&constelacao));
+        self.carregar_presenca_de_voz(tela);
+        self.pintar_salas(tela);
         self.membros_ids.borrow_mut().clear();
         tela.set_membros(ModelRc::default());
         tela.set_online(0);
@@ -316,9 +325,11 @@ impl Leitura {
                     return;
                 };
                 let (ids, estrelas) = estrelas(grupos);
+                leitura.lembrar_nomes(&ids, &estrelas);
                 tela.set_online(estrelas.iter().filter(|estrela| estrela.online).count() as i32);
                 *leitura.membros_ids.borrow_mut() = ids;
                 tela.set_membros(ModelRc::new(VecModel::from(estrelas)));
+                leitura.pintar_salas(tela);
             },
         );
     }
@@ -433,6 +444,7 @@ fn categorias(constelacao: &constelacoes::Constelacao) -> Vec<Categoria> {
                     id: canal.id.as_str().into(),
                     nome: canal.nome.as_str().into(),
                     voz: canal.voz,
+                    presentes: ModelRc::new(VecModel::default()),
                     ..Default::default()
                 })
                 .collect(),

@@ -1,4 +1,4 @@
-use crate::{Canal, GrupoDeCanais};
+use crate::{Canal, GrupoDeCanais, Presente};
 use slint::{Model, ModelRc, VecModel};
 use std::rc::Rc;
 
@@ -37,6 +37,25 @@ impl Lista {
         ModelRc::from(self.grupos.clone())
     }
 
+    pub fn canal(&self, id: &str) -> Option<&Canal> {
+        self.categorias
+            .iter()
+            .flat_map(|categoria| &categoria.canais)
+            .find(|canal| canal.id == id)
+    }
+
+    pub fn definir_presentes(&self, id: &str, presentes: Vec<Presente>) {
+        let modelo = self.canal(id).and_then(|canal| {
+            canal
+                .presentes
+                .as_any()
+                .downcast_ref::<VecModel<Presente>>()
+        });
+        if let Some(modelo) = modelo {
+            espelhar(modelo, presentes);
+        }
+    }
+
     pub fn atualizar(&self, aberto: &str) {
         for (linha, categoria) in self.categorias.iter().enumerate() {
             sincronizar(&self.visiveis[linha], canais_visiveis(categoria, aberto));
@@ -45,6 +64,20 @@ impl Lista {
                 self.grupos.set_row_data(linha, grupo);
             }
         }
+    }
+}
+
+pub fn espelhar<T: Clone + PartialEq + 'static>(modelo: &VecModel<T>, desejados: Vec<T>) {
+    let total = desejados.len();
+    for (linha, item) in desejados.into_iter().enumerate() {
+        match modelo.row_data(linha) {
+            Some(atual) if atual == item => {}
+            Some(_) => modelo.set_row_data(linha, item),
+            None => modelo.push(item),
+        }
+    }
+    while modelo.row_count() > total {
+        modelo.remove(total);
     }
 }
 
@@ -87,7 +120,6 @@ fn sincronizar(modelo: &VecModel<Canal>, desejados: Vec<Canal>) {
 #[cfg(test)]
 mod testes {
     use super::*;
-    use crate::Presente;
 
     fn canal(id: &str, nao_lidas: i32, na_sala: usize) -> Canal {
         Canal {

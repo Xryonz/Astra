@@ -18,10 +18,11 @@ pub async fn contar(local: &LocalParticipant, mudo: bool, surdo: bool, para: Vec
     }
 }
 
-pub fn repassar_o_que_chegou(escritor: &Escritor, de: &str, payload: &[u8]) {
-    let Some(recado) = ler(payload) else { return };
+pub fn repassar_o_que_chegou(escritor: &Escritor, de: &str, payload: &[u8]) -> bool {
+    let Some(recado) = ler(payload) else { return false };
     escritor.manda(&Evento::estado_da_voz(de, "mudo", recado.mudo));
     escritor.manda(&Evento::estado_da_voz(de, "surdo", recado.surdo));
+    true
 }
 
 fn montar(mudo: bool, surdo: bool) -> Vec<u8> {

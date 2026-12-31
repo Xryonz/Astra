@@ -101,6 +101,7 @@ impl Leitura {
         dados.set_aviso_da_acao(Default::default());
         dados.set_acao_falhou(false);
         self.na_fila.borrow_mut().clear();
+        self.antigas.borrow_mut().recomecar(None);
         *self.canal_na_tela.borrow_mut() = canal.into();
         let direta = self.e_direta(canal);
         self.conversa.borrow_mut().direta = direta;

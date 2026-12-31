@@ -128,6 +128,7 @@ impl From<MensagemRemota> for Mensagem {
 }
 
 const LIMITE_DA_MENSAGEM: usize = 4000;
+const POR_PAGINA: u8 = 50;
 
 pub async fn listar_mensagens(
     canal: String,
@@ -147,8 +148,8 @@ pub(crate) async fn listar_em(
         return Err(ErroDeAcesso::DadosInvalidos);
     }
     let caminho = match &antes {
-        Some(cursor) => format!("{base}/messages?cursor={cursor}"),
-        None => format!("{base}/messages"),
+        Some(cursor) => format!("{base}/messages?limit={POR_PAGINA}&cursor={cursor}"),
+        None => format!("{base}/messages?limit={POR_PAGINA}"),
     };
     let resposta = autenticada(|acesso| pedido(Method::GET, &caminho).bearer_auth(acesso)).await?;
     let pagina: PaginaRemota = ler_dados(resposta).await?;
@@ -304,7 +305,9 @@ mod testes {
 
     fn api_de_anexos(recebido: &Recebido) -> Resposta {
         match (recebido.caminho.as_str(), recebido.portador()) {
-            ("/api/channels/ch1/messages", Some("velho")) => Resposta::com(200, COM_ANEXOS),
+            ("/api/channels/ch1/messages?limit=50", Some("velho")) => {
+                Resposta::com(200, COM_ANEXOS)
+            }
             _ => Resposta::com(401, RECUSADO),
         }
     }
@@ -333,7 +336,7 @@ mod testes {
 
     fn api_de_mensagens(recebido: &Recebido) -> Resposta {
         match (recebido.caminho.as_str(), recebido.portador()) {
-            ("/api/channels/ch1/messages", Some("velho")) => Resposta::com(200, MENSAGENS),
+            ("/api/channels/ch1/messages?limit=50", Some("velho")) => Resposta::com(200, MENSAGENS),
             _ => Resposta::com(401, RECUSADO),
         }
     }
@@ -382,7 +385,7 @@ mod testes {
         assert_eq!(recebidos.len(), 1);
         assert_eq!(
             (recebidos[0].metodo.as_str(), recebidos[0].caminho.as_str()),
-            ("GET", "/api/channels/ch1/messages")
+            ("GET", "/api/channels/ch1/messages?limit=50")
         );
         assert_eq!(
             recebidos[0]
@@ -398,7 +401,9 @@ mod testes {
         let (_serie, servidor) =
             preparar(
                 |recebido| match (recebido.caminho.as_str(), recebido.portador()) {
-                    ("/api/channels/ch1/messages", Some("novo")) => Resposta::com(200, MENSAGENS),
+                    ("/api/channels/ch1/messages?limit=50", Some("novo")) => {
+                        Resposta::com(200, MENSAGENS)
+                    }
                     ("/api/auth/refresh", Some("renovacao-velha")) => Resposta::com(200, RENOVADOS),
                     _ => Resposta::com(401, RECUSADO),
                 },
@@ -410,7 +415,10 @@ mod testes {
                 .map(|pagina| pagina.mensagens.len()),
             Ok(2)
         );
-        assert_eq!(servidor.quantos("GET", "/api/channels/ch1/messages"), 2);
+        assert_eq!(
+            servidor.quantos("GET", "/api/channels/ch1/messages?limit=50"),
+            2
+        );
         assert_eq!(servidor.quantos("POST", "/api/auth/refresh"), 1);
     }
 
@@ -476,13 +484,15 @@ mod testes {
         let (_serie, servidor) =
             preparar(
                 |recebido| match (recebido.caminho.as_str(), recebido.portador()) {
-                    ("/api/channels/ch1/messages?cursor=cur_1-x", Some("velho")) => Resposta::com(
-                        200,
-                        r#"{"data":{"items":[
+                    ("/api/channels/ch1/messages?limit=50&cursor=cur_1-x", Some("velho")) => {
+                        Resposta::com(
+                            200,
+                            r#"{"data":{"items":[
                         {"id":"m0","content":"antes","createdAt":"2026-12-05T09:00:00.000Z",
                          "author":{"username":"pessoa","displayName":null}}
                     ],"nextCursor":null,"hasMore":false}}"#,
-                    ),
+                        )
+                    }
                     _ => Resposta::com(401, RECUSADO),
                 },
             )
@@ -500,7 +510,7 @@ mod testes {
         );
         assert_eq!(pagina.proxima, None);
         assert_eq!(
-            servidor.quantos("GET", "/api/channels/ch1/messages?cursor=cur_1-x"),
+            servidor.quantos("GET", "/api/channels/ch1/messages?limit=50&cursor=cur_1-x"),
             1
         );
     }

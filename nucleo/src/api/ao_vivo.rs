@@ -553,9 +553,9 @@ mod testes {
 
     fn api_dos_canais(recebido: &Recebido) -> Resposta {
         match (recebido.metodo.as_str(), recebido.caminho.as_str()) {
-            ("GET", "/api/channels/c1/messages") => Resposta::com(200, PAGINA),
-            ("GET", "/api/channels/c0/messages") => Resposta::com(200, PAGINA_VAZIA),
-            ("GET", "/api/dm/d1/messages") => Resposta::com(200, PAGINA),
+            ("GET", "/api/channels/c1/messages?limit=50") => Resposta::com(200, PAGINA),
+            ("GET", "/api/channels/c0/messages?limit=50") => Resposta::com(200, PAGINA_VAZIA),
+            ("GET", "/api/dm/d1/messages?limit=50") => Resposta::com(200, PAGINA),
             ("POST", "/api/auth/refresh") => Resposta::com(200, RENOVADOS),
             _ => Resposta::com(401, RECUSADO),
         }
@@ -879,7 +879,7 @@ mod testes {
         let execucao = executar_com_sussurro(&url, TEMPOS_DE_TESTE, None, Some("d1"));
         esperar_ate(|| execucao.emitidas().len() == 4).await;
         assert_eq!(conexoes.load(Ordering::SeqCst), 2);
-        assert_eq!(api.quantos("GET", "/api/dm/d1/messages"), 2);
+        assert_eq!(api.quantos("GET", "/api/dm/d1/messages?limit=50"), 2);
         assert!(execucao
             .emitidas()
             .iter()
@@ -1102,7 +1102,7 @@ mod testes {
                 JOIN_C1.to_owned()
             ]
         );
-        assert_eq!(api.quantos("GET", "/api/channels/c1/messages"), 2);
+        assert_eq!(api.quantos("GET", "/api/channels/c1/messages?limit=50"), 2);
         let mut ids: Vec<String> = execucao
             .emitidas()
             .into_iter()

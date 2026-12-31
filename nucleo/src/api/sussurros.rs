@@ -269,8 +269,8 @@ mod testes {
             ("GET", "/api/profile/presence?ids=u2,u3", Some("velho")) => {
                 Resposta::com(200, r#"{"data":{"u2":"ONLINE","u3":"OFFLINE"}}"#)
             }
-            ("GET", "/api/dm/d1/messages", Some("velho"))
-            | ("GET", "/api/dm/d1/messages?cursor=cur_0", Some("velho")) => {
+            ("GET", "/api/dm/d1/messages?limit=50", Some("velho"))
+            | ("GET", "/api/dm/d1/messages?limit=50&cursor=cur_0", Some("velho")) => {
                 Resposta::com(200, MENSAGENS)
             }
             ("POST", "/api/dm/d1/messages", Some("velho")) => Resposta::com(201, ENVIADA),
@@ -512,9 +512,9 @@ mod testes {
         assert_eq!(primeira.proxima.as_deref(), Some("cur_1"));
         let anterior = listar_mensagens_do_sussurro("d1".into(), Some("cur_0".into())).await;
         assert!(anterior.is_ok());
-        assert_eq!(servidor.quantos("GET", "/api/dm/d1/messages"), 1);
+        assert_eq!(servidor.quantos("GET", "/api/dm/d1/messages?limit=50"), 1);
         assert_eq!(
-            servidor.quantos("GET", "/api/dm/d1/messages?cursor=cur_0"),
+            servidor.quantos("GET", "/api/dm/d1/messages?limit=50&cursor=cur_0"),
             1
         );
     }

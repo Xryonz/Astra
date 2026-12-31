@@ -33,6 +33,7 @@ export component Principal inherits Window {
     callback enviar(string);
     callback conversa-trocou();
     out property <bool> no-fim: conversa.no-fim;
+    out property <bool> no-topo: conversa.no-topo;
     callback sair();
 
     public function ir-para-o-fim() {
@@ -41,6 +42,10 @@ export component Principal inherits Window {
 
     public function ir-para(indice: int) {
         conversa.ir-para(indice);
+    }
+
+    public function antepostas(quantas: int, estava-no-fim: bool, estava-no-topo: bool) {
+        conversa.antepostas(quantas, estava-no-fim, estava-no-topo);
     }
 
     public function copiar(texto: string) {

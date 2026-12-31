@@ -52,6 +52,10 @@ impl Conversa {
         ModelRc::from(self.linhas.clone())
     }
 
+    pub fn primeira(&self) -> Option<&Mensagem> {
+        self.historico.first()
+    }
+
     pub fn ultima(&self) -> Option<&Mensagem> {
         self.historico.last()
     }
@@ -131,6 +135,21 @@ impl Conversa {
             self.linhas.remove(self.historico.len());
         }
         self.sincronizar();
+    }
+
+    pub fn antepor(&mut self, antigas: Vec<Mensagem>) -> usize {
+        let mut novas: Vec<Mensagem> = antigas
+            .into_iter()
+            .filter(|mensagem| self.posicao(&mensagem.id).is_none())
+            .collect();
+        let quantas = novas.len();
+        for indice in 0..quantas {
+            self.linhas.insert(indice, LinhaDeMensagem::default());
+        }
+        novas.append(&mut self.historico);
+        self.historico = novas;
+        self.sincronizar();
+        quantas
     }
 
     pub fn receber(&mut self, mensagem: Mensagem) {
@@ -374,6 +393,20 @@ mod testes {
             .iter()
             .map(|linha| linha.abre_grupo)
             .collect()
+    }
+
+    #[test]
+    fn a_pagina_antiga_entra_antes_sem_repetir_e_o_dia_passa_para_a_primeira() {
+        let mut conversa = Conversa::nova(vec![escrita("c", "ana", "Hoje", 10)]);
+        let quantas = conversa.antepor(vec![
+            escrita("a", "ana", "Hoje", 8),
+            escrita("b", "ana", "Hoje", 9),
+            escrita("c", "ana", "Hoje", 10),
+        ]);
+        assert_eq!(quantas, 2);
+        assert_eq!(abrem_grupo(&conversa), [true, false, false]);
+        let dias: Vec<String> = conversa.linhas.iter().map(|l| l.dia.to_string()).collect();
+        assert_eq!(dias, ["Hoje", "", ""]);
     }
 
     #[test]

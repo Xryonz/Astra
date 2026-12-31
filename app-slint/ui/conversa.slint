@@ -888,18 +888,62 @@ export component ConversaAberta inherits Rectangle {
     callback enviar(string);
     property <int> quantidade: root.mensagens.length;
     property <int> pedido-da-lista: Acoes.pedir-lista;
+    property <bool> pousado;
+    property <bool> pousando;
+    property <int> ancora: -1;
+    property <bool> perto-do-topo: root.pousado && root.quantidade > 0 && -lista.content-y < 480px;
+    out property <bool> no-topo: -lista.content-y < 80px;
+
+    Timer {
+        interval: 50ms;
+        running: root.pousando;
+        triggered => {
+            root.pousando = false;
+            if root.ancora >= 0 {
+                lista.ensure-row-visible(root.ancora, ScrollBehavior.instant);
+                root.ancora = -1;
+            }
+            root.pousado = true;
+        }
+    }
 
     changed pedido-da-lista => { teclas.focus(); }
+    changed perto-do-topo => {
+        if self.perto-do-topo {
+            Dados.pedir-antigas();
+        }
+    }
     changed no-fim => {
         if self.no-fim {
             Dados.novas = 0;
             Dados.viu-tudo();
         }
     }
-    changed quantidade => { teclas.escolhida = min(teclas.escolhida, self.quantidade - 1); }
+    changed quantidade => {
+        if self.quantidade == 0 {
+            self.pousado = false;
+            self.pousando = false;
+            self.ancora = -1;
+        }
+        teclas.escolhida = min(teclas.escolhida, self.quantidade - 1);
+    }
 
     public function ir-para-o-fim() {
         lista.ensure-row-visible(mensagens.length - 1, ScrollBehavior.instant);
+        if !self.pousado {
+            self.pousando = true;
+        }
+    }
+
+    public function antepostas(quantas: int, estava-no-fim: bool, estava-no-topo: bool) {
+        if teclas.escolhida >= 0 {
+            teclas.escolhida += quantas;
+        }
+        if estava-no-fim || estava-no-topo {
+            self.ancora = estava-no-fim ? mensagens.length - 1 : quantas;
+            self.pousado = false;
+            self.pousando = true;
+        }
     }
 
     public function ir-para(indice: int) {

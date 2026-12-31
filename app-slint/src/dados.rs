@@ -1,4 +1,5 @@
 mod alteracoes;
+mod antigas;
 mod ao_vivo;
 mod diretas;
 mod envio;
@@ -11,7 +12,7 @@ use crate::conversa::{inicial, Conversa, Mensagem};
 use crate::{Acoes, Canal, Constelacao, Dados, Membro, Principal, Voz};
 use astra_nucleo::api::ao_vivo::{parar_ao_vivo, MensagemAoVivo};
 use astra_nucleo::api::sessao::{self, ErroDeAcesso};
-use astra_nucleo::api::{constelacoes, membros, mensagens, sussurros};
+use astra_nucleo::api::{constelacoes, membros, mensagens};
 use chrono::{DateTime, Datelike, Local, NaiveDate, TimeZone, Timelike};
 use slint::{ComponentHandle, ModelRc, Timer, VecModel, Weak};
 use std::cell::{Cell, RefCell};
@@ -55,6 +56,7 @@ struct Leitura {
     salas: RefCell<salas::Salas>,
     diretas: RefCell<diretas::Diretas>,
     nao_lidas: RefCell<HashMap<String, u32>>,
+    antigas: RefCell<antigas::Antigas>,
 }
 
 pub fn ligar(
@@ -83,6 +85,7 @@ pub fn ligar(
         salas: RefCell::default(),
         diretas: RefCell::default(),
         nao_lidas: RefCell::default(),
+        antigas: RefCell::default(),
     });
     leitura.ligar_as_salas(tela);
     leitura.ligar_as_diretas(tela);
@@ -163,6 +166,10 @@ impl Leitura {
     fn ligar_as_diretas(self: &Rc<Self>, tela: &Principal) {
         tela.set_diretas(self.diretas.borrow().modelo());
         let dados = tela.global::<Dados>();
+        let do_topo = self.clone();
+        dados.on_pedir_antigas(move || {
+            do_topo.com_a_tela(|leitura, _| leitura.pedir_antigas());
+        });
         let da_entrada = self.clone();
         dados.on_abrir_diretas(move || {
             da_entrada.com_a_tela(|leitura, tela| leitura.abrir_diretas(tela));
@@ -211,6 +218,7 @@ impl Leitura {
         self.conversa.borrow_mut().direta = false;
         self.diretas.borrow_mut().esquecer();
         self.nao_lidas.borrow_mut().clear();
+        self.antigas.borrow_mut().recomecar(None);
         tela.global::<Dados>().set_nas_diretas(false);
         tela.global::<Dados>().set_diretas_novas(false);
         tela.global::<Dados>().set_recusado(-1);
@@ -396,14 +404,7 @@ impl Leitura {
         }
         self.buscando_canal.set(true);
         let direta = self.e_direta(canal);
-        let alvo = canal.to_string();
-        let pagina = async move {
-            if direta {
-                sussurros::listar_mensagens_do_sussurro(alvo, None).await
-            } else {
-                mensagens::listar_mensagens(alvo, None).await
-            }
-        };
+        let pagina = antigas::buscar_pagina(canal.to_string(), direta, None);
         self.buscar(pagina, move |leitura, tela, resposta| {
             if leitura.pedido_do_canal.get() != pedido {
                 return;
@@ -416,10 +417,14 @@ impl Leitura {
                     let historico = na_tela(pagina.mensagens);
                     let hoje = Some(Local::now().date_naive());
                     let mut conversa = leitura.conversa.borrow_mut();
+                    let primeira = conversa.primeira().map(|mensagem| mensagem.id.clone());
                     if leitura.dia_da_carga.replace(hoje) == hoje {
                         conversa.reconciliar(historico);
                     } else {
                         conversa.substituir(historico);
+                    }
+                    if conversa.primeira().map(|mensagem| &mensagem.id) != primeira.as_ref() {
+                        leitura.antigas.borrow_mut().recomecar(pagina.proxima);
                     }
                     if seguir {
                         conversa.ver_tudo();

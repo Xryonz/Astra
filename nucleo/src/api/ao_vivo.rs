@@ -12,6 +12,7 @@ use tokio_tungstenite::connect_async;
 use tokio_tungstenite::tungstenite::Message;
 
 use super::fixadas;
+use super::leituras;
 use super::membros::PRESENCA_OFFLINE;
 use super::mensagens::{listar_mensagens, Mensagem, MensagemRemota, PaginaDeMensagens};
 use super::perfil_ao_vivo::{self, PerfilAoVivo};
@@ -35,6 +36,7 @@ pub enum TipoDeAviso {
     Editada,
     Apagada,
     Fixacao,
+    Atividade,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -328,14 +330,9 @@ where
                     })
             }
             fixadas::EVENTO => fixadas::aviso(dados),
+            leituras::EVENTO => leituras::aviso(dados),
             EVENTO_DE_PRESENCA => {
-                if let Ok(remota) = serde_json::from_value::<PresencaRemota>(dados) {
-                    (self.presenca)(PresencaAoVivo {
-                        tipo: TipoDePresenca::Mudou,
-                        pessoa: remota.user_id,
-                        online: remota.status != PRESENCA_OFFLINE,
-                    });
-                }
+                self.avisar_presenca(dados);
                 None
             }
             voz_ao_vivo::EVENTO => {
@@ -354,6 +351,16 @@ where
         };
         if let Some(aviso) = aviso {
             (self.emitir)(aviso);
+        }
+    }
+
+    fn avisar_presenca(&self, dados: Value) {
+        if let Ok(remota) = serde_json::from_value::<PresencaRemota>(dados) {
+            (self.presenca)(PresencaAoVivo {
+                tipo: TipoDePresenca::Mudou,
+                pessoa: remota.user_id,
+                online: remota.status != PRESENCA_OFFLINE,
+            });
         }
     }
 

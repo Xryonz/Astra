@@ -2,7 +2,7 @@ use super::{na_tela, Leitura};
 use crate::conversa::Conversa;
 use crate::{Acoes, Dados, Principal};
 use astra_nucleo::api::sessao::ErroDeAcesso;
-use astra_nucleo::api::{fixadas, mensagens};
+use astra_nucleo::api::{fixadas, mensagens, sussurros};
 use slint::{ComponentHandle, ModelRc, VecModel};
 use std::rc::Rc;
 
@@ -62,27 +62,33 @@ impl Leitura {
         dados.set_erro_da_exclusao(Default::default());
         let canal = self.canal_na_tela.borrow().clone();
         let id = id.to_string();
-        self.buscar(
-            mensagens::apagar_mensagem(canal, id.clone()),
-            move |leitura, tela, resposta| {
-                let Err(erro) = resposta else {
-                    leitura.concluir_exclusao(tela, &id);
-                    return;
-                };
-                let dados = tela.global::<Dados>();
-                if dados.get_excluindo() != id.as_str() {
-                    return;
-                }
-                dados.set_excluindo(Default::default());
-                let recado = explicar_alteracao(&erro, "apagar a mensagem");
-                let acoes = tela.global::<Acoes>();
-                if acoes.get_camada() == "apagar" && acoes.get_alvo() == id.as_str() {
-                    dados.set_erro_da_exclusao(recado.into());
-                } else {
-                    avisar(tela, &recado, true);
-                }
-            },
-        );
+        let direta = self.e_direta(&canal);
+        let mensagem = id.clone();
+        let pedido = async move {
+            if direta {
+                sussurros::apagar_no_sussurro(canal, mensagem).await
+            } else {
+                mensagens::apagar_mensagem(canal, mensagem).await
+            }
+        };
+        self.buscar(pedido, move |leitura, tela, resposta| {
+            let Err(erro) = resposta else {
+                leitura.concluir_exclusao(tela, &id);
+                return;
+            };
+            let dados = tela.global::<Dados>();
+            if dados.get_excluindo() != id.as_str() {
+                return;
+            }
+            dados.set_excluindo(Default::default());
+            let recado = explicar_alteracao(&erro, "apagar a mensagem");
+            let acoes = tela.global::<Acoes>();
+            if acoes.get_camada() == "apagar" && acoes.get_alvo() == id.as_str() {
+                dados.set_erro_da_exclusao(recado.into());
+            } else {
+                avisar(tela, &recado, true);
+            }
+        });
     }
 
     pub(super) fn concluir_exclusao(&self, tela: &Principal, id: &str) -> bool {

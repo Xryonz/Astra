@@ -185,14 +185,6 @@ pub(crate) fn texto_com_anexos(conteudo: &str, ha_anexos: bool) -> Option<&str> 
     texto_da_mensagem(texto)
 }
 
-pub(crate) async fn enviar_em(
-    base: &str,
-    conteudo: String,
-    responde_a: Option<String>,
-) -> Result<Mensagem, ErroDeAcesso> {
-    enviar_com_anexos_em(base, conteudo, responde_a, Vec::new(), None).await
-}
-
 pub(crate) async fn enviar_com_anexos_em(
     base: &str,
     conteudo: String,

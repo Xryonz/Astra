@@ -1,21 +1,29 @@
 use reqwest::{Method, StatusCode};
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{json, Value};
 
 use crate::acesso::{autenticada, identificador_valido, ler_dados, pedido};
 use crate::api::anexos::endereco_da_imagem;
-use crate::api::mensagens::{apagar_em, enviar_em, listar_em, Mensagem, PaginaDeMensagens};
+use crate::api::leituras::lidas_dos_sussurros;
+use crate::api::membros::{ler_presenca, PRESENCA_OFFLINE};
+use crate::api::mensagens::{
+    apagar_em, enviar_com_anexos_em, listar_em, Mensagem, PaginaDeMensagens,
+};
 use crate::api::perfil_ao_vivo::PerfilAoVivo;
-use crate::api::sessao::{nome_para_exibir, ErroDeAcesso};
+use crate::api::sessao::{nome_para_exibir, usuario_atual, ErroDeAcesso};
 
 const PESSOA_DESCONHECIDA: &str = "Usuário";
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Sussurro {
     pub id: String,
     pub com: String,
     pub pessoa: Option<String>,
     pub avatar: Option<String>,
+    pub previa: String,
+    pub silenciado: bool,
+    pub nao_lido: bool,
+    pub online: bool,
 }
 
 #[derive(Deserialize)]
@@ -30,10 +38,53 @@ struct ParticipanteRemoto {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct UltimaRemota {
+    #[serde(default)]
+    content: String,
+    sender_id: String,
+    created_at: String,
+    #[serde(default)]
+    attachments: Value,
+    #[serde(default)]
+    call: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct ConversaRemota {
     #[serde(alias = "conversationId")]
     id: String,
     other_user: Option<ParticipanteRemoto>,
+    #[serde(default)]
+    last_message: Option<UltimaRemota>,
+    #[serde(default)]
+    muted: bool,
+}
+
+impl ConversaRemota {
+    fn nao_lida(&self, eu: &str, lida_ate: Option<&String>) -> bool {
+        !self.muted
+            && self.last_message.as_ref().is_some_and(|ultima| {
+                ultima.sender_id != eu && lida_ate.is_none_or(|lida| ultima.created_at > *lida)
+            })
+    }
+}
+
+fn ha_anexos(brutos: &Value) -> bool {
+    match brutos {
+        Value::Array(lista) => !lista.is_empty(),
+        Value::String(texto) => !matches!(texto.as_str(), "" | "[]"),
+        _ => false,
+    }
+}
+
+fn previa(texto: &str, tem_anexo: bool, chamada: bool) -> String {
+    let corrido = texto.split_whitespace().collect::<Vec<_>>().join(" ");
+    match corrido.as_str() {
+        "" if tem_anexo => "Anexo".to_owned(),
+        "" if chamada => "Chamada".to_owned(),
+        _ => corrido,
+    }
 }
 
 impl From<ConversaRemota> for Sussurro {
@@ -46,13 +97,43 @@ impl From<ConversaRemota> for Sussurro {
             ),
             None => (PESSOA_DESCONHECIDA.to_owned(), None, None),
         };
+        let previa = remota.last_message.as_ref().map(|ultima| {
+            previa(
+                &ultima.content,
+                ha_anexos(&ultima.attachments),
+                ultima.call.is_some(),
+            )
+        });
         Self {
             id: remota.id,
             com,
             pessoa,
             avatar,
+            previa: previa.unwrap_or_default(),
+            silenciado: remota.muted,
+            nao_lido: false,
+            online: false,
         }
     }
+}
+
+pub fn receber_nos_sussurros(
+    sussurros: &mut Vec<Sussurro>,
+    conversa: &str,
+    mensagem: &Mensagem,
+    conta: bool,
+) -> bool {
+    let Some(posicao) = sussurros
+        .iter()
+        .position(|sussurro| sussurro.id == conversa)
+    else {
+        return false;
+    };
+    let mut sussurro = sussurros.remove(posicao);
+    sussurro.previa = previa(&mensagem.conteudo, !mensagem.anexos.is_empty(), false);
+    sussurro.nao_lido |= conta && !sussurro.silenciado;
+    sussurros.insert(0, sussurro);
+    true
 }
 
 pub fn aplicar_perfil_nos_sussurros(
@@ -80,7 +161,30 @@ pub(crate) fn base_da_conversa(conversa: &str) -> Result<String, ErroDeAcesso> {
 pub async fn listar_sussurros() -> Result<Vec<Sussurro>, ErroDeAcesso> {
     let resposta = autenticada(|acesso| pedido(Method::GET, "/api/dm").bearer_auth(acesso)).await?;
     let conversas: Vec<ConversaRemota> = ler_dados(resposta).await?;
-    Ok(conversas.into_iter().map(Sussurro::from).collect())
+    let pessoas: Vec<&str> = conversas
+        .iter()
+        .filter_map(|conversa| conversa.other_user.as_ref()?.id.as_deref())
+        .filter(|id| identificador_valido(id))
+        .collect();
+    let (lidas, presencas) = tokio::join!(lidas_dos_sussurros(), ler_presenca(&pessoas));
+    let (lidas, presencas) = (lidas?, presencas?);
+    let eu = usuario_atual()
+        .map(|usuario| usuario.id)
+        .unwrap_or_default();
+    Ok(conversas
+        .into_iter()
+        .map(|conversa| {
+            let nao_lido = conversa.nao_lida(&eu, lidas.get(&conversa.id));
+            let mut sussurro = Sussurro::from(conversa);
+            sussurro.nao_lido = nao_lido;
+            sussurro.online = sussurro
+                .pessoa
+                .as_ref()
+                .and_then(|id| presencas.get(id))
+                .is_some_and(|estado| estado != PRESENCA_OFFLINE);
+            sussurro
+        })
+        .collect())
 }
 
 pub async fn abrir_sussurro(pessoa: String) -> Result<Sussurro, ErroDeAcesso> {
@@ -111,8 +215,10 @@ pub async fn enviar_no_sussurro(
     conversa: String,
     conteudo: String,
     responde_a: Option<String>,
+    recibo: Option<String>,
 ) -> Result<Mensagem, ErroDeAcesso> {
-    enviar_em(&base_da_conversa(&conversa)?, conteudo, responde_a).await
+    let base = base_da_conversa(&conversa)?;
+    enviar_com_anexos_em(&base, conteudo, responde_a, Vec::new(), recibo).await
 }
 
 pub async fn apagar_no_sussurro(conversa: String, mensagem: String) -> Result<(), ErroDeAcesso> {
@@ -129,9 +235,13 @@ mod testes {
 
     const CONVERSAS: &str = r#"{"data":[
         {"id":"d1","otherUser":{"id":"u2","username":"outra","displayName":"Outra Pessoa",
-         "avatarUrl":"/uploads/outra.webp","displayFont":null},"lastMessage":null,"updatedAt":"2026-12-14T10:00:00.000Z","muted":false},
+         "avatarUrl":"/uploads/outra.webp","displayFont":null},
+         "lastMessage":{"content":"bom\ndia","senderId":"u2","createdAt":"2026-12-14T10:00:00.000Z","attachments":"[]","call":null},
+         "updatedAt":"2026-12-14T10:00:00.000Z","muted":false},
         {"id":"d2","otherUser":{"id":"u3","username":"terceira","displayName":null,
-         "avatarUrl":"https://cdn.exemplo/terceira.webp","displayFont":null},"lastMessage":null,"updatedAt":"2026-12-13T10:00:00.000Z","muted":true},
+         "avatarUrl":"https://cdn.exemplo/terceira.webp","displayFont":null},
+         "lastMessage":{"content":"","senderId":"u3","createdAt":"2026-12-13T10:00:00.000Z","attachments":"[{\"url\":\"/uploads/a.png\"}]"},
+         "updatedAt":"2026-12-13T10:00:00.000Z","muted":true},
         {"id":"d3","otherUser":null,"lastMessage":null,"updatedAt":"2026-12-12T10:00:00.000Z","muted":false}
     ]}"#;
 
@@ -152,6 +262,13 @@ mod testes {
             recebido.portador(),
         ) {
             ("GET", "/api/dm", Some("velho")) => Resposta::com(200, CONVERSAS),
+            ("GET", "/api/reads/dm", Some("velho")) => Resposta::com(
+                200,
+                r#"{"data":{"d1":{"mine":"2026-12-14T09:00:00.000Z","other":null}}}"#,
+            ),
+            ("GET", "/api/profile/presence?ids=u2,u3", Some("velho")) => {
+                Resposta::com(200, r#"{"data":{"u2":"ONLINE","u3":"OFFLINE"}}"#)
+            }
             ("GET", "/api/dm/d1/messages", Some("velho"))
             | ("GET", "/api/dm/d1/messages?cursor=cur_0", Some("velho")) => {
                 Resposta::com(200, MENSAGENS)
@@ -190,8 +307,7 @@ mod testes {
         Sussurro {
             id: id.into(),
             com: com.into(),
-            pessoa: None,
-            avatar: None,
+            ..Sussurro::default()
         }
     }
 
@@ -287,22 +403,90 @@ mod testes {
         assert_eq!(
             listar_sussurros().await,
             Ok(vec![
-                da_pessoa(
-                    "u2",
-                    com_avatar(
-                        "d1",
-                        "Outra Pessoa",
-                        format!("{}/uploads/outra.webp", servidor.endereco)
+                Sussurro {
+                    previa: "bom dia".into(),
+                    nao_lido: true,
+                    online: true,
+                    ..da_pessoa(
+                        "u2",
+                        com_avatar(
+                            "d1",
+                            "Outra Pessoa",
+                            format!("{}/uploads/outra.webp", servidor.endereco)
+                        )
                     )
-                ),
-                da_pessoa(
-                    "u3",
-                    com_avatar("d2", "terceira", "https://cdn.exemplo/terceira.webp".into())
-                ),
+                },
+                Sussurro {
+                    previa: "Anexo".into(),
+                    silenciado: true,
+                    ..da_pessoa(
+                        "u3",
+                        com_avatar("d2", "terceira", "https://cdn.exemplo/terceira.webp".into())
+                    )
+                },
                 sussurro("d3", "Usuário"),
             ])
         );
         assert_eq!(servidor.quantos("GET", "/api/dm"), 1);
+    }
+
+    #[test]
+    fn so_fica_nao_lida_a_mensagem_alheia_depois_da_ultima_leitura() {
+        let conversa = |remetente: &str, silenciada: bool| ConversaRemota {
+            id: "d1".into(),
+            other_user: None,
+            last_message: Some(UltimaRemota {
+                content: "oi".into(),
+                sender_id: remetente.into(),
+                created_at: "2026-12-14T10:00:00.000Z".into(),
+                attachments: Value::Null,
+                call: None,
+            }),
+            muted: silenciada,
+        };
+        let antes = "2026-12-14T09:59:59.999Z".to_owned();
+        let depois = "2026-12-14T10:00:00.000Z".to_owned();
+        assert!(conversa("u2", false).nao_lida("u", None));
+        assert!(conversa("u2", false).nao_lida("u", Some(&antes)));
+        assert!(!conversa("u2", false).nao_lida("u", Some(&depois)));
+        assert!(!conversa("u", false).nao_lida("u", None));
+        assert!(!conversa("u2", true).nao_lida("u", None));
+    }
+
+    #[test]
+    fn a_mensagem_ao_vivo_sobe_a_conversa_troca_a_previa_e_so_conta_quando_deve() {
+        let mensagem = Mensagem {
+            conteudo: " duas\n linhas ".into(),
+            ..Mensagem::default()
+        };
+        let mut lista = vec![
+            sussurro("d1", "Uma"),
+            sussurro("d2", "Outra"),
+            Sussurro {
+                silenciado: true,
+                ..sussurro("d3", "Calada")
+            },
+        ];
+        assert!(receber_nos_sussurros(&mut lista, "d2", &mensagem, true));
+        assert_eq!(
+            lista[0],
+            Sussurro {
+                previa: "duas linhas".into(),
+                nao_lido: true,
+                ..sussurro("d2", "Outra")
+            }
+        );
+        assert!(receber_nos_sussurros(&mut lista, "d2", &mensagem, false));
+        assert!(lista[0].nao_lido);
+        assert!(receber_nos_sussurros(&mut lista, "d1", &mensagem, false));
+        assert!(!lista[0].nao_lido);
+        assert!(receber_nos_sussurros(&mut lista, "d3", &mensagem, true));
+        assert!(!lista[0].nao_lido);
+        assert!(!receber_nos_sussurros(&mut lista, "d9", &mensagem, true));
+        assert_eq!(
+            lista.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(),
+            ["d3", "d1", "d2"]
+        );
     }
 
     #[tokio::test]
@@ -338,9 +522,14 @@ mod testes {
     #[tokio::test]
     async fn resposta_enviada_no_sussurro_leva_o_id_do_original_e_volta_com_a_referencia() {
         let (_serie, servidor) = preparar(api_de_sussurros).await;
-        let enviada = enviar_no_sussurro("d1".into(), " olá ".into(), Some("m1".into()))
-            .await
-            .unwrap();
+        let enviada = enviar_no_sussurro(
+            "d1".into(),
+            " olá ".into(),
+            Some("m1".into()),
+            Some("r1".into()),
+        )
+        .await
+        .unwrap();
         assert_eq!(enviada.id, "m9");
         assert_eq!(enviada.autor, "Pessoa Nova");
         assert_eq!(
@@ -351,7 +540,7 @@ mod testes {
         assert_eq!(recebidos.len(), 1);
         assert_eq!(
             serde_json::from_str::<serde_json::Value>(&recebidos[0].corpo).unwrap(),
-            json!({ "content": "olá", "replyToId": "m1" })
+            json!({ "content": "olá", "replyToId": "m1", "clientNonce": "r1" })
         );
     }
 
@@ -372,7 +561,7 @@ mod testes {
                 "{conversa:?}"
             );
             assert_eq!(
-                enviar_no_sussurro(conversa.into(), "oi".into(), None).await,
+                enviar_no_sussurro(conversa.into(), "oi".into(), None, None).await,
                 Err(ErroDeAcesso::DadosInvalidos),
                 "{conversa:?}"
             );

@@ -74,14 +74,19 @@ fn main() -> Result<(), slint::PlatformError> {
             let anterior = tela.get_canal();
             abrir_canal(&tela, &id, &mut dos_canais.borrow_mut());
             if tela.get_canal() != anterior {
-                let mut anexacao = do_canal.borrow_mut();
-                anexacao.pendentes.clear();
-                parar_animacao(&tela, &mut anexacao);
-                mostrar_pendentes(&tela, &[], None);
+                largar_pendentes(&tela, &mut do_canal.borrow_mut());
             }
             if tela.get_canal() == id {
                 tela.global::<Dados>().invoke_carregar_canal(id);
             }
+        }
+    });
+
+    let fraca = tela.as_weak();
+    let da_troca = anexacao.clone();
+    tela.on_conversa_trocou(move || {
+        if let Some(tela) = fraca.upgrade() {
+            largar_pendentes(&tela, &mut da_troca.borrow_mut());
         }
     });
 
@@ -187,6 +192,12 @@ fn abrir_palco(tela: &Principal, id: &str, lista: &RefCell<Lista>) -> bool {
         voz.set_cartoes(sala.presentes);
     }
     true
+}
+
+fn largar_pendentes(tela: &Principal, anexacao: &mut Anexacao) {
+    anexacao.pendentes.clear();
+    parar_animacao(tela, anexacao);
+    mostrar_pendentes(tela, &[], None);
 }
 
 fn mostrar_pendentes(tela: &Principal, pendentes: &[Anexo], aviso: Option<String>) {

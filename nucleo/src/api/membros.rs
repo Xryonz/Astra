@@ -176,7 +176,7 @@ pub fn aplicar_perfil_nos_membros(
     com_perfil(grupos, &perfil)
 }
 
-async fn ler_presenca(ids: &[&str]) -> Result<HashMap<String, String>, ErroDeAcesso> {
+pub(crate) async fn ler_presenca(ids: &[&str]) -> Result<HashMap<String, String>, ErroDeAcesso> {
     let mut presenca = HashMap::new();
     for bloco in ids.chunks(IDS_POR_PEDIDO_DE_PRESENCA) {
         let caminho = format!("/api/profile/presence?ids={}", bloco.join(","));

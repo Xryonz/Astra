@@ -61,6 +61,7 @@ import voiceRouter from '../routes/voice'
 import friendsRouter from '../routes/friends'
 import { createMessagesRouter } from '../routes/messages'
 import { createDMRouter } from '../routes/dm'
+import { createReadsRouter } from '../routes/reads'
 import uploadRouter from '../routes/upload'
 import searchRouter from '../routes/search'
 import gifRouter from '../routes/gif'
@@ -141,6 +142,7 @@ describe('servidor local para o app Flutter', () => {
     attachRealtime(io)
     app.use('/api/channels/:channelId/messages', createMessagesRouter(io))
     app.use('/api/dm', createDMRouter(io))
+    app.use('/api', createReadsRouter())
     servidor.listen(PORTA, '127.0.0.1')
     await new Promise<void>((pronto) => servidor.once('listening', () => pronto()))
 

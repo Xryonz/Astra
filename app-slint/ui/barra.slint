@@ -61,6 +61,8 @@ component EstrelaDeIcone inherits Estrela {
 export component BarraDeConstelacoes inherits Rectangle {
     in property <[Constelacao]> constelacoes;
     in property <int> selecionada;
+    in property <bool> nas-diretas;
+    in property <bool> diretas-novas;
     callback escolhida(int);
     callback buscar();
     callback mensagens-diretas();
@@ -88,9 +90,17 @@ export component BarraDeConstelacoes inherits Rectangle {
                 x: 4px;
                 y: 4px;
                 nome: "Mensagens diretas";
+                rotulo: self.nome + (root.diretas-novas ? ", mensagens novas" : "");
                 icone: @image-url("icones/astra-marca.svg");
                 lado: 26px;
+                selecionavel: true;
+                marcado: root.nas-diretas;
                 acionado => { root.mensagens-diretas(); }
+
+                if root.diretas-novas: MarcaDeNovidade {
+                    x: parent.width - 9px;
+                    y: -4px;
+                }
             }
         }
 
@@ -134,7 +144,7 @@ export component BarraDeConstelacoes inherits Rectangle {
                     duration: root.subindo ? Tema.painel-atras : Tema.painel;
                     easing: cubic-bezier(0.38, 1.21, 0.22, 1.0);
                 }
-                visible: root.total > 0;
+                visible: root.total > 0 && !root.nas-diretas;
                 x: 0px;
                 y: self.topo;
                 width: 42px;
@@ -151,7 +161,7 @@ export component BarraDeConstelacoes inherits Rectangle {
                 nome: constelacao.nome;
                 rotulo: "Constelação " + constelacao.nome + (constelacao.novidade ? ", mensagens novas" : "");
                 selecionavel: true;
-                marcado: i == root.selecionada;
+                marcado: i == root.selecionada && !root.nas-diretas;
                 acionado => {
                     root.subindo = i < root.selecionada;
                     root.escolhida(i);

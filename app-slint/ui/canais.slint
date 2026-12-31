@@ -1,6 +1,7 @@
 import { Tema } from "tema.slint";
 import { Alvo, Botao, BotaoDeIcone, Estrelinha } from "pecas.slint";
 import { BotaoDoFone, BotaoDoMicrofone, FaixaDaSala, Presente, Voz } from "voz.slint";
+import { Direta, ListaDeDiretas } from "diretas.slint";
 
 export struct Canal {
     id: string,
@@ -363,6 +364,8 @@ export component ColunaDeCanais inherits Rectangle {
     in property <string> aberto;
     in property <Usuario> eu;
     in property <bool> confirmar-email;
+    in property <bool> nas-diretas;
+    in property <[Direta]> diretas;
     callback escolhido(string);
     callback alternar-categoria(int);
     callback alternar-estrelas();
@@ -377,9 +380,9 @@ export component ColunaDeCanais inherits Rectangle {
         padding: 7px;
         spacing: Tema.respiro;
 
-        Capa { }
+        if !root.nas-diretas: Capa { }
 
-        if root.constelacao != "": Faixa {
+        if !root.nas-diretas && root.constelacao != "": Faixa {
             nome: root.constelacao;
             online: root.online;
             membros: root.membros;
@@ -387,7 +390,13 @@ export component ColunaDeCanais inherits Rectangle {
             alternar-estrelas => { root.alternar-estrelas(); }
         }
 
-        lista := Flickable {
+        if root.nas-diretas: ListaDeDiretas {
+            vertical-stretch: 1;
+            diretas: root.diretas;
+            aberta: root.aberto;
+        }
+
+        if !root.nas-diretas: lista := Flickable {
             vertical-stretch: 1;
             content-height: conteudo.preferred-height;
 

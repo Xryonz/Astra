@@ -9,8 +9,9 @@ import { Visor } from "visor.slint";
 import { Entrada, Entrando } from "entrada.slint";
 import { Aviso, Dados } from "dados.slint";
 import { Palco, Presente, Voz } from "voz.slint";
+import { Direta } from "diretas.slint";
 
-export { Tema, Constelacao, Canal, GrupoDeCanais, Presente, Usuario, Membro, LinhaDeAnexo, LinhaDeMensagem, LinhaDePendente, Miniatura, Acoes, Opcao, Entrando, Dados, Voz }
+export { Tema, Constelacao, Canal, Direta, GrupoDeCanais, Presente, Usuario, Membro, LinhaDeAnexo, LinhaDeMensagem, LinhaDePendente, Miniatura, Acoes, Opcao, Entrando, Dados, Voz }
 
 export component Principal inherits Window {
     in property <[Constelacao]> constelacoes;
@@ -21,6 +22,7 @@ export component Principal inherits Window {
     in property <[LinhaDeMensagem]> mensagens;
     in property <string> digitando;
     in property <[Membro]> membros;
+    in property <[Direta]> diretas;
     in property <int> online;
     in property <Usuario> eu;
     in-out property <bool> estrelas-abertas: true;
@@ -29,6 +31,7 @@ export component Principal inherits Window {
     callback canal-escolhido(string);
     callback alternar-categoria(int);
     callback enviar(string);
+    callback conversa-trocou();
     out property <bool> no-fim: conversa.no-fim;
     callback sair();
 
@@ -71,7 +74,10 @@ export component Principal inherits Window {
             trilho := BarraDeConstelacoes {
                 constelacoes: root.constelacoes;
                 selecionada: root.constelacao;
+                nas-diretas: Dados.nas-diretas;
+                diretas-novas: Dados.diretas-novas;
                 escolhida(indice) => { root.constelacao-escolhida(indice); }
+                mensagens-diretas => { Dados.abrir-diretas(); }
             }
 
             ColunaDeCanais {
@@ -83,6 +89,8 @@ export component Principal inherits Window {
                 aberto: Voz.palco != "" ? Voz.palco : root.canal;
                 eu: root.eu;
                 confirmar-email: !Entrando.confirmado;
+                nas-diretas: Dados.nas-diretas;
+                diretas: root.diretas;
                 confirmar => { Entrando.ir("confirmar"); }
                 escolhido(id) => { root.canal-escolhido(id); }
                 alternar-categoria(indice) => { root.alternar-categoria(indice); }
@@ -96,7 +104,7 @@ export component Principal inherits Window {
                 conversa := ConversaAberta {
                     width: 100%;
                     height: 100%;
-                    visible: Dados.constelacoes == "pronto" && Voz.palco == "";
+                    visible: (Dados.constelacoes == "pronto" || Dados.nas-diretas) && Voz.palco == "";
                     titulo: root.titulo;
                     mensagens: root.mensagens;
                     digitando: root.digitando;
@@ -109,7 +117,7 @@ export component Principal inherits Window {
                 }
             }
 
-            if root.estrelas-abertas: ColunaDeMembros {
+            if root.estrelas-abertas && !Dados.nas-diretas: ColunaDeMembros {
                 membros: root.membros;
             }
         }
@@ -143,7 +151,7 @@ export component Principal inherits Window {
         height: root.height;
     }
 
-    if Dados.constelacoes != "pronto" && Entrando.fase == "dentro": Rectangle {
+    if Dados.constelacoes != "pronto" && !Dados.nas-diretas && Entrando.fase == "dentro": Rectangle {
         x: centro.x;
         y: centro.y;
         width: centro.width;

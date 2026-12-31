@@ -3,6 +3,7 @@ use crate::{Acoes, Dados, Principal};
 use astra_nucleo::api::ao_vivo::{
     iniciar_ao_vivo, iniciar_presenca, MensagemAoVivo, PresencaAoVivo, TipoDeAviso, TipoDePresenca,
 };
+use astra_nucleo::api::sessao;
 use astra_nucleo::api::voz::{iniciar_voz, EstadoDaVoz};
 use astra_nucleo::api::voz_ao_vivo::{iniciar_presenca_de_voz, PresencaDeVoz};
 use chrono::Local;
@@ -52,8 +53,17 @@ impl Leitura {
     }
 
     pub(super) fn receber(self: &Rc<Self>, tela: &Principal, aviso: MensagemAoVivo) {
+        if aviso.tipo == TipoDeAviso::Atividade {
+            self.anotar_atividade(tela, &aviso.canal);
+            return;
+        }
         if let Some(recibo) = &aviso.mensagem.recibo {
             self.confirmar_envio(tela, &aviso.canal, recibo);
+        }
+        if self.e_direta(&aviso.canal) {
+            self.receber_direta(tela, &aviso);
+        } else if self.chegou_no_canal_aberto(&aviso) {
+            self.marcar_lida(&aviso.canal);
         }
         if *self.canal_na_tela.borrow() != aviso.canal {
             return;
@@ -66,6 +76,17 @@ impl Leitura {
         ) {
             self.aplicar(tela, aviso);
         }
+    }
+
+    fn chegou_no_canal_aberto(&self, aviso: &MensagemAoVivo) -> bool {
+        aviso.tipo == TipoDeAviso::Nova
+            && *self.canal_na_tela.borrow() == aviso.canal
+            && sessao::usuario_atual().is_some_and(|usuario| usuario.id != aviso.mensagem.autor_id)
+            && self
+                .conversa
+                .borrow()
+                .mensagem(&aviso.mensagem.id)
+                .is_none()
     }
 
     pub(super) fn aplicar(self: &Rc<Self>, tela: &Principal, aviso: MensagemAoVivo) {
@@ -122,19 +143,29 @@ impl Leitura {
                 .conversa
                 .borrow_mut()
                 .definir_fixada(&id, aviso.mensagem.fixada),
+            TipoDeAviso::Atividade => {}
         }
     }
 
     fn mudar_presenca(self: &Rc<Self>, tela: &Principal, aviso: PresencaAoVivo) {
         match aviso.tipo {
             TipoDePresenca::Reconectou => {
-                self.carregar_membros(tela);
-                self.carregar_poderes(tela);
+                if !tela.global::<Dados>().get_nas_diretas() {
+                    self.carregar_membros(tela);
+                    self.carregar_poderes(tela);
+                }
                 self.carregar_presenca_de_voz(tela);
+                self.carregar_diretas();
+                self.carregar_nao_lidas();
                 let canal = self.canal_na_tela.borrow().clone();
                 self.carregar_canal(tela, &canal);
+                self.ler(tela, &canal);
             }
             TipoDePresenca::Mudou => {
+                self.diretas
+                    .borrow_mut()
+                    .mudar_presenca(&aviso.pessoa, aviso.online);
+                self.pintar_diretas(tela);
                 let posicao = self
                     .membros_ids
                     .borrow()

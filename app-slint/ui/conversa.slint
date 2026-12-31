@@ -62,7 +62,7 @@ component BarraDeAcoes inherits Rectangle {
             }
         }
 
-        if root.mensagem.minha && root.mensagem.texto != "": BotaoDeIcone {
+        if root.mensagem.minha && root.mensagem.texto != "" && !Dados.nas-diretas: BotaoDeIcone {
             icone: @image-url("icones/pencil.svg");
             rotulo: "Editar";
             na-ordem-do-tab: false;
@@ -772,7 +772,7 @@ component Caixa inherits Rectangle {
                     x: 0;
                     y: 0;
                     width: rolagem.width;
-                    text: "Escreva em #" + root.destino + "…";
+                    text: (Dados.nas-diretas ? "Escreva para " : "Escreva em #") + root.destino + "…";
                     color: Tema.texto3;
                     font-size: 15px;
                     overflow: elide;
@@ -928,9 +928,8 @@ export component ConversaAberta inherits Rectangle {
             padding-right: 3px;
             spacing: 6px;
 
-            VerticalLayout {
+            if root.titulo != "" && !Dados.nas-diretas: VerticalLayout {
                 alignment: center;
-                visible: root.titulo != "";
                 Image {
                     source: @image-url("icones/hash.svg");
                     width: 15px;
@@ -949,7 +948,7 @@ export component ConversaAberta inherits Rectangle {
                 overflow: elide;
             }
 
-            VerticalLayout {
+            if !Dados.nas-diretas: VerticalLayout {
                 alignment: center;
                 alfinete := BotaoDeIcone {
                     property <int> pedido: Acoes.pedir-alfinete;
@@ -1058,7 +1057,7 @@ export component ConversaAberta inherits Rectangle {
             }
 
             if Dados.conversa != "pronto": Aviso {
-                texto: Dados.aviso-da-conversa(Dados.conversa, Dados.erro);
+                texto: Dados.aviso-da-conversa(Dados.conversa, Dados.erro, Dados.nas-diretas);
                 com-tentativa: Dados.conversa == "erro";
             }
 

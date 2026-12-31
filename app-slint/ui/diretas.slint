@@ -1,0 +1,103 @@
+import { Tema } from "tema.slint";
+import { Alvo, Avatar, Estrelinha } from "pecas.slint";
+import { Dados } from "dados.slint";
+
+export struct Direta {
+    id: string,
+    nome: string,
+    inicial: string,
+    previa: string,
+    nao-lida: bool,
+    online: bool,
+}
+
+component LinhaDeDireta inherits Alvo {
+    in property <Direta> direta;
+    in property <bool> aberta;
+    property <bool> nao-lida: direta.nao-lida && !aberta;
+
+    height: 48px;
+    fundo: root.aberta ? Tema.active : Tema.raised;
+    fundo-sobre: root.aberta ? Tema.active : Tema.hover;
+    rotulo: "Mensagem direta com " + direta.nome
+        + (direta.online ? ", online" : ", offline")
+        + (root.nao-lida ? ", mensagens não lidas" : "")
+        + (direta.previa != "" ? ". " + direta.previa : "");
+    selecionavel: true;
+    selecionado: root.aberta;
+
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 10px;
+        spacing: 8px;
+
+        VerticalLayout {
+            alignment: center;
+            Avatar {
+                width: 32px;
+                height: 32px;
+                inicial: direta.inicial;
+                opacity: direta.online ? 1 : 0.4;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Text {
+                text: direta.nome;
+                color: root.aberta || root.sobre || root.nao-lida ? Tema.texto1 : Tema.texto2;
+                font-weight: root.nao-lida ? 500 : 400;
+                overflow: elide;
+            }
+            if direta.previa != "": Text {
+                text: direta.previa;
+                color: Tema.texto3;
+                font-size: 11px;
+                overflow: elide;
+            }
+        }
+        if root.nao-lida: VerticalLayout {
+            alignment: center;
+            Estrelinha { }
+        }
+    }
+}
+
+export component ListaDeDiretas inherits VerticalLayout {
+    in property <[Direta]> diretas;
+    in property <string> aberta;
+
+    spacing: Tema.respiro;
+
+    HorizontalLayout {
+        height: 32px;
+        padding-left: 6px;
+        Text {
+            text: "Mensagens diretas";
+            color: Tema.texto1;
+            font-size: 15px;
+            font-weight: 500;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+
+    lista := Flickable {
+        vertical-stretch: 1;
+        content-height: conteudo.preferred-height;
+
+        conteudo := VerticalLayout {
+            width: lista.width;
+            alignment: start;
+            spacing: 2px;
+
+            for direta[i] in root.diretas: LinhaDeDireta {
+                direta: direta;
+                aberta: direta.id == root.aberta;
+                canto-de-cima: i == 0 ? Tema.canto-de-cartao : Tema.canto-de-juncao;
+                canto-de-baixo: i == root.diretas.length - 1 ? Tema.canto-de-cartao : Tema.canto-de-juncao;
+                acionado => { Dados.escolher-direta(direta.id); }
+            }
+        }
+    }
+}

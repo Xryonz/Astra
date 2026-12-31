@@ -88,6 +88,7 @@ pub fn membros() -> Vec<Membro> {
         nome: nome.into(),
         inicial: inicial(nome).into(),
         online,
+        ..Default::default()
     })
     .collect()
 }

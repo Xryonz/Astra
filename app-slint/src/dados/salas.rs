@@ -1,7 +1,7 @@
 use super::Leitura;
 use crate::canais::espelhar;
 use crate::conversa::inicial;
-use crate::{Acoes, Membro, Presente, Principal, Voz};
+use crate::{Acoes, Dados, Membro, Presente, Principal, Voz};
 use astra_nucleo::api::sessao;
 use astra_nucleo::api::voz::{
     ensurdecer, entrar_na_voz, sair_da_voz, silenciar_microfone, EstadoDaVoz, FaseDaVoz,
@@ -142,7 +142,9 @@ impl Leitura {
         let Some((indice, _)) = self.achar_canal(&sala) else {
             return;
         };
-        if usize::try_from(tela.get_constelacao()) != Ok(indice) {
+        if usize::try_from(tela.get_constelacao()) != Ok(indice)
+            || tela.global::<Dados>().get_nas_diretas()
+        {
             self.mostrar_constelacao(tela, indice);
         }
         tela.global::<Acoes>().set_camada(Default::default());

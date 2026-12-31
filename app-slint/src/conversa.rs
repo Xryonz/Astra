@@ -27,6 +27,7 @@ pub struct Mensagem {
 
 pub struct Conversa {
     pub ao_servidor: bool,
+    pub direta: bool,
     pub modera: bool,
     historico: Vec<Mensagem>,
     nao_vistas: HashSet<String>,
@@ -37,6 +38,7 @@ impl Conversa {
     pub fn nova(historico: Vec<Mensagem>) -> Self {
         let conversa = Self {
             ao_servidor: false,
+            direta: false,
             modera: false,
             historico,
             nao_vistas: HashSet::new(),
@@ -225,11 +227,15 @@ impl Conversa {
             (tem_texto, "copiar-texto", "Copiar texto"),
             (true, "copiar-id", "Copiar ID"),
             (
-                !self.ao_servidor || mensagem.minha || self.modera,
+                !self.direta && (!self.ao_servidor || mensagem.minha || self.modera),
                 "fixar",
                 alfinete,
             ),
-            (mensagem.minha && tem_texto, "editar", "Editar"),
+            (
+                !self.direta && mensagem.minha && tem_texto,
+                "editar",
+                "Editar",
+            ),
             (mensagem.minha || self.modera, "excluir", "Excluir"),
         ]
         .into_iter()
@@ -533,6 +539,30 @@ mod testes {
             menu(&conversa, "b"),
             ["responder", "copiar-texto", "copiar-id", "fixar", "excluir"]
         );
+    }
+
+    #[test]
+    fn na_mensagem_direta_nao_ha_fixar_nem_editar_e_so_a_minha_se_exclui() {
+        let minha = Mensagem {
+            minha: true,
+            ..escrita("a", "ana", "Hoje", 1)
+        };
+        let mut conversa = Conversa::nova(vec![minha, escrita("b", "bia", "Hoje", 2)]);
+        conversa.ao_servidor = true;
+        conversa.direta = true;
+        let menu = |id: &str| -> Vec<String> {
+            conversa
+                .opcoes(id)
+                .iter()
+                .map(|opcao| opcao.acao.to_string())
+                .collect()
+        };
+
+        assert_eq!(
+            menu("a"),
+            ["responder", "copiar-texto", "copiar-id", "excluir"]
+        );
+        assert_eq!(menu("b"), ["responder", "copiar-texto", "copiar-id"]);
     }
 
     #[test]

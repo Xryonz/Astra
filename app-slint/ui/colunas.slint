@@ -1,10 +1,12 @@
 import { Tema } from "tema.slint";
-import { Alvo, Avatar, Titulo } from "pecas.slint";
+import { Alvo, Avatar, Balao, BotaoDeIcone, Titulo } from "pecas.slint";
+import { Dados } from "dados.slint";
 
 export struct Membro {
     nome: string,
     inicial: string,
     online: bool,
+    eu: bool,
 }
 
 export component ColunaDeMembros inherits Rectangle {
@@ -27,27 +29,53 @@ export component ColunaDeMembros inherits Rectangle {
             }
         }
 
-        for membro in root.membros: Alvo {
-            height: 44px;
-            rotulo: membro.nome + (membro.online ? ", online" : ", offline");
+        for membro[i] in root.membros: VerticalLayout {
+            linha := Alvo {
+                height: 44px;
+                rotulo: membro.nome + (membro.online ? ", online" : ", offline");
 
-            HorizontalLayout {
-                padding-left: Tema.cartao-x;
-                padding-right: Tema.cartao-x;
-                spacing: Tema.respiro;
-                alignment: start;
-                VerticalLayout {
-                    alignment: center;
-                    Avatar {
-                        inicial: membro.inicial;
-                        opacity: membro.online ? 1 : 0.4;
+                HorizontalLayout {
+                    padding-left: Tema.cartao-x;
+                    padding-right: Tema.cartao-x;
+                    spacing: Tema.respiro;
+                    VerticalLayout {
+                        alignment: center;
+                        Avatar {
+                            inicial: membro.inicial;
+                            opacity: membro.online ? 1 : 0.4;
+                        }
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: membro.nome;
+                        color: membro.online ? Tema.texto1 : Tema.texto3;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    if Dados.ao-servidor && !membro.eu: VerticalLayout {
+                        alignment: center;
+                        BotaoDeIcone {
+                            icone: @image-url("icones/message-square.svg");
+                            rotulo: "Enviar mensagem para " + membro.nome;
+                            opacity: linha.sobre || linha.focado || self.sobre || self.focado ? 1 : 0;
+                            acionado => {
+                                Balao.texto = "";
+                                Dados.conversar(i);
+                            }
+                        }
                     }
                 }
+            }
+            if Dados.recusado == i: HorizontalLayout {
+                padding-left: Tema.cartao-x;
+                padding-right: Tema.cartao-x;
+                padding-top: 4px;
                 Text {
-                    text: membro.nome;
-                    color: membro.online ? Tema.texto1 : Tema.texto3;
-                    vertical-alignment: center;
-                    overflow: elide;
+                    text: Dados.recusa;
+                    color: Tema.perigo;
+                    font-size: 12px;
+                    wrap: word-wrap;
+                    accessible-role: text;
                 }
             }
         }

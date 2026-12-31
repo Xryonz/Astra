@@ -1,8 +1,10 @@
 use super::Leitura;
 use crate::{Acoes, Dados, Principal};
-use astra_nucleo::api::ao_vivo::{acompanhar_canal, MensagemAoVivo, TipoDeAviso};
-use astra_nucleo::api::mensagens;
+use astra_nucleo::api::ao_vivo::{
+    acompanhar_canal, acompanhar_sussurro, MensagemAoVivo, TipoDeAviso,
+};
 use astra_nucleo::api::sessao::ErroDeAcesso;
+use astra_nucleo::api::{mensagens, sussurros};
 use slint::ComponentHandle;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -100,7 +102,12 @@ impl Leitura {
         dados.set_acao_falhou(false);
         self.na_fila.borrow_mut().clear();
         *self.canal_na_tela.borrow_mut() = canal.into();
-        acompanhar_canal((!canal.is_empty()).then(|| canal.into()));
+        let direta = self.e_direta(canal);
+        self.conversa.borrow_mut().direta = direta;
+        acompanhar_canal((!canal.is_empty() && !direta).then(|| canal.into()));
+        acompanhar_sussurro(direta.then(|| canal.into()));
+        tela.invoke_conversa_trocou();
+        self.ler(tela, canal);
     }
 
     pub(super) fn enviar(self: &Rc<Self>, tela: &Principal, texto: &str) {
@@ -121,12 +128,16 @@ impl Leitura {
         let dados = tela.global::<Dados>();
         dados.set_enviando(true);
         dados.set_erro_do_envio(Default::default());
-        let pedido = mensagens::enviar_mensagem(
-            canal.clone(),
-            texto,
-            (!responde_a.is_empty()).then_some(responde_a),
-            Some(recibo.clone()),
-        );
+        let direta = self.e_direta(&canal);
+        let (alvo, marca) = (canal.clone(), Some(recibo.clone()));
+        let responde_a = (!responde_a.is_empty()).then_some(responde_a);
+        let pedido = async move {
+            if direta {
+                sussurros::enviar_no_sussurro(alvo, texto, responde_a, marca).await
+            } else {
+                mensagens::enviar_mensagem(alvo, texto, responde_a, marca).await
+            }
+        };
         self.buscar(pedido, move |leitura, tela, resposta| match resposta {
             Ok(mensagem) => {
                 leitura.confirmar_envio(tela, &canal, &recibo);

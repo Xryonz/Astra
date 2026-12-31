@@ -1,10 +1,12 @@
 import { Tema } from "tema.slint";
 
+export enum Lado { acima, abaixo, direita }
+
 export global Balao {
     in-out property <string> texto;
     in-out property <length> x;
     in-out property <length> y;
-    in-out property <bool> acima;
+    in-out property <Lado> lado;
 }
 
 export component Alvo inherits Rectangle {
@@ -124,8 +126,13 @@ export component BotaoDeIcone inherits Alvo {
         if ativo {
             Balao.texto = root.rotulo;
             Balao.x = root.absolute-position.x + root.width / 2;
-            Balao.y = root.absolute-position.y - 6px;
-            Balao.acima = true;
+            if root.absolute-position.y > 40px {
+                Balao.y = root.absolute-position.y - 6px;
+                Balao.lado = Lado.acima;
+            } else {
+                Balao.y = root.absolute-position.y + root.height + 6px;
+                Balao.lado = Lado.abaixo;
+            }
         } else if Balao.texto == root.rotulo {
             Balao.texto = "";
         }

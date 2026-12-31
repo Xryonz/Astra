@@ -7,49 +7,47 @@ export struct Membro {
     online: bool,
 }
 
-export component ColunaDeMembros inherits VerticalLayout {
+export component ColunaDeMembros inherits Rectangle {
     in property <[Membro]> membros;
 
     width: 280px;
-    spacing: Tema.respiro;
-    alignment: start;
+    background: Tema.base;
+    border-radius: Tema.canto-de-painel;
 
-    Titulo { text: "Membros"; }
+    VerticalLayout {
+        padding: 7px;
+        spacing: Tema.respiro;
+        alignment: start;
 
-    Rectangle {
-        background: Tema.base;
-        border-radius: Tema.canto-de-painel;
-        height: conteudo.preferred-height;
+        HorizontalLayout {
+            padding-left: 12px;
+            Titulo {
+                text: "Membros";
+                height: 32px;
+            }
+        }
 
-        conteudo := VerticalLayout {
-            padding-left: Tema.cartao-x;
-            padding-right: Tema.cartao-x;
-            padding-top: Tema.cartao-y;
-            padding-bottom: Tema.cartao-y;
-            spacing: Tema.respiro;
+        for membro in root.membros: Alvo {
+            height: 44px;
+            rotulo: membro.nome + (membro.online ? ", online" : ", offline");
 
-            for membro in root.membros: Alvo {
-                height: 44px;
-                rotulo: membro.nome + (membro.online ? ", online" : ", offline");
-
-                HorizontalLayout {
-                    padding-left: Tema.cartao-x;
-                    padding-right: Tema.cartao-x;
-                    spacing: Tema.respiro;
-                    alignment: start;
-                    VerticalLayout {
-                        alignment: center;
-                        Avatar {
-                            inicial: membro.inicial;
-                            opacity: membro.online ? 1 : 0.4;
-                        }
+            HorizontalLayout {
+                padding-left: Tema.cartao-x;
+                padding-right: Tema.cartao-x;
+                spacing: Tema.respiro;
+                alignment: start;
+                VerticalLayout {
+                    alignment: center;
+                    Avatar {
+                        inicial: membro.inicial;
+                        opacity: membro.online ? 1 : 0.4;
                     }
-                    Text {
-                        text: membro.nome;
-                        color: membro.online ? Tema.texto1 : Tema.texto3;
-                        vertical-alignment: center;
-                        overflow: elide;
-                    }
+                }
+                Text {
+                    text: membro.nome;
+                    color: membro.online ? Tema.texto1 : Tema.texto3;
+                    vertical-alignment: center;
+                    overflow: elide;
                 }
             }
         }

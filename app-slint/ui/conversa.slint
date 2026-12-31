@@ -1,9 +1,12 @@
 import { ListView } from "std-widgets.slint";
 import { Tema } from "tema.slint";
-import { Alvo, Avatar, Botao, Titulo } from "pecas.slint";
+import { Avatar, BotaoDeIcone, Estrelinha } from "pecas.slint";
 
 export struct LinhaDeMensagem {
     dia: string,
+    nova: bool,
+    abre-grupo: bool,
+    mencao: bool,
     autor: string,
     inicial: string,
     hora: string,
@@ -12,45 +15,98 @@ export struct LinhaDeMensagem {
     falado: string,
 }
 
-component CartaoDeMensagem inherits Rectangle {
+component Divisor inherits HorizontalLayout {
+    in property <string> rotulo;
+    in property <color> cor;
+    in property <color> traco;
+
+    alignment: center;
+    spacing: 12px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+
+    VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: 28px;
+            height: 1px;
+            background: root.traco;
+        }
+    }
+
+    Text {
+        text: root.rotulo;
+        color: root.cor;
+        font-size: 11px;
+    }
+
+    VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: 28px;
+            height: 1px;
+            background: root.traco;
+        }
+    }
+}
+
+component Fala inherits Rectangle {
     in property <LinhaDeMensagem> mensagem;
-    background: Tema.raised;
-    border-radius: Tema.canto;
+    property <length> recuo: 12px;
+    property <length> ate-o-texto: 10px;
+
     accessible-role: list-item;
     accessible-label: root.mensagem.falado;
 
-    HorizontalLayout {
-        padding-left: Tema.cartao-x;
-        padding-right: Tema.cartao-x;
-        padding-top: Tema.cartao-y;
-        padding-bottom: Tema.cartao-y;
-        spacing: Tema.respiro;
+    toque := TouchArea { }
 
-        VerticalLayout {
-            alignment: start;
-            Avatar { inicial: root.mensagem.inicial; }
+    Rectangle {
+        x: 0;
+        width: min(parent.width, 2 * root.recuo + Tema.alvo + root.ate-o-texto + conteudo.preferred-width);
+        border-radius: Tema.canto;
+        background: toque.has-hover || root.mensagem.mencao ? Tema.overlay : transparent;
+    }
+
+    HorizontalLayout {
+        padding-left: root.recuo;
+        padding-right: root.recuo;
+        padding-top: root.mensagem.abre-grupo ? 6px : 2px;
+        padding-bottom: 3px;
+        spacing: root.ate-o-texto;
+
+        Rectangle {
+            width: Tema.alvo;
+            if root.mensagem.abre-grupo: Avatar {
+                y: 2px;
+                inicial: root.mensagem.inicial;
+                background: Tema.hover;
+            }
+            if !root.mensagem.abre-grupo && toque.has-hover: Text {
+                y: 3px;
+                width: parent.width;
+                text: root.mensagem.hora;
+                color: Tema.texto3;
+                font-size: 11px;
+                horizontal-alignment: right;
+            }
         }
 
-        VerticalLayout {
+        conteudo := VerticalLayout {
             horizontal-stretch: 1;
             alignment: start;
             spacing: 2px;
 
-            HorizontalLayout {
+            if root.mensagem.abre-grupo: HorizontalLayout {
                 alignment: start;
-                spacing: Tema.respiro;
+                spacing: 8px;
                 Text {
                     text: root.mensagem.autor;
                     color: Tema.texto1;
+                    font-size: 15px;
+                    font-weight: 600;
                 }
                 Text {
                     text: root.mensagem.hora;
-                    color: Tema.texto3;
-                    font-size: 11px;
-                    vertical-alignment: bottom;
-                }
-                if root.mensagem.editada: Text {
-                    text: "(editado)";
                     color: Tema.texto3;
                     font-size: 11px;
                     vertical-alignment: bottom;
@@ -59,140 +115,289 @@ component CartaoDeMensagem inherits Rectangle {
 
             Text {
                 text: root.mensagem.texto;
-                color: Tema.texto1;
+                color: Tema.texto2;
+                font-size: 15px;
                 wrap: word-wrap;
+            }
+
+            if root.mensagem.editada: Text {
+                text: "(editado)";
+                color: Tema.texto3;
+                font-size: 11px;
             }
         }
     }
 }
 
-component Caixa inherits HorizontalLayout {
+component Digitando inherits HorizontalLayout {
+    in property <string> texto;
+    property <int> passo;
+
+    height: 16px;
+    padding-left: 18px;
+    spacing: 6px;
+    alignment: start;
+
+    Timer {
+        interval: 300ms;
+        running: root.texto != "" && !Tema.movimento-reduzido;
+        triggered => { root.passo = mod(root.passo + 1, 3); }
+    }
+
+    if root.texto != "": HorizontalLayout {
+        spacing: 3px;
+        for ponto in 3: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 4px;
+                height: 4px;
+                border-radius: 2px;
+                background: Tema.destaque;
+                opacity: root.passo == ponto ? 1 : 0.35;
+            }
+        }
+    }
+
+    Text {
+        text: root.texto;
+        color: Tema.texto3;
+        font-size: 11px;
+        vertical-alignment: center;
+    }
+}
+
+component Caixa inherits Rectangle {
     in property <string> destino;
     callback enviar(string);
-
-    spacing: Tema.respiro;
+    pure callback limitar(string) -> string;
+    property <int> caracteres: campo.text.character-count;
 
     function mandar() {
         if campo.text != "" {
             root.enviar(campo.text);
             campo.text = "";
+            rolagem.content-y = 0;
         }
     }
 
-    VerticalLayout {
-        alignment: end;
-        Botao { texto: "Anexar"; }
-    }
+    background: Tema.raised;
+    border-radius: Tema.canto-de-botao;
+    border-width: 1px;
+    border-color: campo.has-focus ? Tema.destaque.with-alpha(0.55) : Tema.overlay;
+    animate border-color { duration: Tema.resposta; }
 
-    Rectangle {
-        horizontal-stretch: 1;
-        height: 37px;
-        background: Tema.raised;
-        border-radius: Tema.canto-de-botao;
-        border-width: campo.has-focus ? 1px : 0px;
-        border-color: Tema.borda;
-        animate border-width { duration: Tema.resposta; }
+    HorizontalLayout {
+        padding: 4px;
+        padding-left: 6px;
+        padding-right: 6px;
+        spacing: 4px;
 
-        if campo.text == "": Text {
-            x: Tema.cartao-x;
-            text: "Mensagem para " + root.destino;
-            color: Tema.texto3;
-            vertical-alignment: center;
-            height: parent.height;
+        VerticalLayout {
+            alignment: end;
+            padding-bottom: 4px;
+            BotaoDeIcone {
+                icone: @image-url("icones/plus.svg");
+                rotulo: "Anexar arquivo";
+            }
         }
 
-        campo := TextInput {
-            x: Tema.cartao-x;
-            width: parent.width - 2 * Tema.cartao-x;
-            height: parent.height;
-            vertical-alignment: center;
-            single-line: true;
-            color: Tema.texto1;
-            selection-background-color: #d8d8d833;
-            selection-foreground-color: Tema.texto1;
-            text-cursor-width: 1px;
-            accessible-role: text-input;
-            accessible-label: "Mensagem para " + root.destino;
-            accessible-value: self.text;
-            accepted => { root.mandar(); }
-        }
-    }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            padding-left: 6px;
+            padding-right: 6px;
+            padding-top: 7px;
+            padding-bottom: 7px;
 
-    VerticalLayout {
-        alignment: end;
-        Botao {
-            texto: "Enviar";
-            principal: true;
-            ligado: campo.text != "";
-            acionado => { root.mandar(); }
+            rolagem := Flickable {
+                interactive: false;
+                height: min(campo.preferred-height, 160px);
+                content-height: campo.preferred-height;
+
+                campo := TextInput {
+                    width: rolagem.width;
+                    height: max(rolagem.height, self.preferred-height);
+                    single-line: false;
+                    wrap: word-wrap;
+                    color: Tema.texto1;
+                    font-size: 15px;
+                    selection-background-color: #d8d8d833;
+                    selection-foreground-color: Tema.texto1;
+                    text-cursor-width: 1px;
+                    accessible-role: text-input;
+                    accessible-label: "Mensagem para #" + root.destino;
+                    accessible-value: self.text;
+
+                    key-pressed(evento) => {
+                        if evento.text == Key.Return && !evento.modifiers.shift {
+                            root.mandar();
+                            return accept;
+                        }
+                        reject
+                    }
+                    edited => {
+                        if self.text.character-count > 4000 {
+                            self.text = root.limitar(self.text);
+                        }
+                    }
+                    cursor-position-changed(ponto) => {
+                        if ponto.y + rolagem.content-y < 0 {
+                            rolagem.content-y = -ponto.y;
+                        } else if ponto.y + rolagem.content-y + 20px > rolagem.height {
+                            rolagem.content-y = min(0px, rolagem.height - ponto.y - 20px);
+                        }
+                    }
+                }
+
+                if campo.text == "": Text {
+                    x: 0;
+                    y: 0;
+                    width: rolagem.width;
+                    text: "Escreva em #" + root.destino + "…";
+                    color: Tema.texto3;
+                    font-size: 15px;
+                    overflow: elide;
+                }
+            }
+        }
+
+        VerticalLayout {
+            alignment: end;
+            padding-bottom: 4px;
+            HorizontalLayout {
+                spacing: 4px;
+
+                if root.caracteres > 3600: Text {
+                    text: 4000 - root.caracteres;
+                    color: root.caracteres >= 4000 ? Tema.perigo : Tema.texto3;
+                    font-size: 11px;
+                    vertical-alignment: center;
+                }
+
+                gif := BotaoDeIcone {
+                    rotulo: "GIF";
+                    Text {
+                        text: "GIF";
+                        color: gif.sobre ? Tema.texto1 : Tema.texto2;
+                        font-size: 10px;
+                        font-weight: 700;
+                    }
+                }
+
+                BotaoDeIcone {
+                    icone: @image-url("icones/sticker.svg");
+                    rotulo: "Figurinhas";
+                }
+
+                BotaoDeIcone {
+                    icone: @image-url("icones/smile.svg");
+                    rotulo: "Emojis";
+                }
+
+                BotaoDeIcone {
+                    rotulo: "Enviar";
+                    ligado: campo.text != "";
+                    acionado => { root.mandar(); }
+                    Estrelinha {
+                        width: 16px;
+                        height: 16px;
+                        cor: campo.text != "" ? Tema.destaque : Tema.texto3;
+                    }
+                }
+            }
         }
     }
 }
 
-export component ConversaAberta inherits VerticalLayout {
+export component ConversaAberta inherits Rectangle {
     in property <string> titulo;
     in property <[LinhaDeMensagem]> mensagens;
+    in property <string> digitando;
     callback enviar(string);
+    pure callback limitar(string) -> string;
 
     public function ir-para-o-fim() {
         lista.ensure-row-visible(mensagens.length - 1, ScrollBehavior.instant);
     }
 
-    spacing: Tema.respiro;
+    background: Tema.base;
+    border-radius: Tema.canto-de-painel;
 
-    HorizontalLayout {
-        height: 24px;
-        Titulo {
-            text: root.titulo;
-            horizontal-stretch: 1;
-        }
-        lupa := Alvo {
-            width: 24px;
-            height: 24px;
-            border-radius: Tema.canto-de-botao;
-            fundo: transparent;
-            rotulo: "Buscar na conversa";
-            transform-scale: self.apertado ? 0.96 : 1;
-            animate transform-scale { duration: Tema.resposta; easing: cubic-bezier(0, 0, 0.2, 1); }
-            Image {
-                source: @image-url("icones/busca.svg");
-                width: 14px;
-                height: 14px;
-                colorize: lupa.sobre ? Tema.texto1 : Tema.texto2;
-            }
-        }
-    }
+    VerticalLayout {
+        padding: 7px;
+        spacing: Tema.respiro;
 
-    Rectangle {
-        vertical-stretch: 1;
-        background: Tema.base;
-        border-radius: Tema.canto-de-painel;
+        HorizontalLayout {
+            height: 32px;
+            padding-left: 12px;
+            padding-right: 3px;
+            spacing: 6px;
 
-        lista := ListView {
-            property <length> disponivel: parent.height - 2 * Tema.cartao-y;
-            property <length> ocupado: 1px;
-            changed content-height => { self.ocupado = max(self.content-height, 1px); }
-            x: Tema.cartao-x;
-            width: parent.width - 2 * Tema.cartao-x;
-            height: min(self.disponivel, self.ocupado);
-            y: parent.height - Tema.cartao-y - self.height;
-
-            for mensagem[i] in root.mensagens: VerticalLayout {
-                padding-top: i == 0 ? 0px : Tema.respiro;
-                spacing: Tema.respiro;
-                if mensagem.dia != "": Text {
-                    text: mensagem.dia;
-                    color: Tema.texto3;
-                    font-size: 11px;
-                    horizontal-alignment: center;
+            VerticalLayout {
+                alignment: center;
+                Image {
+                    source: @image-url("icones/hash.svg");
+                    width: 15px;
+                    height: 15px;
+                    colorize: Tema.texto3;
                 }
-                CartaoDeMensagem { mensagem: mensagem; }
+            }
+
+            Text {
+                text: root.titulo;
+                horizontal-stretch: 1;
+                color: Tema.texto1;
+                font-size: 15px;
+                font-weight: 500;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+
+            VerticalLayout {
+                alignment: center;
+                BotaoDeIcone {
+                    icone: @image-url("icones/busca.svg");
+                    rotulo: "Buscar na conversa";
+                }
             }
         }
-    }
 
-    Caixa {
-        destino: root.titulo;
-        enviar(texto) => { root.enviar(texto); }
+        Rectangle {
+            vertical-stretch: 1;
+            clip: true;
+
+            lista := ListView {
+                property <length> disponivel: parent.height;
+                property <length> ocupado: 1px;
+                changed content-height => { self.ocupado = max(self.content-height, 1px); }
+                x: 6px;
+                width: parent.width - 12px;
+                height: min(self.disponivel, self.ocupado);
+                y: parent.height - self.height;
+
+                for mensagem[i] in root.mensagens: VerticalLayout {
+                    padding-top: mensagem.abre-grupo && i != 0 ? 6px : 0px;
+
+                    if mensagem.dia != "": Divisor {
+                        rotulo: mensagem.dia;
+                        cor: Tema.texto3;
+                        traco: Tema.borda.with-alpha(0.7);
+                    }
+                    if mensagem.nova: Divisor {
+                        rotulo: "novas mensagens";
+                        cor: Tema.destaque;
+                        traco: Tema.destaque.with-alpha(0.45);
+                    }
+                    Fala { mensagem: mensagem; }
+                }
+            }
+        }
+
+        Digitando { texto: root.digitando; }
+
+        Caixa {
+            destino: root.titulo;
+            enviar(texto) => { root.enviar(texto); }
+            limitar(texto) => { root.limitar(texto) }
+        }
     }
 }

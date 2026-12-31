@@ -1,6 +1,6 @@
 mod canais;
+mod conversa;
 mod exemplo;
-mod fala;
 
 use canais::Lista;
 use slint::fontique_012::fontique::GenericFamily;
@@ -14,7 +14,9 @@ slint::include_modules!();
 fn main() -> Result<(), slint::PlatformError> {
     let tela = Principal::new()?;
     preferir_emoji_colorido();
-    let mensagens = Rc::new(VecModel::from(exemplo::mensagens()));
+    let historico = exemplo::mensagens();
+    let mensagens = Rc::new(VecModel::from(conversa::linhas(&historico)));
+    let ultima = RefCell::new(historico.last().cloned());
     let lista = Rc::new(RefCell::new(Lista::nova(exemplo::categorias())));
     let membros = exemplo::membros();
 
@@ -51,15 +53,18 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     });
 
+    tela.set_digitando(exemplo::digitando().into());
+    tela.on_limitar(|texto| conversa::limitar(&texto).into());
+
     let fraca = tela.as_weak();
     tela.on_enviar(move |texto| {
-        mensagens.push(exemplo::mensagem(
-            "",
-            "Pessoa de Teste",
-            "agora",
-            &texto,
-            false,
-        ));
+        if texto.trim().is_empty() {
+            return;
+        }
+        let mut ultima = ultima.borrow_mut();
+        let nova = exemplo::enviada(ultima.as_ref(), texto.trim());
+        mensagens.push(conversa::linha(ultima.as_ref(), &nova));
+        *ultima = Some(nova);
         if let Some(tela) = fraca.upgrade() {
             tela.invoke_ir_para_o_fim();
         }
@@ -102,7 +107,7 @@ fn abrir_canal(tela: &Principal, id: &str, lista: &mut Lista) {
         .find(|canal| canal.id == id && !canal.voz);
     if let Some(canal) = canal {
         canal.nao_lidas = 0;
-        tela.set_titulo(format!("# {}", canal.nome).into());
+        tela.set_titulo(canal.nome.clone());
         tela.set_canal(canal.id.clone());
         lista.atualizar(id);
     }

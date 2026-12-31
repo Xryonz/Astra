@@ -1,5 +1,5 @@
 import { Tema } from "tema.slint";
-import { Alvo, Balao, Estrelinha } from "pecas.slint";
+import { Alvo, Balao, Estrelinha, Lado } from "pecas.slint";
 
 export struct Constelacao {
     nome: string,
@@ -35,7 +35,7 @@ component Estrela inherits Alvo {
         if ativo {
             Balao.texto = root.nome;
             Balao.y = root.absolute-position.y + root.height / 2;
-            Balao.acima = false;
+            Balao.lado = Lado.direita;
         } else if Balao.texto == root.nome {
             Balao.texto = "";
         }

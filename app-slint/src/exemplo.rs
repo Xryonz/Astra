@@ -1,5 +1,6 @@
 use crate::canais::Categoria;
-use crate::{fala, Canal, Constelacao, LinhaDeMensagem, Membro, Presente, Usuario};
+use crate::conversa::Mensagem;
+use crate::{Canal, Constelacao, Membro, Presente, Usuario};
 use slint::{ModelRc, VecModel};
 
 pub fn constelacoes() -> Vec<Constelacao> {
@@ -82,55 +83,89 @@ pub fn membros() -> Vec<Membro> {
     .collect()
 }
 
-pub fn mensagens() -> Vec<LinhaDeMensagem> {
-    [
-        (
+pub fn mensagens() -> Vec<Mensagem> {
+    let escrita = |autor: &str, dia: &str, minuto: u32, texto: &str| Mensagem {
+        autor: autor.into(),
+        dia: dia.into(),
+        minuto,
+        texto: texto.into(),
+        editada: false,
+        mencao: false,
+        nova: false,
+    };
+    let as_horas = |horas: u32, minutos: u32| horas * 60 + minutos;
+    vec![
+        escrita(
+            "Outra Pessoa",
             "Ontem",
-            "Outra Pessoa",
-            "21:12",
+            as_horas(21, 12),
             "Alguém topa revisar o roteiro da apresentação amanhã?",
-            false,
         ),
-        (
-            "",
+        escrita(
             "Pessoa de Teste",
-            "21:15",
+            "Ontem",
+            as_horas(21, 15),
             "Topo. Às nove, na sala de estar.",
-            false,
         ),
-        (
-            "Hoje",
+        Mensagem {
+            editada: true,
+            ..escrita(
+                "Outra Pessoa",
+                "Hoje",
+                as_horas(8, 58),
+                "Abri a sala. Os três pontos que anotei estão no canal de avisos.",
+            )
+        },
+        escrita(
             "Outra Pessoa",
-            "08:58",
-            "Abri a sala. Os três pontos que anotei estão no canal de avisos.",
-            true,
+            "Hoje",
+            as_horas(8, 59),
+            "O primeiro é a ordem dos slides.",
         ),
-        ("", "Pessoa de Teste", "09:01", "Entrando 👍", false),
-        (
-            "",
-            "Terceira Pessoa",
-            "09:03",
-            "Chego em cinco minutos, podem começar pela demonstração.",
-            false,
+        escrita("Pessoa de Teste", "Hoje", as_horas(9, 1), "Entrando 👍"),
+        Mensagem {
+            nova: true,
+            ..escrita(
+                "Terceira Pessoa",
+                "Hoje",
+                as_horas(9, 3),
+                "Chego em cinco minutos, podem começar pela demonstração.",
+            )
+        },
+        Mensagem {
+            mencao: true,
+            ..escrita(
+                "Terceira Pessoa",
+                "Hoje",
+                as_horas(9, 4),
+                "@Pessoa de Teste, você abre a chamada?",
+            )
+        },
+        escrita(
+            "Outra Pessoa",
+            "Hoje",
+            as_horas(9, 6),
+            "O roteiro ficou assim: primeiro a tela de entrada, depois a lista de canais e, por último, a chamada \
+             com a tela compartilhada. Se sobrar tempo, mostramos as configurações de aparência e os temas, que \
+             foi o que mais deu trabalho nas últimas semanas e o que mais muda de um computador para outro.",
         ),
     ]
-    .into_iter()
-    .map(|(dia, autor, hora, texto, editada)| mensagem(dia, autor, hora, texto, editada))
-    .collect()
 }
 
-pub fn mensagem(dia: &str, autor: &str, hora: &str, texto: &str, editada: bool) -> LinhaDeMensagem {
-    let mut linha = LinhaDeMensagem {
-        dia: dia.into(),
-        autor: autor.into(),
-        inicial: inicial(autor).into(),
-        hora: hora.into(),
+pub fn digitando() -> &'static str {
+    "Outra Pessoa está digitando…"
+}
+
+pub fn enviada(anterior: Option<&Mensagem>, texto: &str) -> Mensagem {
+    Mensagem {
+        autor: eu().nome.into(),
+        dia: "Hoje".into(),
+        minuto: anterior.map_or(0, |antes| antes.minuto + 1),
         texto: texto.into(),
-        editada,
-        falado: Default::default(),
-    };
-    linha.falado = fala::falado(&linha).into();
-    linha
+        editada: false,
+        mencao: false,
+        nova: false,
+    }
 }
 
 fn inicial(nome: &str) -> String {

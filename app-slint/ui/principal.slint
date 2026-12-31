@@ -3,7 +3,7 @@ import { BarraDeConstelacoes, Constelacao } from "barra.slint";
 import { Canal, ColunaDeCanais, GrupoDeCanais, Presente, Usuario } from "canais.slint";
 import { ColunaDeMembros, Membro } from "colunas.slint";
 import { ConversaAberta, LinhaDeMensagem } from "conversa.slint";
-import { Balao } from "pecas.slint";
+import { Balao, Lado } from "pecas.slint";
 
 export { Tema, Constelacao, Canal, GrupoDeCanais, Presente, Usuario, Membro, LinhaDeMensagem }
 
@@ -14,6 +14,7 @@ export component Principal inherits Window {
     in property <string> canal;
     in property <string> titulo;
     in property <[LinhaDeMensagem]> mensagens;
+    in property <string> digitando;
     in property <[Membro]> membros;
     in property <int> online;
     in property <Usuario> eu;
@@ -23,6 +24,7 @@ export component Principal inherits Window {
     callback canal-escolhido(string);
     callback alternar-categoria(int);
     callback enviar(string);
+    pure callback limitar(string) -> string;
 
     public function ir-para-o-fim() {
         conversa.ir-para-o-fim();
@@ -64,7 +66,9 @@ export component Principal inherits Window {
             horizontal-stretch: 1;
             titulo: root.titulo;
             mensagens: root.mensagens;
+            digitando: root.digitando;
             enviar(texto) => { root.enviar(texto); }
+            limitar(texto) => { root.limitar(texto) }
         }
 
         if root.estrelas-abertas: ColunaDeMembros {
@@ -73,8 +77,8 @@ export component Principal inherits Window {
     }
 
     if Balao.texto != "": Rectangle {
-        x: Balao.acima ? clamp(Balao.x - self.width / 2, 4px, root.width - self.width - 4px) : trilho.x + trilho.width + 6px;
-        y: Balao.acima ? Balao.y - self.height : Balao.y - self.height / 2;
+        x: Balao.lado == Lado.direita ? trilho.x + trilho.width + 6px : clamp(Balao.x - self.width / 2, 4px, root.width - self.width - 4px);
+        y: Balao.lado == Lado.acima ? Balao.y - self.height : Balao.lado == Lado.abaixo ? Balao.y : Balao.y - self.height / 2;
         width: dica.preferred-width + 20px;
         height: 28px;
         background: Tema.overlay;

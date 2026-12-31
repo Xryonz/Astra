@@ -11,7 +11,6 @@ pub mod figurinhas;
 pub mod fixadas;
 pub mod foto_de_perfil;
 pub mod gifs;
-pub mod inicio;
 pub mod membros;
 pub mod mensagens;
 pub mod perfil;

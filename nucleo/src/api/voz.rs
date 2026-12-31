@@ -6,7 +6,6 @@ use tokio::task::AbortHandle;
 
 use super::preferencias::{carregar_preferencias, Preferencias};
 use super::voz_ao_vivo::SALA_DE_VOZ;
-use crate::frb_generated::StreamSink;
 use crate::voz::aparelhos::{self, Escolhidos};
 use crate::voz::chamada::{Chamada, Pecas, Pedido, Prazos};
 use crate::voz::credencial::CredenciaisDaApi;
@@ -103,16 +102,14 @@ pub(crate) fn parar_a_voz() {
     SALA_DE_VOZ.send_replace(None);
 }
 
-pub async fn iniciar_voz(estados: StreamSink<EstadoDaVoz>) {
+pub async fn iniciar_voz(avisar: impl Fn(EstadoDaVoz) + Send + 'static) {
     parar_a_voz();
     let (pedidos, recebidos) = mpsc::unbounded_channel();
     let chamada = Chamada::nova(Pecas {
         fabrica: FabricaDoSidecar,
         credenciais: CredenciaisDaApi,
         prazos: Prazos::default(),
-        publicar: Box::new(move |estado| {
-            let _ = estados.add(estado);
-        }),
+        publicar: Box::new(avisar),
         mudar_sala: Box::new(|sala| {
             SALA_DE_VOZ.send_replace(sala);
         }),
@@ -122,22 +119,18 @@ pub async fn iniciar_voz(estados: StreamSink<EstadoDaVoz>) {
     aplicar_os_aparelhos(&carregar_preferencias());
 }
 
-#[flutter_rust_bridge::frb(sync)]
 pub fn entrar_na_voz(canal: String) {
     pedir(Pedido::Entrar(canal));
 }
 
-#[flutter_rust_bridge::frb(sync)]
 pub fn sair_da_voz() {
     pedir(Pedido::Sair);
 }
 
-#[flutter_rust_bridge::frb(sync)]
 pub fn silenciar_microfone(silenciado: bool) {
     pedir(Pedido::Mudo(silenciado));
 }
 
-#[flutter_rust_bridge::frb(sync)]
 pub fn ensurdecer(ensurdecido: bool) {
     pedir(Pedido::Surdo(ensurdecido));
 }

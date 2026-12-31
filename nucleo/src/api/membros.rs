@@ -145,7 +145,6 @@ fn com_presenca(
     grupos
 }
 
-#[flutter_rust_bridge::frb(sync)]
 pub fn aplicar_presenca(
     grupos: Vec<GrupoDeMembros>,
     pessoa: String,
@@ -170,7 +169,6 @@ fn com_perfil(mut grupos: Vec<GrupoDeMembros>, perfil: &PerfilAoVivo) -> Vec<Gru
     grupos
 }
 
-#[flutter_rust_bridge::frb(sync)]
 pub fn aplicar_perfil_nos_membros(
     grupos: Vec<GrupoDeMembros>,
     perfil: PerfilAoVivo,

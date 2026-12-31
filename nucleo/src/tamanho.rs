@@ -2,7 +2,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 const LIMITE_DE_PRODUCAO: usize = 500;
-const GERADOS: [&str; 1] = ["frb_generated.rs"];
 
 fn arquivos_rs(pasta: &Path, achados: &mut Vec<PathBuf>) {
     for entrada in fs::read_dir(pasta).unwrap() {
@@ -56,10 +55,6 @@ fn nenhum_modulo_passa_do_limite_de_producao() {
     assert!(!achados.is_empty());
     let acima: Vec<String> = achados
         .iter()
-        .filter(|caminho| {
-            let nome = caminho.file_name().unwrap().to_string_lossy();
-            !GERADOS.contains(&nome.as_ref())
-        })
         .filter_map(|caminho| {
             let linhas = linhas_de_producao(&fs::read_to_string(caminho).unwrap());
             (linhas > LIMITE_DE_PRODUCAO).then(|| format!("{}: {linhas} linhas", caminho.display()))

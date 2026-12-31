@@ -7,7 +7,6 @@ use crate::acesso::{
     registrar_aviso, sessao, Renovacao, Sessao,
 };
 use crate::cofre::Cofre;
-use crate::frb_generated::StreamSink;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Usuario {
@@ -152,15 +151,12 @@ pub async fn atualizar_perfil() -> Result<Usuario, ErroDeAcesso> {
     Ok(usuario)
 }
 
-#[flutter_rust_bridge::frb(sync)]
 pub fn usuario_atual() -> Option<Usuario> {
     sessao().as_ref().map(|aberta| aberta.usuario.clone())
 }
 
-pub fn sessao_encerrada(avisos: StreamSink<()>) {
-    registrar_aviso(move || {
-        let _ = avisos.add(());
-    });
+pub fn sessao_encerrada(avisar: impl Fn() + Send + Sync + 'static) {
+    registrar_aviso(avisar);
 }
 
 #[cfg(test)]

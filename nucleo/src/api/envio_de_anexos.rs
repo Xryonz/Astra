@@ -16,7 +16,6 @@ use crate::acesso::{autenticada, identificador_valido, ler_dados, pedido};
 use crate::api::mensagens::{enviar_com_anexos_em, texto_com_anexos, Mensagem};
 use crate::api::sessao::ErroDeAcesso;
 use crate::api::sussurros::base_da_conversa;
-use crate::frb_generated::StreamSink;
 
 const MAXIMO_DE_ARQUIVOS: usize = 10;
 const MAXIMO_DE_BYTES: u64 = 25 * 1024 * 1024;
@@ -289,16 +288,17 @@ async fn executar(
     conteudo: String,
     responde_a: Option<String>,
     caminhos: Vec<String>,
-    eventos: StreamSink<EventoDoEnvio>,
+    avisar: impl Fn(EventoDoEnvio) + Send + Sync + 'static,
 ) {
+    let avisar = Arc::new(avisar);
     let aviso: Aviso = {
-        let eventos = eventos.clone();
+        let avisar = Arc::clone(&avisar);
         Arc::new(move |indice, enviados, total| {
-            let _ = eventos.add(EventoDoEnvio::progresso(indice, enviados, total));
+            avisar(EventoDoEnvio::progresso(indice, enviados, total));
         })
     };
     let desfecho = enviar_com_arquivos(base, conteudo, responde_a, caminhos, &aviso).await;
-    let _ = eventos.add(match desfecho {
+    avisar(match desfecho {
         Ok(mensagem) => EventoDoEnvio::concluido(mensagem),
         Err(falha) => EventoDoEnvio::falhou(&falha),
     });
@@ -309,12 +309,12 @@ pub async fn enviar_mensagem_com_anexos(
     conteudo: String,
     responde_a: Option<String>,
     caminhos: Vec<String>,
-    eventos: StreamSink<EventoDoEnvio>,
+    avisar: impl Fn(EventoDoEnvio) + Send + Sync + 'static,
 ) {
     let base = identificador_valido(&canal)
         .then(|| format!("/api/channels/{canal}"))
         .ok_or(ErroDeAcesso::DadosInvalidos);
-    executar(base, conteudo, responde_a, caminhos, eventos).await;
+    executar(base, conteudo, responde_a, caminhos, avisar).await;
 }
 
 pub async fn enviar_no_sussurro_com_anexos(
@@ -322,14 +322,14 @@ pub async fn enviar_no_sussurro_com_anexos(
     conteudo: String,
     responde_a: Option<String>,
     caminhos: Vec<String>,
-    eventos: StreamSink<EventoDoEnvio>,
+    avisar: impl Fn(EventoDoEnvio) + Send + Sync + 'static,
 ) {
     executar(
         base_da_conversa(&conversa),
         conteudo,
         responde_a,
         caminhos,
-        eventos,
+        avisar,
     )
     .await;
 }

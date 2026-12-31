@@ -8,7 +8,6 @@ use tokio::sync::watch;
 
 use crate::acesso::{autenticada, identificador_valido, ler_dados, pedido};
 use crate::api::sessao::ErroDeAcesso;
-use crate::frb_generated::StreamSink;
 
 pub(super) const EVENTO: &str = "voice_presence";
 const CANAIS_POR_PEDIDO: usize = 64;
@@ -81,10 +80,8 @@ pub async fn ler_presenca_de_voz(
         .collect())
 }
 
-pub fn iniciar_presenca_de_voz(presencas: StreamSink<PresencaDeVoz>) {
-    *AVISO_DE_VOZ.lock().unwrap_or_else(PoisonError::into_inner) = Some(Box::new(move |aviso| {
-        let _ = presencas.add(aviso);
-    }));
+pub fn iniciar_presenca_de_voz(avisar: impl Fn(PresencaDeVoz) + Send + 'static) {
+    *AVISO_DE_VOZ.lock().unwrap_or_else(PoisonError::into_inner) = Some(Box::new(avisar));
 }
 
 #[cfg(test)]

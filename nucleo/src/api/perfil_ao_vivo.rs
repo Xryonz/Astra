@@ -6,7 +6,6 @@ use serde_json::Value;
 use crate::acesso::sessao;
 use crate::api::anexos::endereco_da_imagem;
 use crate::api::sessao::nome_para_exibir;
-use crate::frb_generated::StreamSink;
 
 pub(super) const EVENTO: &str = "profile_updated";
 
@@ -61,12 +60,10 @@ pub(super) fn emitir(aviso: PerfilAoVivo) {
     }
 }
 
-pub fn iniciar_perfis(perfis: StreamSink<PerfilAoVivo>) {
+pub fn iniciar_perfis(avisar: impl Fn(PerfilAoVivo) + Send + 'static) {
     *AVISO_DE_PERFIL
         .lock()
-        .unwrap_or_else(PoisonError::into_inner) = Some(Box::new(move |aviso| {
-        let _ = perfis.add(aviso);
-    }));
+        .unwrap_or_else(PoisonError::into_inner) = Some(Box::new(avisar));
 }
 
 #[cfg(test)]

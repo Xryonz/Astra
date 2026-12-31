@@ -55,7 +55,6 @@ impl From<ConversaRemota> for Sussurro {
     }
 }
 
-#[flutter_rust_bridge::frb(sync)]
 pub fn aplicar_perfil_nos_sussurros(
     sussurros: Vec<Sussurro>,
     perfil: PerfilAoVivo,

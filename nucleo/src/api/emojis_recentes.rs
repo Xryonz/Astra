@@ -54,7 +54,6 @@ fn registrar(arquivo: &Path, emoji: &str) -> Result<Vec<String>, String> {
     Ok(lista)
 }
 
-#[flutter_rust_bridge::frb(sync)]
 pub fn listar_emojis_recentes() -> Vec<String> {
     ler(&arquivo())
 }

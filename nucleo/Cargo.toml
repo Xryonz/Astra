@@ -3,12 +3,8 @@ name = "astra_nucleo"
 version = "0.1.0"
 edition = "2021"
 
-[lib]
-crate-type = ["cdylib", "staticlib"]
-
 [dependencies]
 base64 = "0.23"
-flutter_rust_bridge = "=2.13.0"
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 reqwest = { version = "0.13", default-features = false, features = ["json", "multipart", "rustls", "stream"] }
 serde = { version = "1.0.229", features = ["derive"] }
@@ -20,9 +16,6 @@ uuid = { version = "1.18", default-features = false, features = ["v4"] }
 [target.'cfg(windows)'.dependencies]
 keyring-core = "1.1"
 windows-native-keyring-store = { version = "1.1", default-features = false }
-
-[lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
 
 [lints.clippy]
 too_many_lines = "warn"

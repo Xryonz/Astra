@@ -20,7 +20,6 @@ use super::sussurros_ao_vivo;
 use super::voz_ao_vivo::{self, PresencaDeVoz, SALA_DE_VOZ};
 use crate::acesso::{acesso_atual, endereco, renovar};
 use crate::api::sessao::ErroDeAcesso;
-use crate::frb_generated::StreamSink;
 use crate::socketio::{
     enviar, interpretar, pulsar, quadro_de_conexao, recuar, sincronizar_sala, Quadro, Soquete, PONG,
 };
@@ -409,16 +408,14 @@ fn endereco_do_socket() -> String {
     }
 }
 
-pub async fn iniciar_ao_vivo(mensagens: StreamSink<MensagemAoVivo>) {
+pub async fn iniciar_ao_vivo(avisar: impl Fn(MensagemAoVivo) + Send + Sync + 'static) {
     parar_ao_vivo();
     let laco = Laco {
         url: endereco_do_socket(),
         canal: CANAL_ABERTO.subscribe(),
         sussurro: SUSSURRO_ABERTO.subscribe(),
         sala_de_voz: SALA_DE_VOZ.subscribe(),
-        emitir: Arc::new(move |mensagem| {
-            let _ = mensagens.add(mensagem);
-        }),
+        emitir: Arc::new(avisar),
         presenca: Arc::new(emitir_presenca),
         presenca_de_voz: Arc::new(voz_ao_vivo::emitir),
         perfil: Arc::new(perfil_ao_vivo::emitir),
@@ -427,15 +424,12 @@ pub async fn iniciar_ao_vivo(mensagens: StreamSink<MensagemAoVivo>) {
     *tarefa() = Some(tokio::spawn(laco.manter()).abort_handle());
 }
 
-pub fn iniciar_presenca(presencas: StreamSink<PresencaAoVivo>) {
+pub fn iniciar_presenca(avisar: impl Fn(PresencaAoVivo) + Send + 'static) {
     *AVISO_DE_PRESENCA
         .lock()
-        .unwrap_or_else(PoisonError::into_inner) = Some(Box::new(move |aviso| {
-        let _ = presencas.add(aviso);
-    }));
+        .unwrap_or_else(PoisonError::into_inner) = Some(Box::new(avisar));
 }
 
-#[flutter_rust_bridge::frb(sync)]
 pub fn parar_ao_vivo() {
     if let Some(aberta) = tarefa().take() {
         aberta.abort();
@@ -445,12 +439,10 @@ pub fn parar_ao_vivo() {
     SALA_DE_VOZ.send_replace(None);
 }
 
-#[flutter_rust_bridge::frb(sync)]
 pub fn acompanhar_canal(canal: Option<String>) {
     CANAL_ABERTO.send_replace(canal);
 }
 
-#[flutter_rust_bridge::frb(sync)]
 pub fn acompanhar_sussurro(conversa: Option<String>) {
     SUSSURRO_ABERTO.send_replace(conversa);
 }

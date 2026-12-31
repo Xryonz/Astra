@@ -117,7 +117,6 @@ pub(crate) fn caminho_do_arquivo() -> PathBuf {
     aparelho::pasta_do_aplicativo().join(ARQUIVO)
 }
 
-#[flutter_rust_bridge::frb(sync)]
 pub fn carregar_preferencias() -> Preferencias {
     ler(&caminho_do_arquivo())
 }

@@ -36,7 +36,13 @@ fn main() -> Result<(), slint::PlatformError> {
 
     let fraca = tela.as_weak();
     tela.on_enviar(move |texto| {
-        mensagens.push(exemplo::mensagem("", "Pessoa de Teste", "agora", &texto, false));
+        mensagens.push(exemplo::mensagem(
+            "",
+            "Pessoa de Teste",
+            "agora",
+            &texto,
+            false,
+        ));
         if let Some(tela) = fraca.upgrade() {
             tela.invoke_ir_para_o_fim();
         }
@@ -57,9 +63,16 @@ fn preferir_emoji_colorido() {
     let Some(emoji) = fontes.family_id("Noto Color Emoji") else {
         return;
     };
-    let mut familias: Vec<_> = fontes.generic_families(GenericFamily::SansSerif).take(1).collect();
+    let mut familias: Vec<_> = fontes
+        .generic_families(GenericFamily::SansSerif)
+        .take(1)
+        .collect();
     familias.push(emoji);
-    for generica in [GenericFamily::SansSerif, GenericFamily::SystemUi, GenericFamily::UiSansSerif] {
+    for generica in [
+        GenericFamily::SansSerif,
+        GenericFamily::SystemUi,
+        GenericFamily::UiSansSerif,
+    ] {
         fontes.set_generic_families(generica, familias.iter().copied());
     }
 }

@@ -1,0 +1,66 @@
+name: Cliente
+
+on:
+  push:
+    branches: [main, astra-dev]
+    paths:
+      - 'nucleo/**'
+      - 'app-slint/**'
+      - '.github/workflows/cliente.yml'
+  pull_request:
+    branches: [main, astra-dev]
+    paths:
+      - 'nucleo/**'
+      - 'app-slint/**'
+      - '.github/workflows/cliente.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  cliente:
+    name: Cliente · ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    env:
+      RUST_VERSAO: '1.100.1'
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Instalar o Rust fixado
+        run: rustup toolchain install "$RUST_VERSAO" --profile minimal --component clippy,rustfmt
+
+      - name: Instalar o que o Linux precisa
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libfontconfig-dev
+
+      - name: Núcleo (nucleo)
+        working-directory: nucleo
+        run: |
+          cargo +"$RUST_VERSAO" fmt --check
+          cargo +"$RUST_VERSAO" clippy --all-targets --locked -- -D warnings
+          cargo +"$RUST_VERSAO" test --locked
+
+      - name: Cofre do Windows (nucleo)
+        if: runner.os == 'Windows'
+        working-directory: nucleo
+        run: cargo +"$RUST_VERSAO" test --locked cofre -- --ignored
+
+      - name: Aplicativo (app-slint)
+        working-directory: app-slint
+        run: |
+          cargo +"$RUST_VERSAO" fmt --check
+          cargo +"$RUST_VERSAO" clippy --all-targets --locked -- -D warnings
+          cargo +"$RUST_VERSAO" build --release --locked

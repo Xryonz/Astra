@@ -7,6 +7,7 @@ mod dados;
 mod exemplo;
 mod fonte;
 mod miniaturas;
+mod seletor;
 mod tocador;
 
 use anexos::{Anexo, Anexos, Pendentes};
@@ -130,6 +131,7 @@ fn main() -> Result<(), slint::PlatformError> {
         Some(motor)
     };
     ligar_acoes(&tela, &conversa);
+    seletor::ligar(&tela);
     ligar_anexos(&tela, &conversa, &anexacao);
 
     let fraca = tela.as_weak();

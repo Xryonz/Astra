@@ -1,0 +1,237 @@
+import { ListView } from "std-widgets.slint";
+import { Tema } from "tema.slint";
+import { Balao, BotaoDeIcone } from "pecas.slint";
+import { Acoes } from "acoes.slint";
+
+export struct LinhaDeEmojis {
+    titulo: string,
+    itens: [string],
+    inicio: int,
+}
+
+export struct Insercao {
+    texto: string,
+    cursor: int,
+    coube: bool,
+}
+
+export enum Passo { esquerda, direita, cima, baixo, categoria-anterior, proxima-categoria }
+
+export global Escolhas {
+    in-out property <string> termo;
+    in-out property <[LinhaDeEmojis]> linhas;
+    in-out property <int> escolhido: -1;
+    in-out property <string> glifo-escolhido;
+    in-out property <int> fileira;
+    in-out property <bool> no-topo;
+    in-out property <int> pedir-rolagem;
+    in-out property <string> trecho;
+    in-out property <int> pedir-insercao;
+
+    callback abrir();
+    callback buscar(string);
+    callback mover(Passo);
+    callback atalho(int);
+    callback usar(string);
+    pure callback inserir(string, int, string) -> Insercao;
+}
+
+component Celula inherits Rectangle {
+    in property <string> glifo;
+    in property <bool> marcada;
+    callback acionado();
+
+    width: 38px;
+    height: 36px;
+    border-radius: Tema.canto;
+    background: toque.has-hover || root.marcada ? Tema.hover : transparent;
+    border-width: root.marcada ? 2px : 0px;
+    border-color: Tema.destaque;
+    accessible-role: button;
+    accessible-label: root.glifo;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.marcada;
+    accessible-action-default => { root.acionado(); }
+
+    toque := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.acionado(); }
+    }
+
+    Text {
+        text: root.glifo;
+        color: Tema.texto1;
+        font-size: 18px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+component Atalho inherits BotaoDeIcone {
+    in property <int> categoria;
+    na-ordem-do-tab: false;
+    acionado => { Escolhas.atalho(root.categoria); }
+}
+
+export component Seletor inherits Rectangle {
+    property <int> rolagem: Escolhas.pedir-rolagem;
+
+    function ajustar() {
+        let topo = Escolhas.fileira * 36px;
+        let fundo = min(0px, lista.visible-height - Escolhas.linhas.length * 36px);
+        if Escolhas.no-topo || topo < -lista.viewport-y {
+            lista.viewport-y = max(fundo, -topo);
+        } else if topo + 36px > lista.visible-height - lista.viewport-y {
+            lista.viewport-y = max(fundo, lista.visible-height - topo - 36px);
+        }
+    }
+
+    changed rolagem => { root.ajustar(); }
+
+    width: 340px;
+    height: 400px;
+    background: Tema.overlay;
+    border-radius: Tema.canto-de-botao;
+    border-width: 1px;
+    border-color: Tema.borda;
+    accessible-role: groupbox;
+    accessible-label: "Emojis";
+
+    TouchArea { }
+
+    VerticalLayout {
+        padding: 8px;
+        spacing: 8px;
+
+        Rectangle {
+            height: 32px;
+            background: Tema.raised;
+            border-radius: Tema.canto;
+            border-width: 1px;
+            border-color: busca.has-focus ? Tema.destaque.with-alpha(0.55) : transparent;
+
+            if busca.text == "": Text {
+                x: 10px;
+                width: parent.width - 20px;
+                text: "Buscar emoji…";
+                color: Tema.texto3;
+                font-size: 13px;
+                vertical-alignment: center;
+            }
+
+            busca := TextInput {
+                x: 10px;
+                width: parent.width - 20px;
+                height: 100%;
+                text <=> Escolhas.termo;
+                color: Tema.texto1;
+                font-size: 13px;
+                vertical-alignment: center;
+                single-line: true;
+                text-cursor-width: 1px;
+                selection-background-color: #d8d8d833;
+                selection-foreground-color: Tema.texto1;
+                accessible-role: text-input;
+                accessible-label: "Buscar emoji";
+                accessible-value: Escolhas.glifo-escolhido != "" ? Escolhas.glifo-escolhido : self.text;
+
+                init => { self.focus(); }
+                edited => { Escolhas.buscar(self.text); }
+
+                key-pressed(evento) => {
+                    if evento.text == Key.Escape {
+                        Balao.texto = "";
+                        Acoes.fechar();
+                        return accept;
+                    }
+                    if evento.text == Key.DownArrow {
+                        Escolhas.mover(Passo.baixo);
+                        return accept;
+                    }
+                    if evento.text == Key.UpArrow {
+                        Escolhas.mover(Passo.cima);
+                        return accept;
+                    }
+                    if evento.text == Key.PageDown {
+                        Escolhas.mover(Passo.proxima-categoria);
+                        return accept;
+                    }
+                    if evento.text == Key.PageUp {
+                        Escolhas.mover(Passo.categoria-anterior);
+                        return accept;
+                    }
+                    if evento.text == Key.LeftArrow && Escolhas.escolhido >= 0 {
+                        Escolhas.mover(Passo.esquerda);
+                        return accept;
+                    }
+                    if evento.text == Key.RightArrow && Escolhas.escolhido >= 0 {
+                        Escolhas.mover(Passo.direita);
+                        return accept;
+                    }
+                    if evento.text == Key.Return {
+                        if Escolhas.glifo-escolhido != "" {
+                            Escolhas.usar(Escolhas.glifo-escolhido);
+                        }
+                        return accept;
+                    }
+                    if evento.text == Key.Tab || evento.text == Key.Backtab {
+                        return accept;
+                    }
+                    reject
+                }
+            }
+        }
+
+        Rectangle {
+            vertical-stretch: 1;
+
+            lista := ListView {
+                for linha[l] in Escolhas.linhas: Rectangle {
+                    height: 36px;
+
+                    if linha.titulo != "": Text {
+                        x: 4px;
+                        y: parent.height - self.height - 4px;
+                        text: linha.titulo;
+                        color: Tema.texto3;
+                        font-size: 11px;
+                        font-weight: 600;
+                    }
+
+                    if linha.titulo == "": HorizontalLayout {
+                        alignment: start;
+
+                        for glifo[c] in linha.itens: Celula {
+                            glifo: glifo;
+                            marcada: linha.inicio + c == Escolhas.escolhido;
+                            acionado => { Escolhas.usar(glifo); }
+                        }
+                    }
+                }
+            }
+
+            if Escolhas.linhas.length == 0: Text {
+                y: 16px;
+                width: parent.width;
+                text: "Nada encontrado para “" + Escolhas.termo + "”.";
+                color: Tema.texto3;
+                font-size: 12px;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+
+        if Escolhas.termo == "": HorizontalLayout {
+            alignment: space-between;
+
+            Atalho { categoria: 0; rotulo: "Rostos"; icone: @image-url("icones/smile.svg"); }
+            Atalho { categoria: 1; rotulo: "Pessoas"; icone: @image-url("icones/hand.svg"); }
+            Atalho { categoria: 2; rotulo: "Natureza"; icone: @image-url("icones/leaf.svg"); }
+            Atalho { categoria: 3; rotulo: "Comida"; icone: @image-url("icones/pizza.svg"); }
+            Atalho { categoria: 4; rotulo: "Atividades"; icone: @image-url("icones/trophy.svg"); }
+            Atalho { categoria: 5; rotulo: "Viagem"; icone: @image-url("icones/plane.svg"); }
+            Atalho { categoria: 6; rotulo: "Objetos"; icone: @image-url("icones/lightbulb.svg"); }
+            Atalho { categoria: 7; rotulo: "Símbolos"; icone: @image-url("icones/heart.svg"); }
+        }
+    }
+}

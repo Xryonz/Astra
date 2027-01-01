@@ -107,7 +107,18 @@ export global Acoes {
         }
     }
 
+    public function abrir-seletor(x: length, y: length) {
+        self.x = x;
+        self.y = y;
+        self.camada = "seletor";
+    }
+
     public function fechar() {
+        if self.camada == "seletor" {
+            self.pedir-caixa += 1;
+            self.camada = "";
+            return;
+        }
         if self.camada == "imagem" {
             self.aberta = "";
             self.liberar-figura();

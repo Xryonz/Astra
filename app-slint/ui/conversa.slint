@@ -3,6 +3,7 @@ import { Tema } from "tema.slint";
 import { Alvo, Avatar, Balao, BotaoDeIcone, Estrelinha } from "pecas.slint";
 import { Acoes, LinhaDeAnexo, LinhaDeMensagem, LinhaDePendente, Miniatura } from "acoes.slint";
 import { Aviso, Dados } from "dados.slint";
+import { Escolhas } from "seletor.slint";
 
 component Divisor inherits HorizontalLayout {
     in property <string> rotulo;
@@ -608,8 +609,18 @@ component Caixa inherits Rectangle {
     property <int> caracteres: campo.text.character-count;
     property <bool> pronta: campo.text != "" || Acoes.pendentes.length > 0;
 
+    property <int> insercao: Escolhas.pedir-insercao;
+
     public function focar() {
         campo.focus();
+    }
+
+    changed insercao => {
+        let novo = Escolhas.inserir(campo.text, campo.cursor-position-byte-offset, Escolhas.trecho);
+        if novo.coube {
+            campo.text = novo.texto;
+            campo.set-selection-offsets(novo.cursor, novo.cursor);
+        }
     }
 
     function mandar() {
@@ -816,9 +827,17 @@ component Caixa inherits Rectangle {
                         rotulo: "Figurinhas";
                     }
 
-                    BotaoDeIcone {
-                        icone: @image-url("icones/smile.svg");
-                        rotulo: "Emojis";
+                }
+
+                BotaoDeIcone {
+                    icone: @image-url("icones/smile.svg");
+                    rotulo: "Emojis";
+                    aceso: Acoes.camada == "seletor";
+                    ligado: !Dados.enviando;
+                    acionado => {
+                        Balao.texto = "";
+                        Escolhas.abrir();
+                        Acoes.abrir-seletor(self.absolute-position.x + self.width, root.absolute-position.y - 8px);
                     }
                 }
 

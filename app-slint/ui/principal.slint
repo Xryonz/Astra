@@ -10,8 +10,9 @@ import { Entrada, Entrando } from "entrada.slint";
 import { Aviso, Dados } from "dados.slint";
 import { Palco, Presente, Voz } from "voz.slint";
 import { Direta } from "diretas.slint";
+import { Escolhas, Insercao, LinhaDeEmojis, Passo, Seletor } from "seletor.slint";
 
-export { Tema, Constelacao, Canal, Direta, GrupoDeCanais, Presente, Usuario, Membro, LinhaDeAnexo, LinhaDeMensagem, LinhaDePendente, Miniatura, Acoes, Opcao, Entrando, Dados, Voz }
+export { Tema, Constelacao, Canal, Direta, GrupoDeCanais, Presente, Usuario, Membro, LinhaDeAnexo, LinhaDeMensagem, LinhaDePendente, Miniatura, Acoes, Opcao, Entrando, Dados, Voz, Escolhas, Insercao, LinhaDeEmojis, Passo }
 
 export component Principal inherits Window {
     in property <[Constelacao]> constelacoes;
@@ -128,7 +129,7 @@ export component Principal inherits Window {
         }
     }
 
-    if Acoes.camada == "menu" || Acoes.camada == "fixadas": TouchArea {
+    if Acoes.camada == "menu" || Acoes.camada == "fixadas" || Acoes.camada == "seletor": TouchArea {
         pointer-event(evento) => {
             if evento.kind == PointerEventKind.down {
                 Acoes.fechar();
@@ -144,6 +145,11 @@ export component Principal inherits Window {
     if Acoes.camada == "fixadas": Fixadas {
         x: clamp(Acoes.x, 4px, root.width - self.width - 4px);
         y: Acoes.y;
+    }
+
+    if Acoes.camada == "seletor": Seletor {
+        x: clamp(Acoes.x - self.width, 4px, root.width - self.width - 4px);
+        y: max(4px, Acoes.y - self.height);
     }
 
     if Acoes.camada == "apagar": Confirmacao {

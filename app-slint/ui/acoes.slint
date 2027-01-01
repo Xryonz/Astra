@@ -39,6 +39,7 @@ export struct LinhaDeMensagem {
     resposta-autor: string,
     resposta-texto: string,
     autor: string,
+    autor-id: string,
     inicial: string,
     foto: string,
     hora: string,
@@ -57,12 +58,44 @@ export struct Opcao {
     chave: string,
 }
 
+export struct FichaDePerfil {
+    pessoa: string,
+    nome: string,
+    inicial: string,
+    foto: string,
+    eu: bool,
+    presenca: string,
+    arroba: string,
+    recado: string,
+    bio: string,
+    cargos: [string],
+    desde: string,
+    tem-cor: bool,
+    cor: color,
+    banner-y: int,
+    banner-escala: int,
+}
+
+export global Perfil {
+    in-out property <FichaDePerfil> ficha;
+    in-out property <string> situacao;
+    in-out property <image> capa;
+    out property <length> largura: 280px;
+    private property <image> sem-capa;
+    callback pedir(string);
+
+    public function largar() {
+        self.capa = self.sem-capa;
+    }
+}
+
 export global Acoes {
     in-out property <string> camada;
     in-out property <string> alvo;
     in-out property <length> x;
     in-out property <length> y;
     in-out property <bool> pelo-teclado;
+    private property <bool> perfil-da-coluna;
     in-out property <[Opcao]> opcoes;
     in-out property <[LinhaDeMensagem]> fixadas;
     in-out property <string> respondendo;
@@ -132,6 +165,14 @@ export global Acoes {
             self.camada = "";
             return;
         }
+        if self.camada == "perfil" {
+            Perfil.largar();
+            if self.perfil-da-coluna && self.pelo-teclado {
+                self.pedir-estrelas += 1;
+                self.camada = "";
+                return;
+            }
+        }
         if self.camada == "imagem" {
             self.aberta = "";
             self.liberar-figura();
@@ -172,6 +213,29 @@ export global Acoes {
         self.camada = "menu-de-estrela";
     }
 
+    public function abrir-perfil(quem: FichaDePerfil, x: length, y: length, pelo-teclado: bool, da-coluna: bool) {
+        Perfil.largar();
+        Perfil.ficha = quem;
+        Perfil.situacao = Dados.ao-servidor ? "carregando" : "pronto";
+        self.alvo = quem.pessoa;
+        self.x = x;
+        self.y = y;
+        self.pelo-teclado = pelo-teclado;
+        self.perfil-da-coluna = da-coluna;
+        self.camada = "perfil";
+        if Dados.ao-servidor {
+            Perfil.pedir(quem.pessoa);
+        }
+    }
+
+    public function perfil-virou-conversa() {
+        if self.camada == "perfil" {
+            self.camada = "";
+            Perfil.largar();
+            self.pedir-caixa += 1;
+        }
+    }
+
     public function abrir-fixadas(x: length, y: length, pelo-teclado: bool) {
         self.x = x;
         self.y = y;
@@ -193,6 +257,11 @@ export global Acoes {
                 self.agir(opcao.acao, self.alvo);
                 self.fechar();
             }
+            return;
+        }
+        if opcao.acao == "perfil" {
+            self.camada = "";
+            self.agir(opcao.acao, self.alvo);
             return;
         }
         if opcao.acao == "excluir" {
@@ -258,6 +327,7 @@ export component Cardapio inherits Rectangle {
             : acao == "editar" ? @image-url("icones/pencil.svg")
             : acao == "excluir" ? @image-url("icones/trash-2.svg")
             : acao == "conversar" ? @image-url("icones/message-square.svg")
+            : acao == "perfil" ? @image-url("icones/user.svg")
             : @image-url("icones/copy.svg")
     }
 

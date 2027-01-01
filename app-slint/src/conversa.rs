@@ -254,6 +254,7 @@ impl Conversa {
         let da_mensagem = [
             (true, "responder", "Responder"),
             (tem_original, "original", "Ir para a original"),
+            (true, "perfil", "Ver perfil"),
             (tem_texto, "copiar-texto", "Copiar texto"),
             (true, "copiar-id", "Copiar ID"),
             (
@@ -346,6 +347,7 @@ fn linha(
         resposta_autor: resposta_autor.into(),
         resposta_texto: resposta_texto.replace('\n', " ").into(),
         autor: atual.autor.as_str().into(),
+        autor_id: atual.autor_id.as_str().into(),
         inicial: inicial(&atual.autor).into(),
         foto: atual.foto.as_str().into(),
         falado: format!(
@@ -649,6 +651,7 @@ mod testes {
             menu(&conversa, "a"),
             [
                 "responder",
+                "perfil",
                 "copiar-texto",
                 "copiar-id",
                 "fixar",
@@ -658,14 +661,21 @@ mod testes {
         );
         assert_eq!(
             menu(&conversa, "b"),
-            ["responder", "copiar-texto", "copiar-id"]
+            ["responder", "perfil", "copiar-texto", "copiar-id"]
         );
 
         conversa.modera = true;
 
         assert_eq!(
             menu(&conversa, "b"),
-            ["responder", "copiar-texto", "copiar-id", "fixar", "excluir"]
+            [
+                "responder",
+                "perfil",
+                "copiar-texto",
+                "copiar-id",
+                "fixar",
+                "excluir"
+            ]
         );
     }
 
@@ -688,9 +698,18 @@ mod testes {
 
         assert_eq!(
             menu("a"),
-            ["responder", "copiar-texto", "copiar-id", "excluir"]
+            [
+                "responder",
+                "perfil",
+                "copiar-texto",
+                "copiar-id",
+                "excluir"
+            ]
         );
-        assert_eq!(menu("b"), ["responder", "copiar-texto", "copiar-id"]);
+        assert_eq!(
+            menu("b"),
+            ["responder", "perfil", "copiar-texto", "copiar-id"]
+        );
     }
 
     #[test]

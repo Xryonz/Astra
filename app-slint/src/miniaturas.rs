@@ -14,6 +14,7 @@ const LADO_MAXIMO: u32 = 8192;
 const MEMORIA_MAXIMA: u64 = 256 * 1024 * 1024;
 const LADO_MAXIMO_DA_FOTO: u32 = 4096;
 const MEMORIA_MAXIMA_DA_FOTO: u64 = 64 * 1024 * 1024;
+const CAIXA_DA_CAPA: (u32, u32) = (1200, 800);
 
 pub type Entrega = fn(&Principal, SharedString, Miniatura);
 
@@ -163,7 +164,7 @@ fn decodificar(fonte: &Fonte, caixa: Option<(u32, u32)>) -> Option<Decodificada>
         return None;
     }
     leitor.limits(match fonte {
-        Fonte::Retrato(_) | Fonte::Emblema(_) => limites_da_foto(),
+        Fonte::Retrato(_) | Fonte::Emblema(_) | Fonte::Capa(_) => limites_da_foto(),
         _ => limites(),
     });
     let imagem = leitor.decode().ok()?;
@@ -176,6 +177,10 @@ fn decodificar(fonte: &Fonte, caixa: Option<(u32, u32)>) -> Option<Decodificada>
         pixels,
         anima: tocador::anima(&bytes),
     })
+}
+
+pub fn capa(endereco: String) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
+    decodificar(&Fonte::Capa(endereco), Some(CAIXA_DA_CAPA)).map(|feita| feita.pixels)
 }
 
 fn limites_da_foto() -> Limits {

@@ -207,6 +207,7 @@ impl Leitura {
                             .diretas
                             .borrow_mut()
                             .incluir(Sussurro { online, ..aberta });
+                        tela.global::<Acoes>().invoke_perfil_virou_conversa();
                         leitura.entrar_nas_diretas(tela);
                         leitura.abrir_direta(tela, &id);
                         if !leitura.diretas.borrow().carregadas() {

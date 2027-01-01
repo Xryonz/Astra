@@ -57,6 +57,13 @@ impl Estrelas {
             .any(|pessoa| pessoa.id == id && pessoa.online)
     }
 
+    pub fn cargos_de(&self, id: &str) -> Vec<String> {
+        self.pessoas()
+            .find(|pessoa| pessoa.id == id)
+            .map(|pessoa| pessoa.cargos.clone())
+            .unwrap_or_default()
+    }
+
     pub fn mostrar_contagem(&self, tela: &Principal) {
         let total = self.pessoas().count();
         let acesas = self.pessoas().filter(|pessoa| pessoa.online).count();

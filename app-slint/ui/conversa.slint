@@ -355,6 +355,16 @@ component PecaDeEmoji inherits Rectangle {
     }
 }
 
+component GatilhoDoAutor inherits TouchArea {
+    callback menu(length, length);
+    mouse-cursor: pointer;
+    pointer-event(evento) => {
+        if evento.kind == PointerEventKind.down && evento.button == PointerEventButton.right {
+            self.menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+        }
+    }
+}
+
 component Fala inherits Rectangle {
     in property <LinhaDeMensagem> mensagem;
     in property <bool> selecionada;
@@ -378,6 +388,23 @@ component Fala inherits Rectangle {
 
     opacity: Acoes.apagando == root.mensagem.id ? 0 : 1;
     animate opacity { duration: Tema.movimento-reduzido ? 0ms : Tema.estado; }
+
+    function abrir-menu-no-ponteiro(x: length, y: length) {
+        if !root.em-edicao {
+            Acoes.pelo-teclado = false;
+            Acoes.abrir-menu(root.mensagem.id, x, y);
+        }
+    }
+
+    function ver-autor(x: length, y: length) {
+        Acoes.abrir-perfil({
+            pessoa: root.mensagem.autor-id,
+            nome: root.mensagem.autor,
+            inicial: root.mensagem.inicial,
+            foto: root.mensagem.foto,
+            eu: root.mensagem.minha,
+        }, x, y, false, false);
+    }
 
     changed pedido => {
         if root.selecionada {
@@ -404,9 +431,8 @@ component Fala inherits Rectangle {
         }
 
         pointer-event(evento) => {
-            if evento.kind == PointerEventKind.down && evento.button == PointerEventButton.right && !root.em-edicao {
-                Acoes.pelo-teclado = false;
-                Acoes.abrir-menu(root.mensagem.id, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            if evento.kind == PointerEventKind.down && evento.button == PointerEventButton.right {
+                root.abrir-menu-no-ponteiro(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
             }
         }
 
@@ -443,6 +469,11 @@ component Fala inherits Rectangle {
                     inicial: root.mensagem.inicial;
                     foto: root.mensagem.foto;
                     background: Tema.hover;
+
+                    GatilhoDoAutor {
+                        clicked => { root.ver-autor(self.absolute-position.x + self.width + 8px, self.absolute-position.y); }
+                        menu(x, y) => { root.abrir-menu-no-ponteiro(x, y); }
+                    }
                 }
                 if !root.mensagem.abre-grupo && toque.has-hover: Text {
                     y: 3px;
@@ -472,6 +503,11 @@ component Fala inherits Rectangle {
                         color: Tema.texto1;
                         font-size: 15px;
                         font-weight: 600;
+
+                        GatilhoDoAutor {
+                            clicked => { root.ver-autor(self.absolute-position.x + self.width + 8px, self.absolute-position.y); }
+                            menu(x, y) => { root.abrir-menu-no-ponteiro(x, y); }
+                        }
                     }
                     Text {
                         text: root.mensagem.hora;

@@ -547,6 +547,20 @@ fn agir(tela: &Principal, conversa: &Rc<RefCell<Conversa>>, acao: &str, id: &str
         return;
     };
     match acao {
+        "perfil" => acoes.invoke_abrir_perfil(
+            FichaDePerfil {
+                inicial: conversa::inicial(&mensagem.autor).into(),
+                pessoa: mensagem.autor_id.into(),
+                nome: mensagem.autor.into(),
+                foto: mensagem.foto.into(),
+                eu: mensagem.minha,
+                ..Default::default()
+            },
+            acoes.get_x(),
+            acoes.get_y(),
+            acoes.get_pelo_teclado(),
+            false,
+        ),
         "responder" => {
             acoes.set_respondendo_a(mensagem.autor.into());
             acoes.set_respondendo(id.into());

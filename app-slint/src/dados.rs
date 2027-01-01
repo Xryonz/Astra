@@ -8,6 +8,7 @@ mod figurinhas;
 mod gifs;
 mod grade;
 mod leituras;
+mod perfil;
 mod salas;
 
 use crate::anexos::{self, Anexos, Pendentes};
@@ -15,7 +16,7 @@ use crate::canais::{Categoria, Lista};
 use crate::conversa::{inicial, Conversa, Mensagem};
 use crate::estrelas::Estrelas;
 use crate::fonte;
-use crate::{Acoes, Canal, Constelacao, Dados, Gifs, Principal, Voz};
+use crate::{Acoes, Canal, Constelacao, Dados, Gifs, Perfil, Principal, Voz};
 use astra_nucleo::api::ao_vivo::{parar_ao_vivo, MensagemAoVivo};
 use astra_nucleo::api::sessao::{self, ErroDeAcesso};
 use astra_nucleo::api::{constelacoes, membros, mensagens};
@@ -54,6 +55,7 @@ struct Leitura {
     pedido_da_constelacao: Cell<u32>,
     pedido_do_canal: Cell<u32>,
     pedido_das_fixadas: Cell<u32>,
+    pedido_do_perfil: Cell<u32>,
     caixas: RefCell<envio::Caixas>,
     estrelas: Rc<RefCell<Estrelas>>,
     na_fila: RefCell<Vec<MensagemAoVivo>>,
@@ -89,6 +91,7 @@ pub fn ligar(
         pedido_da_constelacao: Cell::default(),
         pedido_do_canal: Cell::default(),
         pedido_das_fixadas: Cell::default(),
+        pedido_do_perfil: Cell::default(),
         caixas: RefCell::default(),
         estrelas,
         na_fila: RefCell::default(),
@@ -108,6 +111,7 @@ pub fn ligar(
     leitura.ligar_os_gifs(tela);
     leitura.ligar_as_figurinhas(tela);
     leitura.ligar_os_proprios(tela);
+    leitura.ligar_o_perfil(tela);
     let dados = tela.global::<Dados>();
     dados.set_ao_servidor(true);
     dados.set_constelacoes("carregando".into());
@@ -249,6 +253,7 @@ impl Leitura {
         tela.global::<Dados>().set_diretas_novas(false);
         tela.global::<Dados>().set_recusado(Default::default());
         tela.global::<Acoes>().set_camada(Default::default());
+        tela.global::<Perfil>().invoke_largar();
         tela.set_constelacoes(ModelRc::default());
         tela.set_constelacao(0);
         self.trocar_canais(tela, Vec::new());

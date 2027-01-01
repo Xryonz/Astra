@@ -1,0 +1,264 @@
+import { Tema } from "tema.slint";
+import { Avatar, Botao } from "pecas.slint";
+import { Acoes, Perfil } from "acoes.slint";
+import { Dados } from "dados.slint";
+
+component Capa inherits Rectangle {
+    height: self.width / 3.5;
+    border-radius: Tema.canto;
+    clip: true;
+    background: Perfil.capa.width > 0 ? Tema.vazio : Perfil.ficha.tem-cor ? Perfil.ficha.cor : Tema.hover;
+
+    if Perfil.capa.width > 0: Image {
+        property <length> da-largura: self.source.width * 1px;
+        property <length> da-altura: self.source.height * 1px;
+        property <float> ajuste: min(parent.width / self.da-largura, parent.height / self.da-altura);
+        property <float> zoom: Perfil.ficha.banner-escala / 100;
+        source: Perfil.capa;
+        image-fit: fill;
+        width: self.da-largura * self.ajuste * self.zoom;
+        height: self.da-altura * self.ajuste * self.zoom;
+        x: (parent.width - self.width) / 2;
+        y: parent.height / 2 + ((parent.height - self.da-altura * self.ajuste) * Perfil.ficha.banner-y / 100 - parent.height / 2) * self.zoom;
+    }
+}
+
+component Presenca inherits Rectangle {
+    width: 10px;
+    height: 10px;
+    border-radius: 5px;
+    background: Perfil.ficha.presenca == "online" ? Tema.sucesso
+        : Perfil.ficha.presenca == "ausente" ? Tema.atencao
+        : Perfil.ficha.presenca == "nao-perturbe" ? Tema.perigo
+        : transparent;
+    border-width: Perfil.ficha.presenca == "offline" ? 2px : 0px;
+    border-color: Tema.texto3;
+    accessible-role: text;
+    accessible-label: Perfil.ficha.presenca == "nao-perturbe" ? "não perturbe" : Perfil.ficha.presenca;
+
+    if Perfil.ficha.presenca == "ausente": Rectangle {
+        x: 0px;
+        y: 0px;
+        width: 6px;
+        height: 6px;
+        border-radius: 3px;
+        background: Tema.overlay;
+    }
+    if Perfil.ficha.presenca == "nao-perturbe": Rectangle {
+        x: 2px;
+        y: 4px;
+        width: 6px;
+        height: 2px;
+        background: Tema.overlay;
+    }
+}
+
+export component CartaoDePerfil inherits Rectangle {
+    in property <length> altura-maxima;
+    property <bool> com-botao: Dados.ao-servidor && !Perfil.ficha.eu;
+
+    width: Perfil.largura;
+    height: min(conteudo.preferred-height, root.altura-maxima);
+    background: Tema.overlay;
+    border-radius: Tema.canto-de-cartao;
+    border-width: 1px;
+    border-color: Tema.borda;
+    accessible-role: groupbox;
+    accessible-label: "Perfil de " + Perfil.ficha.nome;
+
+    tres-linhas := Text {
+        visible: false;
+        text: "a\na\na";
+        font-size: 12px;
+    }
+
+    TouchArea { }
+
+    teclas := FocusScope {
+        init => {
+            if root.com-botao && Acoes.pelo-teclado {
+                botao.focar();
+            } else {
+                self.focus();
+            }
+        }
+        key-pressed(evento) => {
+            if evento.text == Key.Escape {
+                Acoes.fechar();
+                return accept;
+            }
+            if evento.text == Key.Tab || evento.text == Key.Backtab {
+                if root.com-botao {
+                    botao.focar();
+                }
+                return accept;
+            }
+            reject
+        }
+
+        Flickable {
+            content-height: conteudo.preferred-height;
+
+            conteudo := VerticalLayout {
+                alignment: start;
+                padding: 8px;
+                padding-bottom: root.com-botao ? 8px : 0px;
+                spacing: 8px;
+
+                Rectangle {
+                    height: capa.height + 36px;
+
+                    capa := Capa {
+                        y: 0px;
+                        width: parent.width;
+                    }
+
+                    Rectangle {
+                        x: 8px;
+                        y: capa.height - self.height / 2;
+                        width: 72px;
+                        height: 72px;
+                        border-radius: 36px;
+                        background: Tema.overlay;
+
+                        Avatar {
+                            width: 64px;
+                            height: 64px;
+                            letra: 26px;
+                            inicial: Perfil.ficha.inicial;
+                            foto: Perfil.ficha.foto;
+                            background: Tema.hover;
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    padding-left: 4px;
+                    padding-right: 4px;
+                    spacing: 4px;
+
+                    HorizontalLayout {
+                        spacing: 8px;
+
+                        Text {
+                            text: Perfil.ficha.nome;
+                            color: Tema.texto1;
+                            font-size: 17px;
+                            font-weight: 600;
+                            overflow: elide;
+                        }
+                        if Perfil.ficha.presenca != "": VerticalLayout {
+                            alignment: center;
+                            Presenca { }
+                        }
+                        Rectangle { }
+                    }
+
+                    if Perfil.ficha.arroba != "": Text {
+                        text: Perfil.ficha.arroba;
+                        color: Tema.texto3;
+                        font-size: 11px;
+                        overflow: elide;
+                    }
+
+                    if Perfil.ficha.recado != "": Text {
+                        text: Perfil.ficha.recado;
+                        color: Tema.texto2;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                    }
+
+                    if Perfil.situacao != "pronto": Text {
+                        text: Perfil.situacao == "carregando" ? "Carregando perfil…" : "Não foi possível carregar o perfil. Feche o cartão e abra de novo.";
+                        color: Perfil.situacao == "erro" ? Tema.perigo : Tema.texto3;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                        accessible-role: text;
+                    }
+                }
+
+                if Perfil.ficha.bio != "": Rectangle {
+                    background: Tema.hover;
+                    border-radius: Tema.canto;
+
+                    VerticalLayout {
+                        padding: 8px;
+                        Text {
+                            width: Perfil.largura - 32px;
+                            height: min(self.preferred-height, tres-linhas.preferred-height);
+                            text: Perfil.ficha.bio;
+                            color: Tema.texto2;
+                            font-size: 12px;
+                            wrap: word-wrap;
+                            overflow: elide;
+                        }
+                    }
+                }
+
+                if Perfil.ficha.cargos.length > 0: VerticalLayout {
+                    padding-left: 4px;
+                    padding-right: 4px;
+                    spacing: 6px;
+
+                    Text {
+                        text: "CARGOS";
+                        color: Tema.texto2;
+                        font-size: 11px;
+                        font-weight: 500;
+                        letter-spacing: 0.5px;
+                    }
+
+                    FlexboxLayout {
+                        spacing: 4px;
+
+                        for cargo in Perfil.ficha.cargos: Rectangle {
+                            background: Tema.hover;
+                            border-radius: Tema.canto-de-juncao;
+
+                            HorizontalLayout {
+                                padding-left: 7px;
+                                padding-right: 7px;
+                                padding-top: 3px;
+                                padding-bottom: 3px;
+                                Text {
+                                    text: cargo;
+                                    color: Tema.texto2;
+                                    font-size: 12px;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if Perfil.ficha.desde != "": HorizontalLayout {
+                    padding-left: 4px;
+                    padding-right: 4px;
+                    Text {
+                        text: Perfil.ficha.desde;
+                        color: Tema.texto3;
+                        font-size: 11px;
+                        wrap: word-wrap;
+                    }
+                }
+
+                if Dados.recusado == Perfil.ficha.pessoa: Text {
+                    text: Dados.recusa;
+                    color: Tema.perigo;
+                    font-size: 12px;
+                    wrap: word-wrap;
+                    accessible-role: text;
+                }
+
+                botao := Botao {
+                    width: Perfil.largura - 16px;
+                    height: root.com-botao ? 32px : 0px;
+                    visible: root.com-botao;
+                    ligado: root.com-botao;
+                    principal: true;
+                    texto: "Enviar mensagem";
+                    acionado => { Dados.conversar(Perfil.ficha.pessoa); }
+                }
+            }
+        }
+    }
+}

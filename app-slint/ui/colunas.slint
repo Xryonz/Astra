@@ -1,7 +1,7 @@
 import { ListView } from "std-widgets.slint";
 import { Tema } from "tema.slint";
 import { Alvo, Avatar, Balao, BotaoDeIcone } from "pecas.slint";
-import { Acoes } from "acoes.slint";
+import { Acoes, Perfil } from "acoes.slint";
 import { Dados } from "dados.slint";
 
 export struct LinhaDeEstrela {
@@ -20,7 +20,8 @@ component PessoaNaColuna inherits Alvo {
     in property <LinhaDeEstrela> estrela;
     in property <bool> escolhida;
     in property <int> pedido;
-    property <bool> com-o-menu: Acoes.camada == "menu-de-estrela" && Acoes.alvo == root.estrela.pessoa;
+    in property <int> pedido-de-menu;
+    property <bool> com-o-menu: (Acoes.camada == "menu-de-estrela" || Acoes.camada == "perfil") && Acoes.alvo == root.estrela.pessoa;
 
     function abrir-menu(x: length, y: length, pelo-teclado: bool) {
         Balao.texto = "";
@@ -31,7 +32,24 @@ component PessoaNaColuna inherits Alvo {
         root.abrir-menu(root.absolute-position.x + 56px, root.absolute-position.y + root.height, true);
     }
 
+    function abrir-perfil(pelo-teclado: bool) {
+        Balao.texto = "";
+        Acoes.abrir-perfil({
+            pessoa: root.estrela.pessoa,
+            nome: root.estrela.nome,
+            inicial: root.estrela.inicial,
+            foto: root.estrela.foto,
+            eu: root.estrela.eu,
+            presenca: root.estrela.online ? "online" : "offline",
+        }, root.absolute-position.x - Perfil.largura - Tema.vao - 7px, root.absolute-position.y, pelo-teclado, true);
+    }
+
     changed pedido => {
+        if root.escolhida {
+            root.abrir-perfil(true);
+        }
+    }
+    changed pedido-de-menu => {
         if root.escolhida {
             root.abrir-menu-no-lugar();
         }
@@ -46,7 +64,8 @@ component PessoaNaColuna inherits Alvo {
     accessible-role: list-item;
     accessible-item-selectable: true;
     accessible-item-selected: root.escolhida;
-    accessible-action-default => { root.abrir-menu-no-lugar(); }
+    accessible-action-default => { root.abrir-perfil(true); }
+    acionado => { root.abrir-perfil(false); }
     contexto(x, y) => { root.abrir-menu(x, y, false); }
 
     HorizontalLayout {
@@ -111,6 +130,7 @@ export component ColunaDeEstrelas inherits Rectangle {
     teclas := FocusScope {
         property <string> escolhida;
         property <int> pedido;
+        property <int> pedido-de-menu;
         property <int> volta: Acoes.pedir-estrelas;
 
         function andar(passo: int) {
@@ -148,6 +168,11 @@ export component ColunaDeEstrelas inherits Rectangle {
                 self.pedido += 1;
                 return accept;
             }
+            if evento.text == Key.Menu || (evento.text == Key.F10 && evento.modifiers.shift) {
+                self.andar(0);
+                self.pedido-de-menu += 1;
+                return accept;
+            }
             if evento.text == Key.Escape {
                 Acoes.pedir-caixa += 1;
                 return accept;
@@ -178,6 +203,7 @@ export component ColunaDeEstrelas inherits Rectangle {
                     estrela: linha;
                     escolhida: teclas.has-focus && teclas.escolhida == linha.pessoa;
                     pedido: teclas.pedido;
+                    pedido-de-menu: teclas.pedido-de-menu;
                 }
                 if linha.titulo == "" && Dados.recusado == linha.pessoa: HorizontalLayout {
                     padding-left: Tema.cartao-x;

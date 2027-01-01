@@ -4,7 +4,8 @@ import { Canal, ColunaDeCanais, GrupoDeCanais, Usuario } from "canais.slint";
 import { ColunaDeEstrelas, LinhaDeEstrela } from "colunas.slint";
 import { ConversaAberta } from "conversa.slint";
 import { Balao, Fotos, Lado } from "pecas.slint";
-import { Acoes, Cardapio, Confirmacao, Fixadas, LinhaDeAnexo, LinhaDeMensagem, LinhaDePendente, Miniatura, Opcao } from "acoes.slint";
+import { Acoes, Cardapio, Confirmacao, FichaDePerfil, Fixadas, LinhaDeAnexo, LinhaDeMensagem, LinhaDePendente, Miniatura, Opcao, Perfil } from "acoes.slint";
+import { CartaoDePerfil } from "perfil.slint";
 import { Visor } from "visor.slint";
 import { Entrada, Entrando } from "entrada.slint";
 import { Aviso, Dados } from "dados.slint";
@@ -15,7 +16,7 @@ import { Gifs } from "gifs.slint";
 import { Figurinhas } from "figurinhas.slint";
 import { ItemDaGrade } from "grade.slint";
 
-export { Tema, Constelacao, Canal, Direta, GrupoDeCanais, Presente, Usuario, LinhaDeEstrela, LinhaDeAnexo, LinhaDeMensagem, LinhaDePendente, Miniatura, Acoes, Opcao, Entrando, Dados, Voz, Escolhas, Insercao, LinhaDeEmojis, Passo, Aba, Gifs, Figurinhas, ItemDaGrade, Fotos }
+export { Tema, Constelacao, Canal, Direta, GrupoDeCanais, Presente, Usuario, LinhaDeEstrela, LinhaDeAnexo, LinhaDeMensagem, LinhaDePendente, Miniatura, Acoes, Opcao, Entrando, Dados, Voz, Escolhas, Insercao, LinhaDeEmojis, Passo, Aba, Gifs, Figurinhas, ItemDaGrade, Fotos, Perfil, FichaDePerfil }
 
 export component Principal inherits Window {
     in property <[Constelacao]> constelacoes;
@@ -140,7 +141,7 @@ export component Principal inherits Window {
         }
     }
 
-    if Acoes.camada == "menu" || Acoes.camada == "menu-de-estrela" || Acoes.camada == "fixadas" || Acoes.camada == "seletor": TouchArea {
+    if Acoes.camada == "menu" || Acoes.camada == "menu-de-estrela" || Acoes.camada == "fixadas" || Acoes.camada == "seletor" || Acoes.camada == "perfil": TouchArea {
         pointer-event(evento) => {
             if evento.kind == PointerEventKind.down {
                 Acoes.fechar();
@@ -151,6 +152,12 @@ export component Principal inherits Window {
     if Acoes.camada == "menu" || Acoes.camada == "menu-de-estrela": Cardapio {
         x: clamp(Acoes.x, 4px, root.width - self.width - 4px);
         y: Acoes.y + self.height > root.height - 4px ? max(4px, Acoes.y - self.height) : Acoes.y;
+    }
+
+    if Acoes.camada == "perfil": CartaoDePerfil {
+        altura-maxima: root.height - 8px;
+        x: clamp(Acoes.x, 4px, root.width - self.width - 4px);
+        y: clamp(Acoes.y, 4px, max(4px, root.height - self.height - 4px));
     }
 
     if Acoes.camada == "fixadas": Fixadas {

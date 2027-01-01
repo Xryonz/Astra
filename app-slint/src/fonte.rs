@@ -16,6 +16,7 @@ pub enum Fonte {
     Memoria(Arc<[u8]>),
     Retrato(String),
     Emblema(String),
+    Capa(String),
 }
 
 pub fn ligar_rede(motor: Handle) {
@@ -35,7 +36,7 @@ impl Fonte {
         match self {
             Self::Memoria(bytes) => Some(bytes.clone()),
             Self::Disco(caminho) => std::fs::read(caminho).ok().map(Into::into),
-            Self::Retrato(endereco) | Self::Emblema(endereco) => REDE
+            Self::Retrato(endereco) | Self::Emblema(endereco) | Self::Capa(endereco) => REDE
                 .get()?
                 .block_on(baixar_foto(endereco))
                 .ok()

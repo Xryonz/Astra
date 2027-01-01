@@ -77,7 +77,7 @@ bansRouter.post(
         return res.status(403).json({ error: 'Não pode banir alguém com mesma permissão' })
     }
 
-    await db.transaction(async (tx) => {
+    const eraMembro = await db.transaction(async (tx) => {
       const [existing] = await tx
         .select({ id: serverBans.id })
         .from(serverBans)
@@ -92,12 +92,18 @@ bansRouter.post(
         })
       }
 
-      await tx.delete(serverMembers).where(and(eq(serverMembers.userId, userId), eq(serverMembers.serverId, serverId)))
+      const removidos = await tx
+        .delete(serverMembers)
+        .where(and(eq(serverMembers.userId, userId), eq(serverMembers.serverId, serverId)))
+        .returning({ id: serverMembers.id })
+      return removidos.length > 0
     })
     void invalidateMembersCache(serverId)
-    membroSaiu(serverId, userId)
-    leftServer(userId, serverId, 'banido', reason ?? null)
-    void tirarDasSalasDeVoz(userId, serverId)
+    if (eraMembro) {
+      membroSaiu(serverId, userId)
+      leftServer(userId, serverId, 'banido', reason ?? null)
+      void tirarDasSalasDeVoz(userId, serverId)
+    }
 
     void audit({
       serverId,

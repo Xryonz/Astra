@@ -24,6 +24,9 @@ import { createSoundsRouter } from './sounds'
 import { rolesRouter } from './roles'
 import { bansRouter } from './bans'
 import { serverBadgesRouter } from './badges'
+import { createReactionsRouter } from './reactions'
+import { createReadsRouter } from './reads'
+import voiceRouter from './voice'
 import { setupSocket } from '../config/socket'
 import { attachRealtime } from '../lib/realtime'
 import { db } from '../db'
@@ -131,6 +134,9 @@ beforeAll(async () => {
   app.use('/api/servers', rolesRouter)
   app.use('/api/servers', bansRouter)
   app.use('/api/servers', serverBadgesRouter)
+  app.use('/api/channels/:channelId/messages/:messageId/react', createReactionsRouter(io))
+  app.use('/api', createReadsRouter())
+  app.use('/api/voice', voiceRouter)
   await new Promise<void>((pronto) => servidor.listen(0, '127.0.0.1', pronto))
   base = `http://127.0.0.1:${(servidor.address() as { port: number }).port}`
   await initBot()
@@ -274,6 +280,89 @@ describe('adicionar por nome', () => {
     await db.update(users).set({ dmPrivacy: 'friends' }).where(eq(users.id, reservada.id))
     const isca = await novaConstelacao(fora, 'Convite recusado')
     expect((await api('POST', `/api/servers/${isca.id}/invite/${reservada.username}`, fora)).status).toBe(403)
+  })
+})
+
+describe('o que o canal privado não entrega', () => {
+  const reagir = (quem: Conta, canal: any, mensagem: string) =>
+    api('POST', `/api/channels/${canal.id}/messages/${mensagem}/react`, quem, { emoji: '👀' })
+  const quemReagiu = (quem: Conta, canal: any, mensagem: string) =>
+    api('GET', `/api/channels/${canal.id}/messages/${mensagem}/react`, quem)
+  const naoLidas = async (quem: Conta) => (await api('GET', '/api/reads/channels/counts', quem)).json.data
+
+  it('o convite devolve só os canais que quem entra vê', async () => {
+    const nova = await cadastrar('chegada')
+    const r = await api('POST', `/api/invites/${constelacao.inviteCode}/join`, nova)
+    const nomes = r.json.data.channels.map((c: any) => c.name)
+    expect(nomes).toContain('geral')
+    expect(nomes).not.toContain('diretoria')
+  })
+
+  it('reagir e ver quem reagiu pedem acesso ao canal da mensagem', async () => {
+    const segredo = (await enviar(dona, diretoria, 'só para a diretoria')).json.data
+    expect((await reagir(diretora, diretoria, segredo.id)).status).toBe(200)
+    expect((await reagir(comum, diretoria, segredo.id)).status).toBe(403)
+    expect((await quemReagiu(fora, diretoria, segredo.id)).status).toBe(403)
+    expect((await quemReagiu(comum, geral, segredo.id)).status).toBe(404)
+    expect((await quemReagiu(diretora, diretoria, segredo.id)).json.data[0].users).toEqual([diretora.id])
+  })
+
+  it('a contagem de não lidas não inclui canal que a pessoa não vê', async () => {
+    expect((await api('POST', `/api/channels/${diretoria.id}/read`, comum)).status).toBe(403)
+    expect((await api('POST', `/api/channels/${diretoria.id}/read`, diretora)).status).toBe(200)
+    await espera(20)
+    await enviar(dona, diretoria, 'pauta nova')
+    expect((await naoLidas(diretora))[diretoria.id]).toBeGreaterThan(0)
+    await tirarCargo(dona)
+    const semCargo = await naoLidas(diretora)
+    await darCargo()
+    expect(semCargo[diretoria.id]).toBeUndefined()
+  })
+})
+
+describe('voz', () => {
+  const naSala = async (canal: any) =>
+    (await api('GET', `/api/voice/presence?channelIds=${canal.id}`, dona)).json.data[canal.id] ?? []
+  const salaDeVoz = async (nome: string) =>
+    (await api('POST', `/api/servers/${constelacao.id}/channels`, dona, { name: nome, type: 'VOICE' })).json.data
+
+  it('só registra presença de quem vê a sala, mesmo com o sinal de manutenção junto', async () => {
+    const sala = await salaDeVoz('sala de reunião')
+    const dentro = await conectar(diretora)
+    const deFora = await conectar(fora)
+    dentro.emitir('voice_join', sala.id)
+    deFora.emitir('voice_join', sala.id)
+    deFora.emitir('voice_keepalive', sala.id)
+    await espera()
+    const la = await naSala(sala)
+    dentro.fechar()
+    deFora.fechar()
+    expect(la).toContain(diretora.id)
+    expect(la).not.toContain(fora.id)
+  })
+
+  it('quem entra e sai em seguida não fica na sala', async () => {
+    const sala = await salaDeVoz('sala de passagem')
+    const s = await conectar(diretora)
+    s.emitir('voice_join', sala.id)
+    s.emitir('voice_leave', sala.id)
+    await espera()
+    const la = await naSala(sala)
+    s.fechar()
+    expect(la).not.toContain(diretora.id)
+  })
+})
+
+describe('login', () => {
+  it('demora o mesmo para e-mail sem conta e não aceita conta sem senha', async () => {
+    const entrar = (email: string) => api('POST', '/api/auth/login', undefined, { email, password: 'Errada999' })
+    const inicio = performance.now()
+    expect((await entrar('ninguem@exemplo.com')).status).toBe(401)
+    expect(performance.now() - inicio).toBeGreaterThan(50)
+
+    const soGoogle = await cadastrar('sogoogle')
+    await db.update(users).set({ passwordHash: null }).where(eq(users.id, soGoogle.id))
+    expect((await entrar('sogoogle@exemplo.com')).status).toBe(401)
   })
 })
 

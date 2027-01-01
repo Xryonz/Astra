@@ -409,7 +409,7 @@ impl Leitura {
                 };
                 let eu = sessao::usuario_atual().map(|usuario| usuario.id);
                 leitura.estrelas.borrow_mut().receber(grupos, eu);
-                leitura.lembrar_nomes(leitura.estrelas.borrow().nomes());
+                leitura.lembrar_fichas(leitura.estrelas.borrow().fichas());
                 leitura.estrelas.borrow().mostrar_contagem(tela);
                 leitura.pintar_salas(tela);
             },
@@ -510,6 +510,7 @@ fn no_trilho(constelacao: &constelacoes::Constelacao) -> Constelacao {
     Constelacao {
         nome: constelacao.nome.as_str().into(),
         inicial: inicial(&constelacao.nome).into(),
+        foto: constelacao.icone.as_deref().unwrap_or_default().into(),
         novidade: false,
     }
 }
@@ -605,6 +606,7 @@ fn converter<Z: TimeZone>(
                 id: mensagem.id,
                 autor: mensagem.autor,
                 autor_id: mensagem.autor_id,
+                foto: mensagem.avatar.unwrap_or_default(),
                 dia,
                 minuto,
                 texto: mensagem.conteudo,

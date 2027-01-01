@@ -441,6 +441,7 @@ component Fala inherits Rectangle {
                 if root.mensagem.abre-grupo: Avatar {
                     y: root.mensagem.resposta ? 28px : 2px;
                     inicial: root.mensagem.inicial;
+                    foto: root.mensagem.foto;
                     background: Tema.hover;
                 }
                 if !root.mensagem.abre-grupo && toque.has-hover: Text {

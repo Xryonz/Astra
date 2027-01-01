@@ -4,13 +4,19 @@ use crate::acesso::{endereco, enviar, erro_do_status, pedido_sem_identidade};
 use crate::api::sessao::ErroDeAcesso;
 
 const MAXIMO_DA_IMAGEM: usize = 25 * 1024 * 1024;
+const MAXIMO_DA_FOTO: usize = 10 * 1024 * 1024;
+
+pub async fn baixar_foto(endereco_dela: &str) -> Result<Vec<u8>, ErroDeAcesso> {
+    baixar_ate(endereco_dela, MAXIMO_DA_FOTO).await
+}
 
 pub async fn baixar_imagem(endereco_dela: &str) -> Result<Vec<u8>, ErroDeAcesso> {
     baixar_ate(endereco_dela, MAXIMO_DA_IMAGEM).await
 }
 
 async fn baixar_ate(endereco_dela: &str, limite: usize) -> Result<Vec<u8>, ErroDeAcesso> {
-    let mut resposta = enviar(pedido_sem_identidade(endereco_dela)).await?;
+    let pedido = pedido_sem_identidade(endereco_dela).ok_or(ErroDeAcesso::Servidor)?;
+    let mut resposta = enviar(pedido).await?;
     if !resposta.status().is_success() {
         return Err(erro_do_status(resposta.status()));
     }
@@ -148,6 +154,10 @@ mod testes {
         );
         let sumida = format!("{}/uploads/nada.png", servidor.endereco);
         assert_eq!(baixar_imagem(&sumida).await, Err(ErroDeAcesso::Servidor));
+        assert_eq!(
+            baixar_foto("http://192.168.0.1/a.png").await,
+            Err(ErroDeAcesso::Servidor)
+        );
     }
 
     fn unico(bruto: Value) -> Option<Anexo> {

@@ -21,6 +21,7 @@ pub fn constelacoes() -> Vec<Constelacao> {
     .map(|(nome, novidade)| Constelacao {
         nome: nome.into(),
         inicial: inicial(nome).into(),
+        foto: Default::default(),
         novidade,
     })
     .collect()
@@ -39,6 +40,7 @@ pub fn categorias() -> Vec<Categoria> {
         surdo: false,
         nome: nome.into(),
         inicial: inicial(nome).into(),
+        foto: Default::default(),
         eu,
     };
     let sala = Canal {
@@ -76,6 +78,7 @@ pub fn eu() -> Usuario {
     Usuario {
         nome: EU.into(),
         inicial: "P".into(),
+        foto: Default::default(),
         status: "brilhando".into(),
     }
 }
@@ -106,6 +109,7 @@ pub fn mensagens() -> Vec<Mensagem> {
         id: id.into(),
         autor: autor.into(),
         autor_id: autor.into(),
+        foto: String::new(),
         minha: eu().nome == autor,
         dia: dia.into(),
         minuto,
@@ -232,6 +236,7 @@ pub fn enviada(
         id: format!("enviada-{}", ENVIADAS.fetch_add(1, Ordering::Relaxed)),
         autor: eu().nome.into(),
         autor_id: eu().nome.into(),
+        foto: String::new(),
         minha: true,
         dia: "Hoje".into(),
         minuto: conversa.ultima().map_or(0, |antes| antes.minuto + 1),

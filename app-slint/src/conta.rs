@@ -270,6 +270,7 @@ fn limpar_formularios(entrando: &Entrando) {
 fn na_tela(usuario: &Usuario) -> UsuarioDaTela {
     UsuarioDaTela {
         inicial: inicial(&usuario.nome_de_exibicao).into(),
+        foto: usuario.avatar.as_deref().unwrap_or_default().into(),
         nome: usuario.nome_de_exibicao.as_str().into(),
         status: format!("@{}", usuario.username).into(),
     }

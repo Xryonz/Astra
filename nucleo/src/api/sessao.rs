@@ -6,6 +6,7 @@ use crate::acesso::{
     abrir_sessao, apagar_do_cofre, autenticada, enviar, guardar_no_cofre, ler_dados, pedido,
     registrar_aviso, sessao, Renovacao, Sessao,
 };
+use crate::api::anexos::endereco_da_imagem;
 use crate::cofre::Cofre;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -15,6 +16,7 @@ pub struct Usuario {
     pub nome_de_exibicao: String,
     pub email: String,
     pub email_confirmado: bool,
+    pub avatar: Option<String>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -33,6 +35,7 @@ struct UsuarioRemoto {
     id: String,
     username: String,
     display_name: Option<String>,
+    avatar_url: Option<String>,
     #[serde(default)]
     email: String,
     #[serde(default)]
@@ -77,6 +80,7 @@ impl From<UsuarioRemoto> for Usuario {
             username: remoto.username,
             email: remoto.email,
             email_confirmado: remoto.email_verified_at.is_some(),
+            avatar: endereco_da_imagem(remoto.avatar_url),
         }
     }
 }
@@ -300,7 +304,7 @@ mod testes {
 
     #[test]
     fn resposta_de_login_da_api_real_vira_usuario_e_tokens() {
-        let corpo = r#"{"data":{"user":{"id":"u-local","email":"pessoa@exemplo.com","username":"pessoa","coordinate":"c-local","displayName":"Pessoa de Teste","emailVerifiedAt":"2026-01-01T00:00:00.000Z","avatarUrl":null,"bannerPositionY":50},"accessToken":"acesso","refreshToken":"renovacao"}}"#;
+        let corpo = r#"{"data":{"user":{"id":"u-local","email":"pessoa@exemplo.com","username":"pessoa","coordinate":"c-local","displayName":"Pessoa de Teste","emailVerifiedAt":"2026-01-01T00:00:00.000Z","avatarUrl":"https://lh3.googleusercontent.com/a/eu","bannerPositionY":50},"accessToken":"acesso","refreshToken":"renovacao"}}"#;
         let envelope: Envelope<Entrada> = serde_json::from_str(corpo).unwrap();
         let entrada = envelope.data;
         let usuario = Usuario::from(entrada.user);
@@ -312,6 +316,7 @@ mod testes {
                 nome_de_exibicao: "Pessoa de Teste".into(),
                 email: "pessoa@exemplo.com".into(),
                 email_confirmado: true,
+                avatar: Some("https://lh3.googleusercontent.com/a/eu".into()),
             }
         );
         assert_eq!(entrada.access_token, "acesso");
@@ -325,6 +330,7 @@ mod testes {
                 id: "u".into(),
                 username: "pessoa".into(),
                 display_name,
+                avatar_url: None,
                 email: String::new(),
                 email_verified_at: None,
             });

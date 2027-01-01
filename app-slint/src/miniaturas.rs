@@ -1,5 +1,6 @@
 use crate::fonte::Fonte;
 use crate::{tocador, Acoes, Miniatura, Principal};
+use image::imageops::FilterType;
 use image::{DynamicImage, ImageFormat, ImageReader, Limits};
 use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer, SharedString};
 use std::collections::VecDeque;
@@ -11,6 +12,8 @@ const GUARDADAS: usize = 40;
 const TRABALHADORES: usize = 4;
 const LADO_MAXIMO: u32 = 8192;
 const MEMORIA_MAXIMA: u64 = 256 * 1024 * 1024;
+const LADO_MAXIMO_DA_FOTO: u32 = 4096;
+const MEMORIA_MAXIMA_DA_FOTO: u64 = 64 * 1024 * 1024;
 
 pub type Entrega = fn(&Principal, SharedString, Miniatura);
 
@@ -28,10 +31,19 @@ struct Decodificada {
 pub struct Miniaturas {
     guardadas: VecDeque<(String, Miniatura)>,
     pedidos: Sender<Pedido>,
+    capacidade: usize,
 }
 
 impl Miniaturas {
     pub fn new(tela: slint::Weak<Principal>, entrega: Entrega) -> Self {
+        Self::com_capacidade(tela, entrega, GUARDADAS)
+    }
+
+    pub fn com_capacidade(
+        tela: slint::Weak<Principal>,
+        entrega: Entrega,
+        capacidade: usize,
+    ) -> Self {
         let (pedidos, fila) = channel::<Pedido>();
         let fila = Arc::new(Mutex::new(fila));
         for _ in 0..TRABALHADORES {
@@ -52,6 +64,7 @@ impl Miniaturas {
         Self {
             guardadas: VecDeque::new(),
             pedidos,
+            capacidade,
         }
     }
 
@@ -75,9 +88,13 @@ impl Miniaturas {
     pub fn guardar(&mut self, chave: &str, miniatura: Miniatura) {
         self.guardadas.retain(|(de, _)| de != chave);
         self.guardadas.push_back((chave.into(), miniatura));
-        if self.guardadas.len() > GUARDADAS {
+        if self.guardadas.len() > self.capacidade {
             self.guardadas.pop_front();
         }
+    }
+
+    pub fn esquecer_as_falhas(&mut self) {
+        self.guardadas.retain(|(_, miniatura)| !miniatura.falhou);
     }
 
     fn enviar(&self, chave: &str, fonte: Fonte, caixa: Option<(u32, u32)>) {
@@ -145,9 +162,65 @@ fn decodificar(fonte: &Fonte, caixa: Option<(u32, u32)>) -> Option<Decodificada>
     ) {
         return None;
     }
-    leitor.limits(limites());
+    leitor.limits(match fonte {
+        Fonte::Retrato(_) | Fonte::Emblema(_) => limites_da_foto(),
+        _ => limites(),
+    });
+    let imagem = leitor.decode().ok()?;
+    let pixels = match (fonte, caixa) {
+        (Fonte::Retrato(_), Some((lado, _))) => em_circulo(quadrada(imagem, lado)),
+        (Fonte::Emblema(_), Some((lado, _))) => quadrada(imagem, lado),
+        _ => reduzir(imagem, caixa),
+    };
     Some(Decodificada {
-        pixels: reduzir(leitor.decode().ok()?, caixa),
+        pixels,
         anima: tocador::anima(&bytes),
     })
+}
+
+fn limites_da_foto() -> Limits {
+    let mut limites = Limits::default();
+    limites.max_image_width = Some(LADO_MAXIMO_DA_FOTO);
+    limites.max_image_height = Some(LADO_MAXIMO_DA_FOTO);
+    limites.max_alloc = Some(MEMORIA_MAXIMA_DA_FOTO);
+    limites
+}
+
+fn quadrada(imagem: DynamicImage, lado: u32) -> SharedPixelBuffer<Rgba8Pixel> {
+    reduzir(
+        imagem.resize_to_fill(lado, lado, FilterType::Triangle),
+        None,
+    )
+}
+
+fn em_circulo(mut pixels: SharedPixelBuffer<Rgba8Pixel>) -> SharedPixelBuffer<Rgba8Pixel> {
+    let largura = pixels.width() as usize;
+    let raio = pixels.width() as f32 / 2.0;
+    for (posicao, pixel) in pixels.make_mut_slice().iter_mut().enumerate() {
+        let x = (posicao % largura) as f32 + 0.5 - raio;
+        let y = (posicao / largura) as f32 + 0.5 - raio;
+        let cobertura = (raio - x.hypot(y) + 0.5).clamp(0.0, 1.0);
+        pixel.a = (f32::from(pixel.a) * cobertura).round() as u8;
+    }
+    pixels
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn o_retrato_fica_redondo_e_o_emblema_fica_quadrado() {
+        let larga = || DynamicImage::ImageRgb8(image::RgbImage::new(40, 20));
+        let emblema = quadrada(larga(), 16);
+        let retrato = em_circulo(quadrada(larga(), 16));
+        let opacidade = |pixels: &SharedPixelBuffer<Rgba8Pixel>, x: usize, y: usize| {
+            pixels.as_slice()[y * 16 + x].a
+        };
+        assert_eq!((retrato.width(), retrato.height()), (16, 16));
+        assert_eq!(opacidade(&emblema, 0, 0), 255);
+        assert_eq!(opacidade(&retrato, 0, 0), 0);
+        assert_eq!(opacidade(&retrato, 8, 8), 255);
+        assert_eq!(opacidade(&retrato, 8, 1), 255);
+    }
 }

@@ -6,6 +6,7 @@ export struct Direta {
     id: string,
     nome: string,
     inicial: string,
+    foto: string,
     previa: string,
     nao-lida: bool,
     online: bool,
@@ -37,6 +38,7 @@ component LinhaDeDireta inherits Alvo {
                 width: 32px;
                 height: 32px;
                 inicial: direta.inicial;
+                foto: direta.foto;
                 opacity: direta.online ? 1 : 0.4;
             }
         }

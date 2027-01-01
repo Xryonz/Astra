@@ -1,7 +1,7 @@
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
-use reqwest::{Client, Method, RequestBuilder, Response, StatusCode};
+use reqwest::{Client, Method, RequestBuilder, Response, StatusCode, Url};
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
 
@@ -9,6 +9,7 @@ use crate::aparelho;
 use crate::api::sessao::{ErroDeAcesso, Usuario};
 #[cfg(not(test))]
 use crate::cofre::Cofre;
+use crate::destino;
 
 const SERVIDOR_PADRAO: &str = "https://astra-kwzc.onrender.com";
 const LIMITE_DA_REQUISICAO: Duration = Duration::from_secs(60);
@@ -154,8 +155,14 @@ pub(crate) fn pedido(metodo: Method, caminho: &str) -> RequestBuilder {
         .header("x-device-id", aparelho::identificador())
 }
 
-pub(crate) fn pedido_sem_identidade(endereco: &str) -> RequestBuilder {
-    cliente().get(endereco)
+pub(crate) fn pedido_sem_identidade(endereco_dele: &str) -> Option<RequestBuilder> {
+    let url = Url::parse(endereco_dele).ok()?;
+    if Url::parse(&endereco("")).is_ok_and(|api| api.origin() == url.origin()) {
+        return Some(cliente().get(url));
+    }
+    destino::cliente_externo(LIMITE_DA_REQUISICAO)
+        .filter(|_| destino::externo(&url))
+        .map(|externo| externo.get(url))
 }
 
 pub(crate) async fn enviar(requisicao: RequestBuilder) -> Result<Response, ErroDeAcesso> {
@@ -257,6 +264,7 @@ pub(crate) mod apoio {
                 nome_de_exibicao: "Pessoa".into(),
                 email: "pessoa@exemplo.com".into(),
                 email_confirmado: false,
+                avatar: None,
             },
             "velho".into(),
             "renovacao-velha".into(),

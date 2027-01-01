@@ -79,20 +79,37 @@ export component Alvo inherits Rectangle {
     }
 }
 
+export global Fotos {
+    in property <int> versao;
+    pure callback de(string, bool, int) -> image;
+    callback chegou(string, image);
+    callback tentar-de-novo();
+}
+
 export component Avatar inherits Rectangle {
     in property <string> inicial;
+    in property <string> foto;
+    in property <length> letra: 13px;
+    private property <image> figura: Fotos.de(root.foto, true, Fotos.versao);
     width: Tema.alvo;
     height: Tema.alvo;
     border-radius: self.width / 2;
     background: Tema.overlay;
 
-    Text {
+    if root.figura.width == 0: Text {
         text: root.inicial;
         color: Tema.texto1;
-        font-size: 13px;
+        font-size: root.letra;
         horizontal-alignment: center;
         vertical-alignment: center;
     }
+    if root.figura.width > 0: Image {
+        width: 100%;
+        height: 100%;
+        source: root.figura;
+    }
+
+    @children
 }
 
 export component Botao inherits Alvo {

@@ -13,6 +13,7 @@ pub struct Mensagem {
     pub id: String,
     pub autor: String,
     pub autor_id: String,
+    pub foto: String,
     pub minha: bool,
     pub dia: String,
     pub minuto: u32,
@@ -346,6 +347,7 @@ fn linha(
         resposta_texto: resposta_texto.replace('\n', " ").into(),
         autor: atual.autor.as_str().into(),
         inicial: inicial(&atual.autor).into(),
+        foto: atual.foto.as_str().into(),
         falado: format!(
             "{}, {hora}{editado}: {}{}",
             atual.autor,
@@ -465,6 +467,7 @@ mod testes {
             id: id.into(),
             autor: autor.into(),
             autor_id: autor.into(),
+            foto: String::new(),
             minha: false,
             dia: dia.into(),
             minuto,

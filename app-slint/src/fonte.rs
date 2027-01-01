@@ -1,4 +1,4 @@
-use astra_nucleo::api::anexos::baixar_imagem;
+use astra_nucleo::api::anexos::{baixar_foto, baixar_imagem};
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
@@ -14,6 +14,8 @@ pub enum Fonte {
     Disco(PathBuf),
     Rede(String),
     Memoria(Arc<[u8]>),
+    Retrato(String),
+    Emblema(String),
 }
 
 pub fn ligar_rede(motor: Handle) {
@@ -33,6 +35,11 @@ impl Fonte {
         match self {
             Self::Memoria(bytes) => Some(bytes.clone()),
             Self::Disco(caminho) => std::fs::read(caminho).ok().map(Into::into),
+            Self::Retrato(endereco) | Self::Emblema(endereco) => REDE
+                .get()?
+                .block_on(baixar_foto(endereco))
+                .ok()
+                .map(Into::into),
             Self::Rede(endereco) => {
                 if let Some(bytes) = guardados().buscar(endereco) {
                     return Some(bytes);

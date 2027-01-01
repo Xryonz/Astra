@@ -19,6 +19,7 @@ pub(super) struct Salas {
     estado: Option<EstadoDaVoz>,
     pessoas: BTreeMap<String, BTreeSet<String>>,
     nomes: HashMap<String, String>,
+    fotos: HashMap<String, String>,
     cartoes: Rc<VecModel<Presente>>,
 }
 
@@ -38,6 +39,7 @@ fn presentes(salas: &Salas, sala: &str, eu: &Eu) -> Vec<Presente> {
         Presente {
             nome: nome.into(),
             inicial: inicial(nome).into(),
+            foto: salas.fotos.get(id).map_or("", String::as_str).into(),
             eu: sou_eu,
             falando,
             mudo,
@@ -201,8 +203,12 @@ impl Leitura {
         );
     }
 
-    pub(super) fn lembrar_nomes(&self, nomes: impl Iterator<Item = (String, String)>) {
-        self.salas.borrow_mut().nomes.extend(nomes);
+    pub(super) fn lembrar_fichas(&self, fichas: impl Iterator<Item = (String, String, String)>) {
+        let mut salas = self.salas.borrow_mut();
+        for (id, nome, foto) in fichas {
+            salas.fotos.insert(id.clone(), foto);
+            salas.nomes.insert(id, nome);
+        }
     }
 
     pub(super) fn esquecer_as_salas(&self, tela: &Principal) {

@@ -9,6 +9,7 @@ export struct LinhaDeEstrela {
     pessoa: string,
     nome: string,
     inicial: string,
+    foto: string,
     online: bool,
     eu: bool,
     primeira: bool,
@@ -56,6 +57,7 @@ component PessoaNaColuna inherits Alvo {
             alignment: center;
             Avatar {
                 inicial: root.estrela.inicial;
+                foto: root.estrela.foto;
                 opacity: root.estrela.online ? 1 : 0.4;
             }
         }

@@ -88,6 +88,7 @@ impl Diretas {
                 id: sussurro.id.as_str().into(),
                 nome: sussurro.com.as_str().into(),
                 inicial: inicial(&sussurro.com).into(),
+                foto: sussurro.avatar.as_deref().unwrap_or_default().into(),
                 previa: sussurro.previa.as_str().into(),
                 nao_lida: sussurro.nao_lido,
                 online: sussurro.online,

@@ -7,6 +7,7 @@ mod dados;
 mod estrelas;
 mod exemplo;
 mod fonte;
+mod fotos;
 mod miniaturas;
 mod seletor;
 mod tocador;
@@ -54,6 +55,7 @@ fn main() -> Result<(), slint::PlatformError> {
         }),
         escolhendo: false,
     }));
+    fotos::ligar(&tela);
     let estrelas = estrelas::ligar(&tela);
     if exemplo {
         estrelas

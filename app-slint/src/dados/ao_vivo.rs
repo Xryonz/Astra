@@ -1,5 +1,5 @@
 use super::{ir_para_o_fim, na_tela, Leitura};
-use crate::{Acoes, Dados, Principal};
+use crate::{Acoes, Dados, Fotos, Principal};
 use astra_nucleo::api::ao_vivo::{
     iniciar_ao_vivo, iniciar_presenca, MensagemAoVivo, PresencaAoVivo, TipoDeAviso, TipoDePresenca,
 };
@@ -150,6 +150,7 @@ impl Leitura {
     fn mudar_presenca(self: &Rc<Self>, tela: &Principal, aviso: PresencaAoVivo) {
         match aviso.tipo {
             TipoDePresenca::Reconectou => {
+                tela.global::<Fotos>().invoke_tentar_de_novo();
                 if !tela.global::<Dados>().get_nas_diretas() {
                     self.carregar_membros(tela);
                     self.carregar_poderes(tela);

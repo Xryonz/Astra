@@ -460,6 +460,7 @@ mod testes {
                 nome_de_exibicao: "Outra".into(),
                 email: "outra@exemplo.com".into(),
                 email_confirmado: false,
+                avatar: None,
             };
             abrir_sessao(outra, "velho".into(), "renovacao-velha".into());
         }

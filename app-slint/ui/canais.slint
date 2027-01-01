@@ -1,5 +1,5 @@
 import { Tema } from "tema.slint";
-import { Alvo, Botao, BotaoDeIcone, Estrelinha } from "pecas.slint";
+import { Alvo, Avatar, Botao, BotaoDeIcone, Estrelinha } from "pecas.slint";
 import { BotaoDoFone, BotaoDoMicrofone, FaixaDaSala, Presente, Voz } from "voz.slint";
 import { Direta, ListaDeDiretas } from "diretas.slint";
 
@@ -21,6 +21,7 @@ export struct GrupoDeCanais {
 export struct Usuario {
     nome: string,
     inicial: string,
+    foto: string,
     status: string,
 }
 
@@ -212,24 +213,18 @@ component LinhaDeCanal inherits Alvo {
 
         VerticalLayout {
             alignment: center;
-            Rectangle {
+            Avatar {
                 width: 18px;
                 height: 18px;
-                border-radius: 9px;
-                background: Tema.overlay;
+                letra: 9px;
+                inicial: presente.inicial;
+                foto: presente.foto;
                 if presente.falando: Rectangle {
                     width: 22px;
                     height: 22px;
                     border-radius: 11px;
                     border-width: 2px;
                     border-color: Tema.destaque;
-                }
-                Text {
-                    text: presente.inicial;
-                    color: Tema.texto1;
-                    font-size: 9px;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
                 }
             }
         }
@@ -285,17 +280,12 @@ component CartaoDoUsuario inherits Rectangle {
 
         VerticalLayout {
             alignment: center;
-            Rectangle {
+            Avatar {
                 width: 32px;
                 height: 32px;
-                border-radius: 16px;
                 background: Tema.active;
-                Text {
-                    text: root.eu.inicial;
-                    color: Tema.texto1;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                }
+                inicial: root.eu.inicial;
+                foto: root.eu.foto;
                 Rectangle {
                     x: parent.width - 10px;
                     y: parent.height - 10px;

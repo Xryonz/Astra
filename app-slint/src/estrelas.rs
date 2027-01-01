@@ -42,9 +42,14 @@ impl Estrelas {
         self.pintar();
     }
 
-    pub fn nomes(&self) -> impl Iterator<Item = (String, String)> + '_ {
-        self.pessoas()
-            .map(|pessoa| (pessoa.id.clone(), pessoa.nome.clone()))
+    pub fn fichas(&self) -> impl Iterator<Item = (String, String, String)> + '_ {
+        self.pessoas().map(|pessoa| {
+            (
+                pessoa.id.clone(),
+                pessoa.nome.clone(),
+                pessoa.avatar.clone().unwrap_or_default(),
+            )
+        })
     }
 
     pub fn esta_online(&self, id: &str) -> bool {
@@ -95,6 +100,7 @@ fn linhas_do_grupo(grupo: &GrupoDeMembros, eu: Option<&str>) -> Vec<LinhaDeEstre
             pessoa: pessoa.id.as_str().into(),
             nome: pessoa.nome.as_str().into(),
             inicial: inicial(&pessoa.nome).into(),
+            foto: pessoa.avatar.as_deref().unwrap_or_default().into(),
             online: pessoa.online,
             eu: eu == Some(pessoa.id.as_str()),
             primeira: posicao == 0,

@@ -1,10 +1,11 @@
 import { Tema } from "tema.slint";
-import { Alvo, Botao, BotaoDeIcone } from "pecas.slint";
+import { Alvo, Avatar, Botao, BotaoDeIcone } from "pecas.slint";
 import { Dados } from "dados.slint";
 
 export struct Presente {
     nome: string,
     inicial: string,
+    foto: string,
     eu: bool,
     falando: bool,
     mudo: bool,
@@ -77,18 +78,12 @@ component CartaoNoPalco inherits Rectangle {
         + (root.pessoa.mudo ? ", sem microfone" : "")
         + (root.pessoa.surdo ? ", sem ouvir" : "");
 
-    Rectangle {
+    Avatar {
         width: 56px;
         height: 56px;
-        border-radius: 28px;
-        background: Tema.overlay;
-        Text {
-            text: root.pessoa.inicial;
-            color: Tema.texto1;
-            font-size: 22px;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-        }
+        letra: 22px;
+        inicial: root.pessoa.inicial;
+        foto: root.pessoa.foto;
     }
 
     HorizontalLayout {

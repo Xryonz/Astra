@@ -2,6 +2,7 @@ use reqwest::Method;
 use serde::Deserialize;
 
 use crate::acesso::{autenticada, identificador_valido, ler_dados, pedido};
+use crate::api::anexos::endereco_da_imagem;
 use crate::api::sessao::ErroDeAcesso;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -23,6 +24,7 @@ pub struct Constelacao {
     pub nome: String,
     pub membros: u32,
     pub online: u32,
+    pub icone: Option<String>,
     pub grupos: Vec<GrupoDeCanais>,
 }
 
@@ -54,6 +56,8 @@ struct CategoriaRemota {
 struct ConstelacaoRemota {
     id: String,
     name: String,
+    #[serde(rename = "iconUrl")]
+    icone: Option<String>,
     #[serde(rename = "_count")]
     contagem: ContagemRemota,
     channels: Vec<CanalRemoto>,
@@ -74,6 +78,7 @@ impl From<ConstelacaoRemota> for Constelacao {
             nome: remota.name,
             membros: remota.contagem.members,
             online: remota.contagem.online,
+            icone: endereco_da_imagem(remota.icone),
             grupos: agrupar(remota.channels, remota.categories),
         }
     }
@@ -176,7 +181,7 @@ mod testes {
     }
 
     const CONSTELACOES: &str = r#"{"data":[
-        {"id":"c1","name":"Órbita","iconUrl":null,"ownerId":"u","isGroup":false,
+        {"id":"c1","name":"Órbita","iconUrl":"https://arquivos.exemplo/c1.webp","ownerId":"u","isGroup":false,
          "channels":[
            {"id":"ch2","name":"avisos","type":"TEXT","categoryId":"k1","position":1,"lastMessageAt":null},
            {"id":"ch1","name":"geral","type":"TEXT","categoryId":null,"position":1,"lastMessageAt":null},
@@ -211,6 +216,7 @@ mod testes {
                 nome: "Órbita".into(),
                 membros: 12,
                 online: 3,
+                icone: Some("https://arquivos.exemplo/c1.webp".into()),
                 grupos: vec![
                     GrupoDeCanais {
                         categoria: None,
@@ -231,6 +237,7 @@ mod testes {
                 nome: "Sala".into(),
                 membros: 1,
                 online: 0,
+                icone: None,
                 grupos: vec![],
             },
         ];

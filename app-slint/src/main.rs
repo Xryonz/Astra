@@ -40,6 +40,7 @@ struct Anexacao {
 fn main() -> Result<(), slint::PlatformError> {
     anexos::escutar_o_seletor();
     let tela = Principal::new()?;
+    slint::set_xdg_app_id("astra")?;
     preferir_emoji_colorido();
     let exemplo = std::env::var_os("ASTRA_EXEMPLO").is_some();
     let conversa = Rc::new(RefCell::new(Conversa::nova(

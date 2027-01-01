@@ -567,7 +567,9 @@ serversRouter.post(
 
     const [server] = await db
       .select({ name: servers.name, inviteCode: servers.inviteCode })
-      .from(servers).where(eq(servers.id, serverId)).limit(1)
+      .from(servers)
+      .where(eq(servers.id, serverId))
+      .limit(1)
     if (!server) return res.status(404).json({ error: 'Servidor não encontrado' })
 
     const requester = await getMemberPerms(req.userId!, serverId)

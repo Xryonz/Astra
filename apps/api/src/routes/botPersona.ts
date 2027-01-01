@@ -8,13 +8,7 @@ import { requireAuth } from '../middleware/auth'
 import { asyncHandler } from '../lib/asyncHandler'
 import { ehDonoDoAstra } from '../lib/donoDoAstra'
 import { personaDoDia, sincronizaPersona, getBotId, type Persona } from '../lib/bot'
-import {
-  FOTO_RECUSADA,
-  fotoPermitida,
-  LADO_DE_EXIBICAO,
-  persistDataUri,
-  persistImagemDeExibicao,
-} from '../lib/storage'
+import { FOTO_RECUSADA, fotoPermitida, LADO_DE_EXIBICAO, persistDataUri, persistImagemDeExibicao } from '../lib/storage'
 import { removerOsSemUso } from '../lib/arquivoCompartilhado'
 import { logger } from '../lib/logger'
 

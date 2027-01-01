@@ -1,3 +1,4 @@
+mod aba_de_voz;
 mod alteracoes;
 mod antigas;
 mod ao_vivo;
@@ -78,6 +79,7 @@ struct Leitura {
     figurinhas: RefCell<figurinhas::Album>,
     proprios: RefCell<emojis::Proprios>,
     procura: RefCell<procura::Procura>,
+    aba_de_voz: RefCell<aba_de_voz::AbaDeVoz>,
     pendentes: Pendentes,
 }
 
@@ -118,6 +120,7 @@ pub fn ligar(
         figurinhas: RefCell::default(),
         proprios: RefCell::default(),
         procura: RefCell::default(),
+        aba_de_voz: RefCell::default(),
         pendentes,
     });
     leitura.ligar_as_salas(tela);
@@ -129,6 +132,7 @@ pub fn ligar(
     leitura.ligar_as_configuracoes(tela);
     leitura.ligar_a_foto(tela);
     leitura.ligar_a_busca(tela);
+    leitura.ligar_a_aba_de_voz(tela);
     let dados = tela.global::<Dados>();
     dados.set_ao_servidor(true);
     dados.set_constelacoes("carregando".into());

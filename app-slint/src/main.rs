@@ -1,4 +1,5 @@
 mod anexos;
+mod aparelhos;
 mod busca;
 mod canais;
 mod colar;

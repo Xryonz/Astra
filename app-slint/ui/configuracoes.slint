@@ -2,6 +2,7 @@ import { Tema } from "tema.slint";
 import { Alvo, Botao, BotaoDeIcone, Campo, CampoLongo, Foco } from "pecas.slint";
 import { Acoes } from "acoes.slint";
 import { BlocoDaFoto, DialogoDaFoto, FotoDoPerfil } from "foto.slint";
+import { AbaDeVoz, Aparelhos } from "aba_de_voz.slint";
 
 export global Configuracoes {
     in-out property <string> situacao;
@@ -39,6 +40,7 @@ export component PainelDeConfiguracoes inherits Rectangle {
     property <bool> gravando: Configuracoes.salvando || FotoDoPerfil.gravando;
     property <bool> foto-ocupada: FotoDoPerfil.ocupada;
     property <bool> recortando: FotoDoPerfil.aberto;
+    property <string> aba: "perfil";
 
     function fechar() {
         if !root.gravando {
@@ -47,17 +49,33 @@ export component PainelDeConfiguracoes inherits Rectangle {
     }
 
     function voltar-a-foto() {
+        if root.aba != "perfil" {
+            return;
+        }
         if FotoDoPerfil.ocupada {
-            aba.focar();
+            aba-perfil.focar();
         } else {
             foto.focar-trocar();
         }
     }
 
+    function abrir-aba(qual: string) {
+        root.aba = qual;
+        if qual == "voz" {
+            aba-voz.focar();
+            Aparelhos.procurar();
+        } else {
+            aba-perfil.focar();
+        }
+    }
+
     changed foto-ocupada => {
+        if root.aba != "perfil" {
+            return;
+        }
         if self.foto-ocupada {
-            aba.focar();
-        } else if aba.focado && !FotoDoPerfil.aberto {
+            aba-perfil.focar();
+        } else if aba-perfil.focado && !FotoDoPerfil.aberto {
             foto.focar-trocar();
         }
     }
@@ -76,50 +94,61 @@ export component PainelDeConfiguracoes inherits Rectangle {
 
     function andar(passo: int) {
         let atual = fechar-x.focado ? 0
-            : aba.focado ? 1
-            : foto.trocar-focado ? 2
-            : foto.remover-focado ? 3
-            : nome.focado ? 4
-            : pronomes.focado ? 5
-            : sobre.focado ? 6
-            : descartar.focado ? 7
-            : gravar.focado ? 8
+            : aba-perfil.focado ? 1
+            : aba-voz.focado ? 2
+            : foto.trocar-focado ? 3
+            : foto.remover-focado ? 4
+            : nome.focado ? 5
+            : pronomes.focado ? 6
+            : sobre.focado ? 7
+            : descartar.focado ? 8
+            : gravar.focado ? 9
+            : voz.focada >= 0 ? 10 + voz.focada
             : -1;
+        let no-perfil = root.aba == "perfil";
         let proximo = Foco.proximo(atual, passo, [
             !root.gravando,
             true,
-            root.pronto && !FotoDoPerfil.ocupada,
-            root.pronto && !FotoDoPerfil.ocupada && FotoDoPerfil.foto != "",
-            root.pronto,
-            root.pronto,
-            root.pronto,
-            root.pronto && descartar.ligado,
-            Configuracoes.situacao == "erro" || (root.pronto && gravar.ligado),
+            true,
+            no-perfil && root.pronto && !FotoDoPerfil.ocupada,
+            no-perfil && root.pronto && !FotoDoPerfil.ocupada && FotoDoPerfil.foto != "",
+            no-perfil && root.pronto,
+            no-perfil && root.pronto,
+            no-perfil && root.pronto,
+            no-perfil && root.pronto && descartar.ligado,
+            no-perfil && (Configuracoes.situacao == "erro" || (root.pronto && gravar.ligado)),
+            !no-perfil && voz.pronta,
+            !no-perfil && voz.pronta,
+            !no-perfil && voz.falhou,
         ]);
         if proximo == 0 {
             fechar-x.focar();
         } else if proximo == 1 {
-            aba.focar();
+            aba-perfil.focar();
         } else if proximo == 2 {
-            foto.focar-trocar();
+            aba-voz.focar();
         } else if proximo == 3 {
-            foto.focar-remover();
+            foto.focar-trocar();
         } else if proximo == 4 {
-            nome.focar();
+            foto.focar-remover();
         } else if proximo == 5 {
-            pronomes.focar();
+            nome.focar();
         } else if proximo == 6 {
-            sobre.focar();
+            pronomes.focar();
         } else if proximo == 7 {
-            descartar.focar();
+            sobre.focar();
         } else if proximo == 8 {
+            descartar.focar();
+        } else if proximo == 9 {
             gravar.focar();
+        } else if proximo >= 10 {
+            voz.focar(proximo - 10);
         }
     }
 
     background: #000000a0;
 
-    init => { aba.focar(); }
+    init => { aba-perfil.focar(); }
 
     TouchArea {
         clicked => { root.fechar(); }
@@ -165,110 +194,145 @@ export component PainelDeConfiguracoes inherits Rectangle {
                         vertical-alignment: center;
                     }
 
-                    aba := Alvo {
+                    aba-perfil := Alvo {
                         height: Tema.alvo;
                         rotulo: "Perfil";
                         selecionavel: true;
-                        selecionado: true;
-                        fundo: Tema.raised;
+                        selecionado: root.aba == "perfil";
+                        fundo: root.aba == "perfil" ? Tema.raised : Tema.base;
+                        acionado => { root.abrir-aba("perfil"); }
 
                         Text {
                             x: 12px;
                             text: "Perfil";
-                            color: Tema.texto1;
+                            color: root.aba == "perfil" ? Tema.texto1 : Tema.texto2;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    aba-voz := Alvo {
+                        height: Tema.alvo;
+                        rotulo: "Voz";
+                        selecionavel: true;
+                        selecionado: root.aba == "voz";
+                        fundo: root.aba == "voz" ? Tema.raised : Tema.base;
+                        acionado => { root.abrir-aba("voz"); }
+
+                        Text {
+                            x: 12px;
+                            text: "Voz";
+                            color: root.aba == "voz" ? Tema.texto1 : Tema.texto2;
                             vertical-alignment: center;
                         }
                     }
                 }
 
-                HorizontalLayout {
-                    alignment: start;
-                    padding: 20px;
-
-                    VerticalLayout {
-                        width: min(640px, cartao.width - 260px);
+                Rectangle {
+                    HorizontalLayout {
+                        visible: root.aba == "perfil";
                         alignment: start;
-                        spacing: 16px;
-
-                        Text {
-                            text: "Perfil";
-                            color: Tema.texto1;
-                            font-size: 15px;
-                            font-weight: 600;
-                        }
-
-                        if !root.pronto: Text {
-                            text: Configuracoes.situacao == "erro" ? Configuracoes.aviso : "Carregando o perfil…";
-                            color: Configuracoes.situacao == "erro" ? Tema.perigo : Tema.texto2;
-                            wrap: word-wrap;
-                            accessible-role: text;
-                        }
+                        padding: 20px;
 
                         VerticalLayout {
-                            visible: root.pronto;
-                            height: root.pronto ? self.preferred-height : 0px;
+                            width: min(640px, cartao.width - 260px);
+                            alignment: start;
                             spacing: 16px;
 
-                            foto := BlocoDaFoto { }
-
-                            nome := Campo {
-                                rotulo: "Nome";
-                                texto <=> Configuracoes.nome;
-                                contador: root.restam-no-nome * 10 < Configuracoes.limite-do-nome ? "\{root.restam-no-nome}" : "";
-                                excedido: root.restam-no-nome < 0;
-                                enviado => { root.salvar(); }
-                            }
-
-                            pronomes := Campo {
-                                rotulo: "Pronomes";
-                                texto <=> Configuracoes.pronomes;
-                                contador: root.restam-nos-pronomes * 10 < Configuracoes.limite-dos-pronomes ? "\{root.restam-nos-pronomes}" : "";
-                                excedido: root.restam-nos-pronomes < 0;
-                                enviado => { root.salvar(); }
-                            }
-
-                            sobre := CampoLongo {
-                                rotulo: "Sobre mim";
-                                texto <=> Configuracoes.sobre;
-                                contador: root.restam-no-sobre * 10 < Configuracoes.limite-do-sobre ? "\{root.restam-no-sobre}" : "";
-                                excedido: root.restam-no-sobre < 0;
-                            }
-                        }
-
-                        HorizontalLayout {
-                            spacing: 8px;
-
                             Text {
-                                horizontal-stretch: 1;
-                                text: root.pronto ? Configuracoes.aviso : "";
-                                color: Configuracoes.falhou ? Tema.perigo : Tema.texto3;
-                                font-size: 12px;
+                                text: "Perfil";
+                                color: Tema.texto1;
+                                font-size: 15px;
+                                font-weight: 600;
+                            }
+
+                            if !root.pronto: Text {
+                                text: Configuracoes.situacao == "erro" ? Configuracoes.aviso : "Carregando o perfil…";
+                                color: Configuracoes.situacao == "erro" ? Tema.perigo : Tema.texto2;
                                 wrap: word-wrap;
-                                vertical-alignment: center;
                                 accessible-role: text;
                             }
 
-                            descartar := Botao {
+                            VerticalLayout {
                                 visible: root.pronto;
-                                texto: "Descartar";
-                                ligado: root.mudou && !Configuracoes.salvando;
-                                acionado => { Configuracoes.descartar(); }
+                                height: root.pronto ? self.preferred-height : 0px;
+                                spacing: 16px;
+
+                                foto := BlocoDaFoto { }
+
+                                nome := Campo {
+                                    rotulo: "Nome";
+                                    texto <=> Configuracoes.nome;
+                                    contador: root.restam-no-nome * 10 < Configuracoes.limite-do-nome ? "\{root.restam-no-nome}" : "";
+                                    excedido: root.restam-no-nome < 0;
+                                    enviado => { root.salvar(); }
+                                }
+
+                                pronomes := Campo {
+                                    rotulo: "Pronomes";
+                                    texto <=> Configuracoes.pronomes;
+                                    contador: root.restam-nos-pronomes * 10 < Configuracoes.limite-dos-pronomes ? "\{root.restam-nos-pronomes}" : "";
+                                    excedido: root.restam-nos-pronomes < 0;
+                                    enviado => { root.salvar(); }
+                                }
+
+                                sobre := CampoLongo {
+                                    rotulo: "Sobre mim";
+                                    texto <=> Configuracoes.sobre;
+                                    contador: root.restam-no-sobre * 10 < Configuracoes.limite-do-sobre ? "\{root.restam-no-sobre}" : "";
+                                    excedido: root.restam-no-sobre < 0;
+                                }
                             }
 
-                            gravar := Botao {
-                                visible: root.pronto || Configuracoes.situacao == "erro";
-                                texto: Configuracoes.situacao == "erro" ? "Tentar de novo"
-                                    : Configuracoes.salvando ? "Salvando…" : "Salvar";
-                                principal: true;
-                                ligado: Configuracoes.situacao == "erro" || root.pode-salvar;
-                                acionado => {
-                                    if Configuracoes.situacao == "erro" {
-                                        Configuracoes.abrir();
-                                    } else {
-                                        root.salvar();
+                            HorizontalLayout {
+                                spacing: 8px;
+
+                                Text {
+                                    horizontal-stretch: 1;
+                                    text: root.pronto ? Configuracoes.aviso : "";
+                                    color: Configuracoes.falhou ? Tema.perigo : Tema.texto3;
+                                    font-size: 12px;
+                                    wrap: word-wrap;
+                                    vertical-alignment: center;
+                                    accessible-role: text;
+                                }
+
+                                descartar := Botao {
+                                    visible: root.pronto;
+                                    texto: "Descartar";
+                                    ligado: root.mudou && !Configuracoes.salvando;
+                                    acionado => { Configuracoes.descartar(); }
+                                }
+
+                                gravar := Botao {
+                                    visible: root.pronto || Configuracoes.situacao == "erro";
+                                    texto: Configuracoes.situacao == "erro" ? "Tentar de novo"
+                                        : Configuracoes.salvando ? "Salvando…" : "Salvar";
+                                    principal: true;
+                                    ligado: Configuracoes.situacao == "erro" || root.pode-salvar;
+                                    acionado => {
+                                        if Configuracoes.situacao == "erro" {
+                                            aba-perfil.focar();
+                                            Configuracoes.abrir();
+                                        } else {
+                                            root.salvar();
+                                        }
                                     }
                                 }
                             }
+                        }
+                    }
+
+                    Flickable {
+                        visible: root.aba == "voz";
+                        x: 20px;
+                        y: 20px;
+                        width: min(640px, cartao.width - 260px);
+                        height: parent.height - 40px;
+                        content-height: voz.preferred-height;
+
+                        voz := AbaDeVoz {
+                            width: parent.width;
+                            tentar-de-novo => { root.abrir-aba("voz"); }
                         }
                     }
                 }

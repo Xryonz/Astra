@@ -1,0 +1,220 @@
+import { Tema } from "tema.slint";
+import { Alvo, Botao } from "pecas.slint";
+
+export global Aparelhos {
+    in property <string> situacao;
+    in property <[string]> saidas;
+    in property <[string]> entradas;
+    in property <int> saida;
+    in property <int> entrada;
+    in property <string> aviso;
+
+    callback procurar();
+    callback escolher-saida(int);
+    callback escolher-entrada(int);
+}
+
+component Bolinha inherits Rectangle {
+    in property <bool> marcada;
+
+    width: 14px;
+    height: 14px;
+    border-radius: 7px;
+    border-width: 1px;
+    border-color: root.marcada ? Tema.destaque : Tema.texto3;
+
+    if root.marcada: Rectangle {
+        width: 6px;
+        height: 6px;
+        border-radius: 3px;
+        background: Tema.destaque;
+    }
+}
+
+component ListaDeEscolha inherits VerticalLayout {
+    in property <string> rotulo;
+    in property <string> descricao;
+    in property <[string]> opcoes;
+    in property <int> escolhida;
+    callback escolher(int);
+    property <int> linha-focada: -1;
+    property <int> pedido;
+    out property <bool> focada: root.linha-focada >= 0;
+
+    public function focar() {
+        root.pedido += 1;
+    }
+
+    spacing: 8px;
+
+    VerticalLayout {
+        spacing: 2px;
+
+        Text {
+            text: root.rotulo;
+            color: Tema.texto1;
+            font-weight: 600;
+        }
+
+        Text {
+            text: root.descricao;
+            color: Tema.texto3;
+            font-size: 12px;
+        }
+    }
+
+    FocusScope {
+        height: linhas.preferred-height;
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        key-pressed(evento) => {
+            if evento.text != Key.UpArrow && evento.text != Key.DownArrow {
+                return reject;
+            }
+            root.escolher(mod(root.escolhida + (evento.text == Key.DownArrow ? 1 : -1), root.opcoes.length));
+            root.pedido += 1;
+            accept
+        }
+
+        linhas := VerticalLayout {
+            spacing: 2px;
+            accessible-role: groupbox;
+            accessible-label: root.rotulo;
+
+            for opcao[i] in root.opcoes: Alvo {
+                property <int> pedido: root.pedido;
+
+                changed pedido => {
+                    if i == root.escolhida {
+                        self.focar();
+                    }
+                }
+                changed focado => {
+                    if self.focado {
+                        root.linha-focada = i;
+                    } else if root.linha-focada == i {
+                        root.linha-focada = -1;
+                    }
+                }
+
+                height: Tema.alvo;
+                canto-de-cima: i == 0 ? Tema.canto-de-cartao : Tema.canto-de-juncao;
+                canto-de-baixo: i == root.opcoes.length - 1 ? Tema.canto-de-cartao : Tema.canto-de-juncao;
+                rotulo: opcao;
+                selecionavel: true;
+                selecionado: i == root.escolhida;
+                accessible-role: radio-button;
+                accessible-checkable: true;
+                accessible-checked: i == root.escolhida;
+                na-ordem-do-tab: false;
+                acionado => { root.escolher(i); }
+
+                HorizontalLayout {
+                    padding-left: 14px;
+                    padding-right: 14px;
+                    spacing: 10px;
+
+                    VerticalLayout {
+                        alignment: center;
+
+                        Bolinha {
+                            marcada: i == root.escolhida;
+                        }
+                    }
+
+                    Text {
+                        text: opcao;
+                        horizontal-stretch: 1;
+                        color: i == root.escolhida ? Tema.texto1 : Tema.texto2;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component AbaDeVoz inherits VerticalLayout {
+    callback tentar-de-novo();
+    out property <bool> pronta: Aparelhos.situacao == "pronto";
+    out property <bool> falhou: Aparelhos.situacao == "sem-motor" || Aparelhos.situacao == "nao-listou";
+    out property <int> focada: saida.focada ? 0 : entrada.focada ? 1 : tentar.focado ? 2 : -1;
+
+    public function focar(indice: int) {
+        if indice == 0 {
+            saida.focar();
+        } else if indice == 1 {
+            entrada.focar();
+        } else {
+            tentar.focar();
+        }
+    }
+
+    alignment: start;
+    spacing: 16px;
+
+    Text {
+        text: "Voz";
+        color: Tema.texto1;
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    VerticalLayout {
+        visible: root.pronta;
+        height: root.pronta ? self.preferred-height : 0px;
+        spacing: 16px;
+
+        saida := ListaDeEscolha {
+            rotulo: "Saída";
+            descricao: "Quem você ouve";
+            opcoes: Aparelhos.saidas;
+            escolhida: Aparelhos.saida;
+            escolher(i) => { Aparelhos.escolher-saida(i); }
+        }
+
+        entrada := ListaDeEscolha {
+            rotulo: "Entrada";
+            descricao: "Seu microfone";
+            opcoes: Aparelhos.entradas;
+            escolhida: Aparelhos.entrada;
+            escolher(i) => { Aparelhos.escolher-entrada(i); }
+        }
+    }
+
+    if Aparelhos.situacao == "procurando": Text {
+        text: "Procurando os aparelhos…";
+        color: Tema.texto2;
+        accessible-role: text;
+        accessible-label: self.text;
+    }
+
+    if root.falhou: Text {
+        text: Aparelhos.situacao == "sem-motor" ? "A voz não está disponível nesta instalação."
+            : "Não foi possível listar os aparelhos. Tente de novo.";
+        color: Tema.perigo;
+        wrap: word-wrap;
+        accessible-role: text;
+        accessible-label: self.text;
+    }
+
+    if Aparelhos.aviso != "": Text {
+        text: Aparelhos.aviso;
+        color: Tema.perigo;
+        font-size: 12px;
+        wrap: word-wrap;
+        accessible-role: text;
+        accessible-label: self.text;
+    }
+
+    HorizontalLayout {
+        alignment: start;
+
+        tentar := Botao {
+            visible: root.falhou;
+            texto: "Tentar de novo";
+            acionado => { root.tentar-de-novo(); }
+        }
+    }
+}

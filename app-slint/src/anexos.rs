@@ -13,6 +13,7 @@ use std::sync::Arc;
 const MAXIMO_DE_ARQUIVOS: usize = 10;
 const MAXIMO_DE_BYTES: u64 = 25 * 1024 * 1024;
 pub const CAIXA: (u32, u32) = (320, 240);
+const LADO_DA_FIGURINHA: f32 = 150.0;
 
 pub type Pendentes = Rc<RefCell<Vec<Anexo>>>;
 
@@ -24,6 +25,7 @@ pub struct Anexo {
     pub caminho: PathBuf,
     pub dimensoes: Option<(u32, u32)>,
     imagem: bool,
+    figurinha: bool,
     de_rede: bool,
     miniatura: Option<String>,
     conteudo: Option<Arc<[u8]>>,
@@ -55,6 +57,10 @@ impl Anexos {
 impl Anexo {
     pub fn imagem(&self) -> bool {
         self.imagem
+    }
+
+    pub fn figurinha(&self) -> bool {
+        self.figurinha
     }
 
     pub fn arquivo(&self) -> Arquivo {
@@ -93,7 +99,11 @@ fn mostravel(mime: &str) -> bool {
 }
 
 fn linha(anexo: &Anexo) -> LinhaDeAnexo {
-    let (largura, altura) = caixa(anexo.dimensoes);
+    let (largura, altura) = if anexo.figurinha {
+        caixa_da_figurinha(anexo.dimensoes)
+    } else {
+        caixa(anexo.dimensoes)
+    };
     LinhaDeAnexo {
         chave: anexo.chave.as_str().into(),
         nome: anexo.nome.as_str().into(),
@@ -103,6 +113,7 @@ fn linha(anexo: &Anexo) -> LinhaDeAnexo {
             Default::default()
         },
         imagem: anexo.imagem,
+        figurinha: anexo.figurinha,
         largura,
         altura,
     }
@@ -116,6 +127,7 @@ pub fn remoto(chave: String, nome: String, recebido: Recebido) -> Anexo {
         caminho: PathBuf::from(recebido.url),
         dimensoes: recebido.largura.zip(recebido.altura),
         imagem: mostravel(&recebido.tipo),
+        figurinha: recebido.figurinha,
         de_rede: true,
         miniatura: recebido.miniatura,
         conteudo: None,
@@ -192,6 +204,7 @@ pub fn juntar_imagem(pendentes: &mut Vec<Anexo>, png: Vec<u8>, momento: i64) -> 
             .ok()
             .and_then(|leitor| leitor.into_dimensions().ok()),
         imagem: true,
+        figurinha: false,
         de_rede: false,
         miniatura: None,
         conteudo: Some(png.into()),
@@ -213,6 +226,7 @@ fn anexo(caminho: PathBuf, mime: &str, tamanho: u64) -> Anexo {
             .flatten(),
         caminho,
         imagem,
+        figurinha: false,
         de_rede: false,
         miniatura: None,
         conteudo: None,
@@ -269,6 +283,17 @@ pub fn caixa(dimensoes: Option<(u32, u32)>) -> (f32, f32) {
     (
         (largura * escala).round().max(24.0),
         (altura * escala).round().max(24.0),
+    )
+}
+
+fn caixa_da_figurinha(dimensoes: Option<(u32, u32)>) -> (f32, f32) {
+    let Some((largura, altura)) = dimensoes.filter(|(l, a)| *l > 0 && *a > 0) else {
+        return (LADO_DA_FIGURINHA, LADO_DA_FIGURINHA);
+    };
+    let escala = LADO_DA_FIGURINHA / largura.max(altura) as f32;
+    (
+        (largura as f32 * escala).round().max(24.0),
+        (altura as f32 * escala).round().max(24.0),
     )
 }
 
@@ -363,6 +388,9 @@ mod testes {
         assert_eq!(caixa(Some((900, 1600))), (135.0, 240.0));
         assert_eq!(caixa(Some((64, 48))), (64.0, 48.0));
         assert_eq!(caixa(None), (320.0, 240.0));
+        assert_eq!(caixa_da_figurinha(Some((64, 48))), (150.0, 113.0));
+        assert_eq!(caixa_da_figurinha(Some((300, 600))), (75.0, 150.0));
+        assert_eq!(caixa_da_figurinha(None), (150.0, 150.0));
         assert_eq!(rotulo_do_tamanho(1_258_291), "1,2 MB");
     }
 }

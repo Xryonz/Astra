@@ -3,7 +3,9 @@ mod antigas;
 mod ao_vivo;
 mod diretas;
 mod envio;
+mod figurinhas;
 mod gifs;
+mod grade;
 mod leituras;
 mod salas;
 
@@ -60,6 +62,7 @@ struct Leitura {
     nao_lidas: RefCell<HashMap<String, u32>>,
     antigas: RefCell<antigas::Antigas>,
     gifs: RefCell<gifs::Busca>,
+    figurinhas: RefCell<figurinhas::Album>,
     pendentes: Pendentes,
 }
 
@@ -92,11 +95,13 @@ pub fn ligar(
         nao_lidas: RefCell::default(),
         antigas: RefCell::default(),
         gifs: RefCell::default(),
+        figurinhas: RefCell::default(),
         pendentes,
     });
     leitura.ligar_as_salas(tela);
     leitura.ligar_as_diretas(tela);
     leitura.ligar_os_gifs(tela);
+    leitura.ligar_as_figurinhas(tela);
     let dados = tela.global::<Dados>();
     dados.set_ao_servidor(true);
     dados.set_constelacoes("carregando".into());
@@ -232,6 +237,7 @@ impl Leitura {
         self.nao_lidas.borrow_mut().clear();
         self.antigas.borrow_mut().recomecar(None);
         self.largar_gifs(tela);
+        self.largar_figurinhas(tela);
         tela.global::<Gifs>().set_disponivel(false);
         tela.global::<Dados>().set_nas_diretas(false);
         tela.global::<Dados>().set_diretas_novas(false);

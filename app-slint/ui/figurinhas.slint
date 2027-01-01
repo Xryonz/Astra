@@ -1,0 +1,92 @@
+import { Tema } from "tema.slint";
+import { Balao } from "pecas.slint";
+import { Acoes, Miniatura } from "acoes.slint";
+import { Grade, ItemDaGrade } from "grade.slint";
+
+export global Figurinhas {
+    in-out property <string> situacao;
+    in-out property <[ItemDaGrade]> itens;
+    in-out property <int> escolhido: -1;
+    in-out property <int> vivo: -1;
+    in-out property <image> quadro;
+
+    callback abrir();
+    callback animar(int);
+    callback enviar(int);
+    callback fechar();
+    callback previa-chegou(string, Miniatura);
+    callback quadro-chegou(string, image);
+}
+
+export component AbaDeFigurinhas inherits FocusScope {
+    callback trocar-de-aba(bool);
+
+    vertical-stretch: 1;
+    accessible-role: list;
+    accessible-label: "Figurinhas da constelação";
+    accessible-value: Figurinhas.escolhido >= 0 ? Figurinhas.itens[Figurinhas.escolhido].titulo : "";
+
+    init => { self.focus(); }
+
+    key-pressed(evento) => {
+        if evento.text == Key.Escape {
+            Balao.texto = "";
+            Acoes.fechar();
+            return accept;
+        }
+        if evento.text == Key.RightArrow && Figurinhas.escolhido < 0 {
+            grade.andar(Key.DownArrow);
+            return accept;
+        }
+        if grade.andar(evento.text) {
+            return accept;
+        }
+        if evento.text == Key.Return {
+            if Figurinhas.escolhido >= 0 {
+                Figurinhas.enviar(Figurinhas.escolhido);
+                Acoes.fechar();
+            }
+            return accept;
+        }
+        if evento.text == Key.Tab || evento.text == Key.Backtab {
+            root.trocar-de-aba(evento.text == Key.Backtab || evento.modifiers.shift);
+            return accept;
+        }
+        reject
+    }
+
+    grade := Grade {
+        itens: Figurinhas.itens;
+        colunas: 3;
+        largura-da-celula: 104px;
+        altura-da-celula: 104px;
+        folga: 6px;
+        ajuste: contain;
+        escolhido <=> Figurinhas.escolhido;
+        vivo: Figurinhas.vivo;
+        quadro: Figurinhas.quadro;
+        animar(i) => { Figurinhas.animar(i); }
+        acionada(i) => {
+            Figurinhas.enviar(i);
+            Acoes.fechar();
+        }
+    }
+
+    if Figurinhas.situacao != "": Text {
+        y: 16px;
+        width: parent.width;
+        text: Figurinhas.situacao == "carregando" ? "Carregando…"
+            : Figurinhas.situacao == "erro" ? "Não foi possível carregar as figurinhas. Feche o painel e tente de novo."
+            : "Nenhuma figurinha nesta constelação ainda.";
+        color: Tema.texto3;
+        font-size: 12px;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+
+    Rectangle {
+        border-radius: Tema.canto;
+        border-width: root.has-focus && Figurinhas.escolhido < 0 ? 1px : 0px;
+        border-color: Tema.destaque.with-alpha(0.55);
+    }
+}

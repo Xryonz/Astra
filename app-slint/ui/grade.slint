@@ -1,0 +1,126 @@
+import { ScrollView } from "std-widgets.slint";
+import { Tema } from "tema.slint";
+
+export struct ItemDaGrade {
+    titulo: string,
+    figura: image,
+}
+
+component Celula inherits Rectangle {
+    in property <string> titulo;
+    in property <image> figura;
+    in property <bool> marcada;
+    in property <length> folga;
+    in property <ImageFit> ajuste;
+    property <bool> sobre: toque.has-hover;
+    callback acionada();
+    callback apontada(bool);
+
+    changed sobre => { root.apontada(root.sobre); }
+
+    border-radius: Tema.canto;
+    background: Tema.raised;
+    clip: true;
+    accessible-role: button;
+    accessible-label: root.titulo;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.marcada;
+    accessible-action-default => { root.acionada(); }
+
+    Image {
+        x: root.folga;
+        y: root.folga;
+        width: parent.width - 2 * root.folga;
+        height: parent.height - 2 * root.folga;
+        source: root.figura;
+        image-fit: root.ajuste;
+    }
+
+    toque := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.acionada(); }
+    }
+
+    Rectangle {
+        border-radius: Tema.canto;
+        border-width: root.marcada ? 2px : root.sobre ? 1px : 0px;
+        border-color: root.marcada ? Tema.destaque : Tema.texto3;
+    }
+}
+
+export component Grade inherits Rectangle {
+    in property <[ItemDaGrade]> itens;
+    in property <int> colunas;
+    in property <length> largura-da-celula;
+    in property <length> altura-da-celula;
+    in property <length> folga;
+    in property <ImageFit> ajuste: cover;
+    in property <int> vivo;
+    in property <image> quadro;
+    in-out property <int> escolhido;
+    callback animar(int);
+    callback acionada(int);
+
+    property <length> passo-x: root.largura-da-celula + 6px;
+    property <length> passo-y: root.altura-da-celula + 6px;
+
+    function ir(destino: int) {
+        if destino < root.itens.length {
+            root.escolhido = max(-1, destino);
+        }
+    }
+
+    public function andar(tecla: string) -> bool {
+        if tecla == Key.DownArrow {
+            root.ir(root.escolhido < 0 ? 0 : root.escolhido + root.colunas);
+            return true;
+        }
+        if root.escolhido < 0 {
+            return false;
+        }
+        if tecla == Key.UpArrow {
+            root.ir(root.escolhido - root.colunas);
+            return true;
+        }
+        if tecla == Key.LeftArrow {
+            root.ir(root.escolhido - 1);
+            return true;
+        }
+        if tecla == Key.RightArrow {
+            root.ir(root.escolhido + 1);
+            return true;
+        }
+        return false;
+    }
+
+    changed escolhido => {
+        root.animar(self.escolhido);
+        if self.escolhido >= 0 {
+            let topo = floor(self.escolhido / root.colunas) * root.passo-y;
+            if topo < -lista.content-y {
+                lista.content-y = -topo;
+            } else if topo + root.altura-da-celula > lista.visible-height - lista.content-y {
+                lista.content-y = lista.visible-height - topo - root.altura-da-celula;
+            }
+        }
+    }
+
+    lista := ScrollView {
+        content-width: self.visible-width;
+        content-height: max(self.visible-height, ceil(root.itens.length / root.colunas) * root.passo-y - 6px);
+
+        for item[i] in root.itens: Celula {
+            x: mod(i, root.colunas) * root.passo-x;
+            y: floor(i / root.colunas) * root.passo-y;
+            width: root.largura-da-celula;
+            height: root.altura-da-celula;
+            titulo: item.titulo;
+            figura: root.vivo == i ? root.quadro : item.figura;
+            marcada: root.escolhido == i;
+            folga: root.folga;
+            ajuste: root.ajuste;
+            apontada(sim) => { root.animar(sim ? i : root.escolhido); }
+            acionada => { root.acionada(i); }
+        }
+    }
+}

@@ -1,62 +1,36 @@
-use super::envio::explicar_envio;
+use super::grade::{Grade, Item, Saida};
 use super::Leitura;
-use crate::fonte::Fonte;
-use crate::miniaturas::Miniaturas;
-use crate::tocador::Tocador;
-use crate::{Acoes, Dados, GifNaGrade, Gifs, Miniatura, Principal, Tema};
-use astra_nucleo::api::ao_vivo::{MensagemAoVivo, TipoDeAviso};
+use crate::{Gifs, Principal};
 use astra_nucleo::api::gifs::{
     enviar_gif_no_canal, enviar_gif_no_sussurro, gifs_disponiveis, listar_gifs, Gif,
 };
-use slint::{ComponentHandle, Model, ModelRc, Timer, TimerMode, VecModel};
+use slint::{ComponentHandle, Timer, TimerMode};
 use std::rc::Rc;
 use std::time::Duration;
 
 const ESPERA_DA_DIGITACAO: Duration = Duration::from_millis(400);
-const CAIXA_DA_PREVIA: (u32, u32) = (480, 480);
+const SAIDA: Saida = Saida {
+    caixa: (480, 480),
+    previa: |tela, chave, miniatura| {
+        tela.global::<Gifs>().invoke_previa_chegou(chave, miniatura);
+    },
+    quadro: |tela, chave, quadro| {
+        tela.global::<Gifs>().invoke_quadro_chegou(chave, quadro);
+    },
+};
 
 #[derive(Default)]
 pub struct Busca {
-    pedido: u32,
     lista: Vec<Gif>,
-    modelo: Rc<VecModel<GifNaGrade>>,
     canal: String,
     espera: Timer,
-    miniaturas: Option<Miniaturas>,
-    tocador: Option<Tocador>,
-}
-
-impl Busca {
-    fn nova_pagina(&mut self, lista: Vec<Gif>) {
-        self.pedido = self.pedido.wrapping_add(1);
-        self.tocador = None;
-        self.modelo.set_vec(
-            lista
-                .iter()
-                .map(|gif| GifNaGrade {
-                    titulo: gif.titulo.as_str().into(),
-                    figura: Default::default(),
-                })
-                .collect::<Vec<_>>(),
-        );
-        self.lista = lista;
-    }
-
-    fn chave(&self, indice: usize) -> String {
-        format!("{}:{indice}", self.pedido)
-    }
-
-    fn indice_da_chave(&self, chave: &str) -> Option<usize> {
-        let (pedido, indice) = chave.split_once(':')?;
-        let indice = indice.parse().ok()?;
-        (pedido.parse() == Ok(self.pedido) && indice < self.lista.len()).then_some(indice)
-    }
+    grade: Grade,
 }
 
 impl Leitura {
     pub(super) fn ligar_os_gifs(self: &Rc<Self>, tela: &Principal) {
         let gifs = tela.global::<Gifs>();
-        gifs.set_itens(ModelRc::from(self.gifs.borrow().modelo.clone()));
+        gifs.set_itens(self.gifs.borrow().grade.modelo());
 
         let da_abertura = self.clone();
         gifs.on_abrir(move || {
@@ -68,7 +42,12 @@ impl Leitura {
         });
         let da_previa = self.clone();
         gifs.on_animar(move |indice| {
-            da_previa.com_a_tela(|leitura, tela| leitura.animar_gif(tela, indice));
+            da_previa.com_a_tela(|leitura, tela| {
+                let mudou = leitura.gifs.borrow_mut().grade.animar(tela, indice, &SAIDA);
+                if mudou {
+                    tela.global::<Gifs>().set_vivo(-1);
+                }
+            });
         });
         let da_escolha = self.clone();
         gifs.on_enviar(move |indice| {
@@ -80,11 +59,21 @@ impl Leitura {
         });
         let da_chegada = self.clone();
         gifs.on_previa_chegou(move |chave, miniatura| {
-            da_chegada.mostrar_previa(&chave, miniatura);
+            da_chegada
+                .gifs
+                .borrow()
+                .grade
+                .mostrar_previa(&chave, miniatura);
         });
         let do_quadro = self.clone();
         gifs.on_quadro_chegou(move |chave, quadro| {
-            do_quadro.com_a_tela(|leitura, tela| leitura.mostrar_quadro(tela, &chave, quadro));
+            do_quadro.com_a_tela(|leitura, tela| {
+                if let Some(indice) = leitura.gifs.borrow().grade.do_quadro(&chave) {
+                    let gifs = tela.global::<Gifs>();
+                    gifs.set_quadro(quadro);
+                    gifs.set_vivo(indice);
+                }
+            });
         });
     }
 
@@ -128,8 +117,9 @@ impl Leitura {
     fn carregar_gifs(self: &Rc<Self>, tela: &Principal, termo: String) {
         let pedido = {
             let mut busca = self.gifs.borrow_mut();
-            busca.nova_pagina(Vec::new());
-            busca.pedido
+            busca.lista.clear();
+            busca.grade.esvaziar();
+            busca.grade.pedido()
         };
         let gifs = tela.global::<Gifs>();
         gifs.set_escolhido(-1);
@@ -138,7 +128,7 @@ impl Leitura {
         self.buscar(
             listar_gifs(Some(termo), None),
             move |leitura, tela, resposta| {
-                if leitura.gifs.borrow().pedido != pedido {
+                if leitura.gifs.borrow().grade.pedido() != pedido {
                     return;
                 }
                 match resposta {
@@ -152,74 +142,16 @@ impl Leitura {
     fn mostrar_gifs(self: &Rc<Self>, tela: &Principal, lista: Vec<Gif>) {
         let situacao = if lista.is_empty() { "vazio" } else { "" };
         tela.global::<Gifs>().set_situacao(situacao.into());
-        let mut busca = self.gifs.borrow_mut();
-        busca.nova_pagina(lista);
-        let pedidos: Vec<(String, String)> = busca
-            .lista
+        let itens = lista
             .iter()
-            .enumerate()
-            .map(|(indice, gif)| (busca.chave(indice), gif.miniatura.clone()))
-            .collect();
-        let fraca = tela.as_weak();
-        let miniaturas = busca.miniaturas.get_or_insert_with(|| {
-            Miniaturas::new(fraca, |tela, chave, miniatura| {
-                tela.global::<Gifs>().invoke_previa_chegou(chave, miniatura);
+            .map(|gif| Item {
+                titulo: gif.titulo.clone(),
+                endereco: gif.miniatura.clone(),
             })
-        });
-        for (chave, endereco) in pedidos {
-            miniaturas.pedir(&chave, Fonte::Rede(endereco), CAIXA_DA_PREVIA);
-        }
-    }
-
-    fn mostrar_previa(&self, chave: &str, miniatura: Miniatura) {
-        let busca = self.gifs.borrow();
-        let Some(indice) = busca.indice_da_chave(chave) else {
-            return;
-        };
-        if let Some(mut linha) = busca.modelo.row_data(indice) {
-            linha.figura = miniatura.figura;
-            busca.modelo.set_row_data(indice, linha);
-        }
-    }
-
-    fn animar_gif(&self, tela: &Principal, indice: i32) {
+            .collect();
         let mut busca = self.gifs.borrow_mut();
-        let parado = tela.global::<Tema>().get_movimento_reduzido();
-        let escolhido = usize::try_from(indice)
-            .ok()
-            .filter(|indice| !parado && *indice < busca.lista.len());
-        let chave = escolhido.map(|indice| busca.chave(indice));
-        if busca.tocador.as_ref().map(|tocador| &tocador.chave) == chave.as_ref() {
-            return;
-        }
-        tela.global::<Gifs>().set_vivo(-1);
-        busca.tocador = escolhido.zip(chave).map(|(indice, chave)| {
-            Tocador::ligar(
-                tela.as_weak(),
-                &chave,
-                Fonte::Rede(busca.lista[indice].miniatura.clone()),
-                Some(CAIXA_DA_PREVIA),
-                |tela, chave, quadro| {
-                    tela.global::<Gifs>().invoke_quadro_chegou(chave, quadro);
-                },
-            )
-        });
-    }
-
-    fn mostrar_quadro(&self, tela: &Principal, chave: &str, quadro: slint::Image) {
-        let busca = self.gifs.borrow();
-        if busca
-            .tocador
-            .as_ref()
-            .is_none_or(|tocador| tocador.chave != chave)
-        {
-            return;
-        }
-        if let Some(indice) = busca.indice_da_chave(chave) {
-            let gifs = tela.global::<Gifs>();
-            gifs.set_quadro(quadro);
-            gifs.set_vivo(indice as i32);
-        }
+        busca.grade.preencher(tela, itens, &SAIDA);
+        busca.lista = lista;
     }
 
     fn enviar_gif(self: &Rc<Self>, tela: &Principal, indice: i32) {
@@ -234,41 +166,13 @@ impl Leitura {
         let Some(gif) = gif else {
             return;
         };
-        let citada = tela.global::<Acoes>().get_respondendo().to_string();
-        let responde_a = (!citada.is_empty()).then(|| citada.clone());
         let direta = self.e_direta(&canal);
         let alvo = canal.clone();
-        tela.global::<Dados>().set_erro_do_envio(Default::default());
-        let pedido = async move {
+        self.enviar_so_anexo(tela, canal, move |responde_a| async move {
             if direta {
                 enviar_gif_no_sussurro(alvo, gif, responde_a).await
             } else {
                 enviar_gif_no_canal(alvo, gif, responde_a).await
-            }
-        };
-        self.buscar(pedido, move |leitura, tela, resposta| {
-            let na_tela = *leitura.canal_na_tela.borrow() == canal;
-            match resposta {
-                Ok(mensagem) => {
-                    let acoes = tela.global::<Acoes>();
-                    if na_tela && acoes.get_respondendo() == citada.as_str() {
-                        acoes.set_respondendo(Default::default());
-                    }
-                    let aviso = MensagemAoVivo {
-                        canal,
-                        tipo: TipoDeAviso::Nova,
-                        mensagem,
-                    };
-                    leitura.receber(tela, aviso);
-                }
-                Err(erro) => {
-                    let recado = explicar_envio(&erro);
-                    if na_tela {
-                        tela.global::<Dados>().set_erro_do_envio(recado.into());
-                    } else {
-                        leitura.caixas.borrow_mut().anotar_erro(&canal, recado);
-                    }
-                }
             }
         });
     }
@@ -276,45 +180,13 @@ impl Leitura {
     pub(super) fn largar_gifs(&self, tela: &Principal) {
         let mut busca = self.gifs.borrow_mut();
         busca.espera.stop();
-        busca.nova_pagina(Vec::new());
-        busca.miniaturas = None;
+        busca.lista.clear();
+        busca.grade.largar();
         let gifs = tela.global::<Gifs>();
         gifs.set_termo(Default::default());
         gifs.set_situacao(Default::default());
         gifs.set_escolhido(-1);
         gifs.set_vivo(-1);
         gifs.set_quadro(Default::default());
-    }
-}
-
-#[cfg(test)]
-mod testes {
-    use super::*;
-
-    fn gif(id: &str) -> Gif {
-        Gif {
-            id: id.into(),
-            titulo: id.into(),
-            miniatura: format!("https://exemplo.invalido/{id}.gif"),
-            url: format!("https://exemplo.invalido/{id}.gif"),
-            largura: None,
-            altura: None,
-            tamanho: 0,
-        }
-    }
-
-    #[test]
-    fn previa_de_uma_busca_antiga_e_ignorada() {
-        let mut busca = Busca::default();
-        busca.nova_pagina(vec![gif("a"), gif("b")]);
-        let antiga = busca.chave(1);
-        assert_eq!(busca.indice_da_chave(&antiga), Some(1));
-
-        busca.nova_pagina(vec![gif("c"), gif("d")]);
-
-        assert_eq!(busca.indice_da_chave(&antiga), None);
-        assert_eq!(busca.indice_da_chave(&busca.chave(2)), None);
-        assert_eq!(busca.indice_da_chave(&busca.chave(0)), Some(0));
-        assert_eq!(busca.modelo.row_count(), 2);
     }
 }

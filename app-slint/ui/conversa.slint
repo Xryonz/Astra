@@ -5,6 +5,7 @@ import { Acoes, LinhaDeAnexo, LinhaDeMensagem, LinhaDePendente, Miniatura } from
 import { Aviso, Dados } from "dados.slint";
 import { Aba, Escolhas } from "seletor.slint";
 import { Gifs } from "gifs.slint";
+import { Figurinhas } from "figurinhas.slint";
 
 component Divisor inherits HorizontalLayout {
     in property <string> rotulo;
@@ -202,6 +203,7 @@ component Figura inherits Rectangle {
     in property <string> mensagem-id;
     property <Miniatura> miniatura: Acoes.miniatura(root.anexo.chave, Acoes.versao-das-imagens);
     property <bool> tocando: Acoes.tocando == root.anexo.chave;
+    property <bool> parada: root.anexo.figurinha && !root.miniatura.anima && !root.miniatura.falhou;
 
     function acionar() {
         Acoes.pelo-teclado = false;
@@ -211,10 +213,10 @@ component Figura inherits Rectangle {
     width: root.anexo.largura;
     height: root.anexo.altura;
     border-radius: Tema.canto;
-    background: Tema.hover;
+    background: root.anexo.figurinha ? transparent : Tema.hover;
     clip: true;
     accessible-role: button;
-    accessible-label: root.anexo.nome + (!root.miniatura.anima ? "" : root.tocando ? ", animação tocando" : ", animação parada");
+    accessible-label: (root.anexo.figurinha && root.anexo.nome != "Figurinha" ? "Figurinha " : "") + root.anexo.nome + (!root.miniatura.anima ? "" : root.tocando ? ", animação tocando" : ", animação parada");
     accessible-action-default => { root.acionar(); }
 
     Image {
@@ -236,7 +238,7 @@ component Figura inherits Rectangle {
     }
 
     toque := TouchArea {
-        mouse-cursor: pointer;
+        mouse-cursor: root.parada ? MouseCursor.default : MouseCursor.pointer;
         clicked => { root.acionar(); }
         pointer-event(evento) => {
             if evento.kind == PointerEventKind.down && evento.button == PointerEventButton.right {
@@ -247,7 +249,7 @@ component Figura inherits Rectangle {
     }
 
     Rectangle {
-        background: toque.has-hover ? #ffffff0d : transparent;
+        background: toque.has-hover && !root.parada ? #ffffff0d : transparent;
     }
 
     if root.miniatura.anima && !root.tocando: Rectangle {
@@ -829,9 +831,17 @@ component Caixa inherits Rectangle {
                     }
                 }
 
-                if !Dados.ao-servidor: BotaoDeIcone {
+                if Dados.ao-servidor && !Dados.nas-diretas: BotaoDeIcone {
                     icone: @image-url("icones/sticker.svg");
                     rotulo: "Figurinhas";
+                    aceso: Acoes.camada == "seletor" && Escolhas.aba == Aba.figurinhas;
+                    ligado: !Dados.enviando;
+                    acionado => {
+                        Balao.texto = "";
+                        Escolhas.aba = Aba.figurinhas;
+                        Figurinhas.abrir();
+                        Acoes.abrir-seletor(self.absolute-position.x + self.width, root.absolute-position.y - 8px);
+                    }
                 }
 
                 BotaoDeIcone {

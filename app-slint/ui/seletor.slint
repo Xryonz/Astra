@@ -3,6 +3,8 @@ import { Tema } from "tema.slint";
 import { Alvo, Balao, BotaoDeIcone, CampoDeBusca } from "pecas.slint";
 import { Acoes } from "acoes.slint";
 import { AbaDeGifs, Gifs } from "gifs.slint";
+import { AbaDeFigurinhas, Figurinhas } from "figurinhas.slint";
+import { Dados } from "dados.slint";
 
 export struct LinhaDeEmojis {
     titulo: string,
@@ -18,7 +20,7 @@ export struct Insercao {
 
 export enum Passo { esquerda, direita, cima, baixo, categoria-anterior, proxima-categoria }
 
-export enum Aba { emojis, gif }
+export enum Aba { emojis, gif, figurinhas }
 
 export global Escolhas {
     in-out property <Aba> aba;
@@ -99,15 +101,15 @@ component AbaDoSeletor inherits Alvo {
 
 component AbaDeEmojis inherits VerticalLayout {
     property <int> rolagem: Escolhas.pedir-rolagem;
-    callback trocar-de-aba();
+    callback trocar-de-aba(bool);
 
     function ajustar() {
         let topo = Escolhas.fileira * 36px;
         let fundo = min(0px, lista.visible-height - Escolhas.linhas.length * 36px);
-        if Escolhas.no-topo || topo < -lista.viewport-y {
-            lista.viewport-y = max(fundo, -topo);
-        } else if topo + 36px > lista.visible-height - lista.viewport-y {
-            lista.viewport-y = max(fundo, lista.visible-height - topo - 36px);
+        if Escolhas.no-topo || topo < -lista.content-y {
+            lista.content-y = max(fundo, -topo);
+        } else if topo + 36px > lista.visible-height - lista.content-y {
+            lista.content-y = max(fundo, lista.visible-height - topo - 36px);
         }
     }
 
@@ -158,7 +160,7 @@ component AbaDeEmojis inherits VerticalLayout {
                 return accept;
             }
             if evento.text == Key.Tab || evento.text == Key.Backtab {
-                root.trocar-de-aba();
+                root.trocar-de-aba(evento.text == Key.Backtab || evento.modifiers.shift);
                 return accept;
             }
             reject
@@ -219,24 +221,47 @@ component AbaDeEmojis inherits VerticalLayout {
 }
 
 export component Seletor inherits Rectangle {
+    property <bool> com-figurinhas: Dados.ao-servidor && !Dados.nas-diretas;
+
     function ir-para(aba: Aba) {
         if aba == Escolhas.aba {
             return;
         }
         Balao.texto = "";
+        Gifs.animar(-1);
+        Figurinhas.animar(-1);
         Escolhas.aba = aba;
         if aba == Aba.gif {
             Gifs.abrir();
+        } else if aba == Aba.figurinhas {
+            Figurinhas.abrir();
         } else {
-            Gifs.animar(-1);
             Escolhas.abrir();
         }
     }
 
-    function proxima() {
-        if Gifs.disponivel {
-            root.ir-para(Escolhas.aba == Aba.emojis ? Aba.gif : Aba.emojis);
+    function seguinte() -> Aba {
+        if Escolhas.aba == Aba.emojis && Gifs.disponivel {
+            return Aba.gif;
         }
+        if Escolhas.aba != Aba.figurinhas && root.com-figurinhas {
+            return Aba.figurinhas;
+        }
+        return Aba.emojis;
+    }
+
+    function anterior() -> Aba {
+        if Escolhas.aba == Aba.emojis && root.com-figurinhas {
+            return Aba.figurinhas;
+        }
+        if Escolhas.aba != Aba.gif && Gifs.disponivel {
+            return Aba.gif;
+        }
+        return Aba.emojis;
+    }
+
+    function virar(voltando: bool) {
+        root.ir-para(voltando ? root.anterior() : root.seguinte());
     }
 
     width: 340px;
@@ -246,7 +271,7 @@ export component Seletor inherits Rectangle {
     border-width: 1px;
     border-color: Tema.borda;
     accessible-role: groupbox;
-    accessible-label: Escolhas.aba == Aba.gif ? "GIFs" : "Emojis";
+    accessible-label: Escolhas.aba == Aba.gif ? "GIFs" : Escolhas.aba == Aba.figurinhas ? "Figurinhas" : "Emojis";
 
     TouchArea { }
 
@@ -254,7 +279,7 @@ export component Seletor inherits Rectangle {
         padding: 8px;
         spacing: 8px;
 
-        if Gifs.disponivel: HorizontalLayout {
+        if Gifs.disponivel || root.com-figurinhas: HorizontalLayout {
             spacing: 4px;
 
             AbaDoSeletor {
@@ -263,19 +288,29 @@ export component Seletor inherits Rectangle {
                 acionado => { root.ir-para(Aba.emojis); }
             }
 
-            AbaDoSeletor {
+            if Gifs.disponivel: AbaDoSeletor {
                 texto: "GIF";
                 selecionado: Escolhas.aba == Aba.gif;
                 acionado => { root.ir-para(Aba.gif); }
             }
+
+            if root.com-figurinhas: AbaDoSeletor {
+                texto: "Figurinhas";
+                selecionado: Escolhas.aba == Aba.figurinhas;
+                acionado => { root.ir-para(Aba.figurinhas); }
+            }
         }
 
         if Escolhas.aba == Aba.emojis: AbaDeEmojis {
-            trocar-de-aba => { root.proxima(); }
+            trocar-de-aba(voltando) => { root.virar(voltando); }
         }
 
         if Escolhas.aba == Aba.gif: AbaDeGifs {
-            trocar-de-aba => { root.proxima(); }
+            trocar-de-aba(voltando) => { root.virar(voltando); }
+        }
+
+        if Escolhas.aba == Aba.figurinhas: AbaDeFigurinhas {
+            trocar-de-aba(voltando) => { root.virar(voltando); }
         }
     }
 }

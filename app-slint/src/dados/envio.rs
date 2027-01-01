@@ -11,6 +11,7 @@ use astra_nucleo::api::sessao::ErroDeAcesso;
 use astra_nucleo::api::{mensagens, sussurros};
 use slint::ComponentHandle;
 use std::collections::HashMap;
+use std::future::Future;
 use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 
@@ -224,6 +225,44 @@ impl Leitura {
         dados.set_erro_do_envio(recado.into());
         dados.set_enviando(false);
     }
+
+    pub(super) fn enviar_so_anexo<P>(
+        self: &Rc<Self>,
+        tela: &Principal,
+        canal: String,
+        pedir: impl FnOnce(Option<String>) -> P,
+    ) where
+        P: Future<Output = Result<mensagens::Mensagem, ErroDeAcesso>> + Send + 'static,
+    {
+        let citada = tela.global::<Acoes>().get_respondendo().to_string();
+        let responde_a = (!citada.is_empty()).then(|| citada.clone());
+        tela.global::<Dados>().set_erro_do_envio(Default::default());
+        self.buscar(pedir(responde_a), move |leitura, tela, resposta| {
+            let na_tela = *leitura.canal_na_tela.borrow() == canal;
+            match resposta {
+                Ok(mensagem) => {
+                    let acoes = tela.global::<Acoes>();
+                    if na_tela && acoes.get_respondendo() == citada.as_str() {
+                        acoes.set_respondendo(Default::default());
+                    }
+                    let aviso = MensagemAoVivo {
+                        canal,
+                        tipo: TipoDeAviso::Nova,
+                        mensagem,
+                    };
+                    leitura.receber(tela, aviso);
+                }
+                Err(erro) => {
+                    let recado = explicar_envio(&erro);
+                    if na_tela {
+                        tela.global::<Dados>().set_erro_do_envio(recado.into());
+                    } else {
+                        leitura.caixas.borrow_mut().anotar_erro(&canal, recado);
+                    }
+                }
+            }
+        });
+    }
 }
 
 fn chaves(anexos: &[Anexo]) -> Vec<String> {
@@ -278,7 +317,7 @@ fn explicar_anexo(motivo: &MotivoDaFalha, nome: &str) -> String {
     explicar_envio(&erro).into()
 }
 
-pub(super) fn explicar_envio(erro: &ErroDeAcesso) -> &'static str {
+fn explicar_envio(erro: &ErroDeAcesso) -> &'static str {
     match erro {
         ErroDeAcesso::SemConexao => "Sem conexão: não foi possível confirmar o envio.",
         ErroDeAcesso::MuitasTentativas => {

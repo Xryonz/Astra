@@ -395,6 +395,10 @@ fn acionar(tela: &Principal, anexacao: &mut Anexacao, anexo: &Anexo) {
         acoes.invoke_devolver_foco();
         return;
     }
+    if anexo.figurinha() {
+        acoes.invoke_devolver_foco();
+        return;
+    }
     acoes.set_figura_aberta(miniatura.figura);
     if animada {
         let tocador = tocar_na_conversa(tela, anexo, None);

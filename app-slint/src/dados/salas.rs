@@ -29,7 +29,7 @@ struct Eu {
 }
 
 fn presentes(salas: &Salas, sala: &str, eu: &Eu) -> Vec<Presente> {
-    let um = |id: &str, falando: bool, mudo: bool, surdo: bool| {
+    let um = |id: &str, falando: bool, mudo: bool, surdo: bool, silenciado: bool| {
         let sou_eu = id == eu.id;
         let nome = if sou_eu {
             eu.nome.as_str()
@@ -37,6 +37,7 @@ fn presentes(salas: &Salas, sala: &str, eu: &Eu) -> Vec<Presente> {
             salas.nomes.get(id).map_or(SEM_NOME, String::as_str)
         };
         Presente {
+            pessoa: id.into(),
             nome: nome.into(),
             inicial: inicial(nome).into(),
             foto: salas.fotos.get(id).map_or("", String::as_str).into(),
@@ -44,6 +45,7 @@ fn presentes(salas: &Salas, sala: &str, eu: &Eu) -> Vec<Presente> {
             falando,
             mudo,
             surdo,
+            silenciado,
         }
     };
     let a_minha = salas.estado.as_ref().filter(|estado| {
@@ -56,11 +58,11 @@ fn presentes(salas: &Salas, sala: &str, eu: &Eu) -> Vec<Presente> {
         .into_iter()
         .flatten()
         .filter(|id| a_minha.is_none() || **id != eu.id)
-        .map(|id| um(id, false, false, false));
+        .map(|id| um(id, false, false, false, false));
     let mut presentes: Vec<Presente> = match a_minha {
         None => pela_presenca.collect(),
         Some(estado) => {
-            let eu_mesmo = um(&eu.id, estado.eu_falando, estado.mudo, estado.surdo);
+            let eu_mesmo = um(&eu.id, estado.eu_falando, estado.mudo, estado.surdo, false);
             let os_outros: Vec<Presente> =
                 if estado.fase == FaseDaVoz::Voltando && estado.participantes.is_empty() {
                     pela_presenca.collect()
@@ -69,7 +71,15 @@ fn presentes(salas: &Salas, sala: &str, eu: &Eu) -> Vec<Presente> {
                         .participantes
                         .iter()
                         .filter(|pessoa| pessoa.id != eu.id)
-                        .map(|pessoa| um(&pessoa.id, pessoa.falando, pessoa.mudo, pessoa.surdo))
+                        .map(|pessoa| {
+                            um(
+                                &pessoa.id,
+                                pessoa.falando,
+                                pessoa.mudo,
+                                pessoa.surdo,
+                                pessoa.silenciado,
+                            )
+                        })
                         .collect()
                 };
             std::iter::once(eu_mesmo).chain(os_outros).collect()
@@ -77,6 +87,17 @@ fn presentes(salas: &Salas, sala: &str, eu: &Eu) -> Vec<Presente> {
     };
     presentes.sort_by_key(|presente| presente.nome.to_lowercase());
     presentes
+}
+
+fn escuta(estado: Option<&EstadoDaVoz>, pessoa: &str) -> &'static str {
+    let na_minha_chamada = estado
+        .filter(|estado| matches!(estado.fase, FaseDaVoz::NaSala | FaseDaVoz::Voltando))
+        .and_then(|estado| estado.participantes.iter().find(|outra| outra.id == pessoa));
+    match na_minha_chamada {
+        None => "",
+        Some(outra) if outra.silenciado => "silenciada",
+        Some(_) => "ouvida",
+    }
 }
 
 fn situacao(estado: &EstadoDaVoz) -> &'static str {
@@ -110,6 +131,11 @@ impl Leitura {
         let do_palco = self.clone();
         voz.on_mudou_o_palco(move || {
             do_palco.com_a_tela(|leitura, tela| leitura.pintar_salas(tela));
+        });
+
+        let da_escuta = self.clone();
+        tela.global::<Dados>().on_escuta_de(move |pessoa| {
+            escuta(da_escuta.salas.borrow().estado.as_ref(), &pessoa).into()
         });
 
         let fraca = self.tela.clone();
@@ -334,6 +360,7 @@ mod testes {
                 falando: true,
                 mudo: false,
                 surdo: false,
+                silenciado: false,
             }],
             eu_falando: false,
             mudo: true,
@@ -358,6 +385,11 @@ mod testes {
             ]
         );
         assert!(presentes(&salas, "vazia", &eu).is_empty());
+        assert_eq!(escuta(salas.estado.as_ref(), "o"), "ouvida");
+        assert_eq!(escuta(salas.estado.as_ref(), "sem-nome"), "");
+        let mut calada = salas.estado.clone().expect("o estado foi posto acima");
+        calada.participantes[0].silenciado = true;
+        assert_eq!(escuta(Some(&calada), "o"), "silenciada");
 
         let estado = salas.estado.as_mut().expect("o estado foi posto acima");
         estado.fase = FaseDaVoz::Voltando;

@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::future::{pending, Future};
 use std::pin::Pin;
 use std::time::Duration;
@@ -13,11 +14,14 @@ use super::protocolo::{Comando, Evento};
 use crate::api::sessao::ErroDeAcesso;
 use crate::api::voz::{EstadoDaVoz, FaseDaVoz, MotivoDaFalhaDaVoz};
 
+mod pedidos;
+
 pub(crate) enum Pedido {
     Entrar(String),
     Sair,
     Mudo(bool),
     Surdo(bool),
+    Silenciar { pessoa: String, silenciado: bool },
     Aparelhos(Escolhidos),
 }
 
@@ -91,6 +95,7 @@ pub(crate) struct Chamada<F, C> {
     presentes: Presentes,
     escolhidos: Escolhidos,
     mudo_antes_de_ensurdecer: bool,
+    silenciados: BTreeSet<String>,
     motor: Option<Motor>,
     eventos: Option<Eventos>,
     busca: Option<Busca>,
@@ -123,6 +128,7 @@ impl<F: Fabrica, C: Credenciais> Chamada<F, C> {
             presentes: Presentes::default(),
             escolhidos: Escolhidos::default(),
             mudo_antes_de_ensurdecer: false,
+            silenciados: BTreeSet::new(),
             motor: None,
             eventos: None,
             busca: None,
@@ -152,48 +158,6 @@ impl<F: Fabrica, C: Credenciais> Chamada<F, C> {
                 () = esperar(self.prazo) => self.estourar(),
             }
         }
-    }
-
-    fn pedido(&mut self, pedido: Pedido) {
-        match pedido {
-            Pedido::Entrar(canal) => self.entrar(canal),
-            Pedido::Sair => self.sair(),
-            Pedido::Mudo(mudo) => {
-                if !mudo && self.estado.surdo {
-                    self.estado.surdo = false;
-                    self.comandar(Comando::Surdo(false));
-                }
-                self.definir_mudo(mudo);
-                self.publicar();
-            }
-            Pedido::Surdo(surdo) => {
-                if surdo == self.estado.surdo {
-                    return;
-                }
-                if surdo {
-                    self.mudo_antes_de_ensurdecer = self.estado.mudo;
-                }
-                self.estado.surdo = surdo;
-                self.comandar(Comando::Surdo(surdo));
-                let mudo = surdo || self.mudo_antes_de_ensurdecer;
-                if mudo != self.estado.mudo {
-                    self.definir_mudo(mudo);
-                }
-                self.publicar();
-            }
-            Pedido::Aparelhos(novos) => {
-                for comando in novos.comandos_desde(&self.escolhidos) {
-                    self.comandar(comando);
-                }
-                self.escolhidos = novos;
-            }
-        }
-    }
-
-    fn definir_mudo(&mut self, mudo: bool) {
-        self.estado.mudo = mudo;
-        self.estado.eu_falando &= !mudo;
-        self.comandar(Comando::Mudo(mudo));
     }
 
     fn entrar(&mut self, canal: String) {
@@ -288,6 +252,12 @@ impl<F: Fabrica, C: Credenciais> Chamada<F, C> {
             Ok(credencial) => {
                 self.comandar(Comando::Mudo(self.estado.mudo));
                 self.comandar(Comando::Surdo(self.estado.surdo));
+                for pessoa in &self.silenciados {
+                    self.comandar(Comando::Silenciar {
+                        pessoa: pessoa.clone(),
+                        silenciado: true,
+                    });
+                }
                 for comando in self.escolhidos.comandos_desde(&Escolhidos::default()) {
                     self.comandar(comando);
                 }
@@ -479,6 +449,9 @@ impl<F: Fabrica, C: Credenciais> Chamada<F, C> {
             atual.fase = FaseDaVoz::Voltando;
         }
         atual.participantes = self.presentes.lista();
+        for pessoa in &mut atual.participantes {
+            pessoa.silenciado = self.silenciados.contains(&pessoa.id);
+        }
         if self.publicado.as_ref() != Some(&atual) {
             (self.saida)(atual.clone());
             self.publicado = Some(atual);
@@ -769,6 +742,7 @@ mod testes {
             falando,
             mudo,
             surdo,
+            silenciado: false,
         }
     }
 
@@ -924,6 +898,31 @@ mod testes {
         assert_eq!(segundo.nomes(), ["mudo", "surdo", "sala"]);
         assert_eq!(segundo.comandos()[0]["ligado"], false);
         assert!(!teste.ultimo().mudo);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn silenciar_uma_pessoa_vale_na_hora_e_na_chamada_seguinte() {
+        let teste = Teste::novo();
+        let primeiro = teste.entrar_na_sala("v1").await;
+        primeiro.dizer(ANA_CHEGOU);
+        assentar().await;
+        let silenciar = |silenciado| Pedido::Silenciar {
+            pessoa: "ana".into(),
+            silenciado,
+        };
+        teste.pedir(silenciar(true));
+        assentar().await;
+        assert!(teste.ultimo().participantes[0].silenciado);
+        let comando = primeiro.comandos().pop().unwrap();
+        assert_eq!(comando["cmd"], "volume");
+        assert_eq!(comando["par"], "ana");
+        assert_eq!(comando["volume"], 0);
+        teste.pedir(Pedido::Sair);
+        let segundo = teste.entrar_na_sala("v2").await;
+        assert_eq!(segundo.nomes(), ["mudo", "surdo", "volume", "sala"]);
+        teste.pedir(silenciar(false));
+        assentar().await;
+        assert_eq!(segundo.comandos().pop().unwrap()["volume"], 100);
     }
 
     #[tokio::test(start_paused = true)]

@@ -1,8 +1,10 @@
 import { Tema } from "tema.slint";
 import { Alvo, Avatar, Botao, BotaoDeIcone } from "pecas.slint";
 import { Dados } from "dados.slint";
+import { Acoes } from "acoes.slint";
 
 export struct Presente {
+    pessoa: string,
     nome: string,
     inicial: string,
     foto: string,
@@ -10,6 +12,7 @@ export struct Presente {
     falando: bool,
     mudo: bool,
     surdo: bool,
+    silenciado: bool,
 }
 
 export global Voz {
@@ -65,18 +68,47 @@ export component BotaoDoFone inherits BotaoDeIcone {
 
 component CartaoNoPalco inherits Rectangle {
     in property <Presente> pessoa;
+    in property <bool> escolhido;
+    in property <int> pedido-de-menu;
+    property <bool> com-o-menu: Acoes.camada == "menu-de-estrela" && Acoes.menu-do-cartao && Acoes.alvo == root.pessoa.pessoa;
 
-    background: Tema.raised;
+    function abrir-menu(x: length, y: length, pelo-teclado: bool) {
+        Acoes.abrir-menu-do-cartao(root.pessoa.pessoa, root.pessoa.eu, x, y, pelo-teclado);
+    }
+
+    function abrir-menu-no-lugar() {
+        root.abrir-menu(root.absolute-position.x + Tema.cartao-x, root.absolute-position.y + root.height - 32px, true);
+    }
+
+    changed pedido-de-menu => {
+        if root.escolhido {
+            root.abrir-menu-no-lugar();
+        }
+    }
+
+    background: root.com-o-menu ? Tema.hover : Tema.raised;
     border-radius: Tema.canto-de-cartao;
     border-width: 2px;
     border-color: root.pessoa.falando ? Tema.destaque : Tema.destaque.with-alpha(0);
     animate border-color { duration: Tema.resposta; easing: cubic-bezier(0, 0, 0.2, 1); }
 
-    accessible-role: text;
+    accessible-role: list-item;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.escolhido;
+    accessible-action-default => { root.abrir-menu-no-lugar(); }
     accessible-label: root.pessoa.nome
         + (root.pessoa.falando ? ", falando" : "")
         + (root.pessoa.mudo ? ", sem microfone" : "")
-        + (root.pessoa.surdo ? ", sem ouvir" : "");
+        + (root.pessoa.surdo ? ", sem ouvir" : "")
+        + (root.pessoa.silenciado ? ", silenciado por você" : "");
+
+    toque := TouchArea {
+        pointer-event(evento) => {
+            if evento.kind == PointerEventKind.down && evento.button == PointerEventButton.right {
+                root.abrir-menu(root.absolute-position.x + self.mouse-x, root.absolute-position.y + self.mouse-y, false);
+            }
+        }
+    }
 
     Avatar {
         width: 56px;
@@ -118,6 +150,25 @@ component CartaoNoPalco inherits Rectangle {
                 colorize: Tema.texto3;
             }
         }
+        if root.pessoa.silenciado: VerticalLayout {
+            alignment: center;
+            Image {
+                source: @image-url("icones/volume-x.svg");
+                width: 14px;
+                height: 14px;
+                colorize: Tema.texto3;
+            }
+        }
+    }
+
+    if root.escolhido: Rectangle {
+        x: 4px;
+        y: 4px;
+        width: parent.width - 8px;
+        height: parent.height - 8px;
+        border-radius: Tema.canto-de-cartao - 4px;
+        border-width: 2px;
+        border-color: Tema.destaque;
     }
 }
 
@@ -157,6 +208,48 @@ export component Palco inherits Rectangle {
             }
         }
 
+        teclas := FocusScope {
+            property <int> escolhido;
+            property <int> atual: clamp(self.escolhido, 0, max(0, area.quantos - 1));
+            property <int> pedido-de-menu;
+            property <int> volta: Acoes.pedir-cartao;
+
+            function andar(passo: int) {
+                self.escolhido = clamp(self.atual + passo, 0, max(0, area.quantos - 1));
+            }
+
+            vertical-stretch: 1;
+            enabled: area.quantos > 0;
+            focus-on-click: false;
+            accessible-role: list;
+            accessible-label: "Pessoas na sala";
+            changed volta => { self.focus(); }
+
+            key-pressed(evento) => {
+                if evento.text == Key.LeftArrow {
+                    self.andar(-1);
+                    return accept;
+                }
+                if evento.text == Key.RightArrow {
+                    self.andar(1);
+                    return accept;
+                }
+                if evento.text == Key.UpArrow {
+                    self.andar(-area.colunas);
+                    return accept;
+                }
+                if evento.text == Key.DownArrow {
+                    self.andar(area.colunas);
+                    return accept;
+                }
+                if evento.text == Key.Return || evento.text == " " || evento.text == Key.Menu
+                    || (evento.text == Key.F10 && evento.modifiers.shift) {
+                    self.pedido-de-menu += 1;
+                    return accept;
+                }
+                reject
+            }
+
         area := Flickable {
             property <int> quantos: Voz.cartoes.length;
             property <int> colunas: max(1, min(self.quantos, floor((self.width + Tema.vao) / (240px + Tema.vao))));
@@ -166,11 +259,12 @@ export component Palco inherits Rectangle {
             property <length> ocupado: self.linhas * self.altura + max(0, self.linhas - 1) * Tema.vao;
             property <length> sobra: (self.width - self.colunas * self.largura - (self.colunas - 1) * Tema.vao) / 2;
 
-            vertical-stretch: 1;
             content-height: max(self.height, self.ocupado);
 
             for pessoa[i] in Voz.cartoes: CartaoNoPalco {
                 pessoa: pessoa;
+                escolhido: teclas.has-focus && teclas.atual == i;
+                pedido-de-menu: teclas.pedido-de-menu;
                 width: area.largura;
                 height: area.altura;
                 x: area.sobra + mod(i, area.colunas) * (area.largura + Tema.vao);
@@ -186,6 +280,7 @@ export component Palco inherits Rectangle {
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }
+        }
         }
 
         if root.na-minha-sala && Voz.situacao != "na-sala": Text {

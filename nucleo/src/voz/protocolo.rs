@@ -24,6 +24,7 @@ pub enum Comando {
     Deixar,
     Mudo(bool),
     Surdo(bool),
+    Silenciar { pessoa: String, silenciado: bool },
     Aparelhos,
     Usar { sentido: Sentido, nome: String },
     Sair,
@@ -36,6 +37,10 @@ impl Comando {
             Self::Deixar => json!({ "cmd": "deixar" }),
             Self::Mudo(ligado) => json!({ "cmd": "mudo", "ligado": ligado }),
             Self::Surdo(ligado) => json!({ "cmd": "surdo", "ligado": ligado }),
+            Self::Silenciar { pessoa, silenciado } => {
+                let volume = if *silenciado { 0 } else { 100 };
+                json!({ "cmd": "volume", "par": pessoa, "volume": volume })
+            }
             Self::Aparelhos => json!({ "cmd": "aparelhos" }),
             Self::Usar { sentido, nome } => {
                 json!({ "cmd": "usar", "sentido": sentido.nome(), "id": nome })
@@ -56,6 +61,10 @@ impl fmt::Debug for Comando {
             Self::Deixar => formato.write_str("Deixar"),
             Self::Mudo(ligado) => formato.debug_tuple("Mudo").field(ligado).finish(),
             Self::Surdo(ligado) => formato.debug_tuple("Surdo").field(ligado).finish(),
+            Self::Silenciar { silenciado, .. } => formato
+                .debug_struct("Silenciar")
+                .field("silenciado", silenciado)
+                .finish_non_exhaustive(),
             Self::Aparelhos => formato.write_str("Aparelhos"),
             Self::Usar { sentido, .. } => formato
                 .debug_struct("Usar")

@@ -110,6 +110,8 @@ export global Acoes {
     in-out property <int> pedir-lista;
     in-out property <int> pedir-alfinete;
     in-out property <int> pedir-estrelas;
+    in-out property <int> pedir-cartao;
+    in-out property <bool> menu-do-cartao;
     in-out property <[LinhaDePendente]> pendentes;
     in-out property <string> aviso-do-anexo;
     in-out property <int> versao-das-imagens;
@@ -161,7 +163,11 @@ export global Acoes {
             return;
         }
         if self.camada == "menu-de-estrela" && self.pelo-teclado {
-            self.pedir-estrelas += 1;
+            if self.menu-do-cartao {
+                self.pedir-cartao += 1;
+            } else {
+                self.pedir-estrelas += 1;
+            }
             self.camada = "";
             return;
         }
@@ -207,10 +213,21 @@ export global Acoes {
         self.x = x;
         self.y = y;
         self.pelo-teclado = pelo-teclado;
-        self.opcoes = Dados.ao-servidor && !eu
-            ? [{ acao: "conversar", rotulo: "Enviar mensagem" }, { acao: "copiar-id", rotulo: "Copiar ID" }]
-            : [{ acao: "copiar-id", rotulo: "Copiar ID" }];
+        self.menu-do-cartao = false;
+        let escuta = Dados.escuta-de(pessoa);
+        self.opcoes = !Dados.ao-servidor || eu
+            ? [{ acao: "copiar-id", rotulo: "Copiar ID" }]
+            : escuta == "ouvida"
+            ? [{ acao: "conversar", rotulo: "Enviar mensagem" }, { acao: "silenciar", rotulo: "Silenciar para mim" }, { acao: "copiar-id", rotulo: "Copiar ID" }]
+            : escuta == "silenciada"
+            ? [{ acao: "conversar", rotulo: "Enviar mensagem" }, { acao: "ouvir", rotulo: "Voltar a ouvir" }, { acao: "copiar-id", rotulo: "Copiar ID" }]
+            : [{ acao: "conversar", rotulo: "Enviar mensagem" }, { acao: "copiar-id", rotulo: "Copiar ID" }];
         self.camada = "menu-de-estrela";
+    }
+
+    public function abrir-menu-do-cartao(pessoa: string, eu: bool, x: length, y: length, pelo-teclado: bool) {
+        self.abrir-menu-de-estrela(pessoa, eu, x, y, pelo-teclado);
+        self.menu-do-cartao = true;
     }
 
     public function abrir-perfil(quem: FichaDePerfil, x: length, y: length, pelo-teclado: bool, da-coluna: bool) {
@@ -328,6 +345,8 @@ export component Cardapio inherits Rectangle {
             : acao == "excluir" ? @image-url("icones/trash-2.svg")
             : acao == "conversar" ? @image-url("icones/message-square.svg")
             : acao == "perfil" ? @image-url("icones/user.svg")
+            : acao == "silenciar" ? @image-url("icones/volume-x.svg")
+            : acao == "ouvir" ? @image-url("icones/volume-2.svg")
             : @image-url("icones/copy.svg")
     }
 

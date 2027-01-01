@@ -21,7 +21,8 @@ component PessoaNaColuna inherits Alvo {
     in property <bool> escolhida;
     in property <int> pedido;
     in property <int> pedido-de-menu;
-    property <bool> com-o-menu: (Acoes.camada == "menu-de-estrela" || Acoes.camada == "perfil") && Acoes.alvo == root.estrela.pessoa;
+    property <bool> com-o-menu: ((Acoes.camada == "menu-de-estrela" && !Acoes.menu-do-cartao) || Acoes.camada == "perfil")
+        && Acoes.alvo == root.estrela.pessoa;
 
     function abrir-menu(x: length, y: length, pelo-teclado: bool) {
         Balao.texto = "";

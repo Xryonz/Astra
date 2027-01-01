@@ -20,6 +20,7 @@ impl Presentes {
                 falando: self.falando.contains(id),
                 mudo: self.mudos.contains(id),
                 surdo: self.surdos.contains(id),
+                silenciado: false,
             })
             .collect()
     }

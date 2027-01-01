@@ -65,6 +65,7 @@ pub struct ParticipanteDaVoz {
     pub falando: bool,
     pub mudo: bool,
     pub surdo: bool,
+    pub silenciado: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -133,6 +134,10 @@ pub fn silenciar_microfone(silenciado: bool) {
 
 pub fn ensurdecer(ensurdecido: bool) {
     pedir(Pedido::Surdo(ensurdecido));
+}
+
+pub fn silenciar_pessoa(pessoa: String, silenciado: bool) {
+    pedir(Pedido::Silenciar { pessoa, silenciado });
 }
 
 #[cfg(test)]

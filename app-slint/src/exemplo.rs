@@ -38,6 +38,8 @@ pub fn categorias() -> Vec<Categoria> {
         falando: false,
         mudo: false,
         surdo: false,
+        silenciado: false,
+        pessoa: nome.into(),
         nome: nome.into(),
         inicial: inicial(nome).into(),
         foto: Default::default(),

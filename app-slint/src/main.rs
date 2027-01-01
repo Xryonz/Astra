@@ -547,6 +547,10 @@ fn agir(tela: &Principal, conversa: &Rc<RefCell<Conversa>>, acao: &str, id: &str
         tela.invoke_copiar(id.into());
         return;
     }
+    if acao == "silenciar" || acao == "ouvir" {
+        astra_nucleo::api::voz::silenciar_pessoa(id.into(), acao == "silenciar");
+        return;
+    }
     let Some(mensagem) = conversa.borrow().mensagem(id).cloned() else {
         return;
     };

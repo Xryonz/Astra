@@ -114,6 +114,7 @@ pub async fn iniciar_voz(avisar: impl Fn(EstadoDaVoz) + Send + 'static) {
         mudar_sala: Box::new(|sala| {
             SALA_DE_VOZ.send_replace(sala);
         }),
+        tocar: Box::new(crate::som::tocar),
     });
     let tarefa = tokio::spawn(chamada.rodar(recebidos)).abort_handle();
     *controle() = Some(Controle { pedidos, tarefa });

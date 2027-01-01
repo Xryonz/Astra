@@ -25,19 +25,15 @@ impl Presentes {
             .collect()
     }
 
-    pub(super) fn chegou(&mut self, par: String) {
-        self.na_sala.insert(par);
+    pub(super) fn chegou(&mut self, par: String) -> bool {
+        self.na_sala.insert(par)
     }
 
-    pub(super) fn esquecer(&mut self, par: &str) {
-        for conjunto in [
-            &mut self.na_sala,
-            &mut self.falando,
-            &mut self.mudos,
-            &mut self.surdos,
-        ] {
+    pub(super) fn esquecer(&mut self, par: &str) -> bool {
+        for conjunto in [&mut self.falando, &mut self.mudos, &mut self.surdos] {
             conjunto.remove(par);
         }
+        self.na_sala.remove(par)
     }
 
     pub(super) fn marcar_fala(&mut self, par: String, falando: bool) {

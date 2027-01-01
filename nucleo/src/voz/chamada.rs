@@ -13,7 +13,9 @@ use super::presentes::Presentes;
 use super::protocolo::{Comando, Evento};
 use crate::api::sessao::ErroDeAcesso;
 use crate::api::voz::{EstadoDaVoz, FaseDaVoz, MotivoDaFalhaDaVoz};
+use crate::som::Som;
 
+mod avisos;
 mod pedidos;
 
 pub(crate) enum Pedido {
@@ -61,6 +63,7 @@ pub(crate) struct Pecas<F, C> {
     pub prazos: Prazos,
     pub publicar: Box<dyn Fn(EstadoDaVoz) + Send>,
     pub mudar_sala: Box<dyn Fn(Option<String>) + Send>,
+    pub tocar: Box<dyn Fn(Som) + Send>,
 }
 
 async fn proximo_evento(eventos: &mut Option<Eventos>) -> Option<Evento> {
@@ -90,6 +93,9 @@ pub(crate) struct Chamada<F, C> {
     prazos: Prazos,
     saida: Box<dyn Fn(EstadoDaVoz) + Send>,
     mudar_sala: Box<dyn Fn(Option<String>) + Send>,
+    tocar: Box<dyn Fn(Som) + Send>,
+    sossego: Option<Instant>,
+    ultimo_aviso: Option<(Som, Instant)>,
     estado: EstadoDaVoz,
     publicado: Option<EstadoDaVoz>,
     presentes: Presentes,
@@ -115,6 +121,9 @@ impl<F: Fabrica, C: Credenciais> Chamada<F, C> {
             prazos: pecas.prazos,
             saida: pecas.publicar,
             mudar_sala: pecas.mudar_sala,
+            tocar: pecas.tocar,
+            sossego: None,
+            ultimo_aviso: None,
             estado: EstadoDaVoz {
                 fase: FaseDaVoz::Fora,
                 canal: None,
@@ -196,6 +205,9 @@ impl<F: Fabrica, C: Credenciais> Chamada<F, C> {
     }
 
     fn encerrar_chamada(&mut self) {
+        if matches!(self.estado.fase, FaseDaVoz::NaSala | FaseDaVoz::Voltando) {
+            (self.tocar)(Som::Saiu);
+        }
         self.limpar_tentativa();
         self.volta = None;
         self.tentativa = 0;
@@ -282,15 +294,20 @@ impl<F: Fabrica, C: Credenciais> Chamada<F, C> {
             Evento::Reconectando => self.ao_oscilar(),
             Evento::Reconectou => {
                 self.instavel = false;
+                self.sossegar();
                 self.publicar();
             }
             Evento::CaiuDaSala { queda, .. } => self.ao_cair(queda),
             Evento::Chegou(par) => {
-                self.presentes.chegou(par);
+                if self.presentes.chegou(par) {
+                    self.avisar_dos_outros(Som::Entrou);
+                }
                 self.publicar();
             }
             Evento::Saiu(par) => {
-                self.presentes.esquecer(&par);
+                if self.presentes.esquecer(&par) {
+                    self.avisar_dos_outros(Som::Saiu);
+                }
                 self.publicar();
             }
             Evento::Falando { par: None, falando } => {
@@ -335,11 +352,18 @@ impl<F: Fabrica, C: Credenciais> Chamada<F, C> {
         if !ativa {
             return;
         }
+        let antes = self.estado.fase;
         self.limpar_tentativa();
         self.volta = None;
         self.tentativa = 0;
         self.estado.fase = FaseDaVoz::NaSala;
         self.estado.motivo = None;
+        if antes != FaseDaVoz::NaSala {
+            self.sossegar();
+        }
+        if antes == FaseDaVoz::Entrando {
+            (self.tocar)(Som::Entrou);
+        }
         self.publicar();
     }
 
@@ -622,6 +646,7 @@ mod testes {
     }
 
     struct Teste {
+        sons: Arc<Mutex<Vec<Som>>>,
         pedidos: mpsc::UnboundedSender<Pedido>,
         estados: Arc<Mutex<Vec<EstadoDaVoz>>>,
         salas: Arc<Mutex<Vec<Option<String>>>>,
@@ -655,6 +680,8 @@ mod testes {
             let fila = Fila::default();
             let atraso = Arc::new(Mutex::new(Duration::ZERO));
             let (anota_estado, anota_sala) = (Arc::clone(&estados), Arc::clone(&salas));
+            let sons = Arc::new(Mutex::new(Vec::new()));
+            let anota_som = Arc::clone(&sons);
             let chamada = Chamada::nova(Pecas {
                 fabrica: FabricaFalsa {
                     sidecars: Arc::clone(&sidecars),
@@ -669,10 +696,12 @@ mod testes {
                 prazos: Prazos::default(),
                 publicar: Box::new(move |e| anota_estado.lock().unwrap().push(e)),
                 mudar_sala: Box::new(move |s| anota_sala.lock().unwrap().push(s)),
+                tocar: Box::new(move |som| anota_som.lock().unwrap().push(som)),
             });
             let (pedidos, recebidos) = mpsc::unbounded_channel();
             let tarefa = tokio::spawn(chamada.rodar(recebidos));
             Self {
+                sons,
                 pedidos,
                 estados,
                 salas,
@@ -694,6 +723,10 @@ mod testes {
 
         fn ultimo(&self) -> EstadoDaVoz {
             self.estados.lock().unwrap().last().cloned().unwrap()
+        }
+
+        fn sons(&self) -> Vec<Som> {
+            self.sons.lock().unwrap().clone()
         }
 
         fn publicacoes(&self) -> usize {
@@ -744,6 +777,80 @@ mod testes {
             surdo,
             silenciado: false,
         }
+    }
+
+    const CAIO_CHEGOU: &str = r#"{"ev":"estado","par":"caio","v":"connected"}"#;
+
+    async fn passar_o_sossego() {
+        sleep(Duration::from_secs(2)).await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn os_tons_seguem_a_sala_e_calam_a_lista_de_quem_ja_estava() {
+        let teste = Teste::novo();
+        let sidecar = teste.entrar_na_sala("v1").await;
+        sidecar.dizer(ANA_CHEGOU);
+        assentar().await;
+        assert_eq!(teste.sons(), [Som::Entrou]);
+        passar_o_sossego().await;
+        sidecar.dizer(BIA_CHEGOU);
+        sidecar.dizer(CAIO_CHEGOU);
+        sidecar.dizer(ANA_SAIU);
+        sidecar.dizer(ANA_SAIU);
+        assentar().await;
+        assert_eq!(teste.sons(), [Som::Entrou, Som::Entrou, Som::Saiu]);
+        passar_o_sossego().await;
+        teste.pedir(Pedido::Sair);
+        assentar().await;
+        assert_eq!(
+            teste.sons(),
+            [Som::Entrou, Som::Entrou, Som::Saiu, Som::Saiu]
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn sem_audio_os_tons_dos_outros_calam_e_os_seus_continuam() {
+        let teste = Teste::novo();
+        teste.pedir(Pedido::Surdo(true));
+        let sidecar = teste.entrar_na_sala("v1").await;
+        passar_o_sossego().await;
+        sidecar.dizer(ANA_CHEGOU);
+        assentar().await;
+        teste.pedir(Pedido::Sair);
+        assentar().await;
+        assert_eq!(teste.sons(), [Som::Entrou, Som::Saiu]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn oscilar_cair_e_voltar_nao_tocam_nada() {
+        let teste = Teste::novo();
+        let sidecar = teste.entrar_na_sala("v1").await;
+        sidecar.dizer(ANA_CHEGOU);
+        passar_o_sossego().await;
+        sidecar.dizer(RECONECTANDO);
+        sidecar.dizer(ANA_SAIU);
+        sidecar.dizer(RECONECTOU);
+        sidecar.dizer(ANA_CHEGOU);
+        passar_o_sossego().await;
+        sidecar.dizer(QUEDA);
+        passar_o_sossego().await;
+        sidecar.dizer(NA_SALA);
+        sidecar.dizer(ANA_CHEGOU);
+        assentar().await;
+        assert_eq!(teste.ultimo().fase, FaseDaVoz::NaSala);
+        assert_eq!(teste.sons(), [Som::Entrou]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn entrada_que_falha_nao_toca_nada() {
+        let teste = Teste::novo();
+        teste.falhar_proxima_credencial();
+        teste.entrar("v1");
+        assentar().await;
+        teste.sidecar(0).dizer(PRONTO);
+        assentar().await;
+        assert_eq!(teste.ultimo().fase, FaseDaVoz::Falhou);
+        assert_eq!(teste.sons(), []);
     }
 
     #[tokio::test(start_paused = true)]

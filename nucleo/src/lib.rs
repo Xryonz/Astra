@@ -6,6 +6,7 @@ mod destino;
 #[cfg(test)]
 mod servidor_falso;
 mod socketio;
+mod som;
 #[cfg(test)]
 mod tamanho;
 pub mod voz;

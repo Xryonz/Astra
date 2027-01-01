@@ -1,7 +1,8 @@
 import type { Server as SocketServer } from 'socket.io'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { db } from '../db'
-import { channels } from '../db/schema'
+import { channels, servers } from '../db/schema'
+import { membrosQueVeemCanal } from './permissions'
 import { salasQueMeVeem } from './quemMeVe'
 import { logger } from './logger'
 
@@ -97,6 +98,33 @@ export async function tirarDaConstelacao(userId: string, serverId: string): Prom
     conexoesDaPessoa.socketsLeave([salaDaConstelacao, ...canais.map((canal) => `channel:${canal.id}`)])
   } catch (e) {
     logger.error('Realtime', 'Falha ao tirar das salas da constelação', e as Error)
+  }
+}
+
+export async function tirarDosCanaisQuemNaoVe(serverId: string): Promise<void> {
+  const servidor = io
+  if (!servidor) return
+  try {
+    const [constelacao] = await db
+      .select({ ownerId: servers.ownerId })
+      .from(servers)
+      .where(eq(servers.id, serverId))
+      .limit(1)
+    if (!constelacao) return
+    const privados = await db
+      .select({ id: channels.id })
+      .from(channels)
+      .where(and(eq(channels.serverId, serverId), eq(channels.isPrivate, true)))
+    for (const { id } of privados) {
+      const sala = `channel:${id}`
+      const conexoes = await servidor.in(sala).fetchSockets()
+      if (!conexoes.length) continue
+      const pessoas = conexoes.map((conexao) => conexao.data.userId as string)
+      const veem = await membrosQueVeemCanal(id, true, constelacao.ownerId, pessoas)
+      for (const conexao of conexoes) if (!veem.has(conexao.data.userId)) conexao.leave(sala)
+    }
+  } catch (e) {
+    logger.error('Realtime', 'Falha ao tirar dos canais privados quem perdeu o acesso', e as Error)
   }
 }
 

@@ -1,7 +1,7 @@
 import { and, asc, eq } from 'drizzle-orm'
 import { db } from '../db'
 import { memberRoles, roles, serverMembers, users } from '../db/schema'
-import { servidorDeSocket } from './realtime'
+import { servidorDeSocket, tirarDosCanaisQuemNaoVe } from './realtime'
 import { redis, presenceKeys } from './redis'
 
 async function presencaDe(userId: string): Promise<string> {
@@ -85,6 +85,7 @@ export async function listarMembros(serverId: string) {
 export async function cargosDoServidorMudaram(serverId: string): Promise<void> {
   const io = servidorDeSocket()
   if (!io) return
+  await tirarDosCanaisQuemNaoVe(serverId)
   io.to(`server:${serverId}`).emit('server_members_reset', {
     serverId,
     membros: await listarMembros(serverId),
@@ -94,6 +95,7 @@ export async function cargosDoServidorMudaram(serverId: string): Promise<void> {
 export async function cargosDoMembroMudaram(serverId: string, memberId: string): Promise<void> {
   const io = servidorDeSocket()
   if (!io) return
+  await tirarDosCanaisQuemNaoVe(serverId)
   const cargos = (await cargosPorMembro(serverId)).get(memberId) ?? []
   io.to(`server:${serverId}`).emit('server_member_roles', {
     serverId,

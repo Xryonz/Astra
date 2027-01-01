@@ -1,4 +1,4 @@
-import { lookup } from 'node:dns/promises'
+import { lookup } from 'node:dns'
 import net from 'node:net'
 
 const FAIXAS_BLOQUEADAS: Array<[string, number, 'ipv4' | 'ipv6']> = [
@@ -22,6 +22,10 @@ const FAIXAS_BLOQUEADAS: Array<[string, number, 'ipv4' | 'ipv6']> = [
   ['fc00::', 7, 'ipv6'],
   ['fe80::', 10, 'ipv6'],
   ['ff00::', 8, 'ipv6'],
+  ['::', 96, 'ipv6'],
+  ['64:ff9b::', 96, 'ipv6'],
+  ['64:ff9b:1::', 48, 'ipv6'],
+  ['2002::', 16, 'ipv6'],
 ]
 
 const BLOQUEADOS = new net.BlockList()
@@ -53,10 +57,13 @@ export function urlUsavel(cru: string): URL | null {
   return u
 }
 
-export async function apontaParaForaDaRede(bruto: string): Promise<boolean> {
-  const host = semColchetes(bruto)
-  if (net.isIP(host)) return ehIpPublico(host)
-  const achados = await lookup(host, { all: true, verbatim: true }).catch(() => [])
-  if (achados.length === 0) return false
-  return achados.every((a) => ehIpPublico(a.address))
+export const resolverSoPublico: net.LookupFunction = (host, opcoes, retorno) => {
+  lookup(host, { ...opcoes, all: true }, (erro, achados) => {
+    if (erro) return retorno(erro, '')
+    if (!achados.length || !achados.every((achado) => ehIpPublico(achado.address))) {
+      return retorno(new Error('endereço fora da internet pública'), '')
+    }
+    if (opcoes.all) return retorno(null, achados)
+    retorno(null, achados[0].address, achados[0].family)
+  })
 }

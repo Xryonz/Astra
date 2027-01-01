@@ -1,6 +1,10 @@
+import http, { type IncomingMessage } from 'node:http'
+import https from 'node:https'
+import { pipeline, type Readable, type Transform } from 'node:stream'
+import zlib from 'node:zlib'
 import { redis } from './redis'
 import { logger } from './logger'
-import { urlUsavel, apontaParaForaDaRede } from './enderecoSeguro'
+import { urlUsavel, resolverSoPublico } from './enderecoSeguro'
 
 const SALTOS_MAXIMOS = 3
 const PRAZO_MS = 5_000
@@ -8,6 +12,19 @@ const TETO_DE_BYTES = 1024 * 1024
 const FIM_DA_CABECA = '</head'
 const VALIDADE_SEGUNDOS = 60 * 60 * 24
 const VALIDADE_DO_FRACASSO = 60 * 10
+const TAG_DE_META = /<meta\s[^<>"']*(?:(?:"[^"<]*"|'[^'<]*')[^<>"']*)*>/gi
+const ATRIBUTO = /\s([^\s"'<>/=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g
+const TITULO = /<title(?:\s[^<>]*)?>([^<]*)<\/title>/i
+const CABECALHOS = {
+  accept: 'text/html,application/xhtml+xml',
+  'accept-encoding': 'gzip, deflate, br',
+  'user-agent': 'AstraBot/1.0 (+link preview)',
+}
+const DESCOMPRESSORES: Record<string, () => Transform> = {
+  gzip: () => zlib.createGunzip(),
+  deflate: () => zlib.createInflate(),
+  br: () => zlib.createBrotliDecompress(),
+}
 
 export interface CartaoDeLink {
   url: string
@@ -28,19 +45,20 @@ function decodificarEntidades(s: string): string {
     .replace(/&amp;/g, '&')
 }
 
-function meta(html: string, chaves: string[]): string | undefined {
-  for (const chave of chaves) {
-    const alvo = chave.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    const padroes = [
-      new RegExp(`<meta[^>]+(?:property|name)=["']${alvo}["'][^>]+content=["']([^"']*)["']`, 'i'),
-      new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]+(?:property|name)=["']${alvo}["']`, 'i'),
-    ]
-    for (const p of padroes) {
-      const achado = html.match(p)?.[1]
-      if (achado?.trim()) return decodificarEntidades(achado.trim())
-    }
+function metasDaPagina(html: string): Map<string, string> {
+  const achadas = new Map<string, string>()
+  for (const [tag] of html.matchAll(TAG_DE_META)) {
+    const atributos = new Map<string, string>()
+    for (const [, nome, duplas, simples] of tag.matchAll(ATRIBUTO)) atributos.set(nome.toLowerCase(), duplas ?? simples)
+    const chave = (atributos.get('property') ?? atributos.get('name'))?.toLowerCase()
+    const valor = atributos.get('content')?.trim()
+    if (chave && valor && !achadas.has(chave)) achadas.set(chave, decodificarEntidades(valor))
   }
-  return undefined
+  return achadas
+}
+
+function primeira(metas: Map<string, string>, chaves: string[]): string | undefined {
+  return chaves.map((chave) => metas.get(chave)).find(Boolean)
 }
 
 function encurtar(s: string | undefined, teto: number): string | undefined {
@@ -48,49 +66,59 @@ function encurtar(s: string | undefined, teto: number): string | undefined {
   return s.length <= teto ? s : `${s.slice(0, teto - 1)}…`
 }
 
-async function lerCabeca(resposta: Response): Promise<string> {
-  const tamanho = Number(resposta.headers.get('content-length') ?? 0)
-  if (tamanho > TETO_DE_BYTES) throw new Error('resposta grande demais')
-
-  const leitor = resposta.body?.getReader()
-  if (!leitor) return ''
-
+async function lerCabeca(corpo: Readable): Promise<string> {
   const pedacos: Buffer[] = []
   let lidos = 0
   let emenda = ''
-  for (;;) {
-    const { done, value } = await leitor.read()
-    if (done) break
-    if (!value) continue
-
-    const pedaco = Buffer.from(value)
+  for await (const pedaco of corpo as AsyncIterable<Buffer>) {
     pedacos.push(pedaco)
     lidos += pedaco.length
 
     const janela = emenda + pedaco.toString('latin1').toLowerCase()
-    if (janela.includes(FIM_DA_CABECA) || lidos >= TETO_DE_BYTES) {
-      await leitor.cancel().catch(() => {})
-      break
-    }
+    if (janela.includes(FIM_DA_CABECA) || lidos >= TETO_DE_BYTES) break
     emenda = janela.slice(-FIM_DA_CABECA.length)
   }
   return Buffer.concat(pedacos).toString('utf8')
 }
 
+function pedir(alvo: URL): Promise<IncomingMessage> {
+  const cliente = alvo.protocol === 'https:' ? https : http
+  const opcoes = {
+    agent: false,
+    lookup: resolverSoPublico,
+    signal: AbortSignal.timeout(PRAZO_MS),
+    headers: CABECALHOS,
+  }
+  return new Promise((resolver, rejeitar) => {
+    cliente.get(alvo, opcoes, resolver).on('error', rejeitar)
+  })
+}
+
+function corpoLegivel(resposta: IncomingMessage): Readable {
+  const descompressor = DESCOMPRESSORES[resposta.headers['content-encoding'] ?? '']
+  return descompressor ? pipeline(resposta, descompressor(), () => {}) : resposta
+}
+
+function ehPaginaQueCabe(resposta: IncomingMessage): boolean {
+  const status = resposta.statusCode ?? 0
+  return (
+    status >= 200 &&
+    status < 300 &&
+    (resposta.headers['content-type'] ?? '').includes('html') &&
+    Number(resposta.headers['content-length'] ?? 0) <= TETO_DE_BYTES
+  )
+}
+
 async function buscarPagina(inicial: URL): Promise<{ html: string; final: URL } | null> {
   let atual = inicial
   for (let salto = 0; salto <= SALTOS_MAXIMOS; salto++) {
-    if (!(await apontaParaForaDaRede(atual.hostname))) return null
-
-    const resposta = await fetch(atual, {
-      redirect: 'manual',
-      signal: AbortSignal.timeout(PRAZO_MS),
-      headers: { accept: 'text/html,application/xhtml+xml', 'user-agent': 'AstraBot/1.0 (+link preview)' },
-    }).catch(() => null)
+    const resposta = await pedir(atual).catch(() => null)
     if (!resposta) return null
 
-    if (resposta.status >= 300 && resposta.status < 400) {
-      const destino = resposta.headers.get('location')
+    const status = resposta.statusCode ?? 0
+    if (status >= 300 && status < 400) {
+      resposta.destroy()
+      const destino = resposta.headers.location
       if (!destino) return null
       const seguinte = urlUsavel(new URL(destino, atual).toString())
       if (!seguinte) return null
@@ -98,19 +126,21 @@ async function buscarPagina(inicial: URL): Promise<{ html: string; final: URL } 
       continue
     }
 
-    if (!resposta.ok) return null
-    if (!(resposta.headers.get('content-type') ?? '').includes('html')) return null
-    return { html: await lerCabeca(resposta), final: atual }
+    if (!ehPaginaQueCabe(resposta)) {
+      resposta.destroy()
+      return null
+    }
+    return { html: await lerCabeca(corpoLegivel(resposta)), final: atual }
   }
   return null
 }
 
-function lerCartao(html: string, final: URL): CartaoDeLink | null {
+export function lerCartao(html: string, final: URL): CartaoDeLink | null {
+  const metas = metasDaPagina(html)
   const titulo =
-    meta(html, ['og:title', 'twitter:title']) ??
-    decodificarEntidades(html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1]?.trim() ?? '')
-  const descricao = meta(html, ['og:description', 'twitter:description', 'description'])
-  const imagemCrua = meta(html, ['og:image:secure_url', 'og:image', 'twitter:image'])
+    primeira(metas, ['og:title', 'twitter:title']) ?? decodificarEntidades(html.match(TITULO)?.[1]?.trim() ?? '')
+  const descricao = primeira(metas, ['og:description', 'twitter:description', 'description'])
+  const imagemCrua = primeira(metas, ['og:image:secure_url', 'og:image', 'twitter:image'])
 
   let imagem: string | undefined
   if (imagemCrua) {
@@ -124,7 +154,7 @@ function lerCartao(html: string, final: URL): CartaoDeLink | null {
     titulo: encurtar(titulo || undefined, 140),
     descricao: encurtar(descricao, 240),
     imagem,
-    site: meta(html, ['og:site_name']) ?? final.hostname,
+    site: primeira(metas, ['og:site_name']) ?? final.hostname,
   }
 }
 

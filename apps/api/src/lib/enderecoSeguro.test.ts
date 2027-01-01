@@ -83,3 +83,13 @@ describe('urlUsavel', () => {
     expect(urlUsavel('nao e url')).toBeNull()
   })
 })
+
+describe('formas IPv6 que embutem um endereço IPv4', () => {
+  it.each(['64:ff9b::7f00:1', '64:ff9b:1::7f00:1', '2002:7f00:1::', '::7f00:1', '::ffff:7f00:1'])('recusa %s', (ip) => {
+    expect(ehIpPublico(ip)).toBe(false)
+  })
+
+  it.each(['8.8.8.8', '93.184.216.34', '2606:4700:4700::1111'])('continua aceitando %s', (ip) => {
+    expect(ehIpPublico(ip)).toBe(true)
+  })
+})

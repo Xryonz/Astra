@@ -9,13 +9,7 @@ import { validate } from '../middleware/validate'
 import { asyncHandler } from '../lib/asyncHandler'
 import { UpdateProfileSchema, RecortarFotoSchema } from '@astra/types'
 import { getUserStatus, setUserOnline, redis, presenceKeys, activityKeys, leAtividade } from '../lib/redis'
-import {
-  persistImagemDeExibicao,
-  isOwnStorageUrl,
-  LADO_DO_BANNER,
-  fotoPermitida,
-  FOTO_RECUSADA,
-} from '../lib/storage'
+import { persistImagemDeExibicao, isOwnStorageUrl, LADO_DO_BANNER, fotoPermitida, FOTO_RECUSADA } from '../lib/storage'
 import { recortarFoto, AnimacaoGrandeDemais } from '../lib/recorteDeFoto'
 import { presenceChanged, profileChanged } from '../lib/realtime'
 

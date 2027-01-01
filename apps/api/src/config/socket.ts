@@ -364,14 +364,20 @@ export function setupSocket(io: Server) {
       await redis.del(vozKeys.membro(channelId, userId))
     }
 
-    socket.on('voice_join', (channelId: string) => {
+    const entradasPendentes = new Set<string>()
+
+    socket.on('voice_join', async (channelId: string) => {
       if (typeof channelId !== 'string' || !channelId) return
+      entradasPendentes.add(channelId)
+      const pode = await userCanAccessChannel(userId, channelId)
+      if (!entradasPendentes.delete(channelId) || !pode || !socket.connected) return
       salasDeVoz.add(channelId)
       void marcarNaVoz(channelId)
       void emitVoicePresence(channelId, true)
     })
     socket.on('voice_leave', (channelId: string) => {
       if (typeof channelId !== 'string' || !channelId) return
+      entradasPendentes.delete(channelId)
       salasDeVoz.delete(channelId)
       void tirarDaVoz(channelId)
       void emitVoicePresence(channelId, false)

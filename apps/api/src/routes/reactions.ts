@@ -4,7 +4,8 @@ import { z } from 'zod'
 import type { Server as SocketServer } from 'socket.io'
 import { and, asc, eq, isNull } from 'drizzle-orm'
 import { db } from '../db'
-import { channels, serverMembers, messages, messageReactions } from '../db/schema'
+import { channels, messages, messageReactions } from '../db/schema'
+import { userCanSeeChannel } from '../lib/permissions'
 import { requireAuth } from '../middleware/auth'
 import { validate } from '../middleware/validate'
 import { asyncHandler } from '../lib/asyncHandler'
@@ -14,6 +15,15 @@ import { eventoDeMissao } from '../lib/missoes'
 const EmojiSchema = z.object({
   emoji: z.string().min(1).max(8),
 })
+
+async function mensagemDoCanal(channelId: string, messageId: string) {
+  const [message] = await db
+    .select({ id: messages.id, authorId: messages.authorId, content: messages.content })
+    .from(messages)
+    .where(and(eq(messages.id, messageId), eq(messages.channelId, channelId), isNull(messages.deletedAt)))
+    .limit(1)
+  return message
+}
 
 export function createReactionsRouter(io: SocketServer) {
   const router = Router({ mergeParams: true })
@@ -31,24 +41,10 @@ export function createReactionsRouter(io: SocketServer) {
         .from(channels)
         .where(eq(channels.id, channelId))
         .limit(1)
-      if (!channel) return res.status(403).json({ error: 'Acesso negado' })
+      if (!channel || !(await userCanSeeChannel(req.userId!, channelId)))
+        return res.status(403).json({ error: 'Acesso negado' })
 
-      const [member] = await db
-        .select({ id: serverMembers.id })
-        .from(serverMembers)
-        .where(and(eq(serverMembers.userId, req.userId!), eq(serverMembers.serverId, channel.serverId)))
-        .limit(1)
-      if (!member) return res.status(403).json({ error: 'Acesso negado' })
-
-      const [message] = await db
-        .select({
-          id: messages.id,
-          authorId: messages.authorId,
-          content: messages.content,
-        })
-        .from(messages)
-        .where(and(eq(messages.id, messageId), eq(messages.channelId, channelId), isNull(messages.deletedAt)))
-        .limit(1)
+      const message = await mensagemDoCanal(channelId, messageId)
       if (!message) return res.status(404).json({ error: 'Mensagem não encontrada' })
 
       const [existing] = await db
@@ -103,7 +99,10 @@ export function createReactionsRouter(io: SocketServer) {
     '/',
     requireAuth,
     asyncHandler(async (req: Request, res: Response) => {
-      const { messageId } = req.params
+      const { channelId, messageId } = req.params
+      if (!(await userCanSeeChannel(req.userId!, channelId))) return res.status(403).json({ error: 'Acesso negado' })
+      if (!(await mensagemDoCanal(channelId, messageId)))
+        return res.status(404).json({ error: 'Mensagem não encontrada' })
       const reactions = await getReactionSummary(messageId)
       res.json({ data: reactions })
     }),

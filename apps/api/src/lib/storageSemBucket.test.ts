@@ -70,3 +70,44 @@ describe('putAttachment sem bucket', () => {
     }
   })
 })
+
+describe('apagar arquivo do disco', () => {
+  const semBucket = {
+    NODE_ENV: 'development',
+    S3_ENDPOINT: '',
+    R2_ACCOUNT_ID: '',
+    R2_ACCESS_KEY_ID: '',
+    R2_SECRET_ACCESS_KEY: '',
+    R2_BUCKET: '',
+    R2_PUBLIC_URL: '',
+  }
+
+  it('não sai da pasta de envios por um endereço com ..', async () => {
+    const { removeAttachment, isOwnStorageUrl } = await carregarStorageCom(semBucket)
+    const { promises: fs } = await import('fs')
+    const path = await import('path')
+    const os = await import('os')
+    const pasta = await fs.mkdtemp(path.join(os.tmpdir(), 'astra-fora-'))
+    const alvo = path.join(pasta, 'nao-apagar.txt')
+    await fs.writeFile(alvo, 'x')
+    const endereco = `/uploads/${path.relative(path.resolve(process.cwd(), 'uploads'), alvo)}`
+
+    await removeAttachment(endereco)
+
+    await expect(fs.readFile(alvo, 'utf8')).resolves.toBe('x')
+    expect(isOwnStorageUrl(endereco)).toBe(false)
+    await fs.rm(pasta, { recursive: true })
+  })
+
+  it('continua apagando o que está na pasta de envios', async () => {
+    const { putAttachment, removeAttachment, isOwnStorageUrl } = await carregarStorageCom(semBucket)
+    const url = await putAttachment('teste-de-apagar.webp', Buffer.from([1]), 'image/webp')
+    expect(isOwnStorageUrl(url)).toBe(true)
+
+    await removeAttachment(url)
+
+    const { existsSync } = await import('fs')
+    const path = await import('path')
+    expect(existsSync(path.resolve(process.cwd(), 'uploads', 'teste-de-apagar.webp'))).toBe(false)
+  })
+})

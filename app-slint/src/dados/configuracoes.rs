@@ -1,7 +1,8 @@
+use super::foto::explicar_foto;
 use super::{explicar, Leitura};
-use crate::{Configuracoes, Principal};
+use crate::{Configuracoes, FotoDoPerfil, Principal};
 use astra_nucleo::api::edicao_do_perfil::{
-    obter_perfil_editavel, salvar_perfil_editavel, PerfilEditavel, LIMITE_DOS_PRONOMES,
+    gravar_perfil, obter_perfil_editavel, Gravacao, PerfilEditavel, LIMITE_DOS_PRONOMES,
     LIMITE_DO_NOME, LIMITE_DO_SOBRE_MIM,
 };
 use astra_nucleo::api::sessao::{self, ErroDeAcesso};
@@ -28,6 +29,7 @@ impl Leitura {
         configuracoes.on_descartar(move || {
             leitura.com_a_tela(|leitura, tela| {
                 leitura.avisar_nas_configuracoes(tela, "", false);
+                leitura.descartar_a_foto(tela);
                 leitura.mostrar_o_perfil_salvo(tela);
             });
         });
@@ -74,11 +76,19 @@ impl Leitura {
         if configuracoes.get_salvando() || !valido(&novo.nome, &novo.pronomes, &novo.sobre_mim) {
             return;
         }
+        let troca = self
+            .foto_pendente
+            .borrow()
+            .as_ref()
+            .map(|pendente| pendente.troca.clone());
         configuracoes.set_salvando(true);
+        let foto = tela.global::<FotoDoPerfil>();
+        foto.set_gravando(troca.is_some());
+        foto.set_erro("".into());
         self.avisar_nas_configuracoes(tela, "", false);
         let pedido = self.pedido_das_configuracoes.get();
         self.buscar(
-            salvar_perfil_editavel(original, novo),
+            async move { Ok(gravar_perfil(original, novo, troca).await) },
             move |leitura, tela, resposta| {
                 if resposta.is_ok() {
                     if let Some(usuario) = sessao::usuario_atual() {
@@ -89,18 +99,38 @@ impl Leitura {
                     return;
                 }
                 tela.global::<Configuracoes>().set_salvando(false);
+                tela.global::<FotoDoPerfil>().set_gravando(false);
                 match resposta {
-                    Ok(salvo) => {
-                        leitura.perfil_editavel.replace(Some(salvo));
-                        leitura.mostrar_o_perfil_salvo(tela);
-                        leitura.avisar_nas_configuracoes(tela, "Perfil salvo.", false);
-                    }
+                    Ok(gravacao) => leitura.mostrar_a_gravacao(tela, gravacao),
                     Err(erro) => {
                         leitura.avisar_nas_configuracoes(tela, explicar_gravacao(&erro), true);
                     }
                 }
             },
         );
+    }
+
+    fn mostrar_a_gravacao(&self, tela: &Principal, gravacao: Gravacao) {
+        if gravacao.falha_na_foto.is_none() {
+            self.foto_pendente.borrow_mut().take();
+        }
+        self.perfil_editavel.replace(Some(gravacao.no_servidor));
+        match gravacao.falha_no_texto {
+            Some(erro) => {
+                self.mostrar_a_foto(tela);
+                self.avisar_nas_configuracoes(tela, explicar_gravacao(&erro), true);
+            }
+            None => {
+                self.mostrar_o_perfil_salvo(tela);
+                if gravacao.falha_na_foto.is_none() {
+                    self.avisar_nas_configuracoes(tela, "Perfil salvo.", false);
+                }
+            }
+        }
+        if let Some(erro) = gravacao.falha_na_foto {
+            tela.global::<FotoDoPerfil>()
+                .set_erro(explicar_foto(erro).into());
+        }
     }
 
     fn mostrar_o_perfil_salvo(&self, tela: &Principal) {

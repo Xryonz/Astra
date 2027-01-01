@@ -1,7 +1,8 @@
 use crate::fonte::Fonte;
 use crate::{tocador, Acoes, Miniatura, Principal};
+use astra_nucleo::api::foto_de_perfil::RecorteNaVista;
 use image::imageops::FilterType;
-use image::{DynamicImage, ImageFormat, ImageReader, Limits};
+use image::{DynamicImage, ImageFormat, ImageReader, Limits, RgbaImage};
 use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer, SharedString};
 use std::collections::VecDeque;
 use std::io::Cursor;
@@ -15,6 +16,7 @@ const MEMORIA_MAXIMA: u64 = 256 * 1024 * 1024;
 const LADO_MAXIMO_DA_FOTO: u32 = 4096;
 const MEMORIA_MAXIMA_DA_FOTO: u64 = 64 * 1024 * 1024;
 const CAIXA_DA_CAPA: (u32, u32) = (1200, 800);
+const LADO_DO_RETRATO_LOCAL: u32 = 128;
 
 pub type Entrega = fn(&Principal, SharedString, Miniatura);
 
@@ -191,6 +193,24 @@ fn limites_da_foto() -> Limits {
     limites
 }
 
+pub fn retrato_do_recorte(
+    previa: &SharedPixelBuffer<Rgba8Pixel>,
+    vista: RecorteNaVista,
+) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
+    let inteira = RgbaImage::from_raw(previa.width(), previa.height(), previa.as_bytes().to_vec())?;
+    let na_previa = |medida: u32| {
+        (u64::from(medida) * u64::from(previa.width()) / u64::from(vista.largura.max(1))) as u32
+    };
+    let lado = na_previa(vista.lado).max(1);
+    let trecho = DynamicImage::ImageRgba8(inteira).crop_imm(
+        na_previa(vista.x),
+        na_previa(vista.y),
+        lado,
+        lado,
+    );
+    Some(em_circulo(quadrada(trecho, LADO_DO_RETRATO_LOCAL)))
+}
+
 fn quadrada(imagem: DynamicImage, lado: u32) -> SharedPixelBuffer<Rgba8Pixel> {
     reduzir(
         imagem.resize_to_fill(lado, lado, FilterType::Triangle),
@@ -227,5 +247,25 @@ mod testes {
         assert_eq!(opacidade(&retrato, 0, 0), 0);
         assert_eq!(opacidade(&retrato, 8, 8), 255);
         assert_eq!(opacidade(&retrato, 8, 1), 255);
+    }
+
+    #[test]
+    fn o_retrato_do_recorte_pega_o_trecho_escolhido_na_previa_reduzida() {
+        let metades = image::RgbImage::from_fn(40, 20, |x, _| {
+            image::Rgb(if x < 20 { [255, 0, 0] } else { [0, 0, 255] })
+        });
+        let previa = reduzir(DynamicImage::ImageRgb8(metades), None);
+        let vista = RecorteNaVista {
+            largura: 80,
+            altura: 40,
+            x: 40,
+            y: 0,
+            lado: 40,
+        };
+        let retrato = retrato_do_recorte(&previa, vista).unwrap();
+        let lado = retrato.width() as usize;
+        let meio = retrato.as_slice()[lado / 2 * lado + lado / 2];
+        assert_eq!((meio.r, meio.b, meio.a), (0, 255, 255));
+        assert_eq!(retrato.as_slice()[0].a, 0);
     }
 }

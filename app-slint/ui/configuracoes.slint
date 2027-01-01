@@ -30,8 +30,9 @@ export component PainelDeConfiguracoes inherits Rectangle {
     property <bool> pronto: Configuracoes.situacao == "pronto";
     property <bool> mudou: root.pronto && (Configuracoes.nome != Configuracoes.nome-salvo
         || Configuracoes.pronomes != Configuracoes.pronomes-salvos
-        || Configuracoes.sobre != Configuracoes.sobre-salvo);
-    property <bool> pode-salvar: root.mudou && !Configuracoes.salvando
+        || Configuracoes.sobre != Configuracoes.sobre-salvo
+        || FotoDoPerfil.pendente);
+    property <bool> pode-salvar: root.mudou && !Configuracoes.salvando && !FotoDoPerfil.ocupada
         && Configuracoes.valido(Configuracoes.nome, Configuracoes.pronomes, Configuracoes.sobre);
     property <int> restam-no-nome: Configuracoes.restam(Configuracoes.nome, Configuracoes.limite-do-nome);
     property <int> restam-nos-pronomes: Configuracoes.restam(Configuracoes.pronomes, Configuracoes.limite-dos-pronomes);
@@ -110,8 +111,8 @@ export component PainelDeConfiguracoes inherits Rectangle {
             !root.gravando,
             true,
             true,
-            no-perfil && root.pronto && !FotoDoPerfil.ocupada,
-            no-perfil && root.pronto && !FotoDoPerfil.ocupada && FotoDoPerfil.foto != "",
+            no-perfil && root.pronto && !FotoDoPerfil.ocupada && !Configuracoes.salvando,
+            no-perfil && root.pronto && !FotoDoPerfil.ocupada && !Configuracoes.salvando && FotoDoPerfil.ha-foto,
             no-perfil && root.pronto,
             no-perfil && root.pronto,
             no-perfil && root.pronto,
@@ -257,7 +258,7 @@ export component PainelDeConfiguracoes inherits Rectangle {
                                 height: root.pronto ? self.preferred-height : 0px;
                                 spacing: 16px;
 
-                                foto := BlocoDaFoto { }
+                                foto := BlocoDaFoto { travado: Configuracoes.salvando; }
 
                                 nome := Campo {
                                     rotulo: "Nome";

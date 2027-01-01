@@ -270,6 +270,24 @@ pub async fn remover_foto_de_perfil() -> Result<(), ErroDaFoto> {
     trocar_avatar(None).await
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub enum TrocaDeFoto {
+    Nova {
+        caminho: String,
+        vista: RecorteNaVista,
+    },
+    Remover,
+}
+
+pub(crate) async fn trocar_a_foto(troca: TrocaDeFoto) -> Result<Option<String>, ErroDaFoto> {
+    match troca {
+        TrocaDeFoto::Nova { caminho, vista } => {
+            enviar_foto_de_perfil(caminho, vista).await.map(Some)
+        }
+        TrocaDeFoto::Remover => remover_foto_de_perfil().await.map(|()| None),
+    }
+}
+
 #[cfg(test)]
 mod testes {
     use std::path::PathBuf;

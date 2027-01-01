@@ -9,6 +9,9 @@ export global FotoDoPerfil {
     in-out property <string> erro;
     in-out property <bool> aberto;
     in-out property <image> previa;
+    in-out property <bool> pendente;
+    in-out property <image> nova;
+    out property <bool> ha-foto: self.foto != "" || self.nova.width > 0;
     in-out property <float> quadro-x;
     in-out property <float> quadro-y;
     in-out property <float> quadro-largura;
@@ -26,6 +29,7 @@ export global FotoDoPerfil {
 }
 
 export component BlocoDaFoto inherits HorizontalLayout {
+    in property <bool> travado;
     out property <bool> trocar-focado: trocar.focado;
     out property <bool> remover-focado: remover.focado;
 
@@ -46,8 +50,14 @@ export component BlocoDaFoto inherits HorizontalLayout {
             width: 64px;
             height: 64px;
             letra: 22px;
-            inicial: FotoDoPerfil.inicial;
+            inicial: FotoDoPerfil.nova.width > 0 ? "" : FotoDoPerfil.inicial;
             foto: FotoDoPerfil.foto;
+
+            if FotoDoPerfil.nova.width > 0: Image {
+                width: 100%;
+                height: 100%;
+                source: FotoDoPerfil.nova;
+            }
         }
     }
 
@@ -68,14 +78,14 @@ export component BlocoDaFoto inherits HorizontalLayout {
             trocar := Botao {
                 texto: "Trocar foto";
                 principal: true;
-                ligado: !FotoDoPerfil.ocupada;
+                ligado: !FotoDoPerfil.ocupada && !root.travado;
                 acionado => { FotoDoPerfil.trocar(); }
             }
 
             remover := Botao {
-                visible: FotoDoPerfil.foto != "";
+                visible: FotoDoPerfil.ha-foto;
                 texto: "Remover foto";
-                ligado: !FotoDoPerfil.ocupada && FotoDoPerfil.foto != "";
+                ligado: !FotoDoPerfil.ocupada && !root.travado && FotoDoPerfil.ha-foto;
                 acionado => { FotoDoPerfil.remover(); }
             }
         }
@@ -306,7 +316,7 @@ export component DialogoDaFoto inherits Rectangle {
                             }
 
                             salvar := Botao {
-                                texto: "Salvar";
+                                texto: "Aplicar";
                                 principal: true;
                                 acionado => { FotoDoPerfil.confirmar(); }
                             }

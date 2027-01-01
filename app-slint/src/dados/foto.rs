@@ -3,17 +3,21 @@ use super::Leitura;
 use crate::anexos;
 use crate::conversa::inicial;
 use crate::recorte::{self, Enquadramento, Previa, ZOOM_MAXIMO, ZOOM_MINIMO};
-use crate::{Acoes, Foco, FotoDoPerfil, Principal};
-use astra_nucleo::api::foto_de_perfil::{
-    conferir_foto_de_perfil, enviar_foto_de_perfil, remover_foto_de_perfil, ErroDaFoto,
-};
+use crate::{miniaturas, Acoes, Foco, FotoDoPerfil, Principal};
+use astra_nucleo::api::foto_de_perfil::{conferir_foto_de_perfil, ErroDaFoto, TrocaDeFoto};
 use astra_nucleo::api::sessao::ErroDeAcesso;
-use slint::{ComponentHandle, Image, Model};
+use slint::{ComponentHandle, Image, Model, Rgba8Pixel, SharedPixelBuffer};
 use std::rc::Rc;
 
 pub(super) struct Escolhida {
     caminho: String,
     enquadramento: Enquadramento,
+    pixels: SharedPixelBuffer<Rgba8Pixel>,
+}
+
+pub(super) struct Pendente {
+    pub(super) troca: TrocaDeFoto,
+    retrato: Image,
 }
 
 impl Leitura {
@@ -44,7 +48,7 @@ impl Leitura {
         });
         let leitura = self.clone();
         foto.on_confirmar(move || {
-            leitura.com_a_tela(|leitura, tela| leitura.enviar_a_foto(tela));
+            leitura.com_a_tela(|leitura, tela| leitura.aplicar_o_recorte(tela));
         });
         let leitura = self.clone();
         foto.on_cancelar(move || {
@@ -54,7 +58,10 @@ impl Leitura {
 
     pub(super) fn esquecer_a_foto(&self, tela: &Principal) {
         self.fechar_o_recorte(tela);
+        self.foto_pendente.borrow_mut().take();
         let foto = tela.global::<FotoDoPerfil>();
+        foto.set_pendente(false);
+        foto.set_nova(Image::default());
         foto.set_ocupada(false);
         foto.set_gravando(false);
         foto.set_erro("".into());
@@ -64,9 +71,20 @@ impl Leitura {
         let Some(perfil) = self.perfil_editavel.borrow().clone() else {
             return;
         };
+        let pendente = self.foto_pendente.borrow();
         let foto = tela.global::<FotoDoPerfil>();
         foto.set_inicial(inicial(&perfil.nome).into());
-        foto.set_foto(perfil.avatar.unwrap_or_default().into());
+        foto.set_pendente(pendente.is_some());
+        match pendente.as_ref() {
+            Some(pendente) => {
+                foto.set_foto("".into());
+                foto.set_nova(pendente.retrato.clone());
+            }
+            None => {
+                foto.set_foto(perfil.avatar.unwrap_or_default().into());
+                foto.set_nova(Image::default());
+            }
+        }
     }
 
     fn escolher_a_foto(self: &Rc<Self>, tela: &Principal) {
@@ -138,10 +156,11 @@ impl Leitura {
             foto.set_erro(explicar_foto(ErroDaFoto::ImagemRecusada).into());
             return;
         };
-        foto.set_previa(Image::from_rgba8(previa.pixels));
+        foto.set_previa(Image::from_rgba8(previa.pixels.clone()));
         self.foto_escolhida.replace(Some(Escolhida {
             caminho,
             enquadramento,
+            pixels: previa.pixels,
         }));
         self.enquadrar(tela, |_| {});
         foto.set_aberto(true);
@@ -172,54 +191,50 @@ impl Leitura {
         foto.set_previa(Image::default());
     }
 
-    fn enviar_a_foto(self: &Rc<Self>, tela: &Principal) {
+    fn aplicar_o_recorte(&self, tela: &Principal) {
         let Some(escolhida) = self.foto_escolhida.borrow_mut().take() else {
             return;
         };
         let vista = escolhida.enquadramento.recorte();
-        self.gravar_a_foto(tela, async move {
-            enviar_foto_de_perfil(escolhida.caminho, vista)
-                .await
-                .map(Some)
-        });
         self.fechar_o_recorte(tela);
+        let Some(retrato) = miniaturas::retrato_do_recorte(&escolhida.pixels, vista) else {
+            tela.global::<FotoDoPerfil>()
+                .set_erro(explicar_foto(ErroDaFoto::ImagemRecusada).into());
+            return;
+        };
+        self.foto_pendente.replace(Some(Pendente {
+            troca: TrocaDeFoto::Nova {
+                caminho: escolhida.caminho,
+                vista,
+            },
+            retrato: Image::from_rgba8(retrato),
+        }));
+        self.mostrar_a_foto(tela);
     }
 
-    fn remover_a_foto(self: &Rc<Self>, tela: &Principal) {
-        if tela.global::<FotoDoPerfil>().get_ocupada() {
+    fn remover_a_foto(&self, tela: &Principal) {
+        let foto = tela.global::<FotoDoPerfil>();
+        if foto.get_ocupada() {
             return;
         }
-        self.gravar_a_foto(tela, async {
-            remover_foto_de_perfil().await.map(|()| None)
-        });
+        let ha_foto_no_servidor = self
+            .perfil_editavel
+            .borrow()
+            .as_ref()
+            .is_some_and(|perfil| perfil.avatar.is_some());
+        self.foto_pendente
+            .replace(ha_foto_no_servidor.then(|| Pendente {
+                troca: TrocaDeFoto::Remover,
+                retrato: Image::default(),
+            }));
+        foto.set_erro("".into());
+        self.mostrar_a_foto(tela);
     }
 
-    fn gravar_a_foto(
-        self: &Rc<Self>,
-        tela: &Principal,
-        pedido: impl std::future::Future<Output = Result<Option<String>, ErroDaFoto>> + Send + 'static,
-    ) {
-        let foto = tela.global::<FotoDoPerfil>();
-        foto.set_ocupada(true);
-        foto.set_gravando(true);
-        foto.set_erro("".into());
-        self.buscar(
-            async move { Ok(pedido.await) },
-            |leitura, tela, resposta| {
-                let foto = tela.global::<FotoDoPerfil>();
-                foto.set_ocupada(false);
-                foto.set_gravando(false);
-                match sem_falha_de_tarefa(resposta) {
-                    Ok(endereco) => {
-                        if let Some(perfil) = leitura.perfil_editavel.borrow_mut().as_mut() {
-                            perfil.avatar = endereco;
-                        }
-                        leitura.mostrar_a_foto(tela);
-                    }
-                    Err(erro) => foto.set_erro(explicar_foto(erro).into()),
-                }
-            },
-        );
+    pub(super) fn descartar_a_foto(&self, tela: &Principal) {
+        self.foto_pendente.borrow_mut().take();
+        tela.global::<FotoDoPerfil>().set_erro("".into());
+        self.mostrar_a_foto(tela);
     }
 }
 
@@ -240,7 +255,7 @@ fn sem_falha_de_tarefa<T>(
     resposta.unwrap_or(Err(ErroDaFoto::Servidor))
 }
 
-fn explicar_foto(erro: ErroDaFoto) -> &'static str {
+pub(super) fn explicar_foto(erro: ErroDaFoto) -> &'static str {
     match erro {
         ErroDaFoto::ArquivoGrande => {
             "A imagem é grande ou longa demais. Escolha um arquivo de até 9 MB ou uma animação mais curta."

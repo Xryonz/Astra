@@ -5,6 +5,7 @@ use serde_json::{json, Map, Value};
 use crate::acesso::{autenticada, ler_dados, pedido, sessao};
 use crate::api::anexos::endereco_da_imagem;
 use crate::api::banner_do_perfil::{banner_da_api, BannerDoPerfil};
+use crate::api::foto_de_perfil::{trocar_a_foto, ErroDaFoto, TrocaDeFoto};
 use crate::api::perfil::{cor_em_hex, obter_perfil};
 use crate::api::sessao::{nome_para_exibir, ErroDeAcesso};
 
@@ -232,6 +233,39 @@ pub async fn salvar_perfil_editavel(
         salvo.recado = enviar_recado(recado).await?;
     }
     Ok(salvo)
+}
+
+#[derive(Debug)]
+pub struct Gravacao {
+    pub no_servidor: PerfilEditavel,
+    pub falha_na_foto: Option<ErroDaFoto>,
+    pub falha_no_texto: Option<ErroDeAcesso>,
+}
+
+pub async fn gravar_perfil(
+    mut original: PerfilEditavel,
+    mut novo: PerfilEditavel,
+    troca: Option<TrocaDeFoto>,
+) -> Gravacao {
+    let mut falha_na_foto = None;
+    if let Some(troca) = troca {
+        match trocar_a_foto(troca).await {
+            Ok(avatar) => {
+                original.avatar.clone_from(&avatar);
+                novo.avatar = avatar;
+            }
+            Err(erro) => falha_na_foto = Some(erro),
+        }
+    }
+    let (no_servidor, falha_no_texto) = match salvar_perfil_editavel(original.clone(), novo).await {
+        Ok(salvo) => (salvo, None),
+        Err(erro) => (original, Some(erro)),
+    };
+    Gravacao {
+        no_servidor,
+        falha_na_foto,
+        falha_no_texto,
+    }
 }
 
 #[cfg(test)]
@@ -889,5 +923,169 @@ mod testes {
                 alteracoes(&base(), &novo).is_ok() && recado_a_enviar(&base(), &novo).is_ok();
             assert_eq!(aceito, cabe, "{novo:?}");
         }
+    }
+
+    const FOTO_ENVIADA: &str = r#"{"data":{"url":"/uploads/novo.webp"}}"#;
+    const NOME_COM_A_FOTO_VELHA: &str = r#"{"data":{"user":{"id":"u","username":"pessoa",
+        "displayName":"Ana Souza","bio":"Gosto de café.","pronouns":"ela/dela","avatarUrl":"/uploads/eu.webp"}}}"#;
+    const NOME_COM_A_FOTO_NOVA: &str = r#"{"data":{"user":{"id":"u","username":"pessoa",
+        "displayName":"Ana Souza","bio":"Gosto de café.","pronouns":"ela/dela","avatarUrl":"/uploads/novo.webp"}}}"#;
+
+    struct FotoNoDisco(std::path::PathBuf);
+
+    impl FotoNoDisco {
+        fn nova() -> Self {
+            let caminho =
+                std::env::temp_dir().join(format!("astra-perfil-{}.png", uuid::Uuid::new_v4()));
+            std::fs::write(&caminho, [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]).unwrap();
+            Self(caminho)
+        }
+
+        fn troca(&self) -> TrocaDeFoto {
+            TrocaDeFoto::Nova {
+                caminho: self.0.to_string_lossy().into_owned(),
+                vista: crate::api::foto_de_perfil::RecorteNaVista {
+                    largura: 10,
+                    altura: 10,
+                    x: 0,
+                    y: 0,
+                    lado: 10,
+                },
+            }
+        }
+    }
+
+    impl Drop for FotoNoDisco {
+        fn drop(&mut self) {
+            std::fs::remove_file(&self.0).ok();
+        }
+    }
+
+    fn api_de_gravacao(
+        envio_da_foto: u16,
+        gravacao_do_texto: u16,
+    ) -> impl Fn(&Recebido) -> Resposta {
+        move |recebido| {
+            let troca_de_avatar = recebido.corpo.contains("avatarUrl");
+            match (recebido.metodo.as_str(), recebido.caminho.as_str()) {
+                ("POST", "/api/profile/foto") => Resposta::com(envio_da_foto, FOTO_ENVIADA),
+                ("PATCH", "/api/profile") if troca_de_avatar => {
+                    Resposta::com(200, NOME_COM_A_FOTO_NOVA)
+                }
+                ("PATCH", "/api/profile") if envio_da_foto == 200 => {
+                    Resposta::com(gravacao_do_texto, NOME_COM_A_FOTO_NOVA)
+                }
+                ("PATCH", "/api/profile") => {
+                    Resposta::com(gravacao_do_texto, NOME_COM_A_FOTO_VELHA)
+                }
+                _ => Resposta::com(401, RECUSADO),
+            }
+        }
+    }
+
+    fn com_foto_velha(nome: &str) -> PerfilEditavel {
+        PerfilEditavel {
+            nome: nome.into(),
+            avatar: Some("http://x/uploads/eu.webp".into()),
+            ..base()
+        }
+    }
+
+    fn pedidos(recebidos: &[Recebido]) -> Vec<(String, Value)> {
+        recebidos
+            .iter()
+            .map(|recebido| (recebido.metodo.clone(), corpo_enviado(recebido)))
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn salvar_manda_a_foto_e_depois_o_texto() {
+        let (_serie, servidor) = preparar(api_de_gravacao(200, 200)).await;
+        let foto = FotoNoDisco::nova();
+        let gravacao = gravar_perfil(
+            com_foto_velha("Pessoa Souza"),
+            com_foto_velha("Ana Souza"),
+            Some(foto.troca()),
+        )
+        .await;
+        assert_eq!(
+            (gravacao.falha_na_foto, gravacao.falha_no_texto),
+            (None, None)
+        );
+        assert_eq!(gravacao.no_servidor.nome, "Ana Souza");
+        assert_eq!(
+            gravacao.no_servidor.avatar,
+            Some(format!("{}/uploads/novo.webp", servidor.endereco))
+        );
+        let pedidos = pedidos(&servidor.recebidos());
+        assert_eq!(pedidos.len(), 3);
+        assert_eq!(pedidos[0].0, "POST");
+        assert_eq!(
+            pedidos[1],
+            ("PATCH".into(), json!({"avatarUrl": "/uploads/novo.webp"}))
+        );
+        assert_eq!(
+            pedidos[2],
+            ("PATCH".into(), json!({"displayName": "Ana Souza"}))
+        );
+    }
+
+    #[tokio::test]
+    async fn foto_recusada_nao_segura_o_texto_nem_troca_o_avatar() {
+        let (_serie, servidor) = preparar(api_de_gravacao(422, 200)).await;
+        let foto = FotoNoDisco::nova();
+        let gravacao = gravar_perfil(
+            com_foto_velha("Pessoa Souza"),
+            com_foto_velha("Ana Souza"),
+            Some(foto.troca()),
+        )
+        .await;
+        assert_eq!(
+            (gravacao.falha_na_foto, gravacao.falha_no_texto),
+            (Some(ErroDaFoto::ImagemRecusada), None)
+        );
+        assert_eq!(gravacao.no_servidor.nome, "Ana Souza");
+        assert_eq!(servidor.quantos("PATCH", "/api/profile"), 1);
+        assert_eq!(
+            pedidos(&servidor.recebidos())[1].1,
+            json!({"displayName": "Ana Souza"})
+        );
+    }
+
+    #[tokio::test]
+    async fn texto_recusado_nao_esquece_a_foto_que_ja_subiu() {
+        let (_serie, servidor) = preparar(api_de_gravacao(200, 500)).await;
+        let foto = FotoNoDisco::nova();
+        let gravacao = gravar_perfil(
+            com_foto_velha("Pessoa Souza"),
+            com_foto_velha("Ana Souza"),
+            Some(foto.troca()),
+        )
+        .await;
+        assert_eq!(
+            (gravacao.falha_na_foto, gravacao.falha_no_texto),
+            (None, Some(ErroDeAcesso::Servidor))
+        );
+        assert_eq!(gravacao.no_servidor.nome, "Pessoa Souza");
+        assert_eq!(
+            gravacao.no_servidor.avatar,
+            Some(format!("{}/uploads/novo.webp", servidor.endereco))
+        );
+    }
+
+    #[tokio::test]
+    async fn remover_so_a_foto_manda_um_pedido_com_avatar_nulo() {
+        let (_serie, servidor) = preparar(api_de_gravacao(200, 200)).await;
+        let gravacao = gravar_perfil(
+            com_foto_velha("Pessoa Souza"),
+            com_foto_velha("Pessoa Souza"),
+            Some(TrocaDeFoto::Remover),
+        )
+        .await;
+        assert_eq!(gravacao.no_servidor.avatar, None);
+        assert_eq!(
+            pedidos(&servidor.recebidos()),
+            vec![("PATCH".to_owned(), json!({"avatarUrl": null}))]
+        );
     }
 }

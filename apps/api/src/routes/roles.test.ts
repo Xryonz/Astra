@@ -49,6 +49,7 @@ vi.mock('../lib/audit', async (importOriginal) => {
 vi.mock('../lib/membros', () => ({ cargosDoServidorMudaram: vi.fn(), cargosDoMembroMudaram: vi.fn() }))
 vi.mock('../lib/storage', () => ({
   LADO_DE_EXIBICAO: 256,
+  fotoPermitida: () => true,
   persistImagemDeExibicao: vi.fn(async () => ({ url: null, original: null })),
 }))
 

@@ -68,6 +68,12 @@ describe('PATCH /api/profile, troca de foto', () => {
 
   beforeEach(() => gravador.limpar())
 
+  it('recusa como foto um endereço de outro site e não grava nada', async () => {
+    gravador.responder('select:User', [{ avatarUrl: null, avatarFullUrl: null, bannerUrl: null, bannerFullUrl: null }])
+    expect(await trocar({ avatarUrl: 'https://rastreio.invalid/p.png' })).toBe(422)
+    expect(gravador.consulta('db:update User')).toBeUndefined()
+  })
+
   it('a foto anterior sai do bucket e as mensagens que a guardavam passam a mostrar a nova', async () => {
     gravador.responder('select:User', [
       {
@@ -77,10 +83,10 @@ describe('PATCH /api/profile, troca de foto', () => {
         bannerFullUrl: null,
       },
     ])
-    gravador.responder('update:User', contaDepois('https://b/nova.webp'))
-    expect(await trocar({ avatarUrl: 'https://b/nova.webp' })).toBe(200)
+    gravador.responder('update:User', contaDepois('/uploads/nova.webp'))
+    expect(await trocar({ avatarUrl: '/uploads/nova.webp' })).toBe(200)
     expect(gravador.consulta('db:update User')?.valores).toMatchObject({
-      avatarUrl: 'https://b/nova.webp',
+      avatarUrl: '/uploads/nova.webp',
       avatarFullUrl: null,
     })
     const copias = gravador.consulta('db:update Message')
@@ -124,8 +130,8 @@ describe('PATCH /api/profile, troca de foto', () => {
       [{ avatarUrl: 'https://b/velha.webp', avatarFullUrl: null, bannerUrl: null, bannerFullUrl: null }],
       [{ id: 'u2' }],
     )
-    gravador.responder('update:User', contaDepois('https://b/nova.webp'))
-    expect(await trocar({ avatarUrl: 'https://b/nova.webp' })).toBe(200)
+    gravador.responder('update:User', contaDepois('/uploads/nova.webp'))
+    expect(await trocar({ avatarUrl: '/uploads/nova.webp' })).toBe(200)
     expect(removidas()).toEqual([])
   })
 })

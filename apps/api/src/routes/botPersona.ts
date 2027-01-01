@@ -8,7 +8,13 @@ import { requireAuth } from '../middleware/auth'
 import { asyncHandler } from '../lib/asyncHandler'
 import { ehDonoDoAstra } from '../lib/donoDoAstra'
 import { personaDoDia, sincronizaPersona, getBotId, type Persona } from '../lib/bot'
-import { LADO_DE_EXIBICAO, persistDataUri, persistImagemDeExibicao } from '../lib/storage'
+import {
+  FOTO_RECUSADA,
+  fotoPermitida,
+  LADO_DE_EXIBICAO,
+  persistDataUri,
+  persistImagemDeExibicao,
+} from '../lib/storage'
 import { removerOsSemUso } from '../lib/arquivoCompartilhado'
 import { logger } from '../lib/logger'
 
@@ -104,6 +110,7 @@ router.patch(
       .select({ avatarUrl: botPersonas.avatarUrl, bannerUrl: botPersonas.bannerUrl })
       .from(botPersonas)
       .where(eq(botPersonas.chave, chave))
+    if (!fotoPermitida(corpo.avatarUrl, antes?.avatarUrl)) return res.status(422).json({ error: FOTO_RECUSADA })
 
     const patch: Record<string, unknown> = {}
     for (const campo of ['displayName', 'bannerColor', 'bannerScale', 'bannerPositionY'] as const) {

@@ -15,6 +15,8 @@ import {
   LADO_DO_BANNER,
   removeAttachment,
   trocaAOriginal,
+  fotoPermitida,
+  FOTO_RECUSADA,
 } from '../lib/storage'
 import { soltarFotosAntigas } from '../lib/arquivoCompartilhado'
 import { logger } from '../lib/logger'
@@ -157,6 +159,7 @@ router.patch(
     }
 
     const antes = avatarUrl !== undefined || bannerUrl !== undefined ? await fotosDaConta(req.userId!) : undefined
+    if (!fotoPermitida(avatarUrl, antes?.avatarUrl)) return res.status(422).json({ error: FOTO_RECUSADA })
 
     const update: Record<string, unknown> = {}
     if (displayName !== undefined) update.displayName = displayName

@@ -40,7 +40,7 @@ import { channels, messages, servers, users } from '../db/schema'
 const VELHA = 'https://b/velha.webp'
 const VELHA_GRANDE = 'https://b/velha.png'
 const MAIS_VELHA = 'https://b/mais-velha.webp'
-const NOVA = 'https://b/nova.webp'
+const NOVA = '/uploads/nova.webp'
 
 let servidor: Server
 

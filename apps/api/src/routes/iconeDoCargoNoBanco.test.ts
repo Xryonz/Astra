@@ -77,12 +77,12 @@ describe('ícone de cargo num Postgres de verdade', () => {
   afterAll(() => new Promise<void>((fechado) => servidor.close(() => fechado())))
 
   it('trocar o ícone tira o antigo do bucket', async () => {
-    expect(await pedir('PATCH', '/roles/r1', { iconUrl: 'https://b/novo.webp' })).toBe(200)
+    expect(await pedir('PATCH', '/roles/r1', { iconUrl: '/uploads/novo.webp' })).toBe(200)
     expect(h.removidas).toEqual(['https://b/velho.webp'])
   })
 
   it('o ícone novo é guardado sem a cópia original', async () => {
-    expect(h.persistir[h.persistir.length - 1]).toEqual(['https://b/novo.webp', 256, false])
+    expect(h.persistir[h.persistir.length - 1]).toEqual(['/uploads/novo.webp', 256, false])
   })
 
   it('apagar um cargo deixa o ícone que outro cargo ainda usa, e o último leva o ícone junto', async () => {

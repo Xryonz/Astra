@@ -1,7 +1,7 @@
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import { db } from '../db'
 import { channels, messages, servers } from '../db/schema'
-import { servidorDeSocket } from './realtime'
+import { servidorDeSocket, tirarDosCanaisQuemNaoVe } from './realtime'
 import { membrosQueVeemCanal } from './permissions'
 import { getCachedMembers } from './membersCache'
 import { esquecerFichaDoCanal } from './fichaDoCanal'
@@ -26,6 +26,7 @@ export async function canalMudou(serverId: string, channelId: string): Promise<v
     .where(and(eq(channels.id, channelId), eq(channels.serverId, serverId)))
     .limit(1)
   if (!canal) return
+  if (canal.isPrivate) await tirarDosCanaisQuemNaoVe(serverId)
 
   const enriquecido = { ...canal, lastMessageAt: await ultimaMensagemDe(channelId) }
 

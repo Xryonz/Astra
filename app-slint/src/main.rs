@@ -1,4 +1,5 @@
 mod anexos;
+mod busca;
 mod canais;
 mod colar;
 mod conta;

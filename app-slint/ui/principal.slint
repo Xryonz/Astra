@@ -9,6 +9,7 @@ import { CartaoDePerfil } from "perfil.slint";
 import { Visor } from "visor.slint";
 import { Configuracoes, PainelDeConfiguracoes } from "configuracoes.slint";
 import { FotoDoPerfil } from "foto.slint";
+import { Busca, CaixaDeBusca, LinhaDaBusca } from "busca.slint";
 import { Entrada, Entrando } from "entrada.slint";
 import { Aviso, Dados } from "dados.slint";
 import { Palco, Presente, Voz } from "voz.slint";
@@ -18,7 +19,7 @@ import { Gifs } from "gifs.slint";
 import { Figurinhas } from "figurinhas.slint";
 import { ItemDaGrade } from "grade.slint";
 
-export { Tema, Constelacao, Canal, Direta, GrupoDeCanais, Presente, Usuario, LinhaDeEstrela, LinhaDeAnexo, LinhaDeMensagem, LinhaDePendente, Miniatura, Acoes, Opcao, Entrando, Dados, Voz, Escolhas, Insercao, LinhaDeEmojis, Passo, Aba, Gifs, Figurinhas, ItemDaGrade, Fotos, Perfil, FichaDePerfil, Configuracoes, FotoDoPerfil, Foco }
+export { Tema, Constelacao, Canal, Direta, GrupoDeCanais, Presente, Usuario, LinhaDeEstrela, LinhaDeAnexo, LinhaDeMensagem, LinhaDePendente, Miniatura, Acoes, Opcao, Entrando, Dados, Voz, Escolhas, Insercao, LinhaDeEmojis, Passo, Aba, Gifs, Figurinhas, ItemDaGrade, Fotos, Perfil, FichaDePerfil, Configuracoes, FotoDoPerfil, Foco, Busca, LinhaDaBusca }
 
 export component Principal inherits Window {
     in property <[Constelacao]> constelacoes;
@@ -59,6 +60,28 @@ export component Principal inherits Window {
         conversa.ir-para(indice);
     }
 
+    public function pousar-em(indice: int) {
+        conversa.pousar-em(indice);
+    }
+
+    function alternar-busca() {
+        if Entrando.fase != "dentro" || !Dados.ao-servidor {
+            return;
+        }
+        if Acoes.camada == "busca" {
+            Busca.fechar();
+            Acoes.fechar();
+            return;
+        }
+        if Acoes.camada == "configuracoes" || Acoes.camada == "apagar" || Acoes.camada == "imagem" {
+            return;
+        }
+        if Acoes.camada != "" {
+            Acoes.fechar();
+        }
+        Busca.abrir();
+    }
+
     public function antepostas(quantas: int, estava-no-fim: bool, estava-no-topo: bool) {
         conversa.antepostas(quantas, estava-no-fim, estava-no-topo);
     }
@@ -78,149 +101,178 @@ export component Principal inherits Window {
     default-font-family: "DM Sans";
     default-font-size: 13px;
 
-    area-de-copia := TextInput {
-        width: 0px;
-        height: 0px;
-        enabled: false;
-    }
+    FocusScope {
+        property <int> pedido-da-caixa: Acoes.pedir-caixa;
+        property <int> pedido-da-lista: Acoes.pedir-lista;
 
-    Rectangle {
-        visible: Entrando.fase == "dentro";
-
-        HorizontalLayout {
-            padding: Tema.margem;
-            spacing: Tema.vao;
-
-            trilho := BarraDeConstelacoes {
-                constelacoes: root.constelacoes;
-                selecionada: root.constelacao;
-                nas-diretas: Dados.nas-diretas;
-                diretas-novas: Dados.diretas-novas;
-                escolhida(indice) => { root.constelacao-escolhida(indice); }
-                mensagens-diretas => { Dados.abrir-diretas(); }
+        function segurar-com-a-sala-na-frente() {
+            if Voz.palco != "" {
+                self.focus();
             }
+        }
 
-            ColunaDeCanais {
-                constelacao: root.constelacoes[root.constelacao].nome;
-                online: root.online;
-                membros: root.total-de-estrelas;
-                estrelas-abertas: root.estrelas-abertas;
-                grupos: root.grupos;
-                aberto: Voz.palco != "" ? Voz.palco : root.canal;
-                eu: root.eu;
-                confirmar-email: !Entrando.confirmado;
-                nas-diretas: Dados.nas-diretas;
-                diretas: root.diretas;
-                confirmar => { Entrando.ir("confirmar"); }
-                escolhido(id) => { root.canal-escolhido(id); }
-                alternar-categoria(indice) => { root.alternar-categoria(indice); }
-                alternar-estrelas => { root.estrelas-abertas = !root.estrelas-abertas; }
-                sair => { root.sair(); }
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        changed pedido-da-caixa => { self.segurar-com-a-sala-na-frente(); }
+        changed pedido-da-lista => { self.segurar-com-a-sala-na-frente(); }
+        capture-key-pressed(evento) => {
+            if evento.modifiers.control && (evento.text == "k" || evento.text == "K") {
+                root.alternar-busca();
+                return accept;
             }
+            reject
+        }
 
-            centro := Rectangle {
-                horizontal-stretch: 1;
+        area-de-copia := TextInput {
+            width: 0px;
+            height: 0px;
+            enabled: false;
+        }
 
-                conversa := ConversaAberta {
-                    width: 100%;
-                    height: 100%;
-                    visible: (Dados.constelacoes == "pronto" || Dados.nas-diretas) && Voz.palco == "";
-                    titulo: root.titulo;
-                    mensagens: root.mensagens;
-                    digitando: root.digitando;
-                    enviar(texto) => { root.enviar(texto); }
+        Rectangle {
+            visible: Entrando.fase == "dentro";
+
+            HorizontalLayout {
+                padding: Tema.margem;
+                spacing: Tema.vao;
+
+                trilho := BarraDeConstelacoes {
+                    constelacoes: root.constelacoes;
+                    selecionada: root.constelacao;
+                    nas-diretas: Dados.nas-diretas;
+                    diretas-novas: Dados.diretas-novas;
+                    escolhida(indice) => { root.constelacao-escolhida(indice); }
+                    mensagens-diretas => { Dados.abrir-diretas(); }
+                    buscar => { root.alternar-busca(); }
                 }
 
-                if Dados.constelacoes == "pronto" && Voz.palco != "": Palco {
-                    width: 100%;
-                    height: 100%;
+                ColunaDeCanais {
+                    constelacao: root.constelacoes[root.constelacao].nome;
+                    online: root.online;
+                    membros: root.total-de-estrelas;
+                    estrelas-abertas: root.estrelas-abertas;
+                    grupos: root.grupos;
+                    aberto: Voz.palco != "" ? Voz.palco : root.canal;
+                    eu: root.eu;
+                    confirmar-email: !Entrando.confirmado;
+                    nas-diretas: Dados.nas-diretas;
+                    diretas: root.diretas;
+                    confirmar => { Entrando.ir("confirmar"); }
+                    escolhido(id) => { root.canal-escolhido(id); }
+                    alternar-categoria(indice) => { root.alternar-categoria(indice); }
+                    alternar-estrelas => { root.estrelas-abertas = !root.estrelas-abertas; }
+                    sair => { root.sair(); }
+                }
+
+                centro := Rectangle {
+                    horizontal-stretch: 1;
+
+                    conversa := ConversaAberta {
+                        width: 100%;
+                        height: 100%;
+                        visible: (Dados.constelacoes == "pronto" || Dados.nas-diretas) && Voz.palco == "";
+                        titulo: root.titulo;
+                        mensagens: root.mensagens;
+                        digitando: root.digitando;
+                        enviar(texto) => { root.enviar(texto); }
+                    }
+
+                    if Dados.constelacoes == "pronto" && Voz.palco != "": Palco {
+                        width: 100%;
+                        height: 100%;
+                    }
+                }
+
+                if root.estrelas-abertas && !Dados.nas-diretas: ColunaDeEstrelas {
+                    linhas: root.estrelas;
                 }
             }
+        }
 
-            if root.estrelas-abertas && !Dados.nas-diretas: ColunaDeEstrelas {
-                linhas: root.estrelas;
+        if Acoes.camada == "menu" || Acoes.camada == "menu-de-estrela" || Acoes.camada == "fixadas" || Acoes.camada == "seletor" || Acoes.camada == "perfil": TouchArea {
+            pointer-event(evento) => {
+                if evento.kind == PointerEventKind.down {
+                    Acoes.fechar();
+                }
             }
         }
-    }
 
-    if Acoes.camada == "menu" || Acoes.camada == "menu-de-estrela" || Acoes.camada == "fixadas" || Acoes.camada == "seletor" || Acoes.camada == "perfil": TouchArea {
-        pointer-event(evento) => {
-            if evento.kind == PointerEventKind.down {
-                Acoes.fechar();
+        if Acoes.camada == "menu" || Acoes.camada == "menu-de-estrela": Cardapio {
+            x: clamp(Acoes.x, 4px, root.width - self.width - 4px);
+            y: Acoes.y + self.height > root.height - 4px ? max(4px, Acoes.y - self.height) : Acoes.y;
+        }
+
+        if Acoes.camada == "perfil": CartaoDePerfil {
+            altura-maxima: root.height - 8px;
+            x: clamp(Acoes.x, 4px, root.width - self.width - 4px);
+            y: clamp(Acoes.y, 4px, max(4px, root.height - self.height - 4px));
+        }
+
+        if Acoes.camada == "fixadas": Fixadas {
+            x: clamp(Acoes.x, 4px, root.width - self.width - 4px);
+            y: Acoes.y;
+        }
+
+        if Acoes.camada == "seletor": Seletor {
+            x: clamp(Acoes.x - self.width, 4px, root.width - self.width - 4px);
+            y: max(4px, Acoes.y - self.height);
+        }
+
+        if Acoes.camada == "apagar": Confirmacao {
+            width: root.width;
+            height: root.height;
+        }
+
+        if Acoes.camada == "configuracoes": PainelDeConfiguracoes {
+            width: root.width;
+            height: root.height;
+        }
+
+        if Acoes.camada == "imagem": Visor {
+            width: root.width;
+            height: root.height;
+        }
+
+        if Acoes.camada == "busca": CaixaDeBusca {
+            width: root.width;
+            height: root.height;
+        }
+
+        if Dados.constelacoes != "pronto" && !Dados.nas-diretas && Entrando.fase == "dentro": Rectangle {
+            x: centro.x;
+            y: centro.y;
+            width: centro.width;
+            height: centro.height;
+            background: Tema.base;
+            border-radius: Tema.canto-de-painel;
+
+            Aviso {
+                texto: Dados.aviso-das-constelacoes(Dados.constelacoes, Dados.erro);
+                com-tentativa: Dados.constelacoes == "erro";
             }
         }
-    }
 
-    if Acoes.camada == "menu" || Acoes.camada == "menu-de-estrela": Cardapio {
-        x: clamp(Acoes.x, 4px, root.width - self.width - 4px);
-        y: Acoes.y + self.height > root.height - 4px ? max(4px, Acoes.y - self.height) : Acoes.y;
-    }
-
-    if Acoes.camada == "perfil": CartaoDePerfil {
-        altura-maxima: root.height - 8px;
-        x: clamp(Acoes.x, 4px, root.width - self.width - 4px);
-        y: clamp(Acoes.y, 4px, max(4px, root.height - self.height - 4px));
-    }
-
-    if Acoes.camada == "fixadas": Fixadas {
-        x: clamp(Acoes.x, 4px, root.width - self.width - 4px);
-        y: Acoes.y;
-    }
-
-    if Acoes.camada == "seletor": Seletor {
-        x: clamp(Acoes.x - self.width, 4px, root.width - self.width - 4px);
-        y: max(4px, Acoes.y - self.height);
-    }
-
-    if Acoes.camada == "apagar": Confirmacao {
-        width: root.width;
-        height: root.height;
-    }
-
-    if Acoes.camada == "configuracoes": PainelDeConfiguracoes {
-        width: root.width;
-        height: root.height;
-    }
-
-    if Acoes.camada == "imagem": Visor {
-        width: root.width;
-        height: root.height;
-    }
-
-    if Dados.constelacoes != "pronto" && !Dados.nas-diretas && Entrando.fase == "dentro": Rectangle {
-        x: centro.x;
-        y: centro.y;
-        width: centro.width;
-        height: centro.height;
-        background: Tema.base;
-        border-radius: Tema.canto-de-painel;
-
-        Aviso {
-            texto: Dados.aviso-das-constelacoes(Dados.constelacoes, Dados.erro);
-            com-tentativa: Dados.constelacoes == "erro";
+        if Entrando.fase != "dentro": Entrada {
+            width: root.width;
+            height: root.height;
         }
-    }
 
-    if Entrando.fase != "dentro": Entrada {
-        width: root.width;
-        height: root.height;
-    }
+        if Balao.texto != "": Rectangle {
+            x: Balao.lado == Lado.direita ? trilho.x + trilho.width + 6px : clamp(Balao.x - self.width / 2, 4px, root.width - self.width - 4px);
+            y: Balao.lado == Lado.acima ? Balao.y - self.height : Balao.lado == Lado.abaixo ? Balao.y : Balao.y - self.height / 2;
+            width: dica.preferred-width + 20px;
+            height: 28px;
+            background: Tema.overlay;
+            border-radius: Tema.canto;
+            border-width: 1px;
+            border-color: Tema.borda;
 
-    if Balao.texto != "": Rectangle {
-        x: Balao.lado == Lado.direita ? trilho.x + trilho.width + 6px : clamp(Balao.x - self.width / 2, 4px, root.width - self.width - 4px);
-        y: Balao.lado == Lado.acima ? Balao.y - self.height : Balao.lado == Lado.abaixo ? Balao.y : Balao.y - self.height / 2;
-        width: dica.preferred-width + 20px;
-        height: 28px;
-        background: Tema.overlay;
-        border-radius: Tema.canto;
-        border-width: 1px;
-        border-color: Tema.borda;
-
-        dica := Text {
-            text: Balao.texto;
-            color: Tema.texto1;
-            horizontal-alignment: center;
-            vertical-alignment: center;
+            dica := Text {
+                text: Balao.texto;
+                color: Tema.texto1;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
         }
     }
 }

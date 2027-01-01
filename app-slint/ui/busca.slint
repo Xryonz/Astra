@@ -1,0 +1,352 @@
+import { Tema } from "tema.slint";
+import { Avatar, Botao, CampoDeBusca } from "pecas.slint";
+import { Acoes } from "acoes.slint";
+
+export struct LinhaDaBusca {
+    tipo: string,
+    grupo: string,
+    nome: string,
+    detalhe: string,
+    antes: string,
+    achado: string,
+    depois: string,
+    inicial: string,
+    foto: string,
+    voz: bool,
+    falado: string,
+    topo: float,
+    altura: float,
+}
+
+export global Busca {
+    in-out property <string> texto;
+    in property <[LinhaDaBusca]> linhas;
+    in property <float> altura;
+    in property <string> aviso;
+    in property <string> situacao;
+    in property <string> motivo;
+    in property <string> autor;
+    in property <string> onde;
+    in property <string> conteudo;
+    in-out property <int> escolhida;
+    callback abrir();
+    callback editar(string);
+    callback escolher(int);
+    callback desistir();
+    callback fechar();
+}
+
+export component CaixaDeBusca inherits Rectangle {
+    property <bool> teclado: true;
+    property <int> total: Busca.linhas.length;
+    property <string> falado-da-escolhida: Busca.escolhida < root.total ? Busca.linhas[Busca.escolhida].falado : "";
+
+    function fechar() {
+        Busca.fechar();
+        Acoes.fechar();
+    }
+
+    function voltar() {
+        if Busca.situacao == "" {
+            root.fechar();
+        } else {
+            Busca.desistir();
+        }
+    }
+
+    function mostrar(indice: int) {
+        let linha = Busca.linhas[indice];
+        let topo = 8px + linha.topo * 1px;
+        let fim = topo + linha.altura * 1px;
+        if indice == 0 {
+            rolagem.content-y = 0px;
+        } else if topo + rolagem.content-y < 0px {
+            rolagem.content-y = -topo;
+        } else if fim + rolagem.content-y > rolagem.height {
+            rolagem.content-y = rolagem.height - fim;
+        }
+    }
+
+    function mover(passo: int) {
+        if Busca.situacao != "" || root.total == 0 {
+            return;
+        }
+        root.teclado = true;
+        Busca.escolhida = mod(Busca.escolhida + passo, root.total);
+        root.mostrar(Busca.escolhida);
+    }
+
+    function confirmar() {
+        if Busca.situacao == "fora" {
+            Busca.desistir();
+        } else if Busca.situacao == "" && Busca.escolhida < root.total {
+            Busca.escolher(Busca.escolhida);
+        }
+    }
+
+    background: #000000a0;
+
+    TouchArea {
+        clicked => { root.fechar(); }
+    }
+
+    Rectangle {
+        x: (root.width - self.width) / 2;
+        y: 84px;
+        width: 560px;
+        height: conteudo.preferred-height;
+        background: Tema.base;
+        border-radius: Tema.canto-de-painel;
+        border-width: 1px;
+        border-color: Tema.borda;
+        accessible-role: groupbox;
+        accessible-label: "Busca";
+
+        TouchArea { }
+
+        conteudo := VerticalLayout {
+            padding: 12px;
+            alignment: start;
+
+            CampoDeBusca {
+                dica: "Buscar canais, pessoas e mensagens";
+                nome: "Buscar";
+                valor-falado: root.falado-da-escolhida;
+                texto <=> Busca.texto;
+                editado(texto) => {
+                    rolagem.content-y = 0px;
+                    root.teclado = true;
+                    Busca.editar(texto);
+                }
+                tecla(evento) => {
+                    if evento.text == Key.Escape {
+                        root.voltar();
+                        return accept;
+                    }
+                    if evento.text == Key.DownArrow || (evento.text == Key.Tab && !evento.modifiers.shift) {
+                        root.mover(1);
+                        return accept;
+                    }
+                    if evento.text == Key.UpArrow || evento.text == Key.Backtab || evento.text == Key.Tab {
+                        root.mover(-1);
+                        return accept;
+                    }
+                    if evento.text == Key.Return {
+                        root.confirmar();
+                        return accept;
+                    }
+                    reject
+                }
+            }
+
+            rolagem := Flickable {
+                height: Busca.situacao == "" ? min(Busca.altura * 1px + (root.total > 0 ? 8px : 0px), 368px, root.height - 220px) : 0px;
+                content-height: Busca.altura * 1px + 8px;
+                visible: Busca.situacao == "";
+
+                for linha[i] in Busca.linhas: Rectangle {
+                    x: 0px;
+                    y: 8px + linha.topo * 1px;
+                    width: parent.width;
+                    height: linha.altura * 1px;
+
+                    if linha.grupo != "": Text {
+                        x: 8px;
+                        y: 0px;
+                        height: 24px;
+                        text: linha.grupo;
+                        color: Tema.texto2;
+                        font-size: 12px;
+                        vertical-alignment: center;
+                    }
+
+                    item := Rectangle {
+                        y: linha.grupo != "" ? 24px : 0px;
+                        height: parent.height - self.y;
+                        border-radius: Tema.canto;
+                        background: i == Busca.escolhida ? Tema.hover : transparent;
+                        border-width: i == Busca.escolhida && root.teclado ? 2px : 0px;
+                        border-color: Tema.destaque;
+                        accessible-role: list-item;
+                        accessible-label: linha.falado;
+                        accessible-item-selectable: true;
+                        accessible-item-selected: i == Busca.escolhida;
+                        accessible-action-default => { Busca.escolher(i); }
+
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            changed has-hover => {
+                                if self.has-hover {
+                                    root.teclado = false;
+                                    Busca.escolhida = i;
+                                }
+                            }
+                            clicked => { Busca.escolher(i); }
+                        }
+
+                        if linha.tipo == "canal": Image {
+                            x: 12px;
+                            y: (parent.height - self.height) / 2;
+                            width: 15px;
+                            height: 15px;
+                            source: linha.voz ? @image-url("icones/volume-2.svg") : @image-url("icones/hash.svg");
+                            colorize: Tema.texto3;
+                        }
+
+                        if linha.tipo != "canal": Avatar {
+                            x: 8px;
+                            y: linha.tipo == "mensagem" ? 8px : (parent.height - self.height) / 2;
+                            width: 24px;
+                            height: 24px;
+                            letra: 11px;
+                            inicial: linha.inicial;
+                            foto: linha.foto;
+                        }
+
+                        if linha.tipo != "mensagem": HorizontalLayout {
+                            padding-left: 40px;
+                            padding-right: 10px;
+                            spacing: 8px;
+
+                            Text {
+                                text: linha.nome;
+                                horizontal-stretch: 1;
+                                color: Tema.texto1;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            Text {
+                                text: linha.detalhe;
+                                color: Tema.texto3;
+                                font-size: 12px;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        if linha.tipo == "mensagem": VerticalLayout {
+                            padding-left: 40px;
+                            padding-right: 10px;
+                            alignment: center;
+                            spacing: 4px;
+
+                            HorizontalLayout {
+                                spacing: 8px;
+
+                                Text {
+                                    text: linha.nome;
+                                    color: Tema.texto1;
+                                    font-size: 12px;
+                                }
+                                Text {
+                                    text: linha.detalhe;
+                                    horizontal-stretch: 1;
+                                    color: Tema.texto3;
+                                    font-size: 12px;
+                                    overflow: elide;
+                                }
+                            }
+
+                            HorizontalLayout {
+                                if linha.antes != "": Text {
+                                    text: linha.antes;
+                                    color: Tema.texto2;
+                                    overflow: elide;
+                                }
+                                if linha.achado != "": Rectangle {
+                                    background: #d8d8d833;
+                                    border-radius: 3px;
+
+                                    HorizontalLayout {
+                                        Text {
+                                            text: linha.achado;
+                                            color: Tema.texto1;
+                                        }
+                                    }
+                                }
+                                Text {
+                                    text: linha.depois;
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    color: Tema.texto2;
+                                    overflow: elide;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if Busca.situacao == "procurando": Text {
+                height: 40px;
+                text: "Procurando a mensagem no histórico… Esc cancela.";
+                color: Tema.texto2;
+                vertical-alignment: bottom;
+                horizontal-alignment: center;
+                accessible-role: text;
+                accessible-label: self.text;
+            }
+
+            if Busca.situacao == "fora": VerticalLayout {
+                padding-top: 8px;
+                spacing: 8px;
+
+                Rectangle {
+                    background: Tema.raised;
+                    border-radius: Tema.canto;
+
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 6px;
+
+                        Text {
+                            text: Busca.autor + " · " + Busca.onde;
+                            color: Tema.texto3;
+                            font-size: 12px;
+                            overflow: elide;
+                        }
+
+                        Flickable {
+                            height: min(texto-inteiro.preferred-height, 200px);
+                            content-height: texto-inteiro.preferred-height;
+
+                            texto-inteiro := Text {
+                                x: 0px;
+                                y: 0px;
+                                width: parent.width;
+                                text: Busca.conteudo;
+                                color: Tema.texto1;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+
+                Text {
+                    text: Busca.motivo;
+                    color: Tema.texto2;
+                    wrap: word-wrap;
+                }
+
+                HorizontalLayout {
+                    alignment: end;
+
+                    Botao {
+                        texto: "Voltar aos resultados";
+                        principal: true;
+                        acionado => { Busca.desistir(); }
+                    }
+                }
+            }
+
+            if Busca.situacao == "" && Busca.aviso != "": Text {
+                height: 32px;
+                text: Busca.aviso;
+                color: Tema.texto3;
+                font-size: 12px;
+                vertical-alignment: bottom;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+        }
+    }
+}

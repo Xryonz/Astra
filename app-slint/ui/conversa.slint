@@ -682,6 +682,13 @@ component Caixa inherits Rectangle {
     callback enviar(string);
     property <int> caracteres: campo.text.character-count;
     property <bool> pronta: campo.text != "" || Acoes.pendentes.length > 0;
+    property <bool> com-o-foco: campo.has-focus;
+
+    changed com-o-foco => {
+        if !self.com-o-foco && Voz.palco != "" {
+            Acoes.pedir-caixa += 1;
+        }
+    }
 
     property <int> insercao: Escolhas.pedir-insercao;
 
@@ -1019,7 +1026,11 @@ export component ConversaAberta inherits Rectangle {
         }
     }
 
-    changed pedido-da-lista => { teclas.focus(); }
+    changed pedido-da-lista => {
+        if Voz.palco == "" {
+            teclas.focus();
+        }
+    }
     changed perto-do-topo => {
         if self.perto-do-topo {
             Dados.pedir-antigas();
@@ -1064,6 +1075,14 @@ export component ConversaAberta inherits Rectangle {
             teclas.escolhida = indice;
         }
         lista.ensure-row-visible(indice, ScrollBehavior.instant);
+    }
+
+    public function pousar-em(indice: int) {
+        self.ir-para(indice);
+        self.ancora = indice;
+        self.colado = false;
+        self.pousado = false;
+        self.pousando = true;
     }
 
     Timer {
@@ -1117,14 +1136,6 @@ export component ConversaAberta inherits Rectangle {
                         Balao.texto = "";
                         Acoes.abrir-fixadas(self.absolute-position.x + self.width - 320px, self.absolute-position.y + self.height + 6px, self.focado);
                     }
-                }
-            }
-
-            VerticalLayout {
-                alignment: center;
-                BotaoDeIcone {
-                    icone: @image-url("icones/busca.svg");
-                    rotulo: "Buscar na conversa";
                 }
             }
         }

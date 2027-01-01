@@ -11,6 +11,7 @@ mod gifs;
 mod grade;
 mod leituras;
 mod perfil;
+mod procura;
 mod salas;
 
 use crate::anexos::{self, Anexos, Pendentes};
@@ -21,6 +22,7 @@ use crate::fonte;
 use crate::{Acoes, Canal, Constelacao, Dados, Gifs, Perfil, Principal, Voz};
 use astra_nucleo::api::ao_vivo::{parar_ao_vivo, MensagemAoVivo};
 use astra_nucleo::api::edicao_do_perfil::PerfilEditavel;
+use astra_nucleo::api::mensagens::PaginaDeMensagens;
 use astra_nucleo::api::sessao::{self, ErroDeAcesso};
 use astra_nucleo::api::{constelacoes, membros, mensagens};
 use chrono::{DateTime, Datelike, Local, NaiveDate, TimeZone, Timelike};
@@ -31,6 +33,7 @@ use std::future::Future;
 use std::rc::Rc;
 use std::time::Duration;
 use tokio::runtime::Handle;
+use tokio::task::AbortHandle;
 
 const MESES: [&str; 12] = [
     "janeiro",
@@ -74,6 +77,7 @@ struct Leitura {
     gifs: RefCell<gifs::Busca>,
     figurinhas: RefCell<figurinhas::Album>,
     proprios: RefCell<emojis::Proprios>,
+    procura: RefCell<procura::Procura>,
     pendentes: Pendentes,
 }
 
@@ -113,6 +117,7 @@ pub fn ligar(
         gifs: RefCell::default(),
         figurinhas: RefCell::default(),
         proprios: RefCell::default(),
+        procura: RefCell::default(),
         pendentes,
     });
     leitura.ligar_as_salas(tela);
@@ -123,6 +128,7 @@ pub fn ligar(
     leitura.ligar_o_perfil(tela);
     leitura.ligar_as_configuracoes(tela);
     leitura.ligar_a_foto(tela);
+    leitura.ligar_a_busca(tela);
     let dados = tela.global::<Dados>();
     dados.set_ao_servidor(true);
     dados.set_constelacoes("carregando".into());
@@ -229,8 +235,9 @@ impl Leitura {
         self: &Rc<Self>,
         pedido: impl Future<Output = Result<T, ErroDeAcesso>> + Send + 'static,
         entregar: impl FnOnce(&Rc<Self>, &Principal, Result<T, ErroDeAcesso>) + 'static,
-    ) {
+    ) -> AbortHandle {
         let tarefa = self.motor.spawn(pedido);
+        let parar = tarefa.abort_handle();
         let sessao = self.sessao.get();
         let leitura = self.clone();
         let _ = slint::spawn_local(async move {
@@ -239,6 +246,7 @@ impl Leitura {
                 leitura.com_a_tela(|leitura, tela| entregar(leitura, tela, resposta));
             }
         });
+        parar
     }
 
     fn encerrar(&self, tela: &Principal) {
@@ -259,6 +267,7 @@ impl Leitura {
         self.largar_gifs(tela);
         self.largar_figurinhas(tela);
         self.largar_proprios(tela);
+        self.largar_busca(tela);
         tela.global::<Gifs>().set_disponivel(false);
         tela.global::<Dados>().set_nas_diretas(false);
         tela.global::<Dados>().set_diretas_novas(false);
@@ -325,10 +334,12 @@ impl Leitura {
         );
     }
 
-    fn mostrar_constelacao(self: &Rc<Self>, tela: &Principal, indice: usize) {
-        let Some(constelacao) = self.constelacoes.borrow().get(indice).cloned() else {
-            return;
-        };
+    fn preparar_constelacao(
+        self: &Rc<Self>,
+        tela: &Principal,
+        indice: usize,
+    ) -> Option<constelacoes::Constelacao> {
+        let constelacao = self.constelacoes.borrow().get(indice).cloned()?;
         let pedido = self.pedido_da_constelacao.get().wrapping_add(1);
         self.pedido_da_constelacao.set(pedido);
         tela.set_constelacao(indice as i32);
@@ -345,6 +356,13 @@ impl Leitura {
         self.definir_moderacao(tela, false);
         self.carregar_poderes(tela);
         self.carregar_proprios(tela, constelacao.id.clone());
+        Some(constelacao)
+    }
+
+    fn mostrar_constelacao(self: &Rc<Self>, tela: &Principal, indice: usize) {
+        let Some(constelacao) = self.preparar_constelacao(tela, indice) else {
+            return;
+        };
         let primeiro = constelacao
             .grupos
             .iter()
@@ -433,7 +451,26 @@ impl Leitura {
         );
     }
 
+    fn mostrar_historico(&self, tela: &Principal, canal: &str, pagina: PaginaDeMensagens) {
+        self.mudar_de_canal(tela, canal);
+        self.pedido_do_canal
+            .set(self.pedido_do_canal.get().wrapping_add(1));
+        self.buscando_canal.set(false);
+        self.dia_da_carga.set(Some(Local::now().date_naive()));
+        self.conversa
+            .borrow_mut()
+            .substituir(na_tela(pagina.mensagens));
+        self.antigas.borrow_mut().recomecar(pagina.proxima);
+        let dados = tela.global::<Dados>();
+        dados.set_novas(0);
+        dados.set_conversa("pronto".into());
+    }
+
     fn carregar_canal(self: &Rc<Self>, tela: &Principal, canal: &str) {
+        self.recarregar_canal(tela, canal, false);
+    }
+
+    fn recarregar_canal(self: &Rc<Self>, tela: &Principal, canal: &str, parado: bool) {
         if canal.is_empty() {
             return;
         }
@@ -457,7 +494,8 @@ impl Leitura {
             let dados = tela.global::<Dados>();
             match resposta {
                 Ok(pagina) => {
-                    let seguir = leitura.conversa.borrow().ultima().is_none() || tela.get_no_fim();
+                    let seguir = !parado
+                        && (leitura.conversa.borrow().ultima().is_none() || tela.get_no_fim());
                     let historico = na_tela(pagina.mensagens);
                     let hoje = Some(Local::now().date_naive());
                     let mut conversa = leitura.conversa.borrow_mut();

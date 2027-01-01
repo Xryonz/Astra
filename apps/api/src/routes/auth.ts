@@ -38,6 +38,8 @@ import { generateCoordinate } from '../lib/coordinate'
 
 const router = Router()
 
+const HASH_DE_NINGUEM = bcrypt.hash(crypto.randomUUID(), 12)
+
 const userSafeColumns = {
   id: users.id,
   email: users.email,
@@ -163,12 +165,9 @@ router.post(
       .where(eq(users.email, email))
       .limit(1)
 
-    const fakeHash = '$2b$12$invalidhashtopreventtimingattacks000000000000000000000'
-    const valid = user
-      ? await bcrypt.compare(password, user.passwordHash ?? fakeHash)
-      : await bcrypt.compare(password, fakeHash).then(() => false)
+    const valid = await bcrypt.compare(password, user?.passwordHash ?? (await HASH_DE_NINGUEM))
 
-    if (!valid || !user) {
+    if (!valid || !user?.passwordHash) {
       return res.status(401).json({ error: 'E-mail ou senha incorretos' })
     }
 
@@ -627,6 +626,9 @@ router.get('/google/callback', (req: Request, res: Response, next) => {
             email: info.email,
           })
           return res.redirect(`${loginUrl}?${q.toString()}${nonceTail}`)
+        }
+        if (info?.code === 'email_not_confirmed') {
+          return res.redirect(`${loginUrl}?error=google_email_unconfirmed${nonceTail}`)
         }
         return res.redirect(`${loginUrl}?error=oauth${nonceTail}`)
       }

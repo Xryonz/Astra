@@ -18,7 +18,6 @@ import {
 import { requireAuth, requireEmailVerified } from '../middleware/auth'
 import { validate } from '../middleware/validate'
 import { asyncHandler } from '../lib/asyncHandler'
-import { saudarNovoMembro } from '../lib/botAvisos'
 import { CreateServerSchema, CreateChannelSchema } from '@astra/types'
 import { PERMS, getMemberPerms, filterVisibleChannels } from '../lib/permissions'
 import { COR_DE_NOME } from '../lib/corDoNome'
@@ -29,12 +28,22 @@ import { redis, presenceKeys } from '../lib/redis'
 import { persistImagemDeExibicao, isOwnStorageUrl, LADO_DO_BANNER } from '../lib/storage'
 import { garantirBotNaConstelacao } from '../lib/botMembership'
 import { catalogoDeComandos } from '../lib/bot'
-import { joinedServer, serverGone, leftServer, tirarDaConstelacao } from '../lib/realtime'
+import { serverGone, leftServer, tirarDaConstelacao } from '../lib/realtime'
+import { haBloqueio } from '../lib/blocks'
+import { aceitaSussurroNovo, RECUSA_DE_SUSSURRO } from '../lib/privacidadeDm'
+import { mandarSussurro } from '../lib/sussurroDireto'
+import { messageLimiter } from '../middleware/rateLimiter'
+import { env } from '../lib/env'
 import { tirarDasSalasDeVoz } from '../lib/livekit'
 import { canalMudou, canalSumiu, categoriaMudou, categoriaSumiu, constelacaoMudou } from '../lib/canais'
-import { membroEntrou, membroSaiu, membroMudouDeCargo, listarMembros } from '../lib/membros'
+import { membroSaiu, membroMudouDeCargo, listarMembros } from '../lib/membros'
 
 export const serversRouter = Router()
+
+function enderecoDoConvite(codigo: string): string {
+  const raiz = (env.API_URL ?? env.RENDER_EXTERNAL_URL ?? '').replace(/\/+$/, '')
+  return `${raiz}/i/${codigo}`
+}
 
 async function onlineCountByServer(serverIds: string[]): Promise<Map<string, number>> {
   const result = new Map<string, number>()
@@ -529,10 +538,15 @@ serversRouter.get(
 serversRouter.post(
   '/:serverId/invite/:username',
   requireAuth,
+  messageLimiter,
   asyncHandler(async (req: Request, res: Response) => {
     const { serverId, username } = req.params
 
-    const [server] = await db.select({ id: servers.id }).from(servers).where(eq(servers.id, serverId)).limit(1)
+    const [server] = await db
+      .select({ name: servers.name, inviteCode: servers.inviteCode })
+      .from(servers)
+      .where(eq(servers.id, serverId))
+      .limit(1)
     if (!server) return res.status(404).json({ error: 'Servidor não encontrado' })
 
     const requester = await getMemberPerms(req.userId!, serverId)
@@ -561,12 +575,15 @@ serversRouter.post(
       .limit(1)
     if (already) return res.status(409).json({ error: 'Usuário já é membro' })
 
-    await db.insert(serverMembers).values({ userId: target.id, serverId, role: 'MEMBER' })
-    void invalidateMembersCache(serverId)
-    joinedServer(target.id, serverId)
-    void membroEntrou(serverId, target.id)
-    void saudarNovoMembro(serverId, target.id)
-    res.json({ message: `${target.displayName} adicionado com sucesso` })
+    if ((await haBloqueio(req.userId!, target.id)) || !(await aceitaSussurroNovo(req.userId!, target.id)))
+      return res.status(403).json({ error: RECUSA_DE_SUSSURRO })
+
+    await mandarSussurro(
+      req.userId!,
+      target.id,
+      `Convite para a constelação ${server.name}: ${enderecoDoConvite(server.inviteCode)}`,
+    )
+    res.json({ message: `Convite enviado para ${target.displayName}` })
   }),
 )
 

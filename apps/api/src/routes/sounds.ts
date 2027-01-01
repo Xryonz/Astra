@@ -3,10 +3,11 @@ import type { Request } from '../lib/requisicao'
 import type { Server as SocketServer } from 'socket.io'
 import { and, asc, eq } from 'drizzle-orm'
 import { db } from '../db'
-import { serverSounds } from '../db/schema'
+import { channels, serverSounds } from '../db/schema'
 import { requireAuth } from '../middleware/auth'
 import { asyncHandler } from '../lib/asyncHandler'
-import { PERMS, getMemberPerms } from '../lib/permissions'
+import { PERMS, getMemberPerms, userCanSeeChannel } from '../lib/permissions'
+import { urlDeAnexoPermitida } from '../lib/storage'
 import { removerSeNinguemUsa } from '../lib/arquivoCompartilhado'
 
 export function createSoundsRouter(io: SocketServer) {
@@ -56,6 +57,7 @@ export function createSoundsRouter(io: SocketServer) {
         return res.status(422).json({ error: `Nome precisa ter de 1 a ${NOME_MAX} caracteres` })
       }
       if (!url) return res.status(422).json({ error: 'Faltou o arquivo' })
+      if (!urlDeAnexoPermitida(url)) return res.status(422).json({ error: 'Envie o arquivo pelo Astra' })
 
       const jaTem = await db
         .select({ id: serverSounds.id })
@@ -117,6 +119,14 @@ export function createSoundsRouter(io: SocketServer) {
         .where(and(eq(serverSounds.id, soundId), eq(serverSounds.serverId, serverId)))
         .limit(1)
       if (!som) return res.status(404).json({ error: 'Som não encontrado' })
+
+      const [canal] = await db
+        .select({ id: channels.id })
+        .from(channels)
+        .where(and(eq(channels.id, channelId), eq(channels.serverId, serverId)))
+        .limit(1)
+      if (!canal || !(await userCanSeeChannel(req.userId!, channelId)))
+        return res.status(404).json({ error: 'Órbita não encontrada' })
 
       io.to(`channel:${channelId}`).emit('soundboard_play', {
         channelId,

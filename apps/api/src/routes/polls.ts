@@ -9,7 +9,8 @@ import { requireAuth } from '../middleware/auth'
 import { validate } from '../middleware/validate'
 import { messageLimiter } from '../middleware/rateLimiter'
 import { asyncHandler } from '../lib/asyncHandler'
-import { PERMS, getMemberPerms } from '../lib/permissions'
+import { PERMS, getMemberPerms, userCanSeeChannel } from '../lib/permissions'
+import { isUserMuted } from '../lib/spamDetector'
 import { createId } from '../db/cuid'
 import { identidadeParaGuardar } from '../lib/autorDaMensagem'
 
@@ -64,7 +65,7 @@ async function assertChannelAccess(userId: string, channelId: string) {
     .leftJoin(serverMembers, and(eq(serverMembers.serverId, channels.serverId), eq(serverMembers.userId, userId)))
     .where(eq(channels.id, channelId))
     .limit(1)
-  if (!row || !row.membershipId) return null
+  if (!row?.membershipId || !(await userCanSeeChannel(userId, channelId))) return null
   return row
 }
 
@@ -82,6 +83,9 @@ export function createPollsRouter(io: SocketServer) {
 
       const channel = await assertChannelAccess(req.userId!, channelId)
       if (!channel) return res.status(403).json({ error: 'Acesso negado' })
+
+      if (await isUserMuted(req.userId!, channel.serverId))
+        return res.status(429).json({ error: 'Você está silenciado temporariamente neste servidor.', code: 'MUTED' })
 
       const expiresAt = body.durationHours ? new Date(Date.now() + body.durationHours * 3600_000).toISOString() : null
 

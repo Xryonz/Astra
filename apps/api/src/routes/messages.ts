@@ -487,7 +487,7 @@ export function createMessagesRouter(io: SocketServer) {
       const { channelId, messageId } = req.params
       const { content } = req.body
 
-      await assertChannelAccess(req.userId!, channelId)
+      if (!(await assertChannelAccess(req.userId!, channelId))) return res.status(403).json({ error: 'Acesso negado' })
 
       const [message] = await db
         .select()
@@ -640,6 +640,7 @@ export function createMessagesRouter(io: SocketServer) {
     requireAuth,
     asyncHandler(async (req: Request, res: Response) => {
       const { channelId, messageId } = req.params
+      if (!(await assertChannelAccess(req.userId!, channelId))) return res.status(403).json({ error: 'Acesso negado' })
 
       const [message] = await db
         .select({

@@ -4,6 +4,7 @@ import sharp from 'sharp'
 import { sql } from 'drizzle-orm'
 import { db } from '../db'
 import { putAttachment, storageMode } from './storage'
+import { imagemCabe } from './limiteDeImagem'
 import { logger } from './logger'
 
 const LADO_DE_EXIBICAO = 256
@@ -86,7 +87,7 @@ export async function consertarImagensMortas(): Promise<void> {
       for (const linha of rows) {
         const bruto = await origem(linha)
         let novo: string | null = null
-        if (bruto) {
+        if (bruto && (await imagemCabe(bruto))) {
           try {
             const pequeno = await sharp(bruto)
               .resize({ width: LADO_DE_EXIBICAO, height: LADO_DE_EXIBICAO, fit: 'inside', withoutEnlargement: true })

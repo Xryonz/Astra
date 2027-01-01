@@ -148,6 +148,8 @@ serverBadgesRouter.post(
       .where(and(eq(badges.id, badgeId), eq(badges.serverId, serverId)))
       .limit(1)
     if (!b) return res.status(404).json({ error: 'Badge não encontrada' })
+    if (!(await getMemberPerms(req.body.userId, serverId)).memberId)
+      return res.status(404).json({ error: 'Essa pessoa não é membro' })
     await db
       .insert(badgeGrants)
       .values({ badgeId, userId: req.body.userId, grantedBy: req.userId! })

@@ -12,6 +12,7 @@ import { validate } from '../middleware/validate'
 import { asyncHandler } from '../lib/asyncHandler'
 import { getMemberPerms, PERMS } from '../lib/permissions'
 import { putAttachment, removeAttachment } from '../lib/storage'
+import { exigirQueCaiba } from '../lib/limiteDeImagem'
 
 const MAX_EMOJIS = 50
 const MAX_SIZE = 512 * 1024
@@ -98,6 +99,7 @@ router.post(
       return res.status(409).json({ error: `Já existe um emoji chamado :${name}:` })
     }
 
+    await exigirQueCaiba(file.buffer)
     const isAnimated = file.mimetype.includes('gif')
     let buffer: Buffer, ext: string, mime: string
     if (isAnimated) {

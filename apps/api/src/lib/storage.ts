@@ -5,6 +5,7 @@ import crypto from 'crypto'
 import sharp from 'sharp'
 import { logger } from './logger'
 import { HttpError } from './errors'
+import { exigirQueCaiba } from './limiteDeImagem'
 
 const { R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, R2_PUBLIC_URL, S3_ENDPOINT, S3_REGION } =
   process.env
@@ -47,9 +48,14 @@ const R2_HOST = (() => {
   }
 })()
 
+function caminhoNoDisco(url: string): string | null {
+  const alvo = path.resolve(UPLOAD_DIR, url.slice('/uploads/'.length))
+  return alvo.startsWith(UPLOAD_DIR + path.sep) ? alvo : null
+}
+
 export function isOwnStorageUrl(url: string | null | undefined): boolean {
   if (!url) return false
-  if (url.startsWith('/uploads/')) return true
+  if (url.startsWith('/uploads/')) return caminhoNoDisco(url) !== null
   if (!R2_HOST) return false
   try {
     const { hostname } = new URL(url)
@@ -72,6 +78,21 @@ export function urlDeAnexoPermitida(url: string | null | undefined): boolean {
     return false
   }
 }
+
+const HOST_DA_FOTO_DO_GOOGLE = 'lh3.googleusercontent.com'
+
+export function fotoPermitida(nova: string | null | undefined, atual?: string | null): boolean {
+  if (!nova || nova === atual) return true
+  if (nova.startsWith('data:image/') || isOwnStorageUrl(nova)) return true
+  try {
+    const { hostname, protocol } = new URL(nova)
+    return protocol === 'https:' && hostname === HOST_DA_FOTO_DO_GOOGLE
+  } catch {
+    return false
+  }
+}
+
+export const FOTO_RECUSADA = 'Envie um arquivo de imagem: endereços de outros sites não são aceitos como foto.'
 
 export function primeiroAnexoNaoPermitido(
   anexos: ReadonlyArray<{ url?: string; thumbUrl?: string }> | undefined,
@@ -143,7 +164,8 @@ export async function removeAttachment(url: string | null | undefined): Promise<
   if (!url) return
   try {
     if (url.startsWith('/uploads/')) {
-      await fs.promises.unlink(path.join(UPLOAD_DIR, url.slice('/uploads/'.length)))
+      const alvo = caminhoNoDisco(url)
+      if (alvo) await fs.promises.unlink(alvo)
       return
     }
     if (!s3 || !R2_PUBLIC_URL) return
@@ -189,6 +211,7 @@ export async function persistDataUri<T extends string | null | undefined>(value:
 
   const mime = m[1] || 'image/png'
   const input = m[2] ? Buffer.from(m[3], 'base64') : Buffer.from(decodeURIComponent(m[3]))
+  if (mime.startsWith('image/')) await exigirQueCaiba(input)
 
   let body: Buffer = input
   let outMime = mime
@@ -229,6 +252,7 @@ export async function persistImagemDeExibicao(
   const m = DATA_URI_RE.exec(value)
   const mime = m?.[1] || 'image/png'
   const bruto = m && mime !== 'image/gif' ? bytesDoDataUri(value) : null
+  if (bruto) await exigirQueCaiba(bruto)
   const pequeno = bruto && (await reduzirParaExibicao(bruto, lado))
   if (!bruto || !pequeno) return { url: await persistDataUri(value), original: null }
 

@@ -10,6 +10,7 @@ import { saudarNovoMembro } from '../lib/botAvisos'
 import { authLimiter } from '../middleware/rateLimiter'
 import { invalidateMembersCache } from '../lib/membersCache'
 import { membroEntrou } from '../lib/membros'
+import { filterVisibleChannels } from '../lib/permissions'
 
 const router = Router()
 
@@ -82,7 +83,17 @@ router.post(
         .where(and(eq(serverMembers.serverId, server.id), NAO_E_BOT)),
     ])
 
-    res.json({ data: { ...server, channels: chRows, _count: { members: countRow?.count ?? 0 } } })
+    const visiveis = await filterVisibleChannels(
+      req.userId!,
+      chRows.map((canal) => canal.id),
+    )
+    res.json({
+      data: {
+        ...server,
+        channels: chRows.filter((canal) => visiveis.has(canal.id)),
+        _count: { members: countRow?.count ?? 0 },
+      },
+    })
   }),
 )
 

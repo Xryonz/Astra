@@ -1,11 +1,12 @@
 use crate::anexos::{Anexo, Anexos};
 use crate::{LinhaDeMensagem, Opcao};
-use slint::{Model, ModelRc, VecModel};
+use slint::{Model, ModelRc, SharedString, VecModel};
 use std::collections::HashSet;
 use std::rc::Rc;
 
 const JANELA_DO_GRUPO_MIN: u32 = 5;
 const LIMITE_DE_CARACTERES: usize = 4000;
+const EMOJIS_EM_TAMANHO_GRANDE: usize = 12;
 
 #[derive(Clone)]
 pub struct Mensagem {
@@ -31,6 +32,7 @@ pub struct Conversa {
     pub modera: bool,
     historico: Vec<Mensagem>,
     nao_vistas: HashSet<String>,
+    proprios: HashSet<String>,
     linhas: Rc<VecModel<LinhaDeMensagem>>,
 }
 
@@ -42,6 +44,7 @@ impl Conversa {
             modera: false,
             historico,
             nao_vistas: HashSet::new(),
+            proprios: HashSet::new(),
             linhas: Rc::new(VecModel::default()),
         };
         conversa.sincronizar();
@@ -80,6 +83,13 @@ impl Conversa {
         self.nao_vistas.clear();
         self.historico = historico;
         self.sincronizar();
+    }
+
+    pub fn definir_proprios(&mut self, proprios: HashSet<String>) {
+        if self.proprios != proprios {
+            self.proprios = proprios;
+            self.sincronizar();
+        }
     }
 
     pub fn marcar_nao_vista(&mut self, id: &str) {
@@ -271,18 +281,28 @@ impl Conversa {
     fn sincronizar(&self) {
         let anteriores = std::iter::once(None).chain(self.historico.iter().map(Some));
         let mut grupo = "";
+        let sem_proprios = HashSet::new();
+        let proprios = if self.direta {
+            &sem_proprios
+        } else {
+            &self.proprios
+        };
         for (indice, (anterior, atual)) in anteriores.zip(&self.historico).enumerate() {
             let respondida = atual.resposta.as_deref().and_then(|id| self.mensagem(id));
             if !continua(anterior, atual) {
                 grupo = &atual.id;
             }
             let seguinte = self.historico.get(indice + 1);
+            let antiga = self.linhas.row_data(indice);
+            let realce = realcar(&atual.texto, proprios);
             let linha = LinhaDeMensagem {
                 grupo: grupo.into(),
+                grande: realce.grande,
+                pecas: modelo_das_pecas(antiga.as_ref(), realce.pecas),
                 fecha_grupo: !seguinte.is_some_and(|seguinte| continua(Some(atual), seguinte)),
                 ..linha(anterior, atual, respondida)
             };
-            match self.linhas.row_data(indice) {
+            match antiga {
                 None => self.linhas.push(linha),
                 Some(antiga) if antiga != linha => self.linhas.set_row_data(indice, linha),
                 Some(_) => {}
@@ -351,6 +371,78 @@ fn continua(anterior: Option<&Mensagem>, atual: &Mensagem) -> bool {
                 && antes.autor_id == atual.autor_id
                 && atual.minuto.saturating_sub(antes.minuto) < JANELA_DO_GRUPO_MIN
         })
+}
+
+#[derive(Default)]
+struct Realce {
+    grande: bool,
+    pecas: Vec<SharedString>,
+}
+
+fn realcar(texto: &str, proprios: &HashSet<String>) -> Realce {
+    let mut pecas = Vec::new();
+    let mut trecho = String::new();
+    let (mut quantos, mut tem_proprio) = (0, false);
+    let mut resto = texto;
+    while let Some(letra) = resto.chars().next() {
+        let mut tamanho = letra.len_utf8();
+        if let Some(marca) = marca_no_comeco(resto, proprios) {
+            fechar_trecho(&mut pecas, &mut trecho);
+            tamanho = marca.len();
+            pecas.push(marca.into());
+            quantos += 1;
+            tem_proprio = true;
+        } else if letra.is_whitespace() {
+            fechar_trecho(&mut pecas, &mut trecho);
+        } else {
+            match letra {
+                '\u{200D}' | '\u{FE0F}' | '\u{FE0E}' | '\u{20E3}' => {}
+                '\u{2300}'..='\u{23FF}'
+                | '\u{25A0}'..='\u{27BF}'
+                | '\u{2B00}'..='\u{2BFF}'
+                | '\u{1F000}'..='\u{1FAFF}' => quantos += 1,
+                _ => return Realce::default(),
+            }
+            trecho.push(letra);
+        }
+        resto = &resto[tamanho..];
+    }
+    fechar_trecho(&mut pecas, &mut trecho);
+    if !(1..=EMOJIS_EM_TAMANHO_GRANDE).contains(&quantos) {
+        return Realce::default();
+    }
+    if !tem_proprio {
+        pecas.clear();
+    }
+    Realce {
+        grande: true,
+        pecas,
+    }
+}
+
+fn marca_no_comeco(texto: &str, proprios: &HashSet<String>) -> Option<String> {
+    let fim = texto.strip_prefix(':')?.find(':')? + 2;
+    let marca = texto[..fim].to_lowercase();
+    (proprios.contains(&marca) && marca.len() == fim).then_some(marca)
+}
+
+fn fechar_trecho(pecas: &mut Vec<SharedString>, trecho: &mut String) {
+    if !trecho.is_empty() {
+        pecas.push(std::mem::take(trecho).into());
+    }
+}
+
+fn modelo_das_pecas(
+    antiga: Option<&LinhaDeMensagem>,
+    pecas: Vec<SharedString>,
+) -> ModelRc<SharedString> {
+    if pecas.is_empty() {
+        return ModelRc::default();
+    }
+    match antiga {
+        Some(antiga) if antiga.pecas.iter().eq(pecas.iter().cloned()) => antiga.pecas.clone(),
+        _ => ModelRc::new(VecModel::from(pecas)),
+    }
 }
 
 pub fn inicial(nome: &str) -> String {
@@ -614,5 +706,41 @@ mod testes {
             .map(|linha| linha.texto.to_string())
             .collect();
         assert_eq!(textos, ["corrigido", "oi"]);
+    }
+
+    #[test]
+    fn mensagem_so_de_emojis_cresce_e_vira_pecas_quando_ha_um_da_constelacao() {
+        let dizendo = |id: &str, texto: &str| Mensagem {
+            texto: texto.into(),
+            ..escrita(id, "ana", "Hoje", 1)
+        };
+        let mut conversa = Conversa::nova(vec![
+            dizendo("a", ":Festa: 🎉❤️\n:festa:"),
+            dizendo("b", "🎉 🎉"),
+            dizendo("c", "oi :festa:"),
+            dizendo("d", ":outra: 🎉"),
+            dizendo("e", &"🎉".repeat(13)),
+        ]);
+        let pecas = |conversa: &Conversa, indice: usize| -> Vec<String> {
+            let linha = conversa.linhas.row_data(indice).unwrap();
+            linha.pecas.iter().map(String::from).collect()
+        };
+        let grandes = |conversa: &Conversa| -> Vec<bool> {
+            conversa.linhas.iter().map(|linha| linha.grande).collect()
+        };
+        assert_eq!(grandes(&conversa), [false, true, false, false, false]);
+
+        conversa.definir_proprios(HashSet::from([":festa:".to_owned()]));
+
+        assert_eq!(grandes(&conversa), [true, true, false, false, false]);
+        assert_eq!(pecas(&conversa, 0), [":festa:", "🎉❤️", ":festa:"]);
+        assert!((1..5).all(|indice| pecas(&conversa, indice).is_empty()));
+        let antes = conversa.linhas.row_data(0).unwrap();
+        conversa.receber(dizendo("f", "oi"));
+        assert!(conversa.linhas.row_data(0).unwrap().pecas == antes.pecas);
+
+        conversa.direta = true;
+        conversa.receber(dizendo("g", "oi"));
+        assert!(pecas(&conversa, 0).is_empty());
     }
 }

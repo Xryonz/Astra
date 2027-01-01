@@ -45,6 +45,8 @@ export struct LinhaDeMensagem {
     editada: bool,
     falado: string,
     anexos: [LinhaDeAnexo],
+    grande: bool,
+    pecas: [string],
 }
 
 export struct Opcao {
@@ -76,6 +78,7 @@ export global Acoes {
     in-out property <[LinhaDePendente]> pendentes;
     in-out property <string> aviso-do-anexo;
     in-out property <int> versao-das-imagens;
+    in-out property <int> versao-dos-emojis;
     in-out property <string> tocando;
     in-out property <image> quadro;
     in-out property <string> aberta;
@@ -91,6 +94,8 @@ export global Acoes {
     callback agir(string, string);
     callback salvar(string, string);
     pure callback miniatura(string, int) -> Miniatura;
+    pure callback emoji(string, int) -> image;
+    callback emoji-chegou(string, Miniatura);
     callback miniatura-chegou(string, Miniatura);
     callback acionar-anexo(string);
     callback abrir-fora(string);

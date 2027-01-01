@@ -1,6 +1,6 @@
-use crate::{conversa, Escolhas, Insercao, LinhaDeEmojis, Passo, Principal};
+use crate::{conversa, Dados, Escolhas, Insercao, LinhaDeEmojis, Passo, Principal};
 use astra_nucleo::api::emojis_recentes::{listar_emojis_recentes, registrar_emoji_recente};
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -64,11 +64,17 @@ struct Grade {
 }
 
 impl Grade {
-    fn montar(termo: &str, recentes: &[String]) -> Self {
+    fn montar(termo: &str, recentes: &[String], proprios: &[String]) -> Self {
         let mut grade = Self::default();
         if !termo.trim().is_empty() {
-            grade.secao("", buscar(termo).into_iter().map(String::from).collect());
+            let procurado = termo.trim().to_lowercase();
+            let meus = proprios.iter().filter(|marca| marca.contains(&procurado));
+            let gerais = buscar(termo).into_iter().map(String::from);
+            grade.secao("", meus.cloned().chain(gerais).collect());
             return grade;
+        }
+        if !proprios.is_empty() {
+            grade.secao("ESTA CONSTELAÇÃO", proprios.to_vec());
         }
         if !recentes.is_empty() {
             grade.secao("RECENTES", recentes.to_vec());
@@ -212,7 +218,13 @@ fn rolar(tela: &Principal, fileira: usize, no_topo: bool) {
 }
 
 fn refazer(tela: &Principal, grade: &mut Grade, termo: &str) {
-    *grade = Grade::montar(termo, &listar_emojis_recentes());
+    let proprios: Vec<String> = if tela.global::<Dados>().get_nas_diretas() {
+        Vec::new()
+    } else {
+        let marcas = tela.global::<Escolhas>().get_proprios();
+        marcas.iter().map(String::from).collect()
+    };
+    *grade = Grade::montar(termo, &listar_emojis_recentes(), &proprios);
     mostrar(tela, grade);
     let primeiro = (!termo.trim().is_empty() && grade.total() > 0).then_some(0);
     marcar(tela, grade, primeiro, false);
@@ -264,7 +276,9 @@ pub fn ligar(tela: &Principal) {
     let fraca = tela.as_weak();
     escolhas.on_usar(move |trecho| {
         if let Some(tela) = fraca.upgrade() {
-            let _ = registrar_emoji_recente(trecho.to_string());
+            if !trecho.starts_with(':') {
+                let _ = registrar_emoji_recente(trecho.to_string());
+            }
             let escolhas = tela.global::<Escolhas>();
             escolhas.set_trecho(trecho);
             escolhas.set_pedir_insercao(escolhas.get_pedir_insercao().wrapping_add(1));
@@ -292,7 +306,7 @@ mod testes {
     fn catalogo_completo_e_grade_de_oito_colunas() {
         assert_eq!(CATALOGO.len(), 8);
         assert!(CATALOGO.iter().all(|categoria| !categoria.itens.is_empty()));
-        let grade = Grade::montar("", &["🎉".to_owned()]);
+        let grade = Grade::montar("", &["🎉".to_owned()], &[]);
         assert_eq!(grade.fileiras[0].titulo, "RECENTES");
         assert_eq!(grade.fileiras[1].itens, ["🎉"]);
         assert_eq!(grade.fileiras[grade.ancoras[0]].titulo, "ROSTOS");
@@ -301,6 +315,19 @@ mod testes {
             .fileiras
             .iter()
             .all(|fileira| fileira.itens.len() <= COLUNAS));
+    }
+
+    #[test]
+    fn os_da_constelacao_vem_primeiro_na_grade_e_na_busca() {
+        let meus = [":festa:".to_owned(), ":gato:".to_owned()];
+        let grade = Grade::montar("", &["🎉".to_owned()], &meus);
+        assert_eq!(grade.fileiras[0].titulo, "ESTA CONSTELAÇÃO");
+        assert_eq!(grade.fileiras[1].itens, meus);
+        assert_eq!(grade.fileiras[2].titulo, "RECENTES");
+        assert_eq!(grade.fileiras[grade.ancoras[0]].titulo, "ROSTOS");
+        let achados = Grade::montar(" Festa ", &[], &meus);
+        assert_eq!(achados.glifo(0), Some(":festa:"));
+        assert!(achados.total() > 1 && achados.glifo(1) != Some(":gato:"));
     }
 
     #[test]

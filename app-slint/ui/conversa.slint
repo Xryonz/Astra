@@ -332,6 +332,29 @@ component CartaoDeArquivo inherits Rectangle {
     }
 }
 
+component PecaDeEmoji inherits Rectangle {
+    in property <string> texto;
+    property <image> figura: Acoes.emoji(root.texto, Acoes.versao-dos-emojis);
+
+    width: root.figura.width > 0 ? 42px : escrito.preferred-width;
+    height: 42px;
+
+    if root.figura.width > 0: Image {
+        width: 100%;
+        height: 100%;
+        source: root.figura;
+        image-fit: contain;
+    }
+
+    escrito := Text {
+        visible: root.figura.width == 0;
+        text: root.texto;
+        color: Tema.texto2;
+        font-size: 30px;
+        vertical-alignment: center;
+    }
+}
+
 component Fala inherits Rectangle {
     in property <LinhaDeMensagem> mensagem;
     in property <bool> selecionada;
@@ -457,14 +480,24 @@ component Fala inherits Rectangle {
                     }
                 }
 
-                if !root.em-edicao && root.mensagem.texto != "": HorizontalLayout {
+                if !root.em-edicao && root.mensagem.texto != "" && root.mensagem.pecas.length == 0: HorizontalLayout {
                     Text {
                         horizontal-stretch: 1;
                         max-width: root.coluna-do-texto;
                         text: root.mensagem.texto;
                         color: Tema.texto2;
-                        font-size: 15px;
+                        font-size: root.mensagem.grande ? 30px : 15px;
                         wrap: word-wrap;
+                    }
+                    Rectangle { }
+                }
+
+                if !root.em-edicao && root.mensagem.pecas.length > 0: HorizontalLayout {
+                    FlexboxLayout {
+                        horizontal-stretch: 1;
+                        max-width: root.coluna-do-texto;
+                        spacing: 4px;
+                        for peca in root.mensagem.pecas: PecaDeEmoji { texto: peca; }
                     }
                     Rectangle { }
                 }

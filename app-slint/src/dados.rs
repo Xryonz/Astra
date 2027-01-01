@@ -2,6 +2,7 @@ mod alteracoes;
 mod antigas;
 mod ao_vivo;
 mod diretas;
+mod emojis;
 mod envio;
 mod figurinhas;
 mod gifs;
@@ -63,6 +64,7 @@ struct Leitura {
     antigas: RefCell<antigas::Antigas>,
     gifs: RefCell<gifs::Busca>,
     figurinhas: RefCell<figurinhas::Album>,
+    proprios: RefCell<emojis::Proprios>,
     pendentes: Pendentes,
 }
 
@@ -96,12 +98,14 @@ pub fn ligar(
         antigas: RefCell::default(),
         gifs: RefCell::default(),
         figurinhas: RefCell::default(),
+        proprios: RefCell::default(),
         pendentes,
     });
     leitura.ligar_as_salas(tela);
     leitura.ligar_as_diretas(tela);
     leitura.ligar_os_gifs(tela);
     leitura.ligar_as_figurinhas(tela);
+    leitura.ligar_os_proprios(tela);
     let dados = tela.global::<Dados>();
     dados.set_ao_servidor(true);
     dados.set_constelacoes("carregando".into());
@@ -238,6 +242,7 @@ impl Leitura {
         self.antigas.borrow_mut().recomecar(None);
         self.largar_gifs(tela);
         self.largar_figurinhas(tela);
+        self.largar_proprios(tela);
         tela.global::<Gifs>().set_disponivel(false);
         tela.global::<Dados>().set_nas_diretas(false);
         tela.global::<Dados>().set_diretas_novas(false);
@@ -324,6 +329,7 @@ impl Leitura {
         self.carregar_membros(tela);
         self.definir_moderacao(tela, false);
         self.carregar_poderes(tela);
+        self.carregar_proprios(tela, constelacao.id.clone());
         let primeiro = constelacao
             .grupos
             .iter()

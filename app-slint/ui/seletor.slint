@@ -31,6 +31,7 @@ export global Escolhas {
     in-out property <int> fileira;
     in-out property <bool> no-topo;
     in-out property <int> pedir-rolagem;
+    in-out property <[string]> proprios;
     in-out property <string> trecho;
     in-out property <int> pedir-insercao;
 
@@ -45,6 +46,7 @@ export global Escolhas {
 component Celula inherits Rectangle {
     in property <string> glifo;
     in property <bool> marcada;
+    property <image> figura: Acoes.emoji(root.glifo, Acoes.versao-dos-emojis);
     callback acionado();
 
     width: 38px;
@@ -64,10 +66,19 @@ component Celula inherits Rectangle {
         clicked => { root.acionado(); }
     }
 
-    Text {
+    if root.figura.width > 0: Image {
+        width: 26px;
+        height: 26px;
+        source: root.figura;
+        image-fit: contain;
+    }
+
+    if root.figura.width == 0: Text {
+        width: parent.width;
         text: root.glifo;
         color: Tema.texto1;
-        font-size: 18px;
+        font-size: root.glifo.character-count > 1 ? 10px : 18px;
+        overflow: elide;
         horizontal-alignment: center;
         vertical-alignment: center;
     }

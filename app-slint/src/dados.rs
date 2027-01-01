@@ -3,6 +3,7 @@ mod antigas;
 mod ao_vivo;
 mod diretas;
 mod envio;
+mod gifs;
 mod leituras;
 mod salas;
 
@@ -10,7 +11,7 @@ use crate::anexos::{self, Anexos, Pendentes};
 use crate::canais::{Categoria, Lista};
 use crate::conversa::{inicial, Conversa, Mensagem};
 use crate::fonte;
-use crate::{Acoes, Canal, Constelacao, Dados, Membro, Principal, Voz};
+use crate::{Acoes, Canal, Constelacao, Dados, Gifs, Membro, Principal, Voz};
 use astra_nucleo::api::ao_vivo::{parar_ao_vivo, MensagemAoVivo};
 use astra_nucleo::api::sessao::{self, ErroDeAcesso};
 use astra_nucleo::api::{constelacoes, membros, mensagens};
@@ -58,6 +59,7 @@ struct Leitura {
     diretas: RefCell<diretas::Diretas>,
     nao_lidas: RefCell<HashMap<String, u32>>,
     antigas: RefCell<antigas::Antigas>,
+    gifs: RefCell<gifs::Busca>,
     pendentes: Pendentes,
 }
 
@@ -89,10 +91,12 @@ pub fn ligar(
         diretas: RefCell::default(),
         nao_lidas: RefCell::default(),
         antigas: RefCell::default(),
+        gifs: RefCell::default(),
         pendentes,
     });
     leitura.ligar_as_salas(tela);
     leitura.ligar_as_diretas(tela);
+    leitura.ligar_os_gifs(tela);
     let dados = tela.global::<Dados>();
     dados.set_ao_servidor(true);
     dados.set_constelacoes("carregando".into());
@@ -105,6 +109,7 @@ pub fn ligar(
             leitura.carregar_constelacoes(tela);
             leitura.carregar_diretas();
             leitura.carregar_nao_lidas();
+            leitura.verificar_gifs();
         });
     });
 
@@ -226,6 +231,8 @@ impl Leitura {
         self.diretas.borrow_mut().esquecer();
         self.nao_lidas.borrow_mut().clear();
         self.antigas.borrow_mut().recomecar(None);
+        self.largar_gifs(tela);
+        tela.global::<Gifs>().set_disponivel(false);
         tela.global::<Dados>().set_nas_diretas(false);
         tela.global::<Dados>().set_diretas_novas(false);
         tela.global::<Dados>().set_recusado(-1);

@@ -47,7 +47,10 @@ fn main() -> Result<(), slint::PlatformError> {
         pendentes: Pendentes::default(),
         de_exemplo: exemplo,
         tocador: None,
-        miniaturas: Miniaturas::new(tela.as_weak()),
+        miniaturas: Miniaturas::new(tela.as_weak(), |tela, chave, miniatura| {
+            tela.global::<Acoes>()
+                .invoke_miniatura_chegou(chave, miniatura);
+        }),
         escolhendo: false,
     }));
     let membros = exemplo.then(exemplo::membros).unwrap_or_default();
@@ -295,7 +298,7 @@ fn ligar_anexos(
             ampliado.and_then(|tocador| da_conversa.borrow().anexo(&tocador.chave).cloned());
         if let Some(anexo) = anexo {
             let caixa = Some(caixa_na_tela(&tela));
-            let tocador = Tocador::ligar(tela.as_weak(), &anexo.chave, anexo.inteira(), caixa);
+            let tocador = tocar_na_conversa(&tela, &anexo, caixa);
             anexacao.tocador = Some(tocador);
         }
     });
@@ -357,6 +360,18 @@ fn parar_animacao(tela: &Principal, anexacao: &mut Anexacao) {
     acoes.set_quadro(Default::default());
 }
 
+fn tocar_na_conversa(tela: &Principal, anexo: &Anexo, caixa: Option<(u32, u32)>) -> Tocador {
+    Tocador::ligar(
+        tela.as_weak(),
+        &anexo.chave,
+        anexo.inteira(),
+        caixa,
+        |tela, chave, quadro| {
+            tela.global::<Acoes>().invoke_quadro_chegou(chave, quadro);
+        },
+    )
+}
+
 fn acionar(tela: &Principal, anexacao: &mut Anexacao, anexo: &Anexo) {
     let acoes = tela.global::<Acoes>();
     let miniatura = anexacao
@@ -375,14 +390,14 @@ fn acionar(tela: &Principal, anexacao: &mut Anexacao, anexo: &Anexo) {
         .is_some_and(|tocador| tocador.chave == anexo.chave);
     if animada && !ja_toca {
         let caixa = Some(caixa_na_tela(tela));
-        let tocador = Tocador::ligar(tela.as_weak(), &anexo.chave, anexo.inteira(), caixa);
+        let tocador = tocar_na_conversa(tela, anexo, caixa);
         anexacao.tocador = Some(tocador);
         acoes.invoke_devolver_foco();
         return;
     }
     acoes.set_figura_aberta(miniatura.figura);
     if animada {
-        let tocador = Tocador::ligar(tela.as_weak(), &anexo.chave, anexo.inteira(), None);
+        let tocador = tocar_na_conversa(tela, anexo, None);
         anexacao.tocador = Some(tocador);
     } else {
         anexacao

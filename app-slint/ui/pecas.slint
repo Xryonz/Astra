@@ -161,6 +161,50 @@ export component BotaoDeIcone inherits Alvo {
     }
 }
 
+export component CampoDeBusca inherits Rectangle {
+    in property <string> dica;
+    in property <string> nome;
+    in property <string> valor-falado;
+    in-out property <string> texto <=> entrada.text;
+    callback editado(string);
+    callback tecla(KeyEvent) -> EventResult;
+
+    height: 32px;
+    background: Tema.raised;
+    border-radius: Tema.canto;
+    border-width: 1px;
+    border-color: entrada.has-focus ? Tema.destaque.with-alpha(0.55) : transparent;
+
+    if entrada.text == "": Text {
+        x: 10px;
+        width: parent.width - 20px;
+        text: root.dica;
+        color: Tema.texto3;
+        font-size: 13px;
+        vertical-alignment: center;
+    }
+
+    entrada := TextInput {
+        x: 10px;
+        width: parent.width - 20px;
+        height: 100%;
+        color: Tema.texto1;
+        font-size: 13px;
+        vertical-alignment: center;
+        single-line: true;
+        text-cursor-width: 1px;
+        selection-background-color: #d8d8d833;
+        selection-foreground-color: Tema.texto1;
+        accessible-role: text-input;
+        accessible-label: root.nome;
+        accessible-value: root.valor-falado != "" ? root.valor-falado : self.text;
+
+        init => { self.focus(); }
+        edited => { root.editado(self.text); }
+        key-pressed(evento) => { root.tecla(evento) }
+    }
+}
+
 export component Titulo inherits Text {
     color: Tema.texto2;
     font-size: 12px;

@@ -1,11 +1,11 @@
 use crate::fonte::Fonte;
 use crate::miniaturas::{limites, reduzir};
-use crate::{Acoes, Principal};
+use crate::Principal;
 use image::codecs::gif::GifDecoder;
 use image::codecs::png::PngDecoder;
 use image::codecs::webp::WebPDecoder;
 use image::{AnimationDecoder, DynamicImage, Frames, ImageDecoder, ImageFormat, ImageReader};
-use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer};
+use slint::{Image, Rgba8Pixel, SharedPixelBuffer, SharedString};
 use std::io::Cursor;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::Arc;
@@ -13,6 +13,8 @@ use std::time::{Duration, Instant};
 
 const ATRASO_NAO_DITO: Duration = Duration::from_millis(100);
 const ATRASO_MINIMO: Duration = Duration::from_millis(20);
+
+pub type Entrega = fn(&Principal, SharedString, Image);
 
 pub struct Tocador {
     pub chave: String,
@@ -26,6 +28,7 @@ impl Tocador {
         chave: &str,
         fonte: Fonte,
         caixa: Option<(u32, u32)>,
+        entrega: Entrega,
     ) -> Self {
         let (ligado, parada) = channel();
         let de = chave.to_string();
@@ -36,9 +39,7 @@ impl Tocador {
             tocar(&bytes, caixa, &parada, |pixels| {
                 let de = de.clone();
                 tela.upgrade_in_event_loop(move |tela| {
-                    let quadro = Image::from_rgba8(pixels);
-                    tela.global::<Acoes>()
-                        .invoke_quadro_chegou(de.into(), quadro);
+                    entrega(&tela, de.into(), Image::from_rgba8(pixels));
                 })
                 .is_ok()
             });

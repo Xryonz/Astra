@@ -10,9 +10,10 @@ import { Entrada, Entrando } from "entrada.slint";
 import { Aviso, Dados } from "dados.slint";
 import { Palco, Presente, Voz } from "voz.slint";
 import { Direta } from "diretas.slint";
-import { Escolhas, Insercao, LinhaDeEmojis, Passo, Seletor } from "seletor.slint";
+import { Aba, Escolhas, Insercao, LinhaDeEmojis, Passo, Seletor } from "seletor.slint";
+import { GifNaGrade, Gifs } from "gifs.slint";
 
-export { Tema, Constelacao, Canal, Direta, GrupoDeCanais, Presente, Usuario, Membro, LinhaDeAnexo, LinhaDeMensagem, LinhaDePendente, Miniatura, Acoes, Opcao, Entrando, Dados, Voz, Escolhas, Insercao, LinhaDeEmojis, Passo }
+export { Tema, Constelacao, Canal, Direta, GrupoDeCanais, Presente, Usuario, Membro, LinhaDeAnexo, LinhaDeMensagem, LinhaDePendente, Miniatura, Acoes, Opcao, Entrando, Dados, Voz, Escolhas, Insercao, LinhaDeEmojis, Passo, Aba, Gifs, GifNaGrade }
 
 export component Principal inherits Window {
     in property <[Constelacao]> constelacoes;
@@ -33,6 +34,12 @@ export component Principal inherits Window {
     callback alternar-categoria(int);
     callback enviar(string);
     callback conversa-trocou();
+    property <bool> seletor-aberto: Acoes.camada == "seletor";
+    changed seletor-aberto => {
+        if !self.seletor-aberto {
+            Gifs.fechar();
+        }
+    }
     out property <bool> no-fim: conversa.no-fim;
     out property <bool> no-topo: conversa.no-topo;
     callback sair();

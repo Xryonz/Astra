@@ -1,0 +1,177 @@
+import { ScrollView } from "std-widgets.slint";
+import { Tema } from "tema.slint";
+import { Balao, CampoDeBusca } from "pecas.slint";
+import { Acoes, Miniatura } from "acoes.slint";
+
+export struct GifNaGrade {
+    titulo: string,
+    figura: image,
+}
+
+export global Gifs {
+    in-out property <bool> disponivel;
+    in-out property <string> termo;
+    in-out property <string> situacao;
+    in-out property <[GifNaGrade]> itens;
+    in-out property <int> escolhido: -1;
+    in-out property <int> vivo: -1;
+    in-out property <image> quadro;
+
+    callback abrir();
+    callback buscar(string);
+    callback animar(int);
+    callback enviar(int);
+    callback fechar();
+    callback previa-chegou(string, Miniatura);
+    callback quadro-chegou(string, image);
+}
+
+component Previa inherits Rectangle {
+    in property <GifNaGrade> gif;
+    in property <int> indice;
+    property <bool> marcada: Gifs.escolhido == root.indice;
+    property <bool> sobre: toque.has-hover;
+
+    function escolher() {
+        Gifs.enviar(root.indice);
+        Acoes.fechar();
+    }
+
+    changed sobre => { Gifs.animar(root.sobre ? root.indice : Gifs.escolhido); }
+
+    width: 159px;
+    height: 114px;
+    border-radius: Tema.canto;
+    background: Tema.raised;
+    clip: true;
+    accessible-role: button;
+    accessible-label: root.gif.titulo;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.marcada;
+    accessible-action-default => { root.escolher(); }
+
+    Image {
+        width: 100%;
+        height: 100%;
+        source: Gifs.vivo == root.indice ? Gifs.quadro : root.gif.figura;
+        image-fit: cover;
+    }
+
+    toque := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.escolher(); }
+    }
+
+    Rectangle {
+        border-radius: Tema.canto;
+        border-width: root.marcada ? 2px : root.sobre ? 1px : 0px;
+        border-color: root.marcada ? Tema.destaque : Tema.texto3;
+    }
+}
+
+export component AbaDeGifs inherits VerticalLayout {
+    property <int> escolhido: Gifs.escolhido;
+    callback trocar-de-aba();
+
+    function mover(destino: int) {
+        if destino < Gifs.itens.length {
+            Gifs.escolhido = max(-1, destino);
+        }
+    }
+
+    changed escolhido => {
+        Gifs.animar(self.escolhido);
+        if self.escolhido >= 0 {
+            let topo = floor(self.escolhido / 2) * 120px;
+            if topo < -lista.viewport-y {
+                lista.viewport-y = -topo;
+            } else if topo + 114px > lista.visible-height - lista.viewport-y {
+                lista.viewport-y = lista.visible-height - topo - 114px;
+            }
+        }
+    }
+
+    spacing: 8px;
+
+    CampoDeBusca {
+        dica: "Buscar GIF…";
+        nome: "Buscar GIF";
+        valor-falado: Gifs.escolhido >= 0 ? Gifs.itens[Gifs.escolhido].titulo : "";
+        texto <=> Gifs.termo;
+        editado(termo) => {
+            Gifs.escolhido = -1;
+            Gifs.buscar(termo);
+        }
+        tecla(evento) => {
+            if evento.text == Key.Escape {
+                Balao.texto = "";
+                Acoes.fechar();
+                return accept;
+            }
+            if evento.text == Key.DownArrow {
+                root.mover(Gifs.escolhido < 0 ? 0 : Gifs.escolhido + 2);
+                return accept;
+            }
+            if evento.text == Key.UpArrow && Gifs.escolhido >= 0 {
+                root.mover(Gifs.escolhido - 2);
+                return accept;
+            }
+            if evento.text == Key.LeftArrow && Gifs.escolhido >= 0 {
+                root.mover(Gifs.escolhido - 1);
+                return accept;
+            }
+            if evento.text == Key.RightArrow && Gifs.escolhido >= 0 {
+                root.mover(Gifs.escolhido + 1);
+                return accept;
+            }
+            if evento.text == Key.Return {
+                if Gifs.escolhido >= 0 {
+                    Gifs.enviar(Gifs.escolhido);
+                    Acoes.fechar();
+                }
+                return accept;
+            }
+            if evento.text == Key.Tab || evento.text == Key.Backtab {
+                root.trocar-de-aba();
+                return accept;
+            }
+            reject
+        }
+    }
+
+    Rectangle {
+        vertical-stretch: 1;
+
+        lista := ScrollView {
+            viewport-width: self.visible-width;
+            viewport-height: max(self.visible-height, ceil(Gifs.itens.length / 2) * 120px - 6px);
+
+            for gif[i] in Gifs.itens: Previa {
+                x: mod(i, 2) * 165px;
+                y: floor(i / 2) * 120px;
+                gif: gif;
+                indice: i;
+            }
+        }
+
+        if Gifs.situacao != "": Text {
+            y: 16px;
+            width: parent.width;
+            text: Gifs.situacao == "carregando" ? "Carregando…"
+                : Gifs.situacao == "erro" ? "Não foi possível buscar os GIFs agora."
+                : Gifs.termo == "" ? "Nada encontrado."
+                : "Nada encontrado para “" + Gifs.termo + "”.";
+            color: Tema.texto3;
+            font-size: 12px;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+
+    Text {
+        text: "Powered by GIPHY";
+        color: Tema.texto3;
+        font-size: 10px;
+        horizontal-alignment: center;
+    }
+}

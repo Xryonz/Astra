@@ -3,7 +3,8 @@ import { Tema } from "tema.slint";
 import { Alvo, Avatar, Balao, BotaoDeIcone, Estrelinha } from "pecas.slint";
 import { Acoes, LinhaDeAnexo, LinhaDeMensagem, LinhaDePendente, Miniatura } from "acoes.slint";
 import { Aviso, Dados } from "dados.slint";
-import { Escolhas } from "seletor.slint";
+import { Aba, Escolhas } from "seletor.slint";
+import { Gifs } from "gifs.slint";
 
 component Divisor inherits HorizontalLayout {
     in property <string> rotulo;
@@ -809,33 +810,38 @@ component Caixa inherits Rectangle {
                     vertical-alignment: center;
                 }
 
-                if !Dados.ao-servidor: HorizontalLayout {
-                    spacing: 4px;
-
-                    gif := BotaoDeIcone {
-                        rotulo: "GIF";
-                        Text {
-                            text: "GIF";
-                            color: gif.sobre ? Tema.texto1 : Tema.texto2;
-                            font-size: 10px;
-                            font-weight: 700;
-                        }
+                if Gifs.disponivel: gif := BotaoDeIcone {
+                    rotulo: "GIF";
+                    aceso: Acoes.camada == "seletor" && Escolhas.aba == Aba.gif;
+                    ligado: !Dados.enviando;
+                    acionado => {
+                        Balao.texto = "";
+                        Escolhas.aba = Aba.gif;
+                        Gifs.abrir();
+                        Acoes.abrir-seletor(self.absolute-position.x + self.width, root.absolute-position.y - 8px);
                     }
 
-                    BotaoDeIcone {
-                        icone: @image-url("icones/sticker.svg");
-                        rotulo: "Figurinhas";
+                    Text {
+                        text: "GIF";
+                        color: gif.sobre || gif.aceso ? Tema.texto1 : Tema.texto2;
+                        font-size: 10px;
+                        font-weight: 700;
                     }
+                }
 
+                if !Dados.ao-servidor: BotaoDeIcone {
+                    icone: @image-url("icones/sticker.svg");
+                    rotulo: "Figurinhas";
                 }
 
                 BotaoDeIcone {
                     icone: @image-url("icones/smile.svg");
                     rotulo: "Emojis";
-                    aceso: Acoes.camada == "seletor";
+                    aceso: Acoes.camada == "seletor" && Escolhas.aba == Aba.emojis;
                     ligado: !Dados.enviando;
                     acionado => {
                         Balao.texto = "";
+                        Escolhas.aba = Aba.emojis;
                         Escolhas.abrir();
                         Acoes.abrir-seletor(self.absolute-position.x + self.width, root.absolute-position.y - 8px);
                     }

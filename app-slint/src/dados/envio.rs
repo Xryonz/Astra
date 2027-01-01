@@ -90,6 +90,10 @@ impl Caixas {
         true
     }
 
+    pub fn anotar_erro(&mut self, canal: &str, erro: &str) {
+        self.rascunhos.entry(canal.into()).or_default().erro = erro.into();
+    }
+
     fn terminar(&mut self, canal: &str, recibo: &str) -> Option<Envio> {
         self.em_envio
             .get(canal)
@@ -274,7 +278,7 @@ fn explicar_anexo(motivo: &MotivoDaFalha, nome: &str) -> String {
     explicar_envio(&erro).into()
 }
 
-fn explicar_envio(erro: &ErroDeAcesso) -> &'static str {
+pub(super) fn explicar_envio(erro: &ErroDeAcesso) -> &'static str {
     match erro {
         ErroDeAcesso::SemConexao => "Sem conexão: não foi possível confirmar o envio.",
         ErroDeAcesso::MuitasTentativas => {

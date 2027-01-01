@@ -1,7 +1,7 @@
 use crate::fonte::Fonte;
 use crate::{tocador, Acoes, Miniatura, Principal};
 use image::{DynamicImage, ImageFormat, ImageReader, Limits};
-use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer};
+use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer, SharedString};
 use std::collections::VecDeque;
 use std::io::Cursor;
 use std::sync::mpsc::{channel, Sender};
@@ -11,6 +11,8 @@ const GUARDADAS: usize = 40;
 const TRABALHADORES: usize = 4;
 const LADO_MAXIMO: u32 = 8192;
 const MEMORIA_MAXIMA: u64 = 256 * 1024 * 1024;
+
+pub type Entrega = fn(&Principal, SharedString, Miniatura);
 
 struct Pedido {
     chave: String,
@@ -29,7 +31,7 @@ pub struct Miniaturas {
 }
 
 impl Miniaturas {
-    pub fn new(tela: slint::Weak<Principal>) -> Self {
+    pub fn new(tela: slint::Weak<Principal>, entrega: Entrega) -> Self {
         let (pedidos, fila) = channel::<Pedido>();
         let fila = Arc::new(Mutex::new(fila));
         for _ in 0..TRABALHADORES {
@@ -41,7 +43,7 @@ impl Miniaturas {
                 };
                 let feita = decodificar(&pedido.fonte, pedido.caixa);
                 let entregue =
-                    tela.upgrade_in_event_loop(move |tela| entregar(&tela, pedido, feita));
+                    tela.upgrade_in_event_loop(move |tela| entregar(&tela, pedido, feita, entrega));
                 if entregue.is_err() {
                     break;
                 }
@@ -87,7 +89,7 @@ impl Miniaturas {
     }
 }
 
-fn entregar(tela: &Principal, pedido: Pedido, feita: Option<Decodificada>) {
+fn entregar(tela: &Principal, pedido: Pedido, feita: Option<Decodificada>, entrega: Entrega) {
     let miniatura = match feita {
         Some(feita) => Miniatura {
             figura: Image::from_rgba8(feita.pixels),
@@ -101,10 +103,12 @@ fn entregar(tela: &Principal, pedido: Pedido, feita: Option<Decodificada>) {
             ..Default::default()
         },
     };
-    let acoes = tela.global::<Acoes>();
     if pedido.caixa.is_some() {
-        acoes.invoke_miniatura_chegou(pedido.chave.into(), miniatura);
-    } else if acoes.get_aberta() == pedido.chave.as_str() && !miniatura.falhou {
+        entrega(tela, pedido.chave.into(), miniatura);
+        return;
+    }
+    let acoes = tela.global::<Acoes>();
+    if acoes.get_aberta() == pedido.chave.as_str() && !miniatura.falhou {
         acoes.set_figura_aberta(miniatura.figura);
     }
 }

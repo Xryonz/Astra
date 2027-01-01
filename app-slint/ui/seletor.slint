@@ -1,7 +1,8 @@
 import { ListView } from "std-widgets.slint";
 import { Tema } from "tema.slint";
-import { Balao, BotaoDeIcone } from "pecas.slint";
+import { Alvo, Balao, BotaoDeIcone, CampoDeBusca } from "pecas.slint";
 import { Acoes } from "acoes.slint";
+import { AbaDeGifs, Gifs } from "gifs.slint";
 
 export struct LinhaDeEmojis {
     titulo: string,
@@ -17,7 +18,10 @@ export struct Insercao {
 
 export enum Passo { esquerda, direita, cima, baixo, categoria-anterior, proxima-categoria }
 
+export enum Aba { emojis, gif }
+
 export global Escolhas {
+    in-out property <Aba> aba;
     in-out property <string> termo;
     in-out property <[LinhaDeEmojis]> linhas;
     in-out property <int> escolhido: -1;
@@ -73,8 +77,29 @@ component Atalho inherits BotaoDeIcone {
     acionado => { Escolhas.atalho(root.categoria); }
 }
 
-export component Seletor inherits Rectangle {
+component AbaDoSeletor inherits Alvo {
+    in property <string> texto;
+
+    rotulo: root.texto;
+    height: 28px;
+    horizontal-stretch: 1;
+    na-ordem-do-tab: false;
+    selecionavel: true;
+    accessible-role: tab;
+    fundo: self.selecionado ? Tema.hover : transparent;
+
+    Text {
+        text: root.texto;
+        color: root.selecionado ? Tema.texto1 : Tema.texto2;
+        font-size: 12px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+component AbaDeEmojis inherits VerticalLayout {
     property <int> rolagem: Escolhas.pedir-rolagem;
+    callback trocar-de-aba();
 
     function ajustar() {
         let topo = Escolhas.fileira * 36px;
@@ -88,6 +113,132 @@ export component Seletor inherits Rectangle {
 
     changed rolagem => { root.ajustar(); }
 
+    spacing: 8px;
+
+    CampoDeBusca {
+        dica: "Buscar emoji…";
+        nome: "Buscar emoji";
+        valor-falado: Escolhas.glifo-escolhido;
+        texto <=> Escolhas.termo;
+        editado(termo) => { Escolhas.buscar(termo); }
+        tecla(evento) => {
+            if evento.text == Key.Escape {
+                Balao.texto = "";
+                Acoes.fechar();
+                return accept;
+            }
+            if evento.text == Key.DownArrow {
+                Escolhas.mover(Passo.baixo);
+                return accept;
+            }
+            if evento.text == Key.UpArrow {
+                Escolhas.mover(Passo.cima);
+                return accept;
+            }
+            if evento.text == Key.PageDown {
+                Escolhas.mover(Passo.proxima-categoria);
+                return accept;
+            }
+            if evento.text == Key.PageUp {
+                Escolhas.mover(Passo.categoria-anterior);
+                return accept;
+            }
+            if evento.text == Key.LeftArrow && Escolhas.escolhido >= 0 {
+                Escolhas.mover(Passo.esquerda);
+                return accept;
+            }
+            if evento.text == Key.RightArrow && Escolhas.escolhido >= 0 {
+                Escolhas.mover(Passo.direita);
+                return accept;
+            }
+            if evento.text == Key.Return {
+                if Escolhas.glifo-escolhido != "" {
+                    Escolhas.usar(Escolhas.glifo-escolhido);
+                }
+                return accept;
+            }
+            if evento.text == Key.Tab || evento.text == Key.Backtab {
+                root.trocar-de-aba();
+                return accept;
+            }
+            reject
+        }
+    }
+
+    Rectangle {
+        vertical-stretch: 1;
+
+        lista := ListView {
+            for linha[l] in Escolhas.linhas: Rectangle {
+                height: 36px;
+
+                if linha.titulo != "": Text {
+                    x: 4px;
+                    y: parent.height - self.height - 4px;
+                    text: linha.titulo;
+                    color: Tema.texto3;
+                    font-size: 11px;
+                    font-weight: 600;
+                }
+
+                if linha.titulo == "": HorizontalLayout {
+                    alignment: start;
+
+                    for glifo[c] in linha.itens: Celula {
+                        glifo: glifo;
+                        marcada: linha.inicio + c == Escolhas.escolhido;
+                        acionado => { Escolhas.usar(glifo); }
+                    }
+                }
+            }
+        }
+
+        if Escolhas.linhas.length == 0: Text {
+            y: 16px;
+            width: parent.width;
+            text: "Nada encontrado para “" + Escolhas.termo + "”.";
+            color: Tema.texto3;
+            font-size: 12px;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+
+    if Escolhas.termo == "": HorizontalLayout {
+        alignment: space-between;
+
+        Atalho { categoria: 0; rotulo: "Rostos"; icone: @image-url("icones/smile.svg"); }
+        Atalho { categoria: 1; rotulo: "Pessoas"; icone: @image-url("icones/hand.svg"); }
+        Atalho { categoria: 2; rotulo: "Natureza"; icone: @image-url("icones/leaf.svg"); }
+        Atalho { categoria: 3; rotulo: "Comida"; icone: @image-url("icones/pizza.svg"); }
+        Atalho { categoria: 4; rotulo: "Atividades"; icone: @image-url("icones/trophy.svg"); }
+        Atalho { categoria: 5; rotulo: "Viagem"; icone: @image-url("icones/plane.svg"); }
+        Atalho { categoria: 6; rotulo: "Objetos"; icone: @image-url("icones/lightbulb.svg"); }
+        Atalho { categoria: 7; rotulo: "Símbolos"; icone: @image-url("icones/heart.svg"); }
+    }
+}
+
+export component Seletor inherits Rectangle {
+    function ir-para(aba: Aba) {
+        if aba == Escolhas.aba {
+            return;
+        }
+        Balao.texto = "";
+        Escolhas.aba = aba;
+        if aba == Aba.gif {
+            Gifs.abrir();
+        } else {
+            Gifs.animar(-1);
+            Escolhas.abrir();
+        }
+    }
+
+    function proxima() {
+        if Gifs.disponivel {
+            root.ir-para(Escolhas.aba == Aba.emojis ? Aba.gif : Aba.emojis);
+        }
+    }
+
     width: 340px;
     height: 400px;
     background: Tema.overlay;
@@ -95,7 +246,7 @@ export component Seletor inherits Rectangle {
     border-width: 1px;
     border-color: Tema.borda;
     accessible-role: groupbox;
-    accessible-label: "Emojis";
+    accessible-label: Escolhas.aba == Aba.gif ? "GIFs" : "Emojis";
 
     TouchArea { }
 
@@ -103,135 +254,28 @@ export component Seletor inherits Rectangle {
         padding: 8px;
         spacing: 8px;
 
-        Rectangle {
-            height: 32px;
-            background: Tema.raised;
-            border-radius: Tema.canto;
-            border-width: 1px;
-            border-color: busca.has-focus ? Tema.destaque.with-alpha(0.55) : transparent;
+        if Gifs.disponivel: HorizontalLayout {
+            spacing: 4px;
 
-            if busca.text == "": Text {
-                x: 10px;
-                width: parent.width - 20px;
-                text: "Buscar emoji…";
-                color: Tema.texto3;
-                font-size: 13px;
-                vertical-alignment: center;
+            AbaDoSeletor {
+                texto: "Emojis";
+                selecionado: Escolhas.aba == Aba.emojis;
+                acionado => { root.ir-para(Aba.emojis); }
             }
 
-            busca := TextInput {
-                x: 10px;
-                width: parent.width - 20px;
-                height: 100%;
-                text <=> Escolhas.termo;
-                color: Tema.texto1;
-                font-size: 13px;
-                vertical-alignment: center;
-                single-line: true;
-                text-cursor-width: 1px;
-                selection-background-color: #d8d8d833;
-                selection-foreground-color: Tema.texto1;
-                accessible-role: text-input;
-                accessible-label: "Buscar emoji";
-                accessible-value: Escolhas.glifo-escolhido != "" ? Escolhas.glifo-escolhido : self.text;
-
-                init => { self.focus(); }
-                edited => { Escolhas.buscar(self.text); }
-
-                key-pressed(evento) => {
-                    if evento.text == Key.Escape {
-                        Balao.texto = "";
-                        Acoes.fechar();
-                        return accept;
-                    }
-                    if evento.text == Key.DownArrow {
-                        Escolhas.mover(Passo.baixo);
-                        return accept;
-                    }
-                    if evento.text == Key.UpArrow {
-                        Escolhas.mover(Passo.cima);
-                        return accept;
-                    }
-                    if evento.text == Key.PageDown {
-                        Escolhas.mover(Passo.proxima-categoria);
-                        return accept;
-                    }
-                    if evento.text == Key.PageUp {
-                        Escolhas.mover(Passo.categoria-anterior);
-                        return accept;
-                    }
-                    if evento.text == Key.LeftArrow && Escolhas.escolhido >= 0 {
-                        Escolhas.mover(Passo.esquerda);
-                        return accept;
-                    }
-                    if evento.text == Key.RightArrow && Escolhas.escolhido >= 0 {
-                        Escolhas.mover(Passo.direita);
-                        return accept;
-                    }
-                    if evento.text == Key.Return {
-                        if Escolhas.glifo-escolhido != "" {
-                            Escolhas.usar(Escolhas.glifo-escolhido);
-                        }
-                        return accept;
-                    }
-                    if evento.text == Key.Tab || evento.text == Key.Backtab {
-                        return accept;
-                    }
-                    reject
-                }
+            AbaDoSeletor {
+                texto: "GIF";
+                selecionado: Escolhas.aba == Aba.gif;
+                acionado => { root.ir-para(Aba.gif); }
             }
         }
 
-        Rectangle {
-            vertical-stretch: 1;
-
-            lista := ListView {
-                for linha[l] in Escolhas.linhas: Rectangle {
-                    height: 36px;
-
-                    if linha.titulo != "": Text {
-                        x: 4px;
-                        y: parent.height - self.height - 4px;
-                        text: linha.titulo;
-                        color: Tema.texto3;
-                        font-size: 11px;
-                        font-weight: 600;
-                    }
-
-                    if linha.titulo == "": HorizontalLayout {
-                        alignment: start;
-
-                        for glifo[c] in linha.itens: Celula {
-                            glifo: glifo;
-                            marcada: linha.inicio + c == Escolhas.escolhido;
-                            acionado => { Escolhas.usar(glifo); }
-                        }
-                    }
-                }
-            }
-
-            if Escolhas.linhas.length == 0: Text {
-                y: 16px;
-                width: parent.width;
-                text: "Nada encontrado para “" + Escolhas.termo + "”.";
-                color: Tema.texto3;
-                font-size: 12px;
-                horizontal-alignment: center;
-                wrap: word-wrap;
-            }
+        if Escolhas.aba == Aba.emojis: AbaDeEmojis {
+            trocar-de-aba => { root.proxima(); }
         }
 
-        if Escolhas.termo == "": HorizontalLayout {
-            alignment: space-between;
-
-            Atalho { categoria: 0; rotulo: "Rostos"; icone: @image-url("icones/smile.svg"); }
-            Atalho { categoria: 1; rotulo: "Pessoas"; icone: @image-url("icones/hand.svg"); }
-            Atalho { categoria: 2; rotulo: "Natureza"; icone: @image-url("icones/leaf.svg"); }
-            Atalho { categoria: 3; rotulo: "Comida"; icone: @image-url("icones/pizza.svg"); }
-            Atalho { categoria: 4; rotulo: "Atividades"; icone: @image-url("icones/trophy.svg"); }
-            Atalho { categoria: 5; rotulo: "Viagem"; icone: @image-url("icones/plane.svg"); }
-            Atalho { categoria: 6; rotulo: "Objetos"; icone: @image-url("icones/lightbulb.svg"); }
-            Atalho { categoria: 7; rotulo: "Símbolos"; icone: @image-url("icones/heart.svg"); }
+        if Escolhas.aba == Aba.gif: AbaDeGifs {
+            trocar-de-aba => { root.proxima(); }
         }
     }
 }

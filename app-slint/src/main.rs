@@ -190,6 +190,7 @@ fn abrir_canal(tela: &Principal, id: &str, lista: &mut Lista) {
         canal.nao_lidas = 0;
         tela.set_titulo(canal.nome.clone());
         tela.set_canal(canal.id.clone());
+        acoes.set_pedir_caixa(acoes.get_pedir_caixa().wrapping_add(1));
         lista.atualizar(id);
     }
 }

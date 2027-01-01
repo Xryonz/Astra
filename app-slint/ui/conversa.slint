@@ -6,6 +6,7 @@ import { Aviso, Dados } from "dados.slint";
 import { Aba, Escolhas } from "seletor.slint";
 import { Gifs } from "gifs.slint";
 import { Figurinhas } from "figurinhas.slint";
+import { Voz } from "voz.slint";
 
 component Divisor inherits HorizontalLayout {
     in property <string> rotulo;
@@ -1253,7 +1254,13 @@ export component ConversaAberta inherits Rectangle {
 
         if root.titulo != "": Caixa {
             property <int> pedido: Acoes.pedir-caixa;
-            changed pedido => { self.focar(); }
+            function chamar() {
+                if Voz.palco == "" {
+                    self.focar();
+                }
+            }
+            init => { self.chamar(); }
+            changed pedido => { self.chamar(); }
             destino: root.titulo;
             enviar(texto) => { root.enviar(texto); }
         }

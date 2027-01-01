@@ -186,6 +186,7 @@ impl Leitura {
         acoes.set_editando(Default::default());
         tela.set_titulo(nome.into());
         tela.set_canal(id.into());
+        acoes.set_pedir_caixa(acoes.get_pedir_caixa().wrapping_add(1));
         self.carregar_canal(tela, id);
         self.pintar_diretas(tela);
     }

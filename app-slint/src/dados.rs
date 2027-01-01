@@ -6,6 +6,7 @@ mod diretas;
 mod emojis;
 mod envio;
 mod figurinhas;
+mod foto;
 mod gifs;
 mod grade;
 mod leituras;
@@ -60,6 +61,7 @@ struct Leitura {
     pedido_do_perfil: Cell<u32>,
     pedido_das_configuracoes: Cell<u32>,
     perfil_editavel: RefCell<Option<PerfilEditavel>>,
+    foto_escolhida: RefCell<Option<foto::Escolhida>>,
     caixas: RefCell<envio::Caixas>,
     estrelas: Rc<RefCell<Estrelas>>,
     na_fila: RefCell<Vec<MensagemAoVivo>>,
@@ -98,6 +100,7 @@ pub fn ligar(
         pedido_do_perfil: Cell::default(),
         pedido_das_configuracoes: Cell::default(),
         perfil_editavel: RefCell::default(),
+        foto_escolhida: RefCell::default(),
         caixas: RefCell::default(),
         estrelas,
         na_fila: RefCell::default(),
@@ -119,6 +122,7 @@ pub fn ligar(
     leitura.ligar_os_proprios(tela);
     leitura.ligar_o_perfil(tela);
     leitura.ligar_as_configuracoes(tela);
+    leitura.ligar_a_foto(tela);
     let dados = tela.global::<Dados>();
     dados.set_ao_servidor(true);
     dados.set_constelacoes("carregando".into());

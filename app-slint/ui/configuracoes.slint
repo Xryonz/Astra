@@ -1,6 +1,7 @@
 import { Tema } from "tema.slint";
-import { Alvo, Botao, BotaoDeIcone, Campo, CampoLongo } from "pecas.slint";
+import { Alvo, Botao, BotaoDeIcone, Campo, CampoLongo, Foco } from "pecas.slint";
 import { Acoes } from "acoes.slint";
+import { BlocoDaFoto, DialogoDaFoto, FotoDoPerfil } from "foto.slint";
 
 export global Configuracoes {
     in-out property <string> situacao;
@@ -35,9 +36,35 @@ export component PainelDeConfiguracoes inherits Rectangle {
     property <int> restam-nos-pronomes: Configuracoes.restam(Configuracoes.pronomes, Configuracoes.limite-dos-pronomes);
     property <int> restam-no-sobre: Configuracoes.restam(Configuracoes.sobre, Configuracoes.limite-do-sobre);
 
+    property <bool> gravando: Configuracoes.salvando || FotoDoPerfil.gravando;
+    property <bool> foto-ocupada: FotoDoPerfil.ocupada;
+    property <bool> recortando: FotoDoPerfil.aberto;
+
     function fechar() {
-        if !Configuracoes.salvando {
+        if !root.gravando {
             Acoes.fechar();
+        }
+    }
+
+    function voltar-a-foto() {
+        if FotoDoPerfil.ocupada {
+            aba.focar();
+        } else {
+            foto.focar-trocar();
+        }
+    }
+
+    changed foto-ocupada => {
+        if self.foto-ocupada {
+            aba.focar();
+        } else if aba.focado && !FotoDoPerfil.aberto {
+            foto.focar-trocar();
+        }
+    }
+
+    changed recortando => {
+        if !self.recortando {
+            root.voltar-a-foto();
         }
     }
 
@@ -48,39 +75,44 @@ export component PainelDeConfiguracoes inherits Rectangle {
     }
 
     function andar(passo: int) {
-        let total = Configuracoes.situacao == "erro" ? 3
-            : !root.pronto ? 2
-            : !descartar.ligado ? 5
-            : !gravar.ligado ? 6
-            : 7;
         let atual = fechar-x.focado ? 0
             : aba.focado ? 1
-            : nome.focado ? 2
-            : pronomes.focado ? 3
-            : sobre.focado ? 4
-            : descartar.focado ? 5
-            : gravar.focado ? (root.pronto ? 6 : 2)
+            : foto.trocar-focado ? 2
+            : foto.remover-focado ? 3
+            : nome.focado ? 4
+            : pronomes.focado ? 5
+            : sobre.focado ? 6
+            : descartar.focado ? 7
+            : gravar.focado ? 8
             : -1;
-        let proximo = atual >= 0 && atual < total ? mod(atual + passo + total, total)
-            : passo > 0 ? 0
-            : total - 1;
+        let proximo = Foco.proximo(atual, passo, [
+            !root.gravando,
+            true,
+            root.pronto && !FotoDoPerfil.ocupada,
+            root.pronto && !FotoDoPerfil.ocupada && FotoDoPerfil.foto != "",
+            root.pronto,
+            root.pronto,
+            root.pronto,
+            root.pronto && descartar.ligado,
+            Configuracoes.situacao == "erro" || (root.pronto && gravar.ligado),
+        ]);
         if proximo == 0 {
             fechar-x.focar();
         } else if proximo == 1 {
             aba.focar();
         } else if proximo == 2 {
-            if Configuracoes.situacao == "erro" {
-                gravar.focar();
-            } else {
-                nome.focar();
-            }
+            foto.focar-trocar();
         } else if proximo == 3 {
-            pronomes.focar();
+            foto.focar-remover();
         } else if proximo == 4 {
-            sobre.focar();
+            nome.focar();
         } else if proximo == 5 {
+            pronomes.focar();
+        } else if proximo == 6 {
+            sobre.focar();
+        } else if proximo == 7 {
             descartar.focar();
-        } else {
+        } else if proximo == 8 {
             gravar.focar();
         }
     }
@@ -177,6 +209,8 @@ export component PainelDeConfiguracoes inherits Rectangle {
                             height: root.pronto ? self.preferred-height : 0px;
                             spacing: 16px;
 
+                            foto := BlocoDaFoto { }
+
                             nome := Campo {
                                 rotulo: "Nome";
                                 texto <=> Configuracoes.nome;
@@ -245,9 +279,11 @@ export component PainelDeConfiguracoes inherits Rectangle {
                 y: 12px;
                 icone: @image-url("icones/x.svg");
                 rotulo: "Fechar";
-                ligado: !Configuracoes.salvando;
+                ligado: !root.gravando;
                 acionado => { root.fechar(); }
             }
         }
     }
+
+    if FotoDoPerfil.aberto: DialogoDaFoto { }
 }

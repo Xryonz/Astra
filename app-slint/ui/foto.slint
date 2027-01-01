@@ -1,0 +1,319 @@
+import { Tema } from "tema.slint";
+import { Avatar, Botao, BotaoDeIcone, Foco } from "pecas.slint";
+
+export global FotoDoPerfil {
+    in-out property <string> foto;
+    in-out property <string> inicial;
+    in-out property <bool> ocupada;
+    in-out property <bool> gravando;
+    in-out property <string> erro;
+    in-out property <bool> aberto;
+    in-out property <image> previa;
+    in-out property <float> quadro-x;
+    in-out property <float> quadro-y;
+    in-out property <float> quadro-largura;
+    in-out property <float> quadro-altura;
+    in-out property <int> porcento: 100;
+    in-out property <bool> pode-afastar;
+    in-out property <bool> pode-aproximar;
+
+    callback trocar();
+    callback remover();
+    callback mover(float, float);
+    callback aproximar(float);
+    callback confirmar();
+    callback cancelar();
+}
+
+export component BlocoDaFoto inherits HorizontalLayout {
+    out property <bool> trocar-focado: trocar.focado;
+    out property <bool> remover-focado: remover.focado;
+
+    public function focar-trocar() {
+        trocar.focar();
+    }
+
+    public function focar-remover() {
+        remover.focar();
+    }
+
+    spacing: 12px;
+
+    VerticalLayout {
+        alignment: start;
+
+        Avatar {
+            width: 64px;
+            height: 64px;
+            letra: 22px;
+            inicial: FotoDoPerfil.inicial;
+            foto: FotoDoPerfil.foto;
+        }
+    }
+
+    VerticalLayout {
+        alignment: center;
+        spacing: 6px;
+
+        Text {
+            text: "Foto de perfil";
+            color: Tema.texto2;
+            font-size: 12px;
+        }
+
+        HorizontalLayout {
+            alignment: start;
+            spacing: 8px;
+
+            trocar := Botao {
+                texto: "Trocar foto";
+                principal: true;
+                ligado: !FotoDoPerfil.ocupada;
+                acionado => { FotoDoPerfil.trocar(); }
+            }
+
+            remover := Botao {
+                visible: FotoDoPerfil.foto != "";
+                texto: "Remover foto";
+                ligado: !FotoDoPerfil.ocupada && FotoDoPerfil.foto != "";
+                acionado => { FotoDoPerfil.remover(); }
+            }
+        }
+
+        if FotoDoPerfil.gravando || FotoDoPerfil.erro != "": Text {
+            text: FotoDoPerfil.gravando ? "Atualizando a foto…" : FotoDoPerfil.erro;
+            color: FotoDoPerfil.gravando ? Tema.texto3 : Tema.perigo;
+            font-size: 12px;
+            wrap: word-wrap;
+            accessible-role: text;
+        }
+    }
+}
+
+component AreaDeRecorte inherits Rectangle {
+    private property <length> ultimo-x;
+    private property <length> ultimo-y;
+    out property <bool> focado: foco.has-focus;
+
+    public function focar() {
+        foco.focus();
+    }
+
+    width: 328px;
+    height: 328px;
+    border-radius: Tema.canto;
+    clip: true;
+    background: Tema.vazio;
+
+    accessible-role: slider;
+    accessible-label: "Enquadramento da foto";
+    accessible-value: "\{FotoDoPerfil.porcento}%";
+    accessible-value-minimum: 100;
+    accessible-value-maximum: 400;
+    accessible-value-step: 25;
+    accessible-action-increment => { FotoDoPerfil.aproximar(0.25); }
+    accessible-action-decrement => { FotoDoPerfil.aproximar(-0.25); }
+
+    Image {
+        x: parent.width * FotoDoPerfil.quadro-x;
+        y: parent.height * FotoDoPerfil.quadro-y;
+        width: parent.width * FotoDoPerfil.quadro-largura;
+        height: parent.height * FotoDoPerfil.quadro-altura;
+        source: FotoDoPerfil.previa;
+        image-fit: fill;
+    }
+
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 100;
+        viewbox-height: 100;
+        commands: "M 0 0 L 100 0 L 100 100 L 0 100 Z M 50 0 A 50 50 0 1 0 50 100 A 50 50 0 1 0 50 0 Z";
+        fill: #000000a0;
+        fill-rule: evenodd;
+        stroke-width: 0px;
+    }
+
+    foco := FocusScope {
+        key-pressed(evento) => {
+            if evento.text == Key.LeftArrow {
+                FotoDoPerfil.mover(-8px / root.width, 0);
+                return accept;
+            }
+            if evento.text == Key.RightArrow {
+                FotoDoPerfil.mover(8px / root.width, 0);
+                return accept;
+            }
+            if evento.text == Key.UpArrow {
+                FotoDoPerfil.mover(0, -8px / root.height);
+                return accept;
+            }
+            if evento.text == Key.DownArrow {
+                FotoDoPerfil.mover(0, 8px / root.height);
+                return accept;
+            }
+            if evento.text == "+" || evento.text == "=" {
+                FotoDoPerfil.aproximar(0.25);
+                return accept;
+            }
+            if evento.text == "-" {
+                FotoDoPerfil.aproximar(-0.25);
+                return accept;
+            }
+            if evento.text == Key.Return {
+                FotoDoPerfil.confirmar();
+                return accept;
+            }
+            reject
+        }
+    }
+
+    TouchArea {
+        mouse-cursor: self.pressed ? grabbing : grab;
+        pointer-event(evento) => {
+            if evento.kind == PointerEventKind.down && evento.button == PointerEventButton.left {
+                foco.focus();
+                root.ultimo-x = self.mouse-x;
+                root.ultimo-y = self.mouse-y;
+            }
+        }
+        moved => {
+            FotoDoPerfil.mover((root.ultimo-x - self.mouse-x) / root.width, (root.ultimo-y - self.mouse-y) / root.height);
+            root.ultimo-x = self.mouse-x;
+            root.ultimo-y = self.mouse-y;
+        }
+        scroll-event(evento) => {
+            FotoDoPerfil.aproximar(evento.delta-y / 400px);
+            accept
+        }
+    }
+
+    Rectangle {
+        border-radius: Tema.canto;
+        border-width: foco.has-focus ? 2px : 0px;
+        border-color: Tema.destaque;
+    }
+}
+
+export component DialogoDaFoto inherits Rectangle {
+    function andar(passo: int) {
+        let atual = area.focado ? 0
+            : menos.focado ? 1
+            : mais.focado ? 2
+            : cancelar.focado ? 3
+            : salvar.focado ? 4
+            : -1;
+        let proximo = Foco.proximo(atual, passo, [true, FotoDoPerfil.pode-afastar, FotoDoPerfil.pode-aproximar, true, true]);
+        if proximo == 1 {
+            menos.focar();
+        } else if proximo == 2 {
+            mais.focar();
+        } else if proximo == 3 {
+            cancelar.focar();
+        } else if proximo == 4 {
+            salvar.focar();
+        } else {
+            area.focar();
+        }
+    }
+
+    background: #000000a0;
+
+    init => { area.focar(); }
+
+    TouchArea {
+        clicked => { FotoDoPerfil.cancelar(); }
+    }
+
+    VerticalLayout {
+        alignment: center;
+
+        HorizontalLayout {
+            alignment: center;
+
+            Rectangle {
+                width: 360px;
+                background: Tema.base;
+                border-radius: Tema.canto-de-painel;
+                border-width: 1px;
+                border-color: Tema.borda;
+                accessible-role: groupbox;
+                accessible-label: "Enquadrar a foto";
+
+                TouchArea { }
+
+                FocusScope {
+                    capture-key-pressed(evento) => {
+                        if evento.text == Key.Escape {
+                            FotoDoPerfil.cancelar();
+                            return accept;
+                        }
+                        if evento.text == Key.Tab || evento.text == Key.Backtab {
+                            root.andar(evento.text == Key.Backtab || evento.modifiers.shift ? -1 : 1);
+                            return accept;
+                        }
+                        reject
+                    }
+
+                    VerticalLayout {
+                        padding: 16px;
+                        spacing: 12px;
+
+                        Text {
+                            text: "Enquadrar a foto";
+                            color: Tema.texto1;
+                            font-size: 15px;
+                            font-weight: 600;
+                        }
+
+                        area := AreaDeRecorte { }
+
+                        HorizontalLayout {
+                            alignment: center;
+                            spacing: 8px;
+
+                            menos := BotaoDeIcone {
+                                icone: @image-url("icones/minus.svg");
+                                rotulo: "Afastar";
+                                ligado: FotoDoPerfil.pode-afastar;
+                                acionado => { FotoDoPerfil.aproximar(-0.25); }
+                            }
+
+                            Text {
+                                width: 48px;
+                                text: "\{FotoDoPerfil.porcento}%";
+                                color: Tema.texto2;
+                                font-size: 12px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+
+                            mais := BotaoDeIcone {
+                                icone: @image-url("icones/plus.svg");
+                                rotulo: "Aproximar";
+                                ligado: FotoDoPerfil.pode-aproximar;
+                                acionado => { FotoDoPerfil.aproximar(0.25); }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            alignment: end;
+                            spacing: 8px;
+
+                            cancelar := Botao {
+                                texto: "Cancelar";
+                                acionado => { FotoDoPerfil.cancelar(); }
+                            }
+
+                            salvar := Botao {
+                                texto: "Salvar";
+                                principal: true;
+                                acionado => { FotoDoPerfil.confirmar(); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

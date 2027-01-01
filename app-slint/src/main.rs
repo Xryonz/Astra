@@ -9,6 +9,7 @@ mod exemplo;
 mod fonte;
 mod fotos;
 mod miniaturas;
+mod recorte;
 mod seletor;
 mod tocador;
 

@@ -40,6 +40,7 @@ impl Leitura {
         configuracoes.set_situacao("carregando".into());
         configuracoes.set_salvando(false);
         self.avisar_nas_configuracoes(tela, "", false);
+        self.esquecer_a_foto(tela);
         self.buscar(obter_perfil_editavel(), move |leitura, tela, resposta| {
             if leitura.pedido_das_configuracoes.get() != pedido {
                 return;
@@ -116,6 +117,7 @@ impl Leitura {
         configuracoes.set_nome(nome);
         configuracoes.set_pronomes(pronomes);
         configuracoes.set_sobre(sobre);
+        self.mostrar_a_foto(tela);
     }
 
     fn avisar_nas_configuracoes(&self, tela: &Principal, aviso: &str, falhou: bool) {
@@ -125,7 +127,7 @@ impl Leitura {
     }
 }
 
-fn explicar_gravacao(erro: &ErroDeAcesso) -> &'static str {
+pub(super) fn explicar_gravacao(erro: &ErroDeAcesso) -> &'static str {
     match erro {
         ErroDeAcesso::SemConexao | ErroDeAcesso::MuitasTentativas => explicar(erro),
         ErroDeAcesso::DadosInvalidos => {

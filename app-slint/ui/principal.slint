@@ -3,11 +3,12 @@ import { BarraDeConstelacoes, Constelacao } from "barra.slint";
 import { Canal, ColunaDeCanais, GrupoDeCanais, Usuario } from "canais.slint";
 import { ColunaDeEstrelas, LinhaDeEstrela } from "colunas.slint";
 import { ConversaAberta } from "conversa.slint";
-import { Balao, Fotos, Lado } from "pecas.slint";
+import { Balao, Foco, Fotos, Lado } from "pecas.slint";
 import { Acoes, Cardapio, Confirmacao, FichaDePerfil, Fixadas, LinhaDeAnexo, LinhaDeMensagem, LinhaDePendente, Miniatura, Opcao, Perfil } from "acoes.slint";
 import { CartaoDePerfil } from "perfil.slint";
 import { Visor } from "visor.slint";
 import { Configuracoes, PainelDeConfiguracoes } from "configuracoes.slint";
+import { FotoDoPerfil } from "foto.slint";
 import { Entrada, Entrando } from "entrada.slint";
 import { Aviso, Dados } from "dados.slint";
 import { Palco, Presente, Voz } from "voz.slint";
@@ -17,7 +18,7 @@ import { Gifs } from "gifs.slint";
 import { Figurinhas } from "figurinhas.slint";
 import { ItemDaGrade } from "grade.slint";
 
-export { Tema, Constelacao, Canal, Direta, GrupoDeCanais, Presente, Usuario, LinhaDeEstrela, LinhaDeAnexo, LinhaDeMensagem, LinhaDePendente, Miniatura, Acoes, Opcao, Entrando, Dados, Voz, Escolhas, Insercao, LinhaDeEmojis, Passo, Aba, Gifs, Figurinhas, ItemDaGrade, Fotos, Perfil, FichaDePerfil, Configuracoes }
+export { Tema, Constelacao, Canal, Direta, GrupoDeCanais, Presente, Usuario, LinhaDeEstrela, LinhaDeAnexo, LinhaDeMensagem, LinhaDePendente, Miniatura, Acoes, Opcao, Entrando, Dados, Voz, Escolhas, Insercao, LinhaDeEmojis, Passo, Aba, Gifs, Figurinhas, ItemDaGrade, Fotos, Perfil, FichaDePerfil, Configuracoes, FotoDoPerfil, Foco }
 
 export component Principal inherits Window {
     in property <[Constelacao]> constelacoes;

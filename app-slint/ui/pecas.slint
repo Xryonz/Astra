@@ -2,6 +2,10 @@ import { Tema } from "tema.slint";
 
 export enum Lado { acima, abaixo, direita }
 
+export global Foco {
+    pure callback proximo(int, int, [bool]) -> int;
+}
+
 export global Balao {
     in-out property <string> texto;
     in-out property <length> x;
@@ -180,7 +184,7 @@ export component BotaoDeIcone inherits Alvo {
         source: root.icone;
         width: 15px;
         height: 15px;
-        colorize: root.sobre ? root.cor-sobre : root.aceso ? Tema.texto1 : Tema.texto2;
+        colorize: !root.ligado ? Tema.texto3 : root.sobre ? root.cor-sobre : root.aceso ? Tema.texto1 : Tema.texto2;
     }
 }
 

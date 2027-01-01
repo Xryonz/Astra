@@ -4,6 +4,7 @@ mod colar;
 mod conta;
 mod conversa;
 mod dados;
+mod estrelas;
 mod exemplo;
 mod fonte;
 mod miniaturas;
@@ -53,12 +54,16 @@ fn main() -> Result<(), slint::PlatformError> {
         }),
         escolhendo: false,
     }));
-    let membros = exemplo.then(exemplo::membros).unwrap_or_default();
+    let estrelas = estrelas::ligar(&tela);
+    if exemplo {
+        estrelas
+            .borrow_mut()
+            .receber(exemplo::grupos(), Some(exemplo::EU.into()));
+        estrelas.borrow().mostrar_contagem(&tela);
+    }
     let constelacoes = exemplo.then(exemplo::constelacoes).unwrap_or_default();
 
     tela.set_constelacoes(ModelRc::new(VecModel::from(constelacoes)));
-    tela.set_online(membros.iter().filter(|membro| membro.online).count() as i32);
-    tela.set_membros(ModelRc::new(VecModel::from(membros)));
     tela.set_mensagens(conversa.borrow().modelo());
     tela.set_grupos(lista.borrow().modelo());
     abrir_canal(&tela, "geral", &mut lista.borrow_mut());
@@ -130,6 +135,7 @@ fn main() -> Result<(), slint::PlatformError> {
             conversa.clone(),
             lista.clone(),
             anexacao.borrow().pendentes.clone(),
+            estrelas,
         );
         Some(motor)
     };
@@ -531,6 +537,10 @@ fn ligar_acoes(tela: &Principal, conversa: &Rc<RefCell<Conversa>>) {
 
 fn agir(tela: &Principal, conversa: &Rc<RefCell<Conversa>>, acao: &str, id: &str) {
     let acoes = tela.global::<Acoes>();
+    if acao == "copiar-id" {
+        tela.invoke_copiar(id.into());
+        return;
+    }
     let Some(mensagem) = conversa.borrow().mensagem(id).cloned() else {
         return;
     };
@@ -550,7 +560,6 @@ fn agir(tela: &Principal, conversa: &Rc<RefCell<Conversa>>, acao: &str, id: &str
         }
         "ir" => saltar(tela, &conversa.borrow(), id),
         "copiar-texto" => tela.invoke_copiar(mensagem.texto.into()),
-        "copiar-id" => tela.invoke_copiar(id.into()),
         "fixar" => conversa.borrow_mut().alternar_fixada(id),
         "confirmar-apagar" => apagar_com_saida(tela, conversa.clone(), mensagem.id),
         _ => {}

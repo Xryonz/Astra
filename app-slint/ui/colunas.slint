@@ -1,81 +1,194 @@
+import { ListView } from "std-widgets.slint";
 import { Tema } from "tema.slint";
-import { Alvo, Avatar, Balao, BotaoDeIcone, Titulo } from "pecas.slint";
+import { Alvo, Avatar, Balao, BotaoDeIcone } from "pecas.slint";
+import { Acoes } from "acoes.slint";
 import { Dados } from "dados.slint";
 
-export struct Membro {
+export struct LinhaDeEstrela {
+    titulo: string,
+    pessoa: string,
     nome: string,
     inicial: string,
     online: bool,
     eu: bool,
+    primeira: bool,
+    ultima: bool,
 }
 
-export component ColunaDeMembros inherits Rectangle {
-    in property <[Membro]> membros;
+component PessoaNaColuna inherits Alvo {
+    in property <LinhaDeEstrela> estrela;
+    in property <bool> escolhida;
+    in property <int> pedido;
+    property <bool> com-o-menu: Acoes.camada == "menu-de-estrela" && Acoes.alvo == root.estrela.pessoa;
+
+    function abrir-menu(x: length, y: length, pelo-teclado: bool) {
+        Balao.texto = "";
+        Acoes.abrir-menu-de-estrela(root.estrela.pessoa, root.estrela.eu, x, y, pelo-teclado);
+    }
+
+    function abrir-menu-no-lugar() {
+        root.abrir-menu(root.absolute-position.x + 56px, root.absolute-position.y + root.height, true);
+    }
+
+    changed pedido => {
+        if root.escolhida {
+            root.abrir-menu-no-lugar();
+        }
+    }
+
+    height: 44px;
+    na-ordem-do-tab: false;
+    rotulo: root.estrela.nome + (root.estrela.online ? ", online" : ", offline");
+    fundo: root.com-o-menu || root.escolhida || botao.sobre ? Tema.hover : Tema.raised;
+    canto-de-cima: root.estrela.primeira ? Tema.canto-de-cartao : Tema.canto-de-juncao;
+    canto-de-baixo: root.estrela.ultima ? Tema.canto-de-cartao : Tema.canto-de-juncao;
+    accessible-role: list-item;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.escolhida;
+    accessible-action-default => { root.abrir-menu-no-lugar(); }
+    contexto(x, y) => { root.abrir-menu(x, y, false); }
+
+    HorizontalLayout {
+        padding-left: Tema.cartao-x;
+        padding-right: Tema.cartao-x;
+        spacing: Tema.respiro;
+        VerticalLayout {
+            alignment: center;
+            Avatar {
+                inicial: root.estrela.inicial;
+                opacity: root.estrela.online ? 1 : 0.4;
+            }
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.estrela.nome;
+            color: root.estrela.online ? Tema.texto1 : Tema.texto3;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        VerticalLayout {
+            alignment: center;
+            botao := BotaoDeIcone {
+                icone: @image-url("icones/message-square.svg");
+                rotulo: "Enviar mensagem para " + root.estrela.nome;
+                visible: Dados.ao-servidor && !root.estrela.eu;
+                na-ordem-do-tab: false;
+                opacity: root.sobre || root.escolhida || root.com-o-menu || self.sobre ? 1 : 0;
+                acionado => {
+                    Balao.texto = "";
+                    Dados.conversar(root.estrela.pessoa);
+                }
+            }
+        }
+    }
+
+    if root.escolhida: Rectangle {
+        border-top-left-radius: root.canto-de-cima;
+        border-top-right-radius: root.canto-de-cima;
+        border-bottom-left-radius: root.canto-de-baixo;
+        border-bottom-right-radius: root.canto-de-baixo;
+        border-width: 2px;
+        border-color: Tema.destaque;
+    }
+}
+
+export component ColunaDeEstrelas inherits Rectangle {
+    in property <[LinhaDeEstrela]> linhas;
 
     width: 280px;
     background: Tema.base;
     border-radius: Tema.canto-de-painel;
 
-    VerticalLayout {
-        padding: 7px;
-        spacing: Tema.respiro;
-        alignment: start;
+    pure function vizinha(de: int, passo: int) -> int {
+        de + passo < 0 || de + passo >= root.linhas.length ? de
+            : root.linhas[de + passo].titulo == "" ? de + passo
+            : de + 2 * passo < 0 || de + 2 * passo >= root.linhas.length ? de
+            : de + 2 * passo
+    }
 
-        HorizontalLayout {
-            padding-left: 12px;
-            Titulo {
-                text: "Membros";
-                height: 32px;
+    teclas := FocusScope {
+        property <string> escolhida;
+        property <int> pedido;
+        property <int> volta: Acoes.pedir-estrelas;
+
+        function andar(passo: int) {
+            let atual = Dados.posicao-da-estrela(self.escolhida);
+            let destino = atual < 0 ? 1 : root.vizinha(atual, passo);
+            self.escolhida = root.linhas[destino].pessoa;
+            if root.linhas[destino - 1].titulo != "" {
+                lista.ensure-row-visible(destino - 1, ScrollBehavior.instant);
             }
+            lista.ensure-row-visible(destino, ScrollBehavior.instant);
         }
 
-        for membro[i] in root.membros: VerticalLayout {
-            linha := Alvo {
-                height: 44px;
-                rotulo: membro.nome + (membro.online ? ", online" : ", offline");
+        x: 7px;
+        y: 7px;
+        width: root.width - 14px;
+        height: root.height - 14px;
+        enabled: root.linhas.length > 0;
+        focus-on-click: false;
+        accessible-role: list;
+        accessible-label: "Estrelas";
+        changed volta => { self.focus(); }
+        focus-gained(motivo) => { self.andar(0); }
 
-                HorizontalLayout {
-                    padding-left: Tema.cartao-x;
-                    padding-right: Tema.cartao-x;
-                    spacing: Tema.respiro;
-                    VerticalLayout {
-                        alignment: center;
-                        Avatar {
-                            inicial: membro.inicial;
-                            opacity: membro.online ? 1 : 0.4;
-                        }
-                    }
+        key-pressed(evento) => {
+            if evento.text == Key.DownArrow {
+                self.andar(1);
+                return accept;
+            }
+            if evento.text == Key.UpArrow {
+                self.andar(-1);
+                return accept;
+            }
+            if evento.text == Key.Return || evento.text == " " {
+                self.andar(0);
+                self.pedido += 1;
+                return accept;
+            }
+            if evento.text == Key.Escape {
+                Acoes.pedir-caixa += 1;
+                return accept;
+            }
+            reject
+        }
+
+        lista := ListView {
+            for linha[i] in root.linhas: VerticalLayout {
+                padding-top: linha.titulo != "" ? Tema.respiro : 0px;
+                padding-bottom: linha.titulo != "" ? 4px : linha.ultima ? 0px : 2px;
+
+                if linha.titulo != "": HorizontalLayout {
+                    padding-left: 6px;
                     Text {
-                        horizontal-stretch: 1;
-                        text: membro.nome;
-                        color: membro.online ? Tema.texto1 : Tema.texto3;
+                        height: 24px;
+                        text: linha.titulo.to-uppercase();
+                        color: Tema.texto2;
+                        font-size: 11px;
+                        font-weight: 500;
+                        letter-spacing: 0.5px;
                         vertical-alignment: center;
                         overflow: elide;
-                    }
-                    if Dados.ao-servidor && !membro.eu: VerticalLayout {
-                        alignment: center;
-                        BotaoDeIcone {
-                            icone: @image-url("icones/message-square.svg");
-                            rotulo: "Enviar mensagem para " + membro.nome;
-                            opacity: linha.sobre || linha.focado || self.sobre || self.focado ? 1 : 0;
-                            acionado => {
-                                Balao.texto = "";
-                                Dados.conversar(i);
-                            }
-                        }
+                        accessible-role: text;
                     }
                 }
-            }
-            if Dados.recusado == i: HorizontalLayout {
-                padding-left: Tema.cartao-x;
-                padding-right: Tema.cartao-x;
-                padding-top: 4px;
-                Text {
-                    text: Dados.recusa;
-                    color: Tema.perigo;
-                    font-size: 12px;
-                    wrap: word-wrap;
-                    accessible-role: text;
+                if linha.titulo == "": PessoaNaColuna {
+                    estrela: linha;
+                    escolhida: teclas.has-focus && teclas.escolhida == linha.pessoa;
+                    pedido: teclas.pedido;
+                }
+                if linha.titulo == "" && Dados.recusado == linha.pessoa: HorizontalLayout {
+                    padding-left: Tema.cartao-x;
+                    padding-right: Tema.cartao-x;
+                    padding-top: 4px;
+                    padding-bottom: 4px;
+                    Text {
+                        text: Dados.recusa;
+                        color: Tema.perigo;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                        accessible-role: text;
+                    }
                 }
             }
         }

@@ -7,7 +7,7 @@ use astra_nucleo::api::sessao;
 use astra_nucleo::api::voz::{iniciar_voz, EstadoDaVoz};
 use astra_nucleo::api::voz_ao_vivo::{iniciar_presenca_de_voz, PresencaDeVoz};
 use chrono::Local;
-use slint::{ComponentHandle, Model};
+use slint::ComponentHandle;
 use std::rc::Rc;
 
 enum Chegada {
@@ -166,20 +166,10 @@ impl Leitura {
                     .borrow_mut()
                     .mudar_presenca(&aviso.pessoa, aviso.online);
                 self.pintar_diretas(tela);
-                let posicao = self
-                    .membros_ids
-                    .borrow()
-                    .iter()
-                    .position(|id| *id == aviso.pessoa);
-                let membros = tela.get_membros();
-                let Some((indice, mut membro)) =
-                    posicao.and_then(|indice| Some((indice, membros.row_data(indice)?)))
-                else {
-                    return;
-                };
-                membro.online = aviso.online;
-                membros.set_row_data(indice, membro);
-                tela.set_online(membros.iter().filter(|membro| membro.online).count() as i32);
+                self.estrelas
+                    .borrow_mut()
+                    .mudar_presenca(aviso.pessoa, aviso.online);
+                self.estrelas.borrow().mostrar_contagem(tela);
             }
         }
     }

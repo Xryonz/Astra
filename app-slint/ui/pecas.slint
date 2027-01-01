@@ -23,6 +23,7 @@ export component Alvo inherits Rectangle {
     out property <bool> apertado: root.ligado && toque.pressed;
     out property <bool> focado: foco.has-focus;
     callback acionado();
+    callback contexto(length, length);
 
     public function focar() {
         foco.focus();
@@ -59,6 +60,11 @@ export component Alvo inherits Rectangle {
         enabled: root.ligado;
         mouse-cursor: root.ligado ? pointer : default;
         clicked => { root.acionado(); }
+        pointer-event(evento) => {
+            if evento.kind == PointerEventKind.down && evento.button == PointerEventButton.right {
+                root.contexto(root.absolute-position.x + self.mouse-x, root.absolute-position.y + self.mouse-y);
+            }
+        }
     }
 
     @children

@@ -5,11 +5,12 @@ export global Dados {
     in property <bool> ao-servidor;
     in property <bool> nas-diretas;
     in property <bool> diretas-novas;
-    in property <int> recusado: -1;
+    in property <string> recusado;
     in property <string> recusa;
     callback abrir-diretas();
     callback escolher-direta(string);
-    callback conversar(int);
+    callback conversar(string);
+    pure callback posicao-da-estrela(string) -> int;
     in-out property <string> texto-da-caixa;
     in property <bool> enviando;
     in property <string> erro-do-envio;

@@ -75,6 +75,7 @@ export global Acoes {
     in-out property <int> pedir-caixa;
     in-out property <int> pedir-lista;
     in-out property <int> pedir-alfinete;
+    in-out property <int> pedir-estrelas;
     in-out property <[LinhaDePendente]> pendentes;
     in-out property <string> aviso-do-anexo;
     in-out property <int> versao-das-imagens;
@@ -125,6 +126,11 @@ export global Acoes {
             self.camada = "";
             return;
         }
+        if self.camada == "menu-de-estrela" && self.pelo-teclado {
+            self.pedir-estrelas += 1;
+            self.camada = "";
+            return;
+        }
         if self.camada == "imagem" {
             self.aberta = "";
             self.liberar-figura();
@@ -154,6 +160,17 @@ export global Acoes {
         self.camada = "menu";
     }
 
+    public function abrir-menu-de-estrela(pessoa: string, eu: bool, x: length, y: length, pelo-teclado: bool) {
+        self.alvo = pessoa;
+        self.x = x;
+        self.y = y;
+        self.pelo-teclado = pelo-teclado;
+        self.opcoes = Dados.ao-servidor && !eu
+            ? [{ acao: "conversar", rotulo: "Enviar mensagem" }, { acao: "copiar-id", rotulo: "Copiar ID" }]
+            : [{ acao: "copiar-id", rotulo: "Copiar ID" }];
+        self.camada = "menu-de-estrela";
+    }
+
     public function abrir-fixadas(x: length, y: length, pelo-teclado: bool) {
         self.x = x;
         self.y = y;
@@ -166,6 +183,17 @@ export global Acoes {
     }
 
     public function escolher(opcao: Opcao) {
+        if self.camada == "menu-de-estrela" {
+            if opcao.acao == "conversar" {
+                self.camada = "";
+                self.pedir-caixa += 1;
+                Dados.conversar(self.alvo);
+            } else {
+                self.agir(opcao.acao, self.alvo);
+                self.fechar();
+            }
+            return;
+        }
         if opcao.acao == "excluir" {
             Dados.erro-da-exclusao = "";
             self.camada = "apagar";
@@ -228,6 +256,7 @@ export component Cardapio inherits Rectangle {
             : acao == "fixar" ? @image-url("icones/pin.svg")
             : acao == "editar" ? @image-url("icones/pencil.svg")
             : acao == "excluir" ? @image-url("icones/trash-2.svg")
+            : acao == "conversar" ? @image-url("icones/message-square.svg")
             : @image-url("icones/copy.svg")
     }
 

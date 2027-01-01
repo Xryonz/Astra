@@ -25,7 +25,7 @@ pub struct GrupoDeMembros {
 }
 
 const IDS_POR_PEDIDO_DE_PRESENCA: usize = 200;
-const TITULO_SEM_CARGO: &str = "Membros";
+const TITULO_SEM_CARGO: &str = "Estrelas";
 pub(crate) const PRESENCA_OFFLINE: &str = "OFFLINE";
 
 #[derive(Deserialize)]
@@ -318,7 +318,7 @@ mod testes {
                 ],
             },
             GrupoDeMembros {
-                titulo: "Membros".into(),
+                titulo: "Estrelas".into(),
                 membros: vec![membro("u", "Pessoa", true), membro("u1", "Zeca", true)],
             },
         ];
@@ -372,14 +372,14 @@ mod testes {
     }
 
     #[test]
-    fn cargo_sem_destaque_nao_cria_grupo_e_a_pessoa_cai_em_membros() {
+    fn cargo_sem_destaque_nao_cria_grupo_e_a_pessoa_cai_em_estrelas() {
         let grupos = agrupar_membros(
             vec![remoto("a", "ana", &[("r1", "Discreto", 7, false)])],
             &HashMap::new(),
             None,
         );
         assert_eq!(grupos.len(), 1);
-        assert_eq!(grupos[0].titulo, "Membros");
+        assert_eq!(grupos[0].titulo, "Estrelas");
     }
 
     #[test]
@@ -427,7 +427,7 @@ mod testes {
             None,
         );
         let titulos: Vec<&str> = grupos.iter().map(|grupo| grupo.titulo.as_str()).collect();
-        assert_eq!(titulos, ["Alto", "Baixo", "Membros"]);
+        assert_eq!(titulos, ["Alto", "Baixo", "Estrelas"]);
     }
 
     #[test]
@@ -465,7 +465,7 @@ mod testes {
                 vec![membro("d", "Dani", true), membro("e", "Edu", false)],
             ),
             grupo(
-                "Membros",
+                "Estrelas",
                 vec![
                     membro("b", "Beto", true),
                     membro("a", "ana", false),

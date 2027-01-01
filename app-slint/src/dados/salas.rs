@@ -1,7 +1,7 @@
 use super::Leitura;
 use crate::canais::espelhar;
 use crate::conversa::inicial;
-use crate::{Acoes, Dados, Membro, Presente, Principal, Voz};
+use crate::{Acoes, Dados, Presente, Principal, Voz};
 use astra_nucleo::api::sessao;
 use astra_nucleo::api::voz::{
     ensurdecer, entrar_na_voz, sair_da_voz, silenciar_microfone, EstadoDaVoz, FaseDaVoz,
@@ -201,12 +201,8 @@ impl Leitura {
         );
     }
 
-    pub(super) fn lembrar_nomes(&self, ids: &[String], membros: &[Membro]) {
-        self.salas.borrow_mut().nomes.extend(
-            ids.iter()
-                .cloned()
-                .zip(membros.iter().map(|membro| membro.nome.to_string())),
-        );
+    pub(super) fn lembrar_nomes(&self, nomes: impl Iterator<Item = (String, String)>) {
+        self.salas.borrow_mut().nomes.extend(nomes);
     }
 
     pub(super) fn esquecer_as_salas(&self, tela: &Principal) {

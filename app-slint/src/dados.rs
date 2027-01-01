@@ -13,8 +13,9 @@ mod salas;
 use crate::anexos::{self, Anexos, Pendentes};
 use crate::canais::{Categoria, Lista};
 use crate::conversa::{inicial, Conversa, Mensagem};
+use crate::estrelas::Estrelas;
 use crate::fonte;
-use crate::{Acoes, Canal, Constelacao, Dados, Gifs, Membro, Principal, Voz};
+use crate::{Acoes, Canal, Constelacao, Dados, Gifs, Principal, Voz};
 use astra_nucleo::api::ao_vivo::{parar_ao_vivo, MensagemAoVivo};
 use astra_nucleo::api::sessao::{self, ErroDeAcesso};
 use astra_nucleo::api::{constelacoes, membros, mensagens};
@@ -54,7 +55,7 @@ struct Leitura {
     pedido_do_canal: Cell<u32>,
     pedido_das_fixadas: Cell<u32>,
     caixas: RefCell<envio::Caixas>,
-    membros_ids: RefCell<Vec<String>>,
+    estrelas: Rc<RefCell<Estrelas>>,
     na_fila: RefCell<Vec<MensagemAoVivo>>,
     buscando_canal: Cell<bool>,
     dia_da_carga: Cell<Option<NaiveDate>>,
@@ -74,6 +75,7 @@ pub fn ligar(
     conversa: Rc<RefCell<Conversa>>,
     lista: Rc<RefCell<Lista>>,
     pendentes: Pendentes,
+    estrelas: Rc<RefCell<Estrelas>>,
 ) {
     conversa.borrow_mut().ao_servidor = true;
     let leitura = Rc::new(Leitura {
@@ -88,7 +90,7 @@ pub fn ligar(
         pedido_do_canal: Cell::default(),
         pedido_das_fixadas: Cell::default(),
         caixas: RefCell::default(),
-        membros_ids: RefCell::default(),
+        estrelas,
         na_fila: RefCell::default(),
         buscando_canal: Cell::default(),
         dia_da_carga: Cell::default(),
@@ -197,8 +199,8 @@ impl Leitura {
             da_escolha.com_a_tela(|leitura, tela| leitura.abrir_direta(tela, &id));
         });
         let do_membro = self.clone();
-        dados.on_conversar(move |indice| {
-            do_membro.com_a_tela(|leitura, tela| leitura.conversar(tela, indice));
+        dados.on_conversar(move |pessoa| {
+            do_membro.com_a_tela(|leitura, tela| leitura.conversar(tela, pessoa.into()));
         });
     }
 
@@ -233,7 +235,6 @@ impl Leitura {
         self.pendentes.borrow_mut().clear();
         anexos::mostrar(tela, &[], None);
         fonte::esquecer();
-        self.membros_ids.borrow_mut().clear();
         self.na_fila.borrow_mut().clear();
         self.conversa.borrow_mut().substituir(Vec::new());
         self.conversa.borrow_mut().direta = false;
@@ -246,13 +247,12 @@ impl Leitura {
         tela.global::<Gifs>().set_disponivel(false);
         tela.global::<Dados>().set_nas_diretas(false);
         tela.global::<Dados>().set_diretas_novas(false);
-        tela.global::<Dados>().set_recusado(-1);
+        tela.global::<Dados>().set_recusado(Default::default());
         tela.global::<Acoes>().set_camada(Default::default());
         tela.set_constelacoes(ModelRc::default());
         tela.set_constelacao(0);
         self.trocar_canais(tela, Vec::new());
-        tela.set_membros(ModelRc::default());
-        tela.set_online(0);
+        self.esquecer_as_estrelas(tela);
         let acoes = tela.global::<Acoes>();
         acoes.set_respondendo(Default::default());
         acoes.set_editando(Default::default());
@@ -317,15 +317,13 @@ impl Leitura {
         tela.set_constelacao(indice as i32);
         let dados = tela.global::<Dados>();
         dados.set_nas_diretas(false);
-        dados.set_recusado(-1);
+        dados.set_recusado(Default::default());
         tela.global::<Voz>().set_palco(Default::default());
         self.trocar_canais(tela, categorias(&constelacao));
         self.pintar_nao_lidas(tela);
         self.carregar_presenca_de_voz(tela);
         self.pintar_salas(tela);
-        self.membros_ids.borrow_mut().clear();
-        tela.set_membros(ModelRc::default());
-        tela.set_online(0);
+        self.esquecer_as_estrelas(tela);
         self.carregar_membros(tela);
         self.definir_moderacao(tela, false);
         self.carregar_poderes(tela);
@@ -353,6 +351,11 @@ impl Leitura {
         tela.set_titulo(Default::default());
         tela.set_canal(Default::default());
         tela.global::<Dados>().set_conversa(situacao.into());
+    }
+
+    fn esquecer_as_estrelas(&self, tela: &Principal) {
+        self.estrelas.borrow_mut().esquecer();
+        self.estrelas.borrow().mostrar_contagem(tela);
     }
 
     fn definir_moderacao(&self, tela: &Principal, modera: bool) {
@@ -405,11 +408,9 @@ impl Leitura {
                     return;
                 };
                 let eu = sessao::usuario_atual().map(|usuario| usuario.id);
-                let (ids, estrelas) = estrelas(grupos, eu.as_deref());
-                leitura.lembrar_nomes(&ids, &estrelas);
-                tela.set_online(estrelas.iter().filter(|estrela| estrela.online).count() as i32);
-                *leitura.membros_ids.borrow_mut() = ids;
-                tela.set_membros(ModelRc::new(VecModel::from(estrelas)));
+                leitura.estrelas.borrow_mut().receber(grupos, eu);
+                leitura.lembrar_nomes(leitura.estrelas.borrow().nomes());
+                leitura.estrelas.borrow().mostrar_contagem(tela);
                 leitura.pintar_salas(tela);
             },
         );
@@ -533,22 +534,6 @@ fn categorias(constelacao: &constelacoes::Constelacao) -> Vec<Categoria> {
                 .collect(),
         })
         .collect()
-}
-
-fn estrelas(grupos: Vec<membros::GrupoDeMembros>, eu: Option<&str>) -> (Vec<String>, Vec<Membro>) {
-    grupos
-        .into_iter()
-        .flat_map(|grupo| grupo.membros)
-        .map(|membro| {
-            let estrela = Membro {
-                inicial: inicial(&membro.nome).into(),
-                nome: membro.nome.into(),
-                online: membro.online,
-                eu: eu == Some(membro.id.as_str()),
-            };
-            (membro.id, estrela)
-        })
-        .unzip()
 }
 
 fn na_tela(origem: Vec<mensagens::Mensagem>) -> Vec<Mensagem> {

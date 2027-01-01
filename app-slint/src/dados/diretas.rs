@@ -5,7 +5,7 @@ use crate::{Acoes, Dados, Direta, Principal, Voz};
 use astra_nucleo::api::ao_vivo::{MensagemAoVivo, TipoDeAviso};
 use astra_nucleo::api::sessao::{self, ErroDeAcesso};
 use astra_nucleo::api::sussurros::{self, receber_nos_sussurros, Sussurro};
-use slint::{ComponentHandle, Model, ModelRc, VecModel};
+use slint::{ComponentHandle, ModelRc, VecModel};
 use std::rc::Rc;
 
 #[derive(Default)]
@@ -153,7 +153,7 @@ impl Leitura {
     fn entrar_nas_diretas(&self, tela: &Principal) {
         let dados = tela.global::<Dados>();
         dados.set_nas_diretas(true);
-        dados.set_recusado(-1);
+        dados.set_recusado(Default::default());
         self.pedido_da_constelacao
             .set(self.pedido_da_constelacao.get().wrapping_add(1));
         self.definir_moderacao(tela, false);
@@ -189,21 +189,12 @@ impl Leitura {
         self.pintar_diretas(tela);
     }
 
-    pub(super) fn conversar(self: &Rc<Self>, tela: &Principal, indice: i32) {
-        let Ok(posicao) = usize::try_from(indice) else {
-            return;
-        };
-        let Some(pessoa) = self.membros_ids.borrow().get(posicao).cloned() else {
-            return;
-        };
-        let online = tela
-            .get_membros()
-            .row_data(posicao)
-            .is_some_and(|membro| membro.online);
-        tela.global::<Dados>().set_recusado(-1);
+    pub(super) fn conversar(self: &Rc<Self>, tela: &Principal, pessoa: String) {
+        let online = self.estrelas.borrow().esta_online(&pessoa);
+        tela.global::<Dados>().set_recusado(Default::default());
         let pedido = self.pedido_da_constelacao.get();
         self.buscar(
-            sussurros::abrir_sussurro(pessoa),
+            sussurros::abrir_sussurro(pessoa.clone()),
             move |leitura, tela, resposta| {
                 if leitura.pedido_da_constelacao.get() != pedido {
                     return;
@@ -232,7 +223,7 @@ impl Leitura {
                             }
                             .into(),
                         );
-                        dados.set_recusado(indice);
+                        dados.set_recusado(pessoa.into());
                     }
                 }
             },

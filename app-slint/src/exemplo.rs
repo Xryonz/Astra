@@ -1,7 +1,8 @@
 use crate::anexos::{self, Anexos};
 use crate::canais::Categoria;
 use crate::conversa::{Conversa, Mensagem};
-use crate::{Canal, Constelacao, Membro, Presente, Usuario};
+use crate::{Canal, Constelacao, Presente, Usuario};
+use astra_nucleo::api::membros::{GrupoDeMembros, Membro};
 use image::codecs::gif::{GifEncoder, Repeat};
 use image::{Delay, Frame, Rgba, RgbaImage};
 use slint::{ModelRc, VecModel};
@@ -69,28 +70,35 @@ pub fn categorias() -> Vec<Categoria> {
     ]
 }
 
+pub const EU: &str = "Pessoa de Teste";
+
 pub fn eu() -> Usuario {
     Usuario {
-        nome: "Pessoa de Teste".into(),
+        nome: EU.into(),
         inicial: "P".into(),
         status: "brilhando".into(),
     }
 }
 
-pub fn membros() -> Vec<Membro> {
-    [
-        ("Outra Pessoa", true),
-        ("Pessoa de Teste", true),
-        ("Terceira Pessoa", false),
-    ]
-    .into_iter()
-    .map(|(nome, online)| Membro {
+pub fn grupos() -> Vec<GrupoDeMembros> {
+    let estrela = |nome: &str, online: bool| Membro {
+        id: nome.into(),
         nome: nome.into(),
-        inicial: inicial(nome).into(),
         online,
-        ..Default::default()
-    })
-    .collect()
+        cargos: Vec::new(),
+        avatar: None,
+    };
+    let grupo = |titulo: &str, membros: Vec<Membro>| GrupoDeMembros {
+        titulo: titulo.into(),
+        membros,
+    };
+    vec![
+        grupo("Moderação", vec![estrela("Outra Pessoa", true)]),
+        grupo(
+            "Estrelas",
+            vec![estrela(EU, true), estrela("Terceira Pessoa", false)],
+        ),
+    ]
 }
 
 pub fn mensagens() -> Vec<Mensagem> {

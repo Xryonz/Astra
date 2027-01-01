@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import express from 'express'
+import { eq } from 'drizzle-orm'
 import http from 'node:http'
 import { Server } from 'socket.io'
 
@@ -25,6 +26,8 @@ import { bansRouter } from './bans'
 import { serverBadgesRouter } from './badges'
 import { setupSocket } from '../config/socket'
 import { attachRealtime } from '../lib/realtime'
+import { db } from '../db'
+import { users } from '../db/schema'
 import { initBot, getBotId } from '../lib/bot'
 import { muteUser } from '../lib/spamDetector'
 
@@ -139,9 +142,8 @@ beforeAll(async () => {
 
   constelacao = await novaConstelacao(dona, 'Casa')
   geral = constelacao.geral
-  diretoria = (
-    await api('POST', `/api/servers/${constelacao.id}/channels`, dona, { name: 'diretoria', type: 'TEXT' })
-  ).json.data
+  diretoria = (await api('POST', `/api/servers/${constelacao.id}/channels`, dona, { name: 'diretoria', type: 'TEXT' }))
+    .json.data
   cargo = (
     await api('POST', `/api/servers/${constelacao.id}/roles`, dona, {
       name: 'Diretoria',
@@ -249,6 +251,29 @@ describe('som', () => {
     const tocar = (canal: any) => api('POST', `/api/sounds/${isca.id}/${som.id}/play`, fora, { channelId: canal.id })
     expect((await tocar(geral)).status).toBe(404)
     expect((await tocar(isca.geral)).status).toBe(200)
+  })
+})
+
+describe('adicionar por nome', () => {
+  it('manda o convite por mensagem direta e não torna ninguém membro', async () => {
+    const isca = await novaConstelacao(fora, 'Convite')
+    const alvo = await cadastrar('convidada')
+    const s = await conectar(alvo)
+    const r = await api('POST', `/api/servers/${isca.id}/invite/${alvo.username}`, fora)
+    await espera()
+    expect(r.status).toBe(200)
+    expect(s.de('new_dm').map((m) => m.content)).toEqual([expect.stringContaining(`/i/${isca.inviteCode}`)])
+    s.fechar()
+    const membros = (await api('GET', `/api/servers/${isca.id}/members`, fora)).json.data
+    expect(membros.map((m: any) => m.userId)).not.toContain(alvo.id)
+    expect((await api('POST', `/api/invites/${isca.inviteCode}/join`, alvo)).status).toBeLessThan(300)
+  })
+
+  it('respeita quem só recebe mensagem de amigos', async () => {
+    const reservada = await cadastrar('reservada')
+    await db.update(users).set({ dmPrivacy: 'friends' }).where(eq(users.id, reservada.id))
+    const isca = await novaConstelacao(fora, 'Convite recusado')
+    expect((await api('POST', `/api/servers/${isca.id}/invite/${reservada.username}`, fora)).status).toBe(403)
   })
 })
 

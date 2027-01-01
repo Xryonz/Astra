@@ -5,6 +5,7 @@ import { db } from '../db'
 import { channels, serverMembers, channelReads, dmConversations, notifications, messages } from '../db/schema'
 import { requireAuth } from '../middleware/auth'
 import { asyncHandler } from '../lib/asyncHandler'
+import { userCanSeeChannel, filterVisibleChannels } from '../lib/permissions'
 
 export function createReadsRouter() {
   const router = Router()
@@ -15,16 +16,7 @@ export function createReadsRouter() {
     asyncHandler(async (req: Request, res: Response) => {
       const { channelId } = req.params
 
-      const [row] = await db
-        .select({ membershipId: serverMembers.id })
-        .from(channels)
-        .innerJoin(
-          serverMembers,
-          and(eq(serverMembers.serverId, channels.serverId), eq(serverMembers.userId, req.userId!)),
-        )
-        .where(eq(channels.id, channelId))
-        .limit(1)
-      if (!row) return res.status(403).json({ error: 'Acesso negado' })
+      if (!(await userCanSeeChannel(req.userId!, channelId))) return res.status(403).json({ error: 'Acesso negado' })
 
       const now = new Date()
 
@@ -98,8 +90,12 @@ export function createReadsRouter() {
         .where(or(eq(channels.isPrivate, false), isNotNull(channelReads.lastReadAt)))
         .groupBy(channels.id)
 
+      const visiveis = await filterVisibleChannels(
+        req.userId!,
+        rows.map((r) => r.channelId),
+      )
       const map: Record<string, number> = {}
-      for (const r of rows) if (r.cnt > 0) map[r.channelId] = r.cnt
+      for (const r of rows) if (r.cnt > 0 && visiveis.has(r.channelId)) map[r.channelId] = r.cnt
       res.json({ data: map })
     }),
   )

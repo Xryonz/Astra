@@ -121,7 +121,7 @@ export component Botao inherits Alvo {
     height: 32px;
     width: rotulo-visivel.preferred-width + 28px;
     border-radius: Tema.canto-de-botao;
-    fundo: root.principal ? Tema.hover : transparent;
+    fundo: !root.principal ? transparent : root.ligado ? Tema.hover : Tema.overlay;
     fundo-sobre: root.principal ? Tema.active : Tema.hover;
     transform-scale: root.apertado ? 0.96 : 1;
     animate transform-scale { duration: Tema.resposta; easing: cubic-bezier(0, 0, 0.2, 1); }

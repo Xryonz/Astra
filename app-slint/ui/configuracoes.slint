@@ -1,5 +1,5 @@
 import { Tema } from "tema.slint";
-import { Alvo, Botao, Campo, CampoLongo } from "pecas.slint";
+import { Alvo, Botao, BotaoDeIcone, Campo, CampoLongo } from "pecas.slint";
 import { Acoes } from "acoes.slint";
 
 export global Configuracoes {
@@ -48,34 +48,37 @@ export component PainelDeConfiguracoes inherits Rectangle {
     }
 
     function andar(passo: int) {
-        let total = Configuracoes.situacao == "erro" ? 2
-            : !root.pronto ? 1
-            : !descartar.ligado ? 4
-            : !gravar.ligado ? 5
-            : 6;
-        let atual = aba.focado ? 0
-            : nome.focado ? 1
-            : pronomes.focado ? 2
-            : sobre.focado ? 3
-            : descartar.focado ? 4
-            : gravar.focado ? (root.pronto ? 5 : 1)
+        let total = Configuracoes.situacao == "erro" ? 3
+            : !root.pronto ? 2
+            : !descartar.ligado ? 5
+            : !gravar.ligado ? 6
+            : 7;
+        let atual = fechar-x.focado ? 0
+            : aba.focado ? 1
+            : nome.focado ? 2
+            : pronomes.focado ? 3
+            : sobre.focado ? 4
+            : descartar.focado ? 5
+            : gravar.focado ? (root.pronto ? 6 : 2)
             : -1;
         let proximo = atual >= 0 && atual < total ? mod(atual + passo + total, total)
             : passo > 0 ? 0
             : total - 1;
         if proximo == 0 {
-            aba.focar();
+            fechar-x.focar();
         } else if proximo == 1 {
+            aba.focar();
+        } else if proximo == 2 {
             if Configuracoes.situacao == "erro" {
                 gravar.focar();
             } else {
                 nome.focar();
             }
-        } else if proximo == 2 {
-            pronomes.focar();
         } else if proximo == 3 {
-            sobre.focar();
+            pronomes.focar();
         } else if proximo == 4 {
+            sobre.focar();
+        } else if proximo == 5 {
             descartar.focar();
         } else {
             gravar.focar();
@@ -235,6 +238,15 @@ export component PainelDeConfiguracoes inherits Rectangle {
                         }
                     }
                 }
+            }
+
+            fechar-x := BotaoDeIcone {
+                x: parent.width - self.width - 12px;
+                y: 12px;
+                icone: @image-url("icones/x.svg");
+                rotulo: "Fechar";
+                ligado: !Configuracoes.salvando;
+                acionado => { root.fechar(); }
             }
         }
     }

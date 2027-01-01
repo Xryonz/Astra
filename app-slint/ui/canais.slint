@@ -2,6 +2,8 @@ import { Tema } from "tema.slint";
 import { Alvo, Avatar, Botao, BotaoDeIcone, Estrelinha } from "pecas.slint";
 import { BotaoDoFone, BotaoDoMicrofone, FaixaDaSala, Presente, Voz } from "voz.slint";
 import { Direta, ListaDeDiretas } from "diretas.slint";
+import { Acoes } from "acoes.slint";
+import { Configuracoes } from "configuracoes.slint";
 
 export struct Canal {
     id: string,
@@ -330,6 +332,10 @@ component CartaoDoUsuario inherits Rectangle {
                 BotaoDeIcone {
                     icone: @image-url("icones/settings.svg");
                     rotulo: "Configurações";
+                    acionado => {
+                        Acoes.camada = "configuracoes";
+                        Configuracoes.abrir();
+                    }
                 }
             }
             VerticalLayout {

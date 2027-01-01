@@ -235,3 +235,172 @@ export component Titulo inherits Text {
     vertical-alignment: center;
     overflow: elide;
 }
+
+component RotuloDeCampo inherits HorizontalLayout {
+    in property <string> texto;
+    in property <string> contador;
+    in property <bool> excedido;
+    spacing: 8px;
+
+    Text {
+        text: root.texto;
+        color: Tema.texto2;
+        font-size: 12px;
+        horizontal-stretch: 1;
+    }
+
+    Text {
+        text: root.contador;
+        color: root.excedido ? Tema.perigo : Tema.texto3;
+        font-size: 12px;
+    }
+}
+
+export component Campo inherits VerticalLayout {
+    in property <string> rotulo;
+    in property <bool> segredo;
+    in property <string> contador;
+    in property <bool> excedido;
+    in-out property <string> texto <=> entrada.text;
+    out property <bool> focado: entrada.has-focus;
+    property <bool> revelado;
+    callback editado();
+    callback enviado();
+
+    public function focar() {
+        entrada.focus();
+        entrada.set-selection-offsets(100000, 100000);
+    }
+
+    spacing: 6px;
+
+    RotuloDeCampo {
+        texto: root.rotulo;
+        contador: root.contador;
+        excedido: root.excedido;
+    }
+
+    Rectangle {
+        height: 40px;
+        border-radius: Tema.canto-de-botao;
+        background: Tema.raised;
+        border-width: entrada.has-focus ? 2px : 1px;
+        border-color: entrada.has-focus ? Tema.destaque : Tema.borda;
+
+        HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 4px;
+            spacing: 4px;
+
+            entrada := TextInput {
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+                single-line: true;
+                input-type: root.segredo && !root.revelado ? InputType.password : InputType.text;
+                color: Tema.texto1;
+                font-size: 14px;
+                selection-background-color: #d8d8d833;
+                selection-foreground-color: Tema.texto1;
+                text-cursor-width: 1px;
+                accessible-role: text-input;
+                accessible-label: root.rotulo;
+                accessible-value: self.text;
+                accessible-description: root.contador == "" ? "" : (root.excedido ? "Acima do limite: " : "Restam: ") + root.contador;
+                edited => {
+                    root.editado();
+                }
+                accepted => {
+                    root.enviado();
+                }
+            }
+
+            if root.segredo: VerticalLayout {
+                alignment: center;
+                Botao {
+                    texto: root.revelado ? "Ocultar" : "Mostrar";
+                    acionado => {
+                        root.revelado = !root.revelado;
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component CampoLongo inherits VerticalLayout {
+    in property <string> rotulo;
+    in property <string> contador;
+    in property <bool> excedido;
+    in-out property <string> texto <=> entrada.text;
+    out property <bool> focado: entrada.has-focus;
+    callback editado();
+
+    public function focar() {
+        entrada.focus();
+        entrada.set-selection-offsets(100000, 100000);
+    }
+
+    spacing: 6px;
+
+    RotuloDeCampo {
+        texto: root.rotulo;
+        contador: root.contador;
+        excedido: root.excedido;
+    }
+
+    Rectangle {
+        height: rolagem.height + 20px;
+        border-radius: Tema.canto-de-botao;
+        background: Tema.raised;
+        border-width: entrada.has-focus ? 2px : 1px;
+        border-color: entrada.has-focus ? Tema.destaque : Tema.borda;
+
+        minimo := Text {
+            visible: false;
+            text: "a\na\na\na";
+            font-size: 14px;
+        }
+
+        maximo := Text {
+            visible: false;
+            text: "a\na\na\na\na\na\na\na";
+            font-size: 14px;
+        }
+
+        rolagem := Flickable {
+            x: 12px;
+            y: 10px;
+            width: parent.width - 24px;
+            height: clamp(entrada.preferred-height, minimo.preferred-height, maximo.preferred-height);
+            content-width: self.width;
+            content-height: entrada.height;
+            interactive: false;
+
+            entrada := TextInput {
+                width: rolagem.width;
+                height: max(rolagem.height, self.preferred-height);
+                single-line: false;
+                wrap: word-wrap;
+                color: Tema.texto1;
+                font-size: 14px;
+                selection-background-color: #d8d8d833;
+                selection-foreground-color: Tema.texto1;
+                text-cursor-width: 1px;
+                accessible-role: text-input;
+                accessible-label: root.rotulo;
+                accessible-value: self.text;
+                accessible-description: root.contador == "" ? "" : (root.excedido ? "Acima do limite: " : "Restam: ") + root.contador;
+                edited => {
+                    root.editado();
+                }
+                cursor-position-changed(ponto) => {
+                    if ponto.y + rolagem.content-y < 0 {
+                        rolagem.content-y = -ponto.y;
+                    } else if ponto.y + rolagem.content-y + 20px > rolagem.height {
+                        rolagem.content-y = min(0px, rolagem.height - ponto.y - 20px);
+                    }
+                }
+            }
+        }
+    }
+}

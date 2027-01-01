@@ -8,9 +8,9 @@ use crate::api::banner_do_perfil::{banner_da_api, BannerDoPerfil};
 use crate::api::perfil::{cor_em_hex, obter_perfil};
 use crate::api::sessao::{nome_para_exibir, ErroDeAcesso};
 
-const LIMITE_DO_NOME: usize = 64;
-const LIMITE_DOS_PRONOMES: usize = 32;
-const LIMITE_DO_SOBRE_MIM: usize = 300;
+pub const LIMITE_DO_NOME: usize = 64;
+pub const LIMITE_DOS_PRONOMES: usize = 32;
+pub const LIMITE_DO_SOBRE_MIM: usize = 300;
 const LIMITE_DO_RECADO: usize = 100;
 const LIMITE_DO_EMOJI: usize = 8;
 

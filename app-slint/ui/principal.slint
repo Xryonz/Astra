@@ -7,6 +7,7 @@ import { Balao, Fotos, Lado } from "pecas.slint";
 import { Acoes, Cardapio, Confirmacao, FichaDePerfil, Fixadas, LinhaDeAnexo, LinhaDeMensagem, LinhaDePendente, Miniatura, Opcao, Perfil } from "acoes.slint";
 import { CartaoDePerfil } from "perfil.slint";
 import { Visor } from "visor.slint";
+import { Configuracoes, PainelDeConfiguracoes } from "configuracoes.slint";
 import { Entrada, Entrando } from "entrada.slint";
 import { Aviso, Dados } from "dados.slint";
 import { Palco, Presente, Voz } from "voz.slint";
@@ -16,7 +17,7 @@ import { Gifs } from "gifs.slint";
 import { Figurinhas } from "figurinhas.slint";
 import { ItemDaGrade } from "grade.slint";
 
-export { Tema, Constelacao, Canal, Direta, GrupoDeCanais, Presente, Usuario, LinhaDeEstrela, LinhaDeAnexo, LinhaDeMensagem, LinhaDePendente, Miniatura, Acoes, Opcao, Entrando, Dados, Voz, Escolhas, Insercao, LinhaDeEmojis, Passo, Aba, Gifs, Figurinhas, ItemDaGrade, Fotos, Perfil, FichaDePerfil }
+export { Tema, Constelacao, Canal, Direta, GrupoDeCanais, Presente, Usuario, LinhaDeEstrela, LinhaDeAnexo, LinhaDeMensagem, LinhaDePendente, Miniatura, Acoes, Opcao, Entrando, Dados, Voz, Escolhas, Insercao, LinhaDeEmojis, Passo, Aba, Gifs, Figurinhas, ItemDaGrade, Fotos, Perfil, FichaDePerfil, Configuracoes }
 
 export component Principal inherits Window {
     in property <[Constelacao]> constelacoes;
@@ -171,6 +172,11 @@ export component Principal inherits Window {
     }
 
     if Acoes.camada == "apagar": Confirmacao {
+        width: root.width;
+        height: root.height;
+    }
+
+    if Acoes.camada == "configuracoes": PainelDeConfiguracoes {
         width: root.width;
         height: root.height;
     }

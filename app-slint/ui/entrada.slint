@@ -1,5 +1,5 @@
 import { Tema } from "tema.slint";
-import { Botao } from "pecas.slint";
+import { Botao, Campo } from "pecas.slint";
 
 export global Entrando {
     in-out property <string> fase: "restaurando";
@@ -192,72 +192,6 @@ component Marca inherits Rectangle {
         height: self.width;
         recorte: 10 * root.unidade;
         opacity: Math.clamp(root.surge, 0, 1);
-    }
-}
-
-component Campo inherits VerticalLayout {
-    in property <string> rotulo;
-    in property <bool> segredo;
-    in-out property <string> texto <=> entrada.text;
-    property <bool> revelado;
-    callback editado();
-    callback enviado();
-
-    public function focar() {
-        entrada.focus();
-    }
-
-    spacing: 6px;
-
-    Text {
-        text: root.rotulo;
-        color: Tema.texto2;
-        font-size: 12px;
-    }
-
-    Rectangle {
-        height: 40px;
-        border-radius: Tema.canto-de-botao;
-        background: Tema.raised;
-        border-width: entrada.has-focus ? 2px : 1px;
-        border-color: entrada.has-focus ? Tema.destaque : Tema.borda;
-
-        HorizontalLayout {
-            padding-left: 12px;
-            padding-right: 4px;
-            spacing: 4px;
-
-            entrada := TextInput {
-                horizontal-stretch: 1;
-                vertical-alignment: center;
-                single-line: true;
-                input-type: root.segredo && !root.revelado ? InputType.password : InputType.text;
-                color: Tema.texto1;
-                font-size: 14px;
-                selection-background-color: #d8d8d833;
-                selection-foreground-color: Tema.texto1;
-                text-cursor-width: 1px;
-                accessible-role: text-input;
-                accessible-label: root.rotulo;
-                accessible-value: self.text;
-                edited => {
-                    root.editado();
-                }
-                accepted => {
-                    root.enviado();
-                }
-            }
-
-            if root.segredo: VerticalLayout {
-                alignment: center;
-                Botao {
-                    texto: root.revelado ? "Ocultar" : "Mostrar";
-                    acionado => {
-                        root.revelado = !root.revelado;
-                    }
-                }
-            }
-        }
     }
 }
 

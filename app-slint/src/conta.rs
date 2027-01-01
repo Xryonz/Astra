@@ -267,7 +267,7 @@ fn limpar_formularios(entrando: &Entrando) {
     entrando.set_recado(Default::default());
 }
 
-fn na_tela(usuario: &Usuario) -> UsuarioDaTela {
+pub(crate) fn na_tela(usuario: &Usuario) -> UsuarioDaTela {
     UsuarioDaTela {
         inicial: inicial(&usuario.nome_de_exibicao).into(),
         foto: usuario.avatar.as_deref().unwrap_or_default().into(),

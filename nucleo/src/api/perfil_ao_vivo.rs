@@ -51,6 +51,7 @@ pub(super) fn emitir(aviso: PerfilAoVivo) {
         .filter(|aberta| aberta.usuario.id == aviso.pessoa)
     {
         aberta.usuario.nome_de_exibicao.clone_from(&aviso.nome);
+        aberta.usuario.avatar.clone_from(&aviso.avatar);
     }
     let destino = AVISO_DE_PERFIL
         .lock()
@@ -125,6 +126,12 @@ mod testes {
             .unwrap_or_default()
     }
 
+    fn foto_na_sessao() -> Option<String> {
+        sessao()
+            .as_ref()
+            .and_then(|aberta| aberta.usuario.avatar.clone())
+    }
+
     #[test]
     fn le_a_pessoa_o_nome_e_a_foto_do_perfil_publico() {
         let dados = do_servidor(
@@ -177,15 +184,20 @@ mod testes {
     }
 
     #[tokio::test]
-    async fn aviso_da_propria_pessoa_troca_o_nome_da_sessao_e_chega_ao_destino() {
+    async fn aviso_da_propria_pessoa_troca_o_nome_e_a_foto_da_sessao_e_chega_ao_destino() {
         let (_serie, _servidor) = preparar(|_| Resposta::com(401, RECUSADO)).await;
         let recebidos = escutar();
         assert_eq!(nome_na_sessao(), "Pessoa");
+        let com_foto = PerfilAoVivo {
+            avatar: Some("https://cdn.exemplo/nova.webp".into()),
+            ..perfil("u", "Ana Souza")
+        };
 
-        emitir(perfil("u", "Ana Souza"));
+        emitir(com_foto.clone());
 
         assert_eq!(nome_na_sessao(), "Ana Souza");
-        assert_eq!(*recebidos.lock().unwrap(), vec![perfil("u", "Ana Souza")]);
+        assert_eq!(foto_na_sessao(), com_foto.avatar);
+        assert_eq!(*recebidos.lock().unwrap(), vec![com_foto]);
         parar_de_escutar();
     }
 

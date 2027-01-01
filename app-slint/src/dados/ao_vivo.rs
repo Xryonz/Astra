@@ -1,8 +1,9 @@
 use super::{ir_para_o_fim, na_tela, Leitura};
-use crate::{Acoes, Dados, Fotos, Principal};
+use crate::{conta, Acoes, Dados, Fotos, Principal};
 use astra_nucleo::api::ao_vivo::{
     iniciar_ao_vivo, iniciar_presenca, MensagemAoVivo, PresencaAoVivo, TipoDeAviso, TipoDePresenca,
 };
+use astra_nucleo::api::perfil_ao_vivo::{iniciar_perfis, PerfilAoVivo};
 use astra_nucleo::api::sessao;
 use astra_nucleo::api::voz::{iniciar_voz, EstadoDaVoz};
 use astra_nucleo::api::voz_ao_vivo::{iniciar_presenca_de_voz, PresencaDeVoz};
@@ -15,6 +16,7 @@ enum Chegada {
     Presenca(PresencaAoVivo),
     Voz(EstadoDaVoz),
     PresencaDeVoz(PresencaDeVoz),
+    Perfil(PerfilAoVivo),
 }
 
 impl Leitura {
@@ -32,6 +34,10 @@ impl Leitura {
         iniciar_presenca_de_voz(move |aviso| {
             let _ = das_salas.send(Chegada::PresencaDeVoz(aviso));
         });
+        let dos_perfis = avisos.clone();
+        iniciar_perfis(move |aviso| {
+            let _ = dos_perfis.send(Chegada::Perfil(aviso));
+        });
         self.motor.block_on(iniciar_voz(move |estado| {
             let _ = avisos.send(Chegada::Voz(estado));
         }));
@@ -47,6 +53,7 @@ impl Leitura {
                     Chegada::Presenca(aviso) => leitura.mudar_presenca(tela, aviso),
                     Chegada::Voz(estado) => leitura.receber_voz(tela, estado),
                     Chegada::PresencaDeVoz(aviso) => leitura.receber_presenca_de_voz(tela, aviso),
+                    Chegada::Perfil(aviso) => leitura.mudar_perfil(tela, aviso),
                 });
             }
         });
@@ -145,6 +152,26 @@ impl Leitura {
                 .definir_fixada(&id, aviso.mensagem.fixada),
             TipoDeAviso::Atividade => {}
         }
+    }
+
+    fn mudar_perfil(self: &Rc<Self>, tela: &Principal, perfil: PerfilAoVivo) {
+        if let Some(eu) = sessao::usuario_atual().filter(|eu| eu.id == perfil.pessoa) {
+            tela.set_eu(conta::na_tela(&eu));
+        }
+        let foto = perfil.avatar.clone().unwrap_or_default();
+        self.conversa
+            .borrow_mut()
+            .mudar_perfil(&perfil.pessoa, &perfil.nome, &foto);
+        let ficha = (perfil.pessoa.clone(), perfil.nome.clone(), foto);
+        self.lembrar_fichas(std::iter::once(ficha));
+        self.pintar_salas(tela);
+        let aberta = self.canal_na_tela.borrow().clone();
+        if self.diretas.borrow().e_com(&aberta, &perfil.pessoa) {
+            tela.set_titulo(perfil.nome.as_str().into());
+        }
+        self.diretas.borrow_mut().mudar_perfil(perfil.clone());
+        self.pintar_diretas(tela);
+        self.estrelas.borrow_mut().mudar_perfil(perfil);
     }
 
     fn mudar_presenca(self: &Rc<Self>, tela: &Principal, aviso: PresencaAoVivo) {

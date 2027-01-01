@@ -93,6 +93,16 @@ impl Conversa {
         }
     }
 
+    pub fn mudar_perfil(&mut self, pessoa: &str, nome: &str, foto: &str) {
+        for mensagem in &mut self.historico {
+            if mensagem.autor_id == pessoa {
+                mensagem.autor = nome.into();
+                mensagem.foto = foto.into();
+            }
+        }
+        self.sincronizar();
+    }
+
     pub fn marcar_nao_vista(&mut self, id: &str) {
         self.nao_vistas.insert(id.into());
     }
@@ -490,6 +500,22 @@ mod testes {
             .iter()
             .map(|linha| linha.abre_grupo)
             .collect()
+    }
+
+    #[test]
+    fn o_perfil_novo_troca_nome_e_foto_da_pessoa_e_o_nome_na_resposta_a_ela() {
+        let mut resposta = escrita("2", "bia", "Hoje", 1);
+        resposta.resposta = Some("1".into());
+        let mut conversa = Conversa::nova(vec![escrita("1", "ana", "Hoje", 0), resposta]);
+
+        conversa.mudar_perfil("ana", "Ana Souza", "nova");
+
+        let linhas: Vec<_> = conversa.linhas.iter().collect();
+        assert_eq!(linhas[0].autor, "Ana Souza");
+        assert_eq!(linhas[0].foto, "nova");
+        assert_eq!(linhas[1].autor, "bia");
+        assert_eq!(linhas[1].foto, "");
+        assert_eq!(linhas[1].resposta_autor, "Ana Souza");
     }
 
     #[test]

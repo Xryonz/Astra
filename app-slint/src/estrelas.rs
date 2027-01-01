@@ -1,7 +1,10 @@
 use crate::canais::espelhar;
 use crate::conversa::inicial;
 use crate::{Dados, LinhaDeEstrela, Principal};
-use astra_nucleo::api::membros::{aplicar_presenca, GrupoDeMembros, Membro};
+use astra_nucleo::api::membros::{
+    aplicar_perfil_nos_membros, aplicar_presenca, GrupoDeMembros, Membro,
+};
+use astra_nucleo::api::perfil_ao_vivo::PerfilAoVivo;
 use slint::{ComponentHandle, ModelRc, VecModel};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -39,6 +42,11 @@ impl Estrelas {
 
     pub fn mudar_presenca(&mut self, pessoa: String, online: bool) {
         self.grupos = aplicar_presenca(std::mem::take(&mut self.grupos), pessoa, online);
+        self.pintar();
+    }
+
+    pub fn mudar_perfil(&mut self, perfil: PerfilAoVivo) {
+        self.grupos = aplicar_perfil_nos_membros(std::mem::take(&mut self.grupos), perfil);
         self.pintar();
     }
 

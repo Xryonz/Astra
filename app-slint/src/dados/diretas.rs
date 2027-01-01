@@ -3,8 +3,11 @@ use crate::canais::espelhar;
 use crate::conversa::inicial;
 use crate::{Acoes, Dados, Direta, Principal, Voz};
 use astra_nucleo::api::ao_vivo::{MensagemAoVivo, TipoDeAviso};
+use astra_nucleo::api::perfil_ao_vivo::PerfilAoVivo;
 use astra_nucleo::api::sessao::{self, ErroDeAcesso};
-use astra_nucleo::api::sussurros::{self, receber_nos_sussurros, Sussurro};
+use astra_nucleo::api::sussurros::{
+    self, aplicar_perfil_nos_sussurros, receber_nos_sussurros, Sussurro,
+};
 use slint::{ComponentHandle, ModelRc, VecModel};
 use std::rc::Rc;
 
@@ -46,6 +49,15 @@ impl Diretas {
                 sussurro.online = online;
             }
         }
+    }
+
+    pub fn mudar_perfil(&mut self, perfil: PerfilAoVivo) {
+        self.lista = aplicar_perfil_nos_sussurros(std::mem::take(&mut self.lista), perfil);
+    }
+
+    pub fn e_com(&self, id: &str, pessoa: &str) -> bool {
+        self.achar(id)
+            .is_some_and(|sussurro| sussurro.pessoa.as_deref() == Some(pessoa))
     }
 
     fn substituir(&mut self, mut lista: Vec<Sussurro>, aberta: &str) {

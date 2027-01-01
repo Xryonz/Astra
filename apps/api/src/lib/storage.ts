@@ -47,9 +47,14 @@ const R2_HOST = (() => {
   }
 })()
 
+function caminhoNoDisco(url: string): string | null {
+  const alvo = path.resolve(UPLOAD_DIR, url.slice('/uploads/'.length))
+  return alvo.startsWith(UPLOAD_DIR + path.sep) ? alvo : null
+}
+
 export function isOwnStorageUrl(url: string | null | undefined): boolean {
   if (!url) return false
-  if (url.startsWith('/uploads/')) return true
+  if (url.startsWith('/uploads/')) return caminhoNoDisco(url) !== null
   if (!R2_HOST) return false
   try {
     const { hostname } = new URL(url)
@@ -143,7 +148,8 @@ export async function removeAttachment(url: string | null | undefined): Promise<
   if (!url) return
   try {
     if (url.startsWith('/uploads/')) {
-      await fs.promises.unlink(path.join(UPLOAD_DIR, url.slice('/uploads/'.length)))
+      const alvo = caminhoNoDisco(url)
+      if (alvo) await fs.promises.unlink(alvo)
       return
     }
     if (!s3 || !R2_PUBLIC_URL) return

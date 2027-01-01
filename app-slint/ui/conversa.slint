@@ -1000,6 +1000,7 @@ export component ConversaAberta inherits Rectangle {
     property <int> pedido-da-lista: Acoes.pedir-lista;
     property <bool> pousado;
     property <bool> pousando;
+    property <bool> colado: true;
     property <int> ancora: -1;
     property <bool> perto-do-topo: root.pousado && root.quantidade > 0 && -lista.content-y < 480px;
     out property <bool> no-topo: -lista.content-y < 80px;
@@ -1034,6 +1035,7 @@ export component ConversaAberta inherits Rectangle {
             self.pousado = false;
             self.pousando = false;
             self.ancora = -1;
+            self.colado = true;
         }
         teclas.escolhida = min(teclas.escolhida, self.quantidade - 1);
     }
@@ -1175,6 +1177,12 @@ export component ConversaAberta inherits Rectangle {
                     property <length> disponivel: parent.height;
                     property <length> ocupado: 1px;
                     changed content-height => { self.ocupado = max(self.content-height, 1px); }
+                    changed content-y => { root.colado = root.no-fim; }
+                    changed visible-height => {
+                        if root.colado && root.mensagens.length > 0 {
+                            self.ensure-row-visible(root.mensagens.length - 1, ScrollBehavior.instant);
+                        }
+                    }
                     x: 6px;
                     width: parent.width - 12px;
                     height: min(self.disponivel, self.ocupado);

@@ -516,10 +516,18 @@ export function setupSocket(io: Server) {
       },
     )
 
-    socket.on('bot_command', async (payload: { channelId: string; serverId: string; content: string }) => {
-      const { channelId, serverId, content } = payload ?? {}
-      if (typeof channelId !== 'string' || typeof serverId !== 'string' || typeof content !== 'string') return
-      if (!prefixoUsado(content)) return
+    socket.on('bot_command', async (payload: { channelId: string; content: string }) => {
+      const { channelId, content } = payload ?? {}
+      if (typeof channelId !== 'string' || typeof content !== 'string') return
+      if (!prefixoUsado(content) || content.length > 4000) return
+
+      const [canal] = await db
+        .select({ serverId: channels.serverId })
+        .from(channels)
+        .where(eq(channels.id, channelId))
+        .limit(1)
+      if (!canal) return
+      const serverId = canal.serverId
 
       const canAccess = await userCanAccessChannel(userId, channelId)
       if (!canAccess) return
@@ -532,6 +540,25 @@ export function setupSocket(io: Server) {
 
       const muted = await isUserMuted(userId, serverId)
       const muteSecondsLeft = muted ? await getMuteExpiry(userId, serverId) : 0
+      if (muted) {
+        socket.emit('new_message', {
+          id: `bot-${randomUUID()}`,
+          content: `Você está silenciado por aproximadamente ${Math.ceil(muteSecondsLeft / 60)} minuto(s).`,
+          channelId,
+          edited: false,
+          createdAt: new Date().toISOString(),
+          authorId: botId,
+          authorColor: null,
+          reactions: [],
+          mentions: [],
+          author: { id: botId, username: 'astra_bot', displayName: persona.nome, avatarUrl: persona.avatar },
+        })
+        return
+      }
+      if ((await trackMessage(userId, channelId)).spamDetected) {
+        await muteUser(userId, serverId, botId)
+        return
+      }
 
       const commandResponse = await handleBotCommand(content, {
         username: socket.data.username,

@@ -174,6 +174,21 @@ rolesRouter.delete(
   }),
 )
 
+function membroECargo(serverId: string, memberId: string, roleId: string) {
+  return Promise.all([
+    db
+      .select({ id: serverMembers.id })
+      .from(serverMembers)
+      .where(and(eq(serverMembers.id, memberId), eq(serverMembers.serverId, serverId)))
+      .limit(1),
+    db
+      .select({ id: roles.id, permissions: roles.permissions })
+      .from(roles)
+      .where(and(eq(roles.id, roleId), eq(roles.serverId, serverId)))
+      .limit(1),
+  ])
+}
+
 rolesRouter.post(
   '/:serverId/members/:memberId/roles/:roleId',
   requireAuth,
@@ -183,18 +198,7 @@ rolesRouter.post(
     if (!actor.isOwner && !actor.permissions.has(PERMS.MANAGE_ROLES))
       return res.status(403).json({ error: 'Sem permissão para atribuir cargos' })
 
-    const [[m], [r]] = await Promise.all([
-      db
-        .select({ id: serverMembers.id })
-        .from(serverMembers)
-        .where(and(eq(serverMembers.id, memberId), eq(serverMembers.serverId, serverId)))
-        .limit(1),
-      db
-        .select({ id: roles.id, permissions: roles.permissions })
-        .from(roles)
-        .where(and(eq(roles.id, roleId), eq(roles.serverId, serverId)))
-        .limit(1),
-    ])
+    const [[m], [r]] = await membroECargo(serverId, memberId, roleId)
     if (!m) return res.status(404).json({ error: 'Membro não encontrado' })
     if (!r) return res.status(404).json({ error: 'Cargo não encontrado' })
     if (!actor.isOwner && !parsePermissionsJson(r.permissions).every((p) => actor.permissions.has(p)))
@@ -225,8 +229,15 @@ rolesRouter.delete(
   requireAuth,
   asyncHandler(async (req: Request, res: Response) => {
     const { serverId, memberId, roleId } = req.params
-    if (!(await canManageRoles(req.userId!, serverId)))
+    const actor = await getMemberPerms(req.userId!, serverId)
+    if (!actor.isOwner && !actor.permissions.has(PERMS.MANAGE_ROLES))
       return res.status(403).json({ error: 'Sem permissão para remover cargos' })
+
+    const [[m], [r]] = await membroECargo(serverId, memberId, roleId)
+    if (!m) return res.status(404).json({ error: 'Membro não encontrado' })
+    if (!r) return res.status(404).json({ error: 'Cargo não encontrado' })
+    if (!actor.isOwner && !parsePermissionsJson(r.permissions).every((p) => actor.permissions.has(p)))
+      return res.status(403).json({ error: 'Não pode remover cargo com permissões acima das suas' })
 
     await db.delete(memberRoles).where(and(eq(memberRoles.memberId, memberId), eq(memberRoles.roleId, roleId)))
 

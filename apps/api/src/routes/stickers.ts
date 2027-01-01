@@ -6,6 +6,7 @@ import { serverStickers } from '../db/schema'
 import { requireAuth } from '../middleware/auth'
 import { asyncHandler } from '../lib/asyncHandler'
 import { PERMS, getMemberPerms } from '../lib/permissions'
+import { urlDeAnexoPermitida } from '../lib/storage'
 import { removerSeNinguemUsa } from '../lib/arquivoCompartilhado'
 
 export const stickersRouter = Router()
@@ -55,6 +56,7 @@ stickersRouter.post(
       return res.status(422).json({ error: `Nome precisa ter de 1 a ${NOME_MAX} caracteres` })
     }
     if (!url) return res.status(422).json({ error: 'Faltou a imagem' })
+    if (!urlDeAnexoPermitida(url)) return res.status(422).json({ error: 'Envie a imagem pelo Astra' })
 
     const jaTem = await db
       .select({ id: serverStickers.id })

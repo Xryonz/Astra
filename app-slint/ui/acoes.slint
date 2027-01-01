@@ -347,11 +347,11 @@ export component Cardapio inherits Rectangle {
                 Acoes.fechar();
                 return accept;
             }
-            if evento.text == Key.DownArrow || evento.text == Key.Tab {
+            if evento.text == Key.DownArrow || (evento.text == Key.Tab && !evento.modifiers.shift) {
                 root.indice = mod(root.indice + 1, Acoes.opcoes.length);
                 return accept;
             }
-            if evento.text == Key.UpArrow || evento.text == Key.Backtab {
+            if evento.text == Key.UpArrow || evento.text == Key.Backtab || evento.text == Key.Tab {
                 root.indice = mod(root.indice + Acoes.opcoes.length - 1, Acoes.opcoes.length);
                 return accept;
             }
@@ -551,11 +551,11 @@ export component Fixadas inherits Rectangle {
                 Acoes.fechar();
                 return accept;
             }
-            if evento.text == Key.DownArrow || evento.text == Key.Tab {
+            if evento.text == Key.DownArrow || (evento.text == Key.Tab && !evento.modifiers.shift) {
                 root.escolher(root.indice + 1);
                 return accept;
             }
-            if evento.text == Key.UpArrow || evento.text == Key.Backtab {
+            if evento.text == Key.UpArrow || evento.text == Key.Backtab || evento.text == Key.Tab {
                 root.escolher(root.indice - 1);
                 return accept;
             }

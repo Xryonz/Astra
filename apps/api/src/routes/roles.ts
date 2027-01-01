@@ -10,7 +10,7 @@ import { asyncHandler } from '../lib/asyncHandler'
 import { cargosDoServidorMudaram, cargosDoMembroMudaram } from '../lib/membros'
 import { PERMS, getMemberPerms, parsePermissionsJson, type MemberPerms, type Permission } from '../lib/permissions'
 import { AUDIT, audit } from '../lib/audit'
-import { persistImagemDeExibicao } from '../lib/storage'
+import { FOTO_RECUSADA, fotoPermitida, persistImagemDeExibicao } from '../lib/storage'
 
 const HEX = /^#[0-9a-fA-F]{6}$/
 
@@ -73,6 +73,7 @@ rolesRouter.post(
       return res.status(403).json({ error: 'Sem permissão para gerenciar cargos' })
 
     const body = req.body as z.infer<typeof CreateRoleSchema>
+    if (!fotoPermitida(body.iconUrl)) return res.status(422).json({ error: FOTO_RECUSADA })
     const permsToSet = grantableSubset(actor, body.permissions ?? [])
 
     const [{ max } = { max: 0 }] = await db
@@ -116,6 +117,14 @@ rolesRouter.patch(
       return res.status(403).json({ error: 'Sem permissão para editar cargos' })
 
     const body = req.body as z.infer<typeof UpdateRoleSchema>
+    const [atual] = body.iconUrl
+      ? await db
+          .select({ iconUrl: roles.iconUrl })
+          .from(roles)
+          .where(and(eq(roles.id, roleId), eq(roles.serverId, serverId)))
+          .limit(1)
+      : []
+    if (!fotoPermitida(body.iconUrl, atual?.iconUrl)) return res.status(422).json({ error: FOTO_RECUSADA })
     const patch: Record<string, unknown> = {}
     if (body.name !== undefined) patch.name = body.name
     if (body.color !== undefined) patch.color = body.color

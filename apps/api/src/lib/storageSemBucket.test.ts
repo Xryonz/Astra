@@ -71,6 +71,39 @@ describe('putAttachment sem bucket', () => {
   })
 })
 
+describe('endereço aceito como foto', () => {
+  const comBucket = { R2_PUBLIC_URL: 'https://arquivos.astra.invalid' }
+
+  it('aceita envio, o nosso armazenamento, a foto do Google, remover e o valor já salvo', async () => {
+    const { fotoPermitida } = await carregarStorageCom(comBucket)
+    for (const nova of [
+      'data:image/png;base64,AAAA',
+      '/uploads/foto.webp',
+      'https://arquivos.astra.invalid/foto.webp',
+      'https://lh3.googleusercontent.com/a/foto',
+      null,
+      undefined,
+    ]) {
+      expect(fotoPermitida(nova)).toBe(true)
+    }
+    expect(fotoPermitida('https://antigo.invalid/foto.png', 'https://antigo.invalid/foto.png')).toBe(true)
+  })
+
+  it('recusa outro site, rede local, arquivo e Google sem HTTPS', async () => {
+    const { fotoPermitida } = await carregarStorageCom(comBucket)
+    for (const nova of [
+      'https://rastreio.invalid/p.png',
+      'http://192.168.0.1/p.png',
+      'file:///etc/hostname',
+      'http://lh3.googleusercontent.com/a/foto',
+      'https://lh3.googleusercontent.com.rastreio.invalid/p.png',
+      '/uploads/../p.png',
+    ]) {
+      expect(fotoPermitida(nova)).toBe(false)
+    }
+  })
+})
+
 describe('apagar arquivo do disco', () => {
   const semBucket = {
     NODE_ENV: 'development',

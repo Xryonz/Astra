@@ -78,6 +78,21 @@ export function urlDeAnexoPermitida(url: string | null | undefined): boolean {
   }
 }
 
+const HOST_DA_FOTO_DO_GOOGLE = 'lh3.googleusercontent.com'
+
+export function fotoPermitida(nova: string | null | undefined, atual?: string | null): boolean {
+  if (!nova || nova === atual) return true
+  if (nova.startsWith('data:image/') || isOwnStorageUrl(nova)) return true
+  try {
+    const { hostname, protocol } = new URL(nova)
+    return protocol === 'https:' && hostname === HOST_DA_FOTO_DO_GOOGLE
+  } catch {
+    return false
+  }
+}
+
+export const FOTO_RECUSADA = 'Envie um arquivo de imagem: endereços de outros sites não são aceitos como foto.'
+
 export function primeiroAnexoNaoPermitido(
   anexos: ReadonlyArray<{ url?: string; thumbUrl?: string }> | undefined,
 ): string | null {

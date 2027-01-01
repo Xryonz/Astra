@@ -9,7 +9,13 @@ import { validate } from '../middleware/validate'
 import { asyncHandler } from '../lib/asyncHandler'
 import { UpdateProfileSchema, RecortarFotoSchema } from '@astra/types'
 import { getUserStatus, setUserOnline, redis, presenceKeys, activityKeys, leAtividade } from '../lib/redis'
-import { persistImagemDeExibicao, isOwnStorageUrl, LADO_DO_BANNER } from '../lib/storage'
+import {
+  persistImagemDeExibicao,
+  isOwnStorageUrl,
+  LADO_DO_BANNER,
+  fotoPermitida,
+  FOTO_RECUSADA,
+} from '../lib/storage'
 import { recortarFoto, AnimacaoGrandeDemais } from '../lib/recorteDeFoto'
 import { presenceChanged, profileChanged } from '../lib/realtime'
 
@@ -132,6 +138,11 @@ router.patch(
         .limit(1)
       if (conflict) return res.status(409).json({ error: 'Username já está em uso' })
     }
+
+    const [antes] = avatarUrl
+      ? await db.select({ avatarUrl: users.avatarUrl }).from(users).where(eq(users.id, req.userId!)).limit(1)
+      : []
+    if (!fotoPermitida(avatarUrl, antes?.avatarUrl)) return res.status(422).json({ error: FOTO_RECUSADA })
 
     const update: Record<string, unknown> = {}
     if (displayName !== undefined) update.displayName = displayName

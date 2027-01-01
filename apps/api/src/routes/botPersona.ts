@@ -8,7 +8,7 @@ import { requireAuth } from '../middleware/auth'
 import { asyncHandler } from '../lib/asyncHandler'
 import { ehDonoDoAstra } from '../lib/donoDoAstra'
 import { personaDoDia, sincronizaPersona, getBotId, type Persona } from '../lib/bot'
-import { persistDataUri, persistImagemDeExibicao } from '../lib/storage'
+import { FOTO_RECUSADA, fotoPermitida, persistDataUri, persistImagemDeExibicao } from '../lib/storage'
 
 const router = Router()
 
@@ -98,6 +98,11 @@ router.patch(
     const parsed = AjusteSchema.safeParse(req.body)
     if (!parsed.success) return res.status(400).json({ error: 'Dados inválidos' })
     const corpo = parsed.data
+    const [antes] = await db
+      .select({ avatarUrl: botPersonas.avatarUrl })
+      .from(botPersonas)
+      .where(eq(botPersonas.chave, chave))
+    if (!fotoPermitida(corpo.avatarUrl, antes?.avatarUrl)) return res.status(422).json({ error: FOTO_RECUSADA })
 
     const patch: Record<string, unknown> = {}
     for (const campo of ['displayName', 'bannerColor', 'bannerScale', 'bannerPositionY'] as const) {

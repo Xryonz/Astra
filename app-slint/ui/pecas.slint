@@ -188,6 +188,28 @@ export component BotaoDeIcone inherits Alvo {
     }
 }
 
+component TextoDeUmaLinha inherits TextInput {
+    in property <length> janela;
+    property <length> desvio;
+
+    x: min(0px, max(root.janela - self.width - self.text-cursor-width, root.desvio));
+    width: max(root.janela - self.text-cursor-width, self.preferred-width);
+    single-line: true;
+    vertical-alignment: center;
+    color: Tema.texto1;
+    selection-background-color: #d8d8d833;
+    selection-foreground-color: Tema.texto1;
+    text-cursor-width: 1px;
+
+    cursor-position-changed(ponto) => {
+        if ponto.x + root.desvio < 0px {
+            root.desvio = -ponto.x;
+        } else if ponto.x + root.desvio > root.janela - self.text-cursor-width {
+            root.desvio = root.janela - ponto.x - self.text-cursor-width;
+        }
+    }
+}
+
 export component CampoDeBusca inherits Rectangle {
     in property <string> dica;
     in property <string> nome;
@@ -211,24 +233,24 @@ export component CampoDeBusca inherits Rectangle {
         vertical-alignment: center;
     }
 
-    entrada := TextInput {
+    Rectangle {
         x: 10px;
         width: parent.width - 20px;
         height: 100%;
-        color: Tema.texto1;
-        font-size: 13px;
-        vertical-alignment: center;
-        single-line: true;
-        text-cursor-width: 1px;
-        selection-background-color: #d8d8d833;
-        selection-foreground-color: Tema.texto1;
-        accessible-role: text-input;
-        accessible-label: root.nome;
-        accessible-value: root.valor-falado != "" ? root.valor-falado : self.text;
+        clip: true;
 
-        init => { self.focus(); }
-        edited => { root.editado(self.text); }
-        key-pressed(evento) => { root.tecla(evento) }
+        entrada := TextoDeUmaLinha {
+            janela: parent.width;
+            height: 100%;
+            font-size: 13px;
+            accessible-role: text-input;
+            accessible-label: root.nome;
+            accessible-value: root.valor-falado != "" ? root.valor-falado : self.text;
+
+            init => { self.focus(); }
+            edited => { root.editado(self.text); }
+            key-pressed(evento) => { root.tecla(evento) }
+        }
     }
 }
 
@@ -293,28 +315,29 @@ export component Campo inherits VerticalLayout {
 
         HorizontalLayout {
             padding-left: 12px;
-            padding-right: 4px;
+            padding-right: root.segredo ? 4px : 12px;
             spacing: 4px;
 
-            entrada := TextInput {
+            Rectangle {
                 horizontal-stretch: 1;
-                vertical-alignment: center;
-                single-line: true;
-                input-type: root.segredo && !root.revelado ? InputType.password : InputType.text;
-                color: Tema.texto1;
-                font-size: 14px;
-                selection-background-color: #d8d8d833;
-                selection-foreground-color: Tema.texto1;
-                text-cursor-width: 1px;
-                accessible-role: text-input;
-                accessible-label: root.rotulo;
-                accessible-value: self.text;
-                accessible-description: root.contador == "" ? "" : (root.excedido ? "Acima do limite: " : "Restam: ") + root.contador;
-                edited => {
-                    root.editado();
-                }
-                accepted => {
-                    root.enviado();
+                min-width: 1px;
+                clip: true;
+
+                entrada := TextoDeUmaLinha {
+                    janela: parent.width;
+                    height: 100%;
+                    input-type: root.segredo && !root.revelado ? InputType.password : InputType.text;
+                    font-size: 14px;
+                    accessible-role: text-input;
+                    accessible-label: root.rotulo;
+                    accessible-value: self.text;
+                    accessible-description: root.contador == "" ? "" : (root.excedido ? "Acima do limite: " : "Restam: ") + root.contador;
+                    edited => {
+                        root.editado();
+                    }
+                    accepted => {
+                        root.enviado();
+                    }
                 }
             }
 

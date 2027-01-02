@@ -60,8 +60,14 @@ impl Leitura {
     }
 
     pub(super) fn receber(self: &Rc<Self>, tela: &Principal, aviso: MensagemAoVivo) {
-        if aviso.tipo == TipoDeAviso::Atividade {
-            self.anotar_atividade(tela, &aviso.canal);
+        if matches!(
+            aviso.tipo,
+            TipoDeAviso::Atividade | TipoDeAviso::ChegouAgora
+        ) {
+            self.notificar(tela, &aviso);
+            if aviso.tipo == TipoDeAviso::Atividade {
+                self.anotar_atividade(tela, &aviso.canal);
+            }
             return;
         }
         if let Some(recibo) = &aviso.mensagem.recibo {
@@ -150,7 +156,7 @@ impl Leitura {
                 .conversa
                 .borrow_mut()
                 .definir_fixada(&id, aviso.mensagem.fixada),
-            TipoDeAviso::Atividade => {}
+            TipoDeAviso::Atividade | TipoDeAviso::ChegouAgora => {}
         }
     }
 

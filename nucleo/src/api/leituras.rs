@@ -16,6 +16,8 @@ pub(super) const EVENTO: &str = "channel_activity";
 #[serde(rename_all = "camelCase")]
 struct AtividadeRemota {
     channel_id: String,
+    author_name: Option<String>,
+    preview: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -28,7 +30,11 @@ pub(super) fn aviso(dados: Value) -> Option<MensagemAoVivo> {
     Some(MensagemAoVivo {
         canal: remota.channel_id,
         tipo: TipoDeAviso::Atividade,
-        mensagem: Mensagem::default(),
+        mensagem: Mensagem {
+            autor: remota.author_name.unwrap_or_default(),
+            conteudo: remota.preview.unwrap_or_default(),
+            ..Mensagem::default()
+        },
     })
 }
 
@@ -98,14 +104,18 @@ mod testes {
     }
 
     #[test]
-    fn a_atividade_de_outro_canal_vira_um_aviso_so_com_o_canal() {
-        let aviso_lido = aviso(json!({ "channelId": "c7", "preview": "oi" }));
+    fn a_atividade_de_outro_canal_leva_o_canal_o_autor_e_o_trecho() {
+        let aviso_lido = aviso(json!({ "channelId": "c7", "authorName": "Lia", "preview": "oi" }));
         assert_eq!(
             aviso_lido,
             Some(MensagemAoVivo {
                 canal: "c7".into(),
                 tipo: TipoDeAviso::Atividade,
-                mensagem: Mensagem::default(),
+                mensagem: Mensagem {
+                    autor: "Lia".into(),
+                    conteudo: "oi".into(),
+                    ..Mensagem::default()
+                },
             })
         );
         assert_eq!(aviso(json!({ "preview": "sem canal" })), None);

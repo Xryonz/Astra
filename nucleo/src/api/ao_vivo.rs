@@ -37,6 +37,7 @@ pub enum TipoDeAviso {
     Apagada,
     Fixacao,
     Atividade,
+    ChegouAgora,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -350,8 +351,18 @@ where
             _ => sussurros_ao_vivo::aviso(nome, dados),
         };
         if let Some(aviso) = aviso {
-            (self.emitir)(aviso);
+            self.entregar(nome, aviso);
         }
+    }
+
+    fn entregar(&self, nome: &str, aviso: MensagemAoVivo) {
+        if nome == sussurros_ao_vivo::EVENTO_DE_MENSAGEM {
+            (self.emitir)(MensagemAoVivo {
+                tipo: TipoDeAviso::ChegouAgora,
+                ..aviso.clone()
+            });
+        }
+        (self.emitir)(aviso);
     }
 
     fn avisar_presenca(&self, dados: Value) {
@@ -841,7 +852,7 @@ mod testes {
         })
         .await;
         let execucao = executar(&url, TEMPOS_DE_TESTE, None);
-        esperar_ate(|| execucao.emitidas().len() == 2).await;
+        esperar_ate(|| execucao.emitidas().len() == 3).await;
         let avisos: Vec<(String, TipoDeAviso, String)> = execucao
             .emitidas()
             .into_iter()
@@ -850,6 +861,7 @@ mod testes {
         assert_eq!(
             avisos,
             vec![
+                ("d1".to_owned(), TipoDeAviso::ChegouAgora, "m5".to_owned()),
                 ("d1".to_owned(), TipoDeAviso::Nova, "m5".to_owned()),
                 ("d1".to_owned(), TipoDeAviso::Apagada, "m5".to_owned()),
             ]

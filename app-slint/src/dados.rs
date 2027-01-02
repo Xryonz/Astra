@@ -11,6 +11,7 @@ mod foto;
 mod gifs;
 mod grade;
 mod leituras;
+mod notificacao;
 mod perfil;
 mod procura;
 mod salas;

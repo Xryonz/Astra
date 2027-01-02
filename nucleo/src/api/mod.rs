@@ -15,6 +15,7 @@ pub mod gifs;
 pub mod leituras;
 pub mod membros;
 pub mod mensagens;
+pub mod notificacao;
 pub mod perfil;
 pub mod perfil_ao_vivo;
 pub mod preferencias;

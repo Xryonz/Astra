@@ -29,6 +29,12 @@ impl Diretas {
         self.carregadas
     }
 
+    pub fn silenciada(&self, id: &str) -> bool {
+        self.lista
+            .iter()
+            .any(|sussurro| sussurro.id == id && sussurro.silenciado)
+    }
+
     pub fn esquecer(&mut self) {
         self.lista.clear();
         self.carregadas = false;

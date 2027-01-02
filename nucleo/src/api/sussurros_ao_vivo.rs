@@ -4,7 +4,7 @@ use serde_json::Value;
 use super::ao_vivo::{MensagemAoVivo, TipoDeAviso};
 use super::mensagens::{Mensagem, MensagemRemota};
 
-const EVENTO_DE_MENSAGEM: &str = "new_dm";
+pub(super) const EVENTO_DE_MENSAGEM: &str = "new_dm";
 const EVENTO_DE_REMOCAO: &str = "dm_deleted";
 
 #[derive(Deserialize)]

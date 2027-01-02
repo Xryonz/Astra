@@ -9,6 +9,7 @@ const PARTE_DA_BORDA: f32 = 0.18;
 pub(crate) enum Som {
     Entrou,
     Saiu,
+    Mensagem,
 }
 
 impl Som {
@@ -16,15 +17,18 @@ impl Som {
         match self {
             Som::Entrou => [(620.0, 80), (930.0, 150)],
             Som::Saiu => [(430.0, 90), (300.0, 175)],
+            Som::Mensagem => [(660.0, 75), (990.0, 105)],
         }
     }
 
     fn wav(self) -> &'static [u8] {
         static ENTROU: OnceLock<Vec<u8>> = OnceLock::new();
         static SAIU: OnceLock<Vec<u8>> = OnceLock::new();
+        static MENSAGEM: OnceLock<Vec<u8>> = OnceLock::new();
         let guardado = match self {
             Som::Entrou => &ENTROU,
             Som::Saiu => &SAIU,
+            Som::Mensagem => &MENSAGEM,
         };
         guardado.get_or_init(|| embrulhar(&amostrar(self.notas())))
     }
@@ -112,13 +116,17 @@ mod testes {
 
     #[test]
     fn cada_tom_e_um_wav_com_a_duracao_das_notas_e_sem_estourar() {
-        for (som, ms) in [(Som::Entrou, 230), (Som::Saiu, 265)] {
+        for (som, esperadas) in [
+            (Som::Entrou, 10_143),
+            (Som::Saiu, 11_686),
+            (Som::Mensagem, 7_937),
+        ] {
             let wav = som.wav();
             assert_eq!(&wav[..4], b"RIFF");
             assert_eq!(&wav[8..16], b"WAVEfmt ");
             let dados = u32::from_le_bytes(wav[40..44].try_into().unwrap()) as usize;
             assert_eq!(dados, wav.len() - 44);
-            assert_eq!(dados / 2, TAXA as usize * ms / 1000);
+            assert_eq!(dados / 2, esperadas);
             let (pares, _) = wav[44..].as_chunks::<2>();
             let pico = pares
                 .iter()

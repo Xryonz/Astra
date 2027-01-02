@@ -19,6 +19,9 @@ import { Aba, Escolhas, Insercao, LinhaDeEmojis, Passo, Seletor } from "seletor.
 import { Gifs } from "gifs.slint";
 import { Figurinhas } from "figurinhas.slint";
 import { ItemDaGrade } from "grade.slint";
+import { Bandeja } from "bandeja.slint";
+
+export { Bandeja }
 
 export { Tema, Constelacao, Canal, Direta, GrupoDeCanais, Presente, Usuario, LinhaDeEstrela, LinhaDeAnexo, LinhaDeMensagem, LinhaDePendente, Miniatura, Acoes, Opcao, Entrando, Dados, Voz, Escolhas, Insercao, LinhaDeEmojis, Passo, Aba, Gifs, Figurinhas, ItemDaGrade, Fotos, Perfil, FichaDePerfil, Configuracoes, FotoDoPerfil, Foco, Busca, LinhaDaBusca, Aparelhos }
 
@@ -52,6 +55,7 @@ export component Principal inherits Window {
     out property <bool> no-fim: conversa.no-fim;
     out property <bool> no-topo: conversa.no-topo;
     callback sair();
+    callback voz-mudou();
 
     public function ir-para-o-fim() {
         conversa.ir-para-o-fim();

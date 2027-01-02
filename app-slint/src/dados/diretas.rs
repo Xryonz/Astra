@@ -261,18 +261,19 @@ impl Leitura {
                 }
                 let minha = sessao::usuario_atual()
                     .is_some_and(|usuario| usuario.id == aviso.mensagem.autor_id);
+                let vista = aberta && tela.window().is_visible();
                 let conhecida = receber_nos_sussurros(
                     &mut self.diretas.borrow_mut().lista,
                     &aviso.canal,
                     &aviso.mensagem,
-                    !aberta && !minha,
+                    !vista && !minha,
                 );
                 if conhecida {
                     self.pintar_diretas(tela);
                 } else {
                     self.carregar_diretas();
                 }
-                if aberta && !minha {
+                if vista && !minha {
                     self.marcar_lida(&aviso.canal);
                 }
             }

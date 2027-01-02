@@ -307,6 +307,7 @@ impl Leitura {
         );
         voz.set_mudo(estado.is_some_and(|estado| estado.mudo));
         voz.set_surdo(estado.is_some_and(|estado| estado.surdo));
+        tela.invoke_voz_mudou();
 
         let lista = self.lista.borrow();
         for canal in self.salas_abertas(tela) {

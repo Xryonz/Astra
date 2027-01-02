@@ -7,7 +7,7 @@ publish = false
 [dependencies]
 astra_nucleo = { path = "../nucleo" }
 tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "sync", "time"] }
-slint = { version = "=1.19.1", features = ["raw-window-handle-06", "unstable-fontique-012", "unstable-winit-030"] }
+slint = { version = "=1.19.1", features = ["raw-window-handle-06", "unstable-fontique-012", "unstable-winit-030", "system-tray"] }
 image = { version = "0.25", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
 log = "0.4"
 rfd = "0.18"

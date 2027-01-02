@@ -182,6 +182,14 @@ pub fn ligar(
         do_canal.com_a_tela(|leitura, tela| leitura.carregar_canal(tela, &id));
     });
 
+    let da_volta = leitura.clone();
+    dados.on_janela_voltou(move || {
+        da_volta.com_a_tela(|leitura, tela| {
+            let aberto = leitura.canal_na_tela.borrow().clone();
+            leitura.ler(tela, &aberto);
+        });
+    });
+
     let da_lista = leitura.conversa.clone();
     dados.on_viu_tudo(move || da_lista.borrow_mut().ver_tudo());
 

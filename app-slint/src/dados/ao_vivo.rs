@@ -75,7 +75,7 @@ impl Leitura {
         }
         if self.e_direta(&aviso.canal) {
             self.receber_direta(tela, &aviso);
-        } else if self.chegou_no_canal_aberto(&aviso) {
+        } else if tela.window().is_visible() && self.chegou_no_canal_aberto(&aviso) {
             self.marcar_lida(&aviso.canal);
         }
         if *self.canal_na_tela.borrow() != aviso.canal {

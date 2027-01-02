@@ -1,5 +1,6 @@
 mod anexos;
 mod aparelhos;
+mod bandeja;
 mod busca;
 mod canais;
 mod colar;
@@ -40,9 +41,18 @@ struct Anexacao {
 fn main() -> Result<(), slint::PlatformError> {
     anexos::escutar_o_seletor();
     let tela = Principal::new()?;
+    let exemplo = std::env::var_os("ASTRA_EXEMPLO").is_some();
+    let chamada = tela.as_weak();
+    let copia = (!exemplo).then(|| {
+        astra_nucleo::copia_unica::abrir_copia(move || {
+            let _ = chamada.upgrade_in_event_loop(|tela| bandeja::mostrar(&tela));
+        })
+    });
+    if matches!(copia, Some(None)) {
+        return Ok(());
+    }
     slint::set_xdg_app_id("astra")?;
     preferir_emoji_colorido();
-    let exemplo = std::env::var_os("ASTRA_EXEMPLO").is_some();
     let conversa = Rc::new(RefCell::new(Conversa::nova(
         exemplo.then(exemplo::mensagens).unwrap_or_default(),
     )));
@@ -148,6 +158,7 @@ fn main() -> Result<(), slint::PlatformError> {
     ligar_acoes(&tela, &conversa);
     seletor::ligar(&tela);
     ligar_anexos(&tela, &conversa, &anexacao);
+    let _bandeja = (!exemplo).then(|| bandeja::ligar(&tela));
 
     let fraca = tela.as_weak();
     Timer::single_shot(Duration::from_millis(50), move || {

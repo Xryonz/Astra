@@ -1,0 +1,48 @@
+export component Bandeja inherits SystemTrayIcon {
+    in property <bool> em-chamada;
+    in property <bool> mudo;
+    in property <bool> surdo;
+    callback abrir();
+    callback sair();
+    callback alternar-mudo();
+    callback alternar-surdo();
+
+    icon: @image-url("icones/astra-bandeja.png");
+    title: "Astra";
+    tooltip: "Astra";
+    clicked => {
+        root.abrir();
+    }
+
+    Menu {
+        MenuItem {
+            title: "Abrir o Astra";
+            activated => {
+                root.abrir();
+            }
+        }
+
+        if root.em-chamada: MenuItem {
+            title: root.mudo ? "Reativar microfone" : "Silenciar microfone";
+            activated => {
+                root.alternar-mudo();
+            }
+        }
+
+        if root.em-chamada: MenuItem {
+            title: root.surdo ? "Voltar a ouvir" : "Ensurdecer";
+            activated => {
+                root.alternar-surdo();
+            }
+        }
+
+        MenuSeparator { }
+
+        MenuItem {
+            title: "Sair";
+            activated => {
+                root.sair();
+            }
+        }
+    }
+}

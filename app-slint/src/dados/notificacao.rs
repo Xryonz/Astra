@@ -12,8 +12,9 @@ impl Leitura {
         let Some(eu) = sessao::usuario_atual() else {
             return;
         };
-        let em_foco = tela.window().with_winit_window(|janela| janela.has_focus());
-        if eu.id == aviso.mensagem.autor_id || em_foco != Some(false) {
+        let na_frente = tela.window().is_visible()
+            && tela.window().with_winit_window(|janela| janela.has_focus()) == Some(true);
+        if eu.id == aviso.mensagem.autor_id || na_frente {
             return;
         }
         let titulo = if aviso.tipo == TipoDeAviso::Atividade {

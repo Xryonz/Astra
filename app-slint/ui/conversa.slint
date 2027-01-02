@@ -1,6 +1,6 @@
 import { ListView } from "std-widgets.slint";
 import { Tema } from "tema.slint";
-import { Alvo, Avatar, Balao, BotaoDeIcone, Estrelinha } from "pecas.slint";
+import { Alvo, Avatar, Balao, BotaoDeIcone, Digitando, Estrelinha } from "pecas.slint";
 import { Acoes, LinhaDeAnexo, LinhaDeMensagem, LinhaDePendente, Miniatura } from "acoes.slint";
 import { Aviso, Dados } from "dados.slint";
 import { Aba, Escolhas } from "seletor.slint";
@@ -577,43 +577,6 @@ component Fala inherits Rectangle {
     }
 }
 
-component Digitando inherits HorizontalLayout {
-    in property <string> texto;
-    property <int> passo;
-
-    height: 16px;
-    padding-left: 18px;
-    spacing: 6px;
-    alignment: start;
-
-    Timer {
-        interval: 300ms;
-        running: root.texto != "" && !Tema.movimento-reduzido;
-        triggered => { root.passo = mod(root.passo + 1, 3); }
-    }
-
-    if root.texto != "": HorizontalLayout {
-        spacing: 3px;
-        for ponto in 3: VerticalLayout {
-            alignment: center;
-            Rectangle {
-                width: 4px;
-                height: 4px;
-                border-radius: 2px;
-                background: Tema.destaque;
-                opacity: root.passo == ponto ? 1 : 0.35;
-            }
-        }
-    }
-
-    Text {
-        text: root.texto;
-        color: Tema.texto3;
-        font-size: 11px;
-        vertical-alignment: center;
-    }
-}
-
 component Etiquetas inherits Rectangle {
     property <int> colunas: max(1, floor((self.width + 6px) / 226px));
     property <int> linhas: ceil(Acoes.pendentes.length / self.colunas);
@@ -855,6 +818,7 @@ component Caixa inherits Rectangle {
                         if self.text.character-count > 4000 {
                             self.text = Acoes.limitar(self.text);
                         }
+                        Dados.escreveu();
                     }
                     cursor-position-changed(ponto) => {
                         if ponto.y + rolagem.content-y < 0 {

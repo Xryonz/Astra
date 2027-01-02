@@ -109,6 +109,10 @@ impl Leitura {
         if anterior == canal {
             return;
         }
+        self.parar_de_escrever();
+        if !self.e_direta(&anterior) {
+            self.digitando.borrow_mut().esquecer(&anterior);
+        }
         let dados = tela.global::<Dados>();
         let acoes = tela.global::<Acoes>();
         let atual = Rascunho {
@@ -133,6 +137,7 @@ impl Leitura {
         self.na_fila.borrow_mut().clear();
         self.antigas.borrow_mut().recomecar(None);
         *self.canal_na_tela.borrow_mut() = canal.into();
+        self.pintar_linha_de_digitacao(tela);
         let direta = self.e_direta(canal);
         self.conversa.borrow_mut().direta = direta;
         acompanhar_canal((!canal.is_empty() && !direta).then(|| canal.into()));
@@ -157,6 +162,7 @@ impl Leitura {
         {
             return;
         }
+        self.parar_de_escrever();
         let dados = tela.global::<Dados>();
         dados.set_enviando(true);
         dados.set_erro_do_envio(Default::default());

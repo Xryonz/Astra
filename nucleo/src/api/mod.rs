@@ -5,6 +5,7 @@ pub mod busca;
 pub mod constelacoes;
 pub mod conta;
 pub mod convites;
+pub mod digitando;
 pub mod edicao_do_perfil;
 pub mod emojis;
 pub mod emojis_recentes;

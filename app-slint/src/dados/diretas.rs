@@ -3,6 +3,7 @@ use crate::canais::espelhar;
 use crate::conversa::inicial;
 use crate::{Acoes, Dados, Direta, Principal, Voz};
 use astra_nucleo::api::ao_vivo::{MensagemAoVivo, TipoDeAviso};
+use astra_nucleo::api::digitando::acompanhar_sussurros;
 use astra_nucleo::api::perfil_ao_vivo::PerfilAoVivo;
 use astra_nucleo::api::sessao::{self, ErroDeAcesso};
 use astra_nucleo::api::sussurros::{
@@ -66,6 +67,12 @@ impl Diretas {
             .is_some_and(|sussurro| sussurro.pessoa.as_deref() == Some(pessoa))
     }
 
+    pub fn nome_de(&self, id: &str, pessoa: &str) -> Option<String> {
+        self.achar(id)
+            .filter(|sussurro| sussurro.pessoa.as_deref() == Some(pessoa))
+            .map(|sussurro| sussurro.com.clone())
+    }
+
     fn substituir(&mut self, mut lista: Vec<Sussurro>, aberta: &str) {
         if !lista.iter().any(|sussurro| sussurro.id == aberta) {
             if let Some(atual) = self.achar(aberta) {
@@ -99,10 +106,11 @@ impl Diretas {
             .any(|sussurro| sussurro.nao_lido && sussurro.id != aberta)
     }
 
-    fn linhas(&self) -> Vec<Direta> {
+    fn linhas(&self, escrevendo: impl Fn(&str) -> bool) -> Vec<Direta> {
         self.lista
             .iter()
             .map(|sussurro| Direta {
+                digitando: escrevendo(&sussurro.id),
                 id: sussurro.id.as_str().into(),
                 nome: sussurro.com.as_str().into(),
                 inicial: inicial(&sussurro.com).into(),
@@ -152,7 +160,18 @@ impl Leitura {
     pub(super) fn pintar_diretas(&self, tela: &Principal) {
         let aberta = self.canal_na_tela.borrow().clone();
         let diretas = self.diretas.borrow();
-        espelhar(&diretas.modelo, diretas.linhas());
+        let digitando = self.digitando.borrow();
+        espelhar(
+            &diretas.modelo,
+            diretas.linhas(|id| digitando.escrevendo(id)),
+        );
+        acompanhar_sussurros(
+            diretas
+                .lista
+                .iter()
+                .map(|sussurro| sussurro.id.clone())
+                .collect(),
+        );
         tela.global::<Dados>()
             .set_diretas_novas(diretas.ha_novas(&aberta));
     }

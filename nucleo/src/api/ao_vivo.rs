@@ -11,6 +11,7 @@ use tokio::time::{interval_at, sleep, sleep_until, timeout, Instant};
 use tokio_tungstenite::connect_async;
 use tokio_tungstenite::tungstenite::Message;
 
+use super::digitando::{self, Anunciado, Digitando};
 use super::fixadas;
 use super::leituras;
 use super::membros::PRESENCA_OFFLINE;
@@ -116,6 +117,7 @@ enum Fim {
 struct Salas {
     canal: Option<String>,
     voz: Option<String>,
+    anunciado: Anunciado,
 }
 
 struct Ligacao {
@@ -133,6 +135,7 @@ struct Laco<E, P, V, F> {
     presenca: Arc<P>,
     presenca_de_voz: Arc<V>,
     perfil: Arc<F>,
+    digitando: Digitando,
     tempos: Tempos,
 }
 
@@ -177,6 +180,7 @@ where
             salas: Salas {
                 canal: None,
                 voz: None,
+                anunciado: Anunciado::default(),
             },
             conectado: false,
         };
@@ -258,6 +262,7 @@ where
         tokio::select! {
             mudou = self.canal.changed() => mudou.is_ok(),
             mudou = self.sala_de_voz.changed() => mudou.is_ok(),
+            continua = self.digitando.mudou() => continua,
         }
     }
 
@@ -295,6 +300,10 @@ where
         )
         .await
             && sincronizar_sala(soquete, &mut salas.voz, voz, "voice_leave", "voice_join").await
+            && self
+                .digitando
+                .sincronizar(soquete, &mut salas.anunciado)
+                .await
     }
 
     fn receber(&self, nome: &str, dados: Value) {
@@ -348,7 +357,10 @@ where
                 }
                 None
             }
-            _ => sussurros_ao_vivo::aviso(nome, dados),
+            _ => {
+                self.digitando.receber(nome, &dados);
+                sussurros_ao_vivo::aviso(nome, dados)
+            }
         };
         if let Some(aviso) = aviso {
             self.entregar(nome, aviso);
@@ -437,6 +449,7 @@ pub async fn iniciar_ao_vivo(avisar: impl Fn(MensagemAoVivo) + Send + Sync + 'st
         presenca: Arc::new(emitir_presenca),
         presenca_de_voz: Arc::new(voz_ao_vivo::emitir),
         perfil: Arc::new(perfil_ao_vivo::emitir),
+        digitando: Digitando::ligado(),
         tempos: TEMPOS,
     };
     *tarefa() = Some(tokio::spawn(laco.manter()).abort_handle());
@@ -455,6 +468,7 @@ pub fn parar_ao_vivo() {
     CANAL_ABERTO.send_replace(None);
     SUSSURRO_ABERTO.send_replace(None);
     SALA_DE_VOZ.send_replace(None);
+    digitando::esquecer();
 }
 
 pub fn acompanhar_canal(canal: Option<String>) {
@@ -477,6 +491,7 @@ mod testes {
     use super::*;
     use crate::acesso::apoio::{esperar_ate, preparar};
     use crate::api::anexos::AnexoDoOriginal;
+    use crate::api::digitando::{Digitacao, Escrita};
     use crate::api::mensagens::Referencia;
     use crate::api::sessao::sair;
     use crate::servidor_falso::{Recebido, Resposta};
@@ -487,6 +502,11 @@ mod testes {
     type Presencas = Arc<Mutex<Vec<PresencaAoVivo>>>;
     type AvisosDeVoz = Arc<Mutex<Vec<PresencaDeVoz>>>;
     type Perfis = Arc<Mutex<Vec<PerfilAoVivo>>>;
+    type Canetas = (watch::Sender<Option<Escrita>>, watch::Sender<Vec<String>>);
+    type Digitacoes = Arc<Mutex<Vec<Digitacao>>>;
+
+    const QUEM_ESCREVE: &str =
+        r#"42["user_typing",{"userId":"u2","username":"outra","channelId":"c0"}]"#;
 
     const ABERTURA: &str = r#"0{"sid":"s1","upgrades":[],"pingInterval":25000,"pingTimeout":20000,"maxPayload":1000000}"#;
     const ABERTURA_CURTA: &str =
@@ -692,6 +712,8 @@ mod testes {
         presencas: Presencas,
         avisos_de_voz: AvisosDeVoz,
         perfis: Perfis,
+        canetas: Canetas,
+        digitacoes: Digitacoes,
         tarefa: JoinHandle<()>,
     }
 
@@ -711,6 +733,10 @@ mod testes {
         fn perfis(&self) -> Vec<PerfilAoVivo> {
             self.perfis.lock().unwrap().clone()
         }
+
+        fn digitacoes(&self) -> Vec<Digitacao> {
+            self.digitacoes.lock().unwrap().clone()
+        }
     }
 
     impl Drop for Execucao {
@@ -719,12 +745,24 @@ mod testes {
         }
     }
 
+    fn digitacao_de_teste() -> (Canetas, Digitacoes, Digitando) {
+        let (escrita, escrita_lida) = watch::channel(None);
+        let (sussurros, sussurros_lidos) = watch::channel(Vec::new());
+        let digitacoes = Digitacoes::default();
+        let coletor = Arc::clone(&digitacoes);
+        let digitando = Digitando::novo(escrita_lida, sussurros_lidos, move |aviso| {
+            coletor.lock().unwrap().push(aviso)
+        });
+        ((escrita, sussurros), digitacoes, digitando)
+    }
+
     fn lancar(
         url: &str,
         tempos: Tempos,
         receptor: watch::Receiver<Option<String>>,
         sussurro_aberto: watch::Receiver<Option<String>>,
         voz_aberta: watch::Receiver<Option<String>>,
+        digitando: Digitando,
     ) -> (Emitidas, Presencas, AvisosDeVoz, Perfis, JoinHandle<()>) {
         let emitidas = Emitidas::default();
         let coletor = Arc::clone(&emitidas);
@@ -743,6 +781,7 @@ mod testes {
             presenca: Arc::new(move |aviso| coletor_de_presenca.lock().unwrap().push(aviso)),
             presenca_de_voz: Arc::new(move |aviso| coletor_de_voz.lock().unwrap().push(aviso)),
             perfil: Arc::new(move |aviso| coletor_de_perfil.lock().unwrap().push(aviso)),
+            digitando,
             tempos,
         };
         (
@@ -767,8 +806,15 @@ mod testes {
         let (canal, receptor) = watch::channel(canal.map(str::to_owned));
         let (sussurro, sussurro_aberto) = watch::channel(sussurro.map(str::to_owned));
         let (voz, voz_aberta) = watch::channel(None);
-        let (emitidas, presencas, avisos_de_voz, perfis, tarefa) =
-            lancar(url, tempos, receptor, sussurro_aberto, voz_aberta);
+        let (canetas, digitacoes, digitando) = digitacao_de_teste();
+        let (emitidas, presencas, avisos_de_voz, perfis, tarefa) = lancar(
+            url,
+            tempos,
+            receptor,
+            sussurro_aberto,
+            voz_aberta,
+            digitando,
+        );
         Execucao {
             canal,
             _sussurro: sussurro,
@@ -777,6 +823,8 @@ mod testes {
             presencas,
             avisos_de_voz,
             perfis,
+            canetas,
+            digitacoes,
             tarefa,
         }
     }
@@ -1013,6 +1061,55 @@ mod testes {
         assert_eq!(
             anotados_agora(&anotados),
             vec![quadro_de_conexao("velho"), "3".to_owned()]
+        );
+    }
+
+    #[tokio::test]
+    async fn escrever_avisa_o_servidor_depois_das_salas_e_quem_escreve_chega() {
+        let (_serie, _api) = preparar(api_dos_canais).await;
+        let anotados = Anotados::default();
+        let do_servidor = Arc::clone(&anotados);
+        let (url, _) = soquete_falso(move |mut soquete, _| {
+            let anotados = Arc::clone(&do_servidor);
+            async move {
+                if !receber_conexao(&mut soquete, &anotados, ABERTURA, "velho").await {
+                    return;
+                }
+                while let Some(quadro) = ouvir(&mut soquete, &anotados).await {
+                    if quadro.contains("typing_start") {
+                        dizer(&mut soquete, QUEM_ESCREVE).await;
+                    }
+                }
+            }
+        })
+        .await;
+        let execucao = executar(&url, TEMPOS_DE_TESTE, Some("c0"));
+        let (escrita, sussurros) = &execucao.canetas;
+        esperar_ate(|| anotados_agora(&anotados).len() == 2).await;
+        sussurros.send_replace(vec!["d1".into()]);
+        esperar_ate(|| anotados_agora(&anotados).len() == 3).await;
+        escrita.send_replace(Some(Escrita::nova("c0".into(), false)));
+        esperar_ate(|| !execucao.digitacoes().is_empty()).await;
+        escrita.send_replace(None);
+        esperar_ate(|| anotados_agora(&anotados).len() == 5).await;
+        assert_eq!(
+            anotados_agora(&anotados),
+            vec![
+                quadro_de_conexao("velho"),
+                JOIN_C0.to_owned(),
+                r#"42["join_dm","d1"]"#.to_owned(),
+                r#"42["typing_start","c0"]"#.to_owned(),
+                r#"42["typing_stop","c0"]"#.to_owned(),
+            ]
+        );
+        assert_eq!(
+            execucao.digitacoes(),
+            vec![Digitacao {
+                conversa: "c0".into(),
+                pessoa: "u2".into(),
+                nome: "outra".into(),
+                escrevendo: true,
+            }]
         );
     }
 
@@ -1451,8 +1548,15 @@ mod testes {
         drop(canal);
         let (_sussurro, sussurro_aberto) = watch::channel(None);
         let (_voz, voz_aberta) = watch::channel(None);
-        let (_emitidas, _presencas, _avisos, _perfis, mut tarefa) =
-            lancar(&url, TEMPOS_DE_TESTE, receptor, sussurro_aberto, voz_aberta);
+        let (_canetas, _digitacoes, digitando) = digitacao_de_teste();
+        let (_emitidas, _presencas, _avisos, _perfis, mut tarefa) = lancar(
+            &url,
+            TEMPOS_DE_TESTE,
+            receptor,
+            sussurro_aberto,
+            voz_aberta,
+            digitando,
+        );
         assert!(timeout(LIMITE_DE_LEITURA, &mut tarefa).await.is_ok());
     }
 

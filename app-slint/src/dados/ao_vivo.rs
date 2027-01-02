@@ -3,6 +3,7 @@ use crate::{conta, Acoes, Dados, Fotos, Principal};
 use astra_nucleo::api::ao_vivo::{
     iniciar_ao_vivo, iniciar_presenca, MensagemAoVivo, PresencaAoVivo, TipoDeAviso, TipoDePresenca,
 };
+use astra_nucleo::api::digitando::{iniciar_digitacao, Digitacao};
 use astra_nucleo::api::perfil_ao_vivo::{iniciar_perfis, PerfilAoVivo};
 use astra_nucleo::api::sessao;
 use astra_nucleo::api::voz::{iniciar_voz, EstadoDaVoz};
@@ -17,6 +18,7 @@ enum Chegada {
     Voz(EstadoDaVoz),
     PresencaDeVoz(PresencaDeVoz),
     Perfil(PerfilAoVivo),
+    Digitacao(Digitacao),
 }
 
 impl Leitura {
@@ -38,6 +40,10 @@ impl Leitura {
         iniciar_perfis(move |aviso| {
             let _ = dos_perfis.send(Chegada::Perfil(aviso));
         });
+        let de_quem_escreve = avisos.clone();
+        iniciar_digitacao(move |aviso| {
+            let _ = de_quem_escreve.send(Chegada::Digitacao(aviso));
+        });
         self.motor.block_on(iniciar_voz(move |estado| {
             let _ = avisos.send(Chegada::Voz(estado));
         }));
@@ -54,6 +60,7 @@ impl Leitura {
                     Chegada::Voz(estado) => leitura.receber_voz(tela, estado),
                     Chegada::PresencaDeVoz(aviso) => leitura.receber_presenca_de_voz(tela, aviso),
                     Chegada::Perfil(aviso) => leitura.mudar_perfil(tela, aviso),
+                    Chegada::Digitacao(aviso) => leitura.receber_digitacao(tela, aviso),
                 });
             }
         });
@@ -72,6 +79,14 @@ impl Leitura {
         }
         if let Some(recibo) = &aviso.mensagem.recibo {
             self.confirmar_envio(tela, &aviso.canal, recibo);
+        }
+        if aviso.tipo == TipoDeAviso::Nova
+            && self
+                .digitando
+                .borrow_mut()
+                .parou(&aviso.canal, &aviso.mensagem.autor_id)
+        {
+            self.pintar_digitacao(tela);
         }
         if self.e_direta(&aviso.canal) {
             self.receber_direta(tela, &aviso);
@@ -183,6 +198,8 @@ impl Leitura {
     fn mudar_presenca(self: &Rc<Self>, tela: &Principal, aviso: PresencaAoVivo) {
         match aviso.tipo {
             TipoDePresenca::Reconectou => {
+                self.digitando.borrow_mut().esquecer_todos();
+                self.pintar_digitacao(tela);
                 tela.global::<Fotos>().invoke_tentar_de_novo();
                 if !tela.global::<Dados>().get_nas_diretas() {
                     self.carregar_membros(tela);

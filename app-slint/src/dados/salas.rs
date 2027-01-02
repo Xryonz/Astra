@@ -229,6 +229,10 @@ impl Leitura {
         );
     }
 
+    pub(super) fn nome_conhecido(&self, pessoa: &str) -> Option<String> {
+        self.salas.borrow().nomes.get(pessoa).cloned()
+    }
+
     pub(super) fn lembrar_fichas(&self, fichas: impl Iterator<Item = (String, String, String)>) {
         let mut salas = self.salas.borrow_mut();
         for (id, nome, foto) in fichas {

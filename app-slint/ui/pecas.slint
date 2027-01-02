@@ -148,6 +148,45 @@ export component Estrelinha inherits Path {
     fill: root.cor;
 }
 
+export component Digitando inherits HorizontalLayout {
+    in property <string> texto;
+    in property <length> recuo: 18px;
+    in property <color> cor: Tema.texto3;
+    property <int> passo;
+
+    height: 16px;
+    padding-left: root.recuo;
+    spacing: 6px;
+    alignment: start;
+
+    Timer {
+        interval: 300ms;
+        running: root.texto != "" && !Tema.movimento-reduzido;
+        triggered => { root.passo = mod(root.passo + 1, 3); }
+    }
+
+    if root.texto != "": HorizontalLayout {
+        spacing: 3px;
+        for ponto in 3: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 4px;
+                height: 4px;
+                border-radius: 2px;
+                background: Tema.destaque;
+                opacity: root.passo == ponto ? 1 : 0.35;
+            }
+        }
+    }
+
+    Text {
+        text: root.texto;
+        color: root.cor;
+        font-size: 11px;
+        vertical-alignment: center;
+    }
+}
+
 export component BotaoDeIcone inherits Alvo {
     in property <image> icone;
     in property <bool> aceso;

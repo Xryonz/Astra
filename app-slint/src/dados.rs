@@ -4,6 +4,7 @@ mod antigas;
 mod ao_vivo;
 mod configuracoes;
 mod convites;
+mod digitando;
 mod diretas;
 mod emojis;
 mod envio;
@@ -84,6 +85,7 @@ struct Leitura {
     procura: RefCell<procura::Procura>,
     aba_de_voz: RefCell<aba_de_voz::AbaDeVoz>,
     convites: RefCell<convites::Estado>,
+    digitando: RefCell<digitando::Digitando>,
     pendentes: Pendentes,
 }
 
@@ -127,6 +129,7 @@ pub fn ligar(
         procura: RefCell::default(),
         aba_de_voz: RefCell::default(),
         convites: RefCell::default(),
+        digitando: RefCell::default(),
         pendentes,
     });
     leitura.ligar_as_salas(tela);
@@ -137,6 +140,7 @@ pub fn ligar(
     leitura.ligar_o_perfil(tela);
     leitura.ligar_as_configuracoes(tela);
     leitura.ligar_os_convites(tela);
+    leitura.ligar_a_digitacao(tela);
     leitura.ligar_a_foto(tela);
     leitura.ligar_a_busca(tela);
     leitura.ligar_a_aba_de_voz(tela);
@@ -281,6 +285,9 @@ impl Leitura {
         self.conversa.borrow_mut().substituir(Vec::new());
         self.conversa.borrow_mut().direta = false;
         self.diretas.borrow_mut().esquecer();
+        self.parar_de_escrever();
+        self.digitando.borrow_mut().esquecer_todos();
+        tela.set_digitando(Default::default());
         self.nao_lidas.borrow_mut().clear();
         self.antigas.borrow_mut().recomecar(None);
         self.largar_gifs(tela);

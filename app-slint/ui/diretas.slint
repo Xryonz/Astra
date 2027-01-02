@@ -1,5 +1,5 @@
 import { Tema } from "tema.slint";
-import { Alvo, Avatar, Estrelinha } from "pecas.slint";
+import { Alvo, Avatar, Digitando, Estrelinha } from "pecas.slint";
 import { Dados } from "dados.slint";
 
 export struct Direta {
@@ -10,6 +10,7 @@ export struct Direta {
     previa: string,
     nao-lida: bool,
     online: bool,
+    digitando: bool,
 }
 
 component LinhaDeDireta inherits Alvo {
@@ -23,7 +24,7 @@ component LinhaDeDireta inherits Alvo {
     rotulo: "Mensagem direta com " + direta.nome
         + (direta.online ? ", online" : ", offline")
         + (root.nao-lida ? ", mensagens não lidas" : "")
-        + (direta.previa != "" ? ". " + direta.previa : "");
+        + (direta.digitando ? ", digitando" : direta.previa != "" ? ". " + direta.previa : "");
     selecionavel: true;
     selecionado: root.aberta;
 
@@ -51,11 +52,16 @@ component LinhaDeDireta inherits Alvo {
                 font-weight: root.nao-lida ? 500 : 400;
                 overflow: elide;
             }
-            if direta.previa != "": Text {
+            if !direta.digitando && direta.previa != "": Text {
                 text: direta.previa;
                 color: Tema.texto3;
                 font-size: 11px;
                 overflow: elide;
+            }
+            if direta.digitando: Digitando {
+                texto: "digitando…";
+                recuo: 0px;
+                cor: Tema.destaque;
             }
         }
         if root.nao-lida: VerticalLayout {

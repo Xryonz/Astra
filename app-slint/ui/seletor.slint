@@ -90,7 +90,7 @@ component Atalho inherits BotaoDeIcone {
     acionado => { Escolhas.atalho(root.categoria); }
 }
 
-component AbaDoSeletor inherits Alvo {
+export component AbaDoSeletor inherits Alvo {
     in property <string> texto;
 
     rotulo: root.texto;

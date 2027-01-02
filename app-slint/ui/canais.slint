@@ -4,6 +4,7 @@ import { BotaoDoFone, BotaoDoMicrofone, FaixaDaSala, Presente, Voz } from "voz.s
 import { Direta, ListaDeDiretas } from "diretas.slint";
 import { Acoes } from "acoes.slint";
 import { Configuracoes } from "configuracoes.slint";
+import { Convites } from "convites.slint";
 
 export struct Canal {
     id: string,
@@ -79,6 +80,7 @@ component Faixa inherits HorizontalLayout {
         BotaoDeIcone {
             icone: @image-url("icones/user-plus.svg");
             rotulo: "Convidar pessoas";
+            acionado => { Convites.abrir-convite(); }
         }
     }
     VerticalLayout {

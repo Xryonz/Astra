@@ -3,6 +3,7 @@ mod alteracoes;
 mod antigas;
 mod ao_vivo;
 mod configuracoes;
+mod convites;
 mod diretas;
 mod emojis;
 mod envio;
@@ -82,6 +83,7 @@ struct Leitura {
     proprios: RefCell<emojis::Proprios>,
     procura: RefCell<procura::Procura>,
     aba_de_voz: RefCell<aba_de_voz::AbaDeVoz>,
+    convites: RefCell<convites::Estado>,
     pendentes: Pendentes,
 }
 
@@ -124,6 +126,7 @@ pub fn ligar(
         proprios: RefCell::default(),
         procura: RefCell::default(),
         aba_de_voz: RefCell::default(),
+        convites: RefCell::default(),
         pendentes,
     });
     leitura.ligar_as_salas(tela);
@@ -133,6 +136,7 @@ pub fn ligar(
     leitura.ligar_os_proprios(tela);
     leitura.ligar_o_perfil(tela);
     leitura.ligar_as_configuracoes(tela);
+    leitura.ligar_os_convites(tela);
     leitura.ligar_a_foto(tela);
     leitura.ligar_a_busca(tela);
     leitura.ligar_a_aba_de_voz(tela);
@@ -326,9 +330,13 @@ impl Leitura {
 
     fn carregar_constelacoes(self: &Rc<Self>, tela: &Principal) {
         tela.global::<Dados>().set_constelacoes("carregando".into());
+        self.trazer_constelacoes(None);
+    }
+
+    fn trazer_constelacoes(self: &Rc<Self>, abrir: Option<String>) {
         self.buscar(
             constelacoes::listar_constelacoes(),
-            |leitura, tela, resposta| {
+            move |leitura, tela, resposta| {
                 let dados = tela.global::<Dados>();
                 match resposta {
                     Ok(lista) if lista.is_empty() => dados.set_constelacoes("vazio".into()),
@@ -336,9 +344,14 @@ impl Leitura {
                         tela.set_constelacoes(ModelRc::new(VecModel::from(
                             lista.iter().map(no_trilho).collect::<Vec<_>>(),
                         )));
+                        let pedida = abrir
+                            .and_then(|id| {
+                                lista.iter().position(|constelacao| constelacao.id == id)
+                            })
+                            .unwrap_or_default();
                         *leitura.constelacoes.borrow_mut() = lista;
                         dados.set_constelacoes("pronto".into());
-                        leitura.mostrar_constelacao(tela, 0);
+                        leitura.mostrar_constelacao(tela, pedida);
                     }
                     Err(erro) => {
                         dados.set_erro(explicar(&erro).into());

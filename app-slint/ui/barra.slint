@@ -1,5 +1,6 @@
 import { Tema } from "tema.slint";
 import { Alvo, Balao, Estrelinha, Fotos, Lado } from "pecas.slint";
+import { Convites } from "convites.slint";
 
 export struct Constelacao {
     nome: string,
@@ -209,6 +210,7 @@ export component BarraDeConstelacoes inherits Rectangle {
                 nome: "Criar constelação ou entrar por convite";
                 icone: @image-url("icones/plus.svg");
                 fundo-parado: Tema.base;
+                acionado => { Convites.abrir-entrada(); }
             }
 
             EstrelaDeIcone {

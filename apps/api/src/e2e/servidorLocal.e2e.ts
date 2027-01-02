@@ -68,6 +68,7 @@ import { serversRouter } from '../routes/servers'
 import profileRouter from '../routes/profile'
 import voiceRouter from '../routes/voice'
 import friendsRouter from '../routes/friends'
+import inviteRouter from '../routes/invites'
 import { createMessagesRouter } from '../routes/messages'
 import { createDMRouter } from '../routes/dm'
 import { createReadsRouter } from '../routes/reads'
@@ -132,6 +133,7 @@ describe('servidor local para o app Flutter', () => {
     app.use('/api/profile', profileRouter)
     app.use('/api/voice', voiceRouter)
     app.use('/api/friends', friendsRouter)
+    app.use('/api/invites', inviteRouter)
     app.use('/api/upload', uploadRouter)
     app.use('/api/search', searchRouter)
     app.use('/api/gif', gifRouter)

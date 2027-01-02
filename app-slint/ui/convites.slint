@@ -1,0 +1,358 @@
+import { Tema } from "tema.slint";
+import { Avatar, Botao, Campo, Foco } from "pecas.slint";
+import { AbaDoSeletor } from "seletor.slint";
+import { Acoes } from "acoes.slint";
+
+export global Convites {
+    in-out property <bool> criando;
+    in-out property <string> texto;
+    in-out property <string> nome;
+    in-out property <string> erro;
+    in property <bool> esperando;
+
+    in property <bool> procurando;
+    in property <bool> tem-previa;
+    in property <string> previa-nome;
+    in property <string> previa-inicial;
+    in property <string> previa-foto;
+    in property <string> previa-detalhe;
+    in property <bool> previa-fechada;
+    in property <bool> participa;
+
+    in property <string> constelacao;
+    in property <string> link;
+    in property <bool> pode-gerar;
+    in property <bool> confirmando;
+    in property <bool> copiado;
+
+    callback abrir-entrada();
+    callback mudou(string);
+    callback entrar();
+    callback criar();
+    callback abrir-convite();
+    callback copiar();
+    callback gerar();
+}
+
+component Fundo inherits Rectangle {
+    in property <string> nome-falado;
+    callback desistir();
+    callback andar(int);
+
+    background: #000000a0;
+
+    TouchArea {
+        clicked => { root.desistir(); }
+    }
+
+    VerticalLayout {
+        alignment: center;
+
+        HorizontalLayout {
+            alignment: center;
+
+            Rectangle {
+                width: 360px;
+                background: Tema.base;
+                border-radius: Tema.canto-de-painel;
+                border-width: 1px;
+                border-color: Tema.borda;
+                accessible-role: groupbox;
+                accessible-label: root.nome-falado;
+
+                TouchArea { }
+
+                FocusScope {
+                    capture-key-pressed(evento) => {
+                        if evento.text == Key.Escape {
+                            root.desistir();
+                            return accept;
+                        }
+                        if evento.text == Key.Tab || evento.text == Key.Backtab {
+                            root.andar(evento.text == Key.Backtab || evento.modifiers.shift ? -1 : 1);
+                            return accept;
+                        }
+                        reject
+                    }
+
+                    @children
+                }
+            }
+        }
+    }
+}
+
+component Falha inherits Text {
+    color: Tema.perigo;
+    font-size: 12px;
+    wrap: word-wrap;
+    accessible-role: text;
+}
+
+export component PainelDeEntrada inherits Fundo {
+    property <bool> pronto: !Convites.esperando && (Convites.criando ? Convites.nome != "" : Convites.tem-previa && !Convites.previa-fechada);
+
+    function confirmar() {
+        if !root.pronto {
+            return;
+        }
+        if Convites.criando {
+            Convites.criar();
+        } else {
+            Convites.entrar();
+        }
+    }
+
+    function trocar(para-criar: bool) {
+        if Convites.esperando {
+            return;
+        }
+        Convites.criando = para-criar;
+        Convites.erro = "";
+        campo.texto = para-criar ? Convites.nome : Convites.texto;
+        campo.focar();
+        if !para-criar && !Convites.tem-previa {
+            Convites.mudou(Convites.texto);
+        }
+    }
+
+    nome-falado: "Adicionar constelação";
+    desistir => {
+        if !Convites.esperando {
+            Acoes.fechar();
+        }
+    }
+    andar(passo) => {
+        let atual = aba-entrar.focado ? 0
+            : aba-criar.focado ? 1
+            : campo.focado ? 2
+            : cancelar.focado ? 3
+            : seguir.focado ? 4
+            : -1;
+        let livre = !Convites.esperando;
+        let proximo = Foco.proximo(atual, passo, [livre, livre, livre, livre, root.pronto]);
+        if proximo == 0 {
+            aba-entrar.focar();
+        } else if proximo == 1 {
+            aba-criar.focar();
+        } else if proximo == 2 {
+            campo.focar();
+        } else if proximo == 3 {
+            cancelar.focar();
+        } else if proximo == 4 {
+            seguir.focar();
+        }
+    }
+
+    init => { campo.focar(); }
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+
+        HorizontalLayout {
+            spacing: 4px;
+
+            aba-entrar := AbaDoSeletor {
+                texto: "Entrar por convite";
+                selecionado: !Convites.criando;
+                acionado => { root.trocar(false); }
+            }
+
+            aba-criar := AbaDoSeletor {
+                texto: "Criar";
+                selecionado: Convites.criando;
+                acionado => { root.trocar(true); }
+            }
+        }
+
+        campo := Campo {
+            rotulo: Convites.criando ? "Nome da constelação" : "Link ou código do convite";
+            editado => {
+                if Convites.criando {
+                    Convites.nome = self.texto;
+                    Convites.erro = "";
+                } else {
+                    Convites.texto = self.texto;
+                    Convites.mudou(self.texto);
+                }
+            }
+            enviado => { root.confirmar(); }
+        }
+
+        if !Convites.criando && Convites.procurando: Text {
+            text: "Procurando a constelação…";
+            color: Tema.texto3;
+            font-size: 12px;
+            accessible-role: text;
+        }
+
+        if !Convites.criando && Convites.tem-previa: Rectangle {
+            background: Tema.raised;
+            border-radius: Tema.canto-de-botao;
+
+            HorizontalLayout {
+                padding: 10px;
+                spacing: 10px;
+
+                VerticalLayout {
+                    alignment: center;
+                    Avatar {
+                        inicial: Convites.previa-inicial;
+                        foto: Convites.previa-foto;
+                    }
+                }
+
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 2px;
+
+                    Text {
+                        text: Convites.previa-nome;
+                        color: Tema.texto1;
+                        font-size: 14px;
+                        overflow: elide;
+                        accessible-role: text;
+                    }
+
+                    Text {
+                        text: Convites.previa-detalhe;
+                        color: Tema.texto3;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                        accessible-role: text;
+                    }
+                }
+            }
+        }
+
+        if Convites.erro != "": Falha {
+            text: Convites.erro;
+        }
+
+        HorizontalLayout {
+            alignment: end;
+            spacing: 8px;
+
+            cancelar := Botao {
+                texto: "Cancelar";
+                opacity: Convites.esperando ? 0.5 : 1;
+                acionado => { root.desistir(); }
+            }
+
+            seguir := Botao {
+                texto: Convites.criando ? (Convites.esperando ? "Criando…" : "Criar")
+                    : Convites.participa ? "Abrir"
+                    : Convites.esperando ? "Entrando…"
+                    : "Entrar";
+                principal: true;
+                ligado: root.pronto;
+                acionado => { root.confirmar(); }
+            }
+        }
+    }
+}
+
+export component PainelDeConvite inherits Fundo {
+    nome-falado: "Convidar pessoas";
+    desistir => {
+        if !Convites.esperando {
+            Acoes.fechar();
+        }
+    }
+    andar(passo) => {
+        let atual = copiar.focado ? 0
+            : gerar.focado ? 1
+            : fechar.focado ? 2
+            : -1;
+        let proximo = Foco.proximo(atual, passo, [Convites.link != "", gerar.ligado, !Convites.esperando]);
+        if proximo == 0 {
+            copiar.focar();
+        } else if proximo == 1 {
+            gerar.focar();
+        } else if proximo == 2 {
+            fechar.focar();
+        }
+    }
+
+    init => { copiar.focar(); }
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+
+        Text {
+            text: "Convidar para " + Convites.constelacao;
+            color: Tema.texto1;
+            font-size: 15px;
+            font-weight: 600;
+            overflow: elide;
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+
+            Rectangle {
+                horizontal-stretch: 1;
+                height: 32px;
+                background: Tema.raised;
+                border-radius: Tema.canto-de-botao;
+                border-width: 1px;
+                border-color: Tema.borda;
+
+                Text {
+                    x: 12px;
+                    width: parent.width - 24px;
+                    height: parent.height;
+                    text: Convites.link;
+                    color: Tema.texto2;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    accessible-role: text;
+                }
+            }
+
+            copiar := Botao {
+                texto: Convites.copiado ? "Copiado" : "Copiar";
+                principal: true;
+                ligado: Convites.link != "";
+                acionado => { Convites.copiar(); }
+            }
+        }
+
+        Text {
+            text: Convites.confirmando ? "O link atual deixa de funcionar." : "O link não expira.";
+            color: Convites.confirmando ? Tema.atencao : Tema.texto3;
+            font-size: 12px;
+            accessible-role: text;
+        }
+
+        if Convites.erro != "": Falha {
+            text: Convites.erro;
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+
+            gerar := Botao {
+                visible: Convites.pode-gerar;
+                ligado: Convites.pode-gerar && !Convites.esperando;
+                texto: Convites.esperando ? "Gerando…"
+                    : Convites.confirmando ? "Gerar mesmo assim"
+                    : "Gerar novo link";
+                perigo: Convites.confirmando;
+                acionado => { Convites.gerar(); }
+            }
+
+            Rectangle {
+                horizontal-stretch: 1;
+            }
+
+            fechar := Botao {
+                texto: "Fechar";
+                acionado => { root.desistir(); }
+            }
+        }
+    }
+}

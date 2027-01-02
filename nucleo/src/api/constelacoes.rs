@@ -25,6 +25,7 @@ pub struct Constelacao {
     pub membros: u32,
     pub online: u32,
     pub icone: Option<String>,
+    pub convite: Option<String>,
     pub grupos: Vec<GrupoDeCanais>,
 }
 
@@ -58,6 +59,8 @@ struct ConstelacaoRemota {
     name: String,
     #[serde(rename = "iconUrl")]
     icone: Option<String>,
+    #[serde(rename = "inviteCode")]
+    convite: Option<String>,
     #[serde(rename = "_count")]
     contagem: ContagemRemota,
     channels: Vec<CanalRemoto>,
@@ -79,6 +82,7 @@ impl From<ConstelacaoRemota> for Constelacao {
             membros: remota.contagem.members,
             online: remota.contagem.online,
             icone: endereco_da_imagem(remota.icone),
+            convite: remota.convite,
             grupos: agrupar(remota.channels, remota.categories),
         }
     }
@@ -123,6 +127,14 @@ pub async fn listar_constelacoes() -> Result<Vec<Constelacao>, ErroDeAcesso> {
 }
 
 pub async fn pode_moderar(constelacao: String) -> Result<bool, ErroDeAcesso> {
+    tem_permissao(constelacao, "MANAGE_MESSAGES").await
+}
+
+pub async fn pode_gerir(constelacao: String) -> Result<bool, ErroDeAcesso> {
+    tem_permissao(constelacao, "MANAGE_SERVER").await
+}
+
+async fn tem_permissao(constelacao: String, pedida: &str) -> Result<bool, ErroDeAcesso> {
     if !identificador_valido(&constelacao) {
         return Err(ErroDeAcesso::DadosInvalidos);
     }
@@ -133,7 +145,7 @@ pub async fn pode_moderar(constelacao: String) -> Result<bool, ErroDeAcesso> {
         || poderes
             .permissions
             .iter()
-            .any(|permissao| permissao == "MANAGE_MESSAGES"))
+            .any(|permissao| permissao == pedida))
 }
 
 #[cfg(test)]
@@ -181,7 +193,7 @@ mod testes {
     }
 
     const CONSTELACOES: &str = r#"{"data":[
-        {"id":"c1","name":"Órbita","iconUrl":"https://arquivos.exemplo/c1.webp","ownerId":"u","isGroup":false,
+        {"id":"c1","name":"Órbita","iconUrl":"https://arquivos.exemplo/c1.webp","ownerId":"u","isGroup":false,"inviteCode":"codigo-bom-1",
          "channels":[
            {"id":"ch2","name":"avisos","type":"TEXT","categoryId":"k1","position":1,"lastMessageAt":null},
            {"id":"ch1","name":"geral","type":"TEXT","categoryId":null,"position":1,"lastMessageAt":null},
@@ -217,6 +229,7 @@ mod testes {
                 membros: 12,
                 online: 3,
                 icone: Some("https://arquivos.exemplo/c1.webp".into()),
+                convite: Some("codigo-bom-1".into()),
                 grupos: vec![
                     GrupoDeCanais {
                         categoria: None,
@@ -238,6 +251,7 @@ mod testes {
                 membros: 1,
                 online: 0,
                 icone: None,
+                convite: None,
                 grupos: vec![],
             },
         ];

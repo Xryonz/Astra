@@ -64,6 +64,7 @@ mod testes {
             membros: 2,
             online: 1,
             icone: None,
+            convite: None,
             grupos: vec![GrupoDeCanais {
                 categoria: None,
                 canais: vec![Canal {

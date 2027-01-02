@@ -76,7 +76,7 @@ impl Estado {
     }
 }
 
-fn limpo(texto: &str, limite: usize) -> String {
+pub(crate) fn limpo(texto: &str, limite: usize) -> String {
     texto
         .chars()
         .filter(|letra| !matches!(letra, '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}'))

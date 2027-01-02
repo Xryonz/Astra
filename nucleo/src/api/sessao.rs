@@ -169,7 +169,7 @@ async fn abrir_entrada(resposta: Response) -> Result<Usuario, ErroDeAcesso> {
     ))
 }
 
-async fn motivo(resposta: Response) -> String {
+pub(crate) async fn motivo(resposta: Response) -> String {
     resposta
         .json::<Motivo>()
         .await
